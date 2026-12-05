@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-05T10:54:41Z",
+ "fetched_at": "2026-12-05T19:23:43Z",
  "sources": {
   "world_live": {
    "url": "https://www.beastboxcosmos.xyz/api/world/live",
@@ -35,18 +35,18 @@
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 1590,
+  "tick": 1604,
   "stage_name": "Crescent Sovereign",
   "mood": "sleepy",
-  "place": "Selene Pool",
-  "last_tick_at": "2026-12-05T10:31:49.243Z",
+  "place": "Echo Prism",
+  "last_tick_at": "2026-12-05T19:18:28.558Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
   "state": "live",
   "source": "onyxx layer cycle ledger (The-beast-box- zeref-onyxx-layer branch)",
-  "label": "LIVE Spark step 373310000, gain 1.0000, max|N| 0.0001",
-  "tick": 373310000
+  "label": "LIVE Spark step 537810000, gain 1.0000, max|N| 0.0001",
+  "tick": 537810000
  },
  "brain": {
   "label": null,
