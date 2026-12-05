@@ -127,16 +127,19 @@ export async function loadBrain(man, onProgress = () => {}) {
   const stored = from === 'download' ? await storeModel(man, buf) : true;
   sessionUrl = await cachedModelUrl(man);
   let session;
+  // Leanest session build on a phone: WASM only, graph optimizer off,
+  // sequential execution, one thread. Same shape the guest worker uses.
+  const sessionOptions = { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled', executionMode: 'sequential', intraOpNumThreads: 1, interOpNumThreads: 1 };
   if (sessionUrl) {
     buf = null; // free the JS copy before the WASM heap copy peaks
     try {
-      session = await ort.InferenceSession.create(sessionUrl, { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled' });
+      session = await ort.InferenceSession.create(sessionUrl, sessionOptions);
     } finally {
       URL.revokeObjectURL(sessionUrl);
     }
   } else {
     // Cache entry unavailable: create from the verified buffer we still hold.
-    session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled' });
+    session = await ort.InferenceSession.create(buf, sessionOptions);
     buf = null;
   }
   const cached = stored;
@@ -176,6 +179,12 @@ export async function loadBrain(man, onProgress = () => {}) {
         return { ...result, adaptiveState: { persisted: false,
           error: err && err.message ? err.message : 'adaptive state persistence failed' } };
       }
+    },
+    // Release the live session so another mouth can start on a freed
+    // budget. The fast state is already persisted after every talk turn,
+    // so a later load restores it from IndexedDB.
+    release() {
+      try { session.release(); } catch { /* session already released */ }
     },
   };
 }

@@ -293,11 +293,64 @@
   // the user taps the brain button, never on its own: loading a second 96.7 MB
   // brain while the first session is still alive doubles peak memory on a phone.
   let pendingCandidate = null;
+  const BRAIN_TEARDOWN_MS = 700; // same teardown pause the guest shelf uses: let a terminated worker die before the next session builds
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Release the resident mouth so the incoming brain starts on a freed
+  // budget. A guest voice is terminated in its worker with the teardown
+  // pause; an old brain session (a checkpoint switch) is released in
+  // place. Both are no-ops when nothing is resident. Refuses while she
+  // is answering, so a tap can never kill a reply in flight.
+  async function unloadResidentForBrain() {
+    if (busy) return false;
+    try {
+      const g = window.__zerefLocalModel;
+      if (g && typeof g.unloadAsync === 'function') await g.unloadAsync();
+      else if (g && typeof g.unload === 'function') { g.unload(); await sleep(BRAIN_TEARDOWN_MS); }
+    } catch { /* a failed guest unload must not block her brain */ }
+    if (brain) {
+      try { if (typeof brain.release === 'function') brain.release(); } catch { /* already released */ }
+      brain = null;
+    }
+    send.disabled = true;
+    return true;
+  }
+  // The guest shelf calls this before loading a voice: release her brain
+  // session, say so on the brain line, and wait out the teardown pause,
+  // so the guest session starts on a freed budget. Returns false when
+  // she is answering right now, and the guest load waits.
+  window.__zerefUnloadBrain = async () => {
+    if (busy) return false;
+    if (brain) {
+      try { if (typeof brain.release === 'function') brain.release(); } catch { /* already released */ }
+      brain = null;
+    }
+    send.disabled = true;
+    if (manifest && manifest.onnx) {
+      bLine.textContent = "Zeref's brain is unloaded while a guest voice is the mouth. Tap the button to bring her back.";
+      bGo.textContent = 'Load Zeref\'s brain (' + mb(manifest.onnx.bytes) + ')';
+      bGo.hidden = false;
+    }
+    await sleep(BRAIN_TEARDOWN_MS);
+    return true;
+  };
   function load() {
     if (loading) return loading;
+    if (busy) {
+      bLine.textContent = 'She is answering right now; tap again when she finishes.';
+      return Promise.resolve(null);
+    }
     const target = pendingCandidate || manifest;
     bGo.hidden = true; bWarn.hidden = true; bBar.hidden = false; bBar.value = 0;
-    loading = import('./zeref-brain/brain.mjs').then((m) => m.loadBrain(target, (p) => {
+    // One mouth at a time on a phone: a resident guest voice holds a live
+    // WASM session, and starting her 96.7 MB brain on top of it exceeds
+    // the per-tab budget (RangeError: Out of memory). The guest voice is
+    // unloaded first, with the teardown pause, and any old brain session
+    // is released before the new one builds. The retry button runs this
+    // same path, so a retry no longer repeats the out-of-memory start.
+    loading = unloadResidentForBrain().then((freed) => {
+      if (!freed) throw new Error('she is answering right now; tap again when she finishes');
+      return import('./zeref-brain/brain.mjs');
+    }).then((m) => m.loadBrain(target, (p) => {
       bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'downloading her brain: ' + mb(p.loaded) + ' of ' + mb(p.total) : p.phase + '…';
     })).then((b) => {
