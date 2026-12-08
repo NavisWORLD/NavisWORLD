@@ -59,23 +59,17 @@ try:
           if (manifest.provenance.training_steps !== 48304) throw new Error('browser manifest is not step 48304');
           if (manifest.dims.state_width !== 54) throw new Error('model state width is not 54');
           if (manifest.onnx.dtype !== 'float32') throw new Error('model dtype is not float32');
-          const chunks = [];
-          let total = 0;
-          for (const chunk of manifest.onnx.chunks) {
-            const response = await fetch('./zeref-brain/' + chunk.file, { cache: 'no-store' });
-            if (!response.ok) throw new Error(chunk.file + ' HTTP ' + response.status);
-            const bytes = await response.arrayBuffer();
-            const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
-            if (bytes.byteLength !== chunk.bytes || digest !== chunk.sha256) throw new Error(chunk.file + ' SHA-256 mismatch');
-            chunks.push(new Uint8Array(bytes));
-            total += bytes.byteLength;
+          const brainModule = await import('./zeref-brain/brain.mjs');
+          // modelBytes is the production fetch path: it downloads each same-origin
+          // chunk once, verifies each chunk and the aggregate SHA-256, and returns
+          // the verified buffer. Do not fetch the 96 MB model a second time here;
+          // the duplicate pass can exhaust Chromium's memory and reset the local
+          // static server connection before the real loader gets its turn.
+          const model = await brainModule.modelBytes(manifest, () => {}, { useCache: false });
+          const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', model.buf)), b => b.toString(16).padStart(2, '0')).join('');
+          if (model.buf.byteLength !== manifest.onnx.bytes || digest !== manifest.onnx.sha256) {
+            throw new Error('production modelBytes returned an invalid ONNX buffer');
           }
-          const all = new Uint8Array(total);
-          let offset = 0;
-          for (const chunk of chunks) { all.set(chunk, offset); offset += chunk.byteLength; }
-          const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', all)), b => b.toString(16).padStart(2, '0')).join('');
-          if (total !== manifest.onnx.bytes || digest !== manifest.onnx.sha256) throw new Error('combined ONNX SHA-256 mismatch');
-
           const brainModule = await import('./zeref-brain/brain.mjs');
           const model = await brainModule.modelBytes(manifest, () => {}, { useCache: false });
           const ort = brainModule.ort;
