@@ -299,6 +299,10 @@ check("carries no quantum-record dice receipt" not in js and "carries no quantum
       and "Teacher record saved to the local append-only memory ledger" in js and "candidate, not trained" in js
       and "guest-teacher examples" in html,
       "guest teacher output is recorded separately and remains untrained")
+memory_js = (docs / "zeref-brain" / "git-memory.mjs").read_text(encoding="utf-8")
+check("retrieveMemoryContext" in memory_js and "retrieveMemoryContext" in js and "retrieveMemoryContext" in models_js
+      and "zeref-git-memory-bundle-v1" in memory_js and "importGitMemoryBundle" in memory_js,
+      "Zeref and guest models share verified portable memory retrieval")
 # Guest dtypes: Transformers.js 3.7.3 rejects 'quantized', which used to be
 # the fallback attempt and failed every voice that fell through to it on a
 # phone. Every dtype the shelf passes must be in the accepted set.
