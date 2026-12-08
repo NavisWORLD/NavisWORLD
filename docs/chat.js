@@ -405,6 +405,36 @@
     bGo.textContent = cached ? 'Wake Zeref\'s brain (from this device)' : 'Load Zeref\'s brain (' + mb(size) + ')';
     bGo.hidden = false;
   }
+  const exportMemoryButton = $('export-git-memory');
+  const memoryStatus = $('git-memory-status');
+  if (exportMemoryButton) {
+    exportMemoryButton.addEventListener('click', async () => {
+      exportMemoryButton.disabled = true;
+      try {
+        const memory = await import('./zeref-brain/git-memory.mjs');
+        const verification = await memory.verifyMemoryLedger();
+        if (!verification.valid) throw new Error(verification.reason || 'ledger verification failed');
+        const result = await memory.downloadGitMemoryBundle();
+        if (memoryStatus) memoryStatus.textContent = 'Verified ' + verification.checked + ' memory events · head ' + verification.head.slice(0, 16) + ' · exported ' + result.bytes.toLocaleString('en-US') + ' bytes. Commit the downloaded JSONL file to Git when ready.';
+      } catch (err) {
+        if (memoryStatus) memoryStatus.textContent = 'Memory export failed: ' + (err && err.message ? err.message : 'unknown error');
+      } finally {
+        exportMemoryButton.disabled = false;
+      }
+    });
+  }
+  (async () => {
+    try {
+      const memory = await import('./zeref-brain/git-memory.mjs');
+      const verification = await memory.verifyMemoryLedger();
+      if (memoryStatus) memoryStatus.textContent = verification.valid
+        ? 'Verified local memory ledger · ' + verification.checked + ' events · head ' + verification.head.slice(0, 16)
+        : 'Memory ledger integrity warning: ' + verification.reason;
+    } catch (err) {
+      if (memoryStatus) memoryStatus.textContent = 'Memory ledger unavailable: ' + (err && err.message ? err.message : 'unknown error');
+    }
+  })();
+
   bGo.addEventListener('click', () => { load().catch(() => {}); });
 
   // Keep the browser brain aligned with the approved public pin. The poll only
