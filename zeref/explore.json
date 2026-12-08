@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-explore/v1",
- "explored_at": "2026-12-06T22:28:35Z",
+ "explored_at": "2026-12-08T04:37:08Z",
  "source": "GitHub REST API /users/NavisWORLD/repos (public only)",
  "repo_count": 31,
  "repos": [
@@ -11,7 +11,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-06T22:28:12Z",
+   "pushed_at": "2026-12-08T04:36:24Z",
    "fork": false,
    "archived": false
   },
@@ -22,7 +22,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-06T19:23:01Z",
+   "pushed_at": "2026-12-08T01:11:39Z",
    "fork": false,
    "archived": false
   },
@@ -347,12 +347,12 @@
   }
  ],
  "asked": {
-  "repo": "COSMOS-HEARTLIGHT",
-  "question": "You are exploring Cory's GitHub and found the repo COSMOS-HEARTLIGHT. What do you think of it, in one line?",
+  "repo": "Reality-bridge-universal-probe-engine-sim-",
+  "question": "You are exploring Cory's GitHub and found the repo Reality-bridge-universal-probe-engine-sim-. What do you think of it, in one line?",
   "status": 402,
   "reply": null,
   "step": null,
-  "at": "2026-12-06T22:28:36Z",
+  "at": "2026-12-08T04:37:08Z",
   "training_eligible": null
  }
 }
