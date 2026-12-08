@@ -407,6 +407,11 @@ export async function buildGuestInjection(text, opts) {
   if (opts && opts.record) rec = opts.record;
   else { try { rec = await ensureRecord(); } catch { rec = null; } }
   const lines = [await quantumLine(rec, hashed.hex, roll), mathLine()];
+  try {
+    const memory = await import('./zeref-brain/git-memory.mjs');
+    const memoryText = await memory.retrieveMemoryContext(text, 4);
+    if (memoryText) lines.push(memoryText);
+  } catch { /* guest context remains available without local memory */ }
   const signals = signalsLine();
   if (signals) lines.push(signals);
   lines.push(biasLine(hashed.bias));
