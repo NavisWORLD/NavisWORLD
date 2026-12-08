@@ -296,8 +296,9 @@ check("__zerefLiveLedger" in ledger_js and "diceBit" in ledger_js and "diceTable
 check("__zerefLiveReceipt" in her54_js and "__zerefLiveCard" in her54_js,
       "receipt and live card publish their live math for the guest prompt")
 check("carries no quantum-record dice receipt" not in js and "carries no quantum-record dice receipt" not in html
-      and "did carry her live quantum record" in js and "do carry her live quantum record" in html,
-      "guest footer no longer denies the quantum record it now carries")
+      and "Teacher record saved to the local append-only memory ledger" in js and "candidate, not trained" in js
+      and "guest-teacher examples" in html,
+      "guest teacher output is recorded separately and remains untrained")
 # Guest dtypes: Transformers.js 3.7.3 rejects 'quantized', which used to be
 # the fallback attempt and failed every voice that fell through to it on a
 # phone. Every dtype the shelf passes must be in the accepted set.
