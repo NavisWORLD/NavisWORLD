@@ -175,6 +175,48 @@ export async function exportGitMemoryBundle() {
   return [stableJson(header), ...events.map(stableJson)].join('\n') + '\n';
 }
 
+export async function importGitMemoryBundle(text) {
+  const lines = String(text || '').trim().split(/\\r?\\n/);
+  if (lines.length < 1) throw new Error('memory bundle is empty');
+  let header, rows;
+  try {
+    header = JSON.parse(lines[0]);
+    rows = lines.slice(1).filter(Boolean).map((line) => JSON.parse(line));
+  } catch {
+    throw new Error('memory bundle is not valid JSONL');
+  }
+  if (!header || header.schema !== 'zeref-git-memory-bundle-v1' || header.identity !== IDENTITY ||
+      header.eventCount !== rows.length) throw new Error('memory bundle header or identity is invalid');
+  const importedCheck = await verifyMemoryLedger(rows);
+  if (!importedCheck.valid || importedCheck.head !== header.head) throw new Error('imported memory bundle failed its hash-chain check');
+  const db = await openDB();
+  try {
+    const readTx = db.transaction(EVENTS, 'readonly');
+    const readDone = txDone(readTx);
+    const get = readTx.objectStore(EVENTS).getAll();
+    const existing = await new Promise((resolve, reject) => {
+      get.onsuccess = () => resolve((get.result || []).sort((a, b) => a.sequence - b.sequence));
+      get.onerror = () => reject(get.error || new Error('existing memory read failed'));
+    });
+    await readDone;
+    if (existing.length > rows.length) throw new Error('local ledger is ahead of this Git bundle');
+    for (let i = 0; i < existing.length; i++) {
+      if (existing[i].hash !== rows[i].hash) throw new Error('Git bundle conflicts with local memory at sequence ' + (i + 1));
+    }
+    const missing = rows.slice(existing.length);
+    if (!missing.length) return { imported: 0, total: rows.length, head: importedCheck.head };
+    const tx = db.transaction([EVENTS, META], 'readwrite');
+    const done = txDone(tx);
+    const store = tx.objectStore(EVENTS);
+    for (const event of missing) store.add(event);
+    tx.objectStore(META).put({ key: 'head', hash: importedCheck.head, sequence: rows.length });
+    await done;
+    return { imported: missing.length, total: rows.length, head: importedCheck.head };
+  } finally {
+    db.close();
+  }
+}
+
 export async function downloadGitMemoryBundle() {
   const text = await exportGitMemoryBundle();
   const blob = new Blob([text], { type: 'application/x-ndjson' });
@@ -194,6 +236,7 @@ if (typeof window !== 'undefined') {
     read: readMemoryEvents,
     verify: verifyMemoryLedger,
     exportBundle: exportGitMemoryBundle,
+    importBundle: importGitMemoryBundle,
     downloadBundle: downloadGitMemoryBundle,
   };
 }
