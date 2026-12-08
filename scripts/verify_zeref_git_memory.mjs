@@ -3,7 +3,7 @@ import { verifyMemoryLedger } from '../docs/zeref-brain/git-memory.mjs';
 
 const path = process.argv[2];
 if (!path) throw new Error('usage: node scripts/verify_zeref_git_memory.mjs <bundle.jsonl>');
-const lines = fs.readFileSync(path, 'utf8').trim().split(/\\r?\\n/);
+const lines = fs.readFileSync(path, 'utf8').trim().split(/\r?\n/);
 if (!lines.length || !lines[0]) throw new Error('memory bundle is empty');
 const header = JSON.parse(lines[0]);
 const events = lines.slice(1).filter(Boolean).map((line) => JSON.parse(line));
