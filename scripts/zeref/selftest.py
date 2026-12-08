@@ -220,7 +220,7 @@ check(isinstance(_pin_steps, int) and len(bman.get("provenance", {}).get("checkp
 _pp = (brain_dir / "parity-page.mjs").read_text(encoding="utf-8")
 check("useCache: false" in _pp and "reply(ort, session" in _pp and "parity-reference.json" in _pp and "Math.random" not in _pp
       and "http" not in _pp and "export async function modelBytes" in bjs and "await modelBytes(man, onProgress)" in bjs,
-      "replay test page: measure-only, greedy, same-origin, never replaces the chat's cached brain")
+      "replay test page: measure-only, greedy, release-pinned assets, never replaces the chat's cached brain")
 import hashlib as _hl, subprocess as _sp
 _ctxv = _sp.run(["node", "scripts/test_zeref_context.mjs"], cwd=root, text=True, capture_output=True)
 check(_ctxv.returncode == 0 and _ctxv.stdout.startswith("ZEREF KNOWLEDGE AND APPROVED FEED CONTEXT TESTS PASSED"), f"knowledge retrieval and ASCII guidance: {_ctxv.stdout.strip()} {_ctxv.stderr.strip()[:200]}")
