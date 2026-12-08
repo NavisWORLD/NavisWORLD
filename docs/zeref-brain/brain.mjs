@@ -10,6 +10,7 @@ import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState } from './adaptive-state.mjs';
 
 const BASE = new URL('./', import.meta.url);
+const RELEASE_BASE = (man) => new URL('https://github.com/NavisWORLD/The-beast-box-/releases/download/' + encodeURIComponent(man.provenance.release_tag) + '/');
 const CACHE = 'zeref-brain-v1';
 
 ort.env.wasm.wasmPaths = new URL('./ort/', import.meta.url).href;
@@ -79,7 +80,7 @@ export async function modelBytes(man, onProgress = () => {}, { useCache = true }
     buf = new Uint8Array(man.onnx.bytes);
     let off = 0;
     for (const ch of man.onnx.chunks) {
-      const r = await fetch(new URL(ch.file, BASE), { cache: 'no-cache' });
+      const r = await fetch(new URL(ch.file, RELEASE_BASE(man)), { cache: 'no-cache' });
       if (!r.ok || !r.body) throw new Error(ch.file + ' HTTP ' + r.status);
       const start = off, reader = r.body.getReader();
       for (;;) {
@@ -99,7 +100,7 @@ export async function modelBytes(man, onProgress = () => {}, { useCache = true }
 }
 
 export async function verifiedTokenizer(man) {
-  const tr = await fetch(new URL(man.tokenizer.file, BASE), { cache: 'no-cache' });
+  const tr = await fetch(new URL(man.tokenizer.file, RELEASE_BASE(man)), { cache: 'no-cache' });
   if (!tr.ok) throw new Error('tokenizer HTTP ' + tr.status);
   const tbuf = new Uint8Array(await tr.arrayBuffer());
   if ((await sha256Hex(tbuf)) !== man.tokenizer.sha256) throw new Error('tokenizer failed its sha256 check');
