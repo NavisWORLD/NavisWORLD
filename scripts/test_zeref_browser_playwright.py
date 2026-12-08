@@ -40,6 +40,7 @@ try:
         context = browser.new_context()
         page = context.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("requestfailed", lambda request: errors.append("request failed: " + request.url + " :: " + str(request.failure)))
         page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
         page.route("https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"fetched_at": "test", "heartbeat": {}, "diary": {}, "spark": {}, "brain": {}})))
@@ -65,7 +66,13 @@ try:
           // the verified buffer. Do not fetch the 96 MB model a second time here;
           // the duplicate pass can exhaust Chromium's memory and reset the local
           // static server connection before the real loader gets its turn.
-          const model = await brainModule.modelBytes(manifest, () => {}, { useCache: false });
+          let model;
+          try {
+            model = await brainModule.modelBytes(manifest, () => {}, { useCache: false });
+          } catch (error) {
+            const requests = performance.getEntriesByType('resource').filter(x => x.name.includes('zeref-step')).map(x => ({name:x.name, duration:x.duration, transferSize:x.transferSize}));
+            throw new Error('production model download failed: ' + String(error) + '; requests: ' + JSON.stringify(requests));
+          }
           const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', model.buf)), b => b.toString(16).padStart(2, '0')).join('');
           if (model.buf.byteLength !== manifest.onnx.bytes || digest !== manifest.onnx.sha256) {
             throw new Error('production modelBytes returned an invalid ONNX buffer');
