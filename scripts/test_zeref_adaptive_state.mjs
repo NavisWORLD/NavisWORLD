@@ -93,4 +93,33 @@ const generated = await generate({ Tensor }, session, {
 }, [1], { maxNewTokens: 1, initialFastState: restored.fastState });
 assert.deepEqual(seen, Array.from(small));
 assert.deepEqual(Array.from(generated.fastState), Array.from(Float32Array.from(small, (v) => v + 1)));
-process.stdout.write('ZEREF INDEXEDDB HEBBIAN STATE TESTS PASSED\n');
+const memory = await import('../docs/zeref-brain/git-memory.mjs');
+const firstEvent = await memory.appendMemoryEvent({
+  type: 'zeref_turn',
+  content: { prompt: 'hello', response: 'hello back' },
+  metadata: { checkpointStep: 50544 },
+  sessionKey,
+});
+const secondEvent = await memory.appendMemoryEvent({
+  type: 'guest_teacher_turn',
+  content: { prompt: 'explain recurrence', response: 'bounded map' },
+  metadata: { model: 'GPT-Neo 125M', trainingStatus: 'candidate_not_trained' },
+  sessionKey,
+});
+assert.equal(firstEvent.sequence, 1);
+assert.equal(secondEvent.sequence, 2);
+const verified = await memory.verifyMemoryLedger();
+assert.equal(verified.valid, true);
+assert.equal(verified.checked, 2);
+const bundle = await memory.exportGitMemoryBundle();
+const lines = bundle.trim().split('\\n').map((line) => JSON.parse(line));
+assert.equal(lines[0].schema, 'zeref-git-memory-bundle-v1');
+assert.equal(lines[0].eventCount, 2);
+assert.equal(lines[2].hash, secondEvent.hash);
+const restoredBundle = await memory.importGitMemoryBundle(bundle);
+assert.equal(restoredBundle.imported, 0);
+assert.equal(restoredBundle.total, 2);
+const tampered = lines.slice(1).map((event) => ({ ...event }));
+tampered[0].content = 'tampered';
+assert.equal((await memory.verifyMemoryLedger(tampered)).valid, false);
+process.stdout.write('ZEREF INDEXEDDB HEBBIAN AND GIT MEMORY TESTS PASSED\\n');
