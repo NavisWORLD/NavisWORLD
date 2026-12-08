@@ -210,9 +210,9 @@ _chat_fetches = set(re.findall(r"fetch\((\w+)", js))
 check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"FEED", "LIVE", "RECEIPT_URL"}
       and "import('./zeref-brain/brain.mjs')" in js, "Pages chat runs his brain in the browser; only live.json status + feed counts + the HER54 receipt are fetched; never the old door")
 check("failed its sha256 check" in bjs and "(await sha256Hex(buf)) !== man.onnx.sha256" in bjs and "tokenizer failed its sha256 check" in bjs
-      and "new URL(ch.file, RELEASE_BASE(man))" in bjs and "new URL(man.tokenizer.file, RELEASE_BASE(man))" in bjs
-      and "NavisWORLD/The-beast-box-/releases/download/" in bjs,
-      "brain files come from the manifest-pinned public release and are sha256-checked before use")
+      and "new URL(ch.file, BASE)" in bjs and "new URL(man.tokenizer.file, BASE)" in bjs
+      and "RELEASE_BASE" not in bjs,
+      "brain files load from the same-origin Pages asset path and remain sha256-checked before use")
 _pin_steps = bman.get("provenance", {}).get("training_steps")
 check(isinstance(_pin_steps, int) and len(bman.get("provenance", {}).get("checkpoint_sha256", "")) == 64
       and all(c["bytes"] < 50 * 1024 * 1024 for c in bman["onnx"]["chunks"]) and sum(c["bytes"] for c in bman["onnx"]["chunks"]) == bman["onnx"]["bytes"],
@@ -220,7 +220,7 @@ check(isinstance(_pin_steps, int) and len(bman.get("provenance", {}).get("checkp
 _pp = (brain_dir / "parity-page.mjs").read_text(encoding="utf-8")
 check("useCache: false" in _pp and "reply(ort, session" in _pp and "parity-reference.json" in _pp and "Math.random" not in _pp
       and "http" not in _pp and "export async function modelBytes" in bjs and "await modelBytes(man, onProgress)" in bjs,
-      "replay test page: measure-only, greedy, release-pinned assets, never replaces the chat's cached brain")
+      "replay test page: measure-only, greedy, same-origin pinned assets, never replaces the chat's cached brain")
 import hashlib as _hl, subprocess as _sp
 _ctxv = _sp.run(["node", "scripts/test_zeref_context.mjs"], cwd=root, text=True, capture_output=True)
 check(_ctxv.returncode == 0 and _ctxv.stdout.startswith("ZEREF KNOWLEDGE AND APPROVED FEED CONTEXT TESTS PASSED"), f"knowledge retrieval and ASCII guidance: {_ctxv.stdout.strip()} {_ctxv.stderr.strip()[:200]}")
