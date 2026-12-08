@@ -8,20 +8,30 @@ class Req {}
 class DB {
   constructor(name) { this.name = name; this.objectStoreNames = { contains: (key) => dbs.get(name)?.has(key) || false }; }
   createObjectStore(name, options) { dbs.get(this.name).set(name, { keyPath: options.keyPath, records: new Map() }); }
-  transaction(name, mode) { return new Tx(dbs.get(this.name).get(name), mode); }
+  transaction(names, mode) { return new Tx(dbs.get(this.name), names, mode); }
   close() {}
 }
 class Tx {
-  constructor(store, mode) { this.store = store; this.mode = mode; this.error = null; setTimeout(() => this.oncomplete?.(), 10); }
-  objectStore() {
+  constructor(stores, names, mode) { this.stores = stores; this.names = Array.isArray(names) ? names : [names]; this.mode = mode; this.error = null; this.aborted = false; setTimeout(() => { if (!this.aborted) this.oncomplete?.(); }, 10); }
+  abort() { this.aborted = true; setTimeout(() => this.onabort?.(), 0); }
+  objectStore(name) {
+    const store = this.stores.get(name);
+    if (!store || !this.names.includes(name)) throw new Error('object store is not in this transaction: ' + name);
+    const write = (record, insertOnly) => {
+      if (this.mode !== 'readwrite') throw new Error('readonly transaction');
+      const req = new Req();
+      setTimeout(() => {
+        const key = record[store.keyPath];
+        if (insertOnly && store.records.has(key)) { req.error = new Error('duplicate key'); req.onerror?.(); return; }
+        store.records.set(key, structuredClone(record)); req.result = key; req.onsuccess?.();
+      }, 0);
+      return req;
+    };
     return {
-      put: (record) => {
-        if (this.mode !== 'readwrite') throw new Error('readonly transaction');
-        const req = new Req();
-        setTimeout(() => { this.store.records.set(record[this.store.keyPath], structuredClone(record)); req.result = record[this.store.keyPath]; req.onsuccess?.(); }, 0);
-        return req;
-      },
-      get: (key) => { const req = new Req(); setTimeout(() => { req.result = structuredClone(this.store.records.get(key)); req.onsuccess?.(); }, 0); return req; },
+      put: (record) => write(record, false),
+      add: (record) => write(record, true),
+      get: (key) => { const req = new Req(); setTimeout(() => { req.result = structuredClone(store.records.get(key)); req.onsuccess?.(); }, 0); return req; },
+      getAll: () => { const req = new Req(); setTimeout(() => { req.result = Array.from(store.records.values(), (v) => structuredClone(v)); req.onsuccess?.(); }, 0); return req; },
     };
   }
 }
