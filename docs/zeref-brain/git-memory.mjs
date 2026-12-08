@@ -162,7 +162,7 @@ export async function verifyMemoryLedger(events = null) {
 }
 
 function memoryTerms(value) {
-  return String(value || '').toLowerCase().match(/[\\p{L}\\p{N}]{3,}/gu) || [];
+  return String(value || '').toLowerCase().match(/[a-z0-9]{3,}/g) || [];
 }
 
 export async function retrieveMemoryContext(query, limit = 5) {
