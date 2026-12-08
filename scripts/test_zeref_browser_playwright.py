@@ -70,8 +70,6 @@ try:
           if (model.buf.byteLength !== manifest.onnx.bytes || digest !== manifest.onnx.sha256) {
             throw new Error('production modelBytes returned an invalid ONNX buffer');
           }
-          const brainModule = await import('./zeref-brain/brain.mjs');
-          const model = await brainModule.modelBytes(manifest, () => {}, { useCache: false });
           const ort = brainModule.ort;
           const session = await ort.InferenceSession.create(model.buf, {
             executionProviders: ['wasm'],
