@@ -96,13 +96,19 @@ try:
           if (manifest.dims.state_width !== 54) throw new Error('state tensor width is not 54');
           await session.release();
 
+          const memory = await import('./zeref-brain/git-memory.mjs');
+          const memoryEvent = await memory.appendMemoryEvent({ type: 'browser_continuity_test', content: { prompt: 'test', response: 'persisted' }, sessionKey: 'bb-deada969' });
+          const memoryCheck = await memory.verifyMemoryLedger();
+          if (!memoryCheck.valid || memoryCheck.checked !== 1) throw new Error('Git memory ledger did not verify');
+          const memoryBundle = await memory.exportGitMemoryBundle();
+          if (!memoryBundle.includes('zeref-git-memory-bundle-v1')) throw new Error('Git memory bundle export failed');
           const adaptive = await import('./zeref-brain/adaptive-state.mjs');
           const vector = new Float32Array(1024);
           vector[0] = 12.5;
           vector[1023] = -4.25;
           await adaptive.saveHebbianFastState({ checkpointPin: 48304, stepCount: 11, fastState: vector });
           const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('zeref_session_context_v1', 2);
+            const request = indexedDB.open('zeref_session_context_v1', 3);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
           });
