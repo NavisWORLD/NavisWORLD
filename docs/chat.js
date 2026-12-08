@@ -406,7 +406,27 @@
     bGo.hidden = false;
   }
   const exportMemoryButton = $('export-git-memory');
+  const importMemoryButton = $('import-git-memory');
+  const memoryFile = $('git-memory-file');
   const memoryStatus = $('git-memory-status');
+  if (importMemoryButton && memoryFile) {
+    importMemoryButton.addEventListener('click', () => memoryFile.click());
+    memoryFile.addEventListener('change', async () => {
+      const file = memoryFile.files && memoryFile.files[0];
+      if (!file) return;
+      importMemoryButton.disabled = true;
+      try {
+        const memory = await import('./zeref-brain/git-memory.mjs');
+        const result = await memory.importBundle(await file.text());
+        if (memoryStatus) memoryStatus.textContent = 'Restored ' + result.imported + ' new events · ' + result.total + ' total verified · head ' + result.head.slice(0, 16) + '.';
+      } catch (err) {
+        if (memoryStatus) memoryStatus.textContent = 'Memory restore rejected: ' + (err && err.message ? err.message : 'unknown error');
+      } finally {
+        importMemoryButton.disabled = false;
+        memoryFile.value = '';
+      }
+    });
+  }
   if (exportMemoryButton) {
     exportMemoryButton.addEventListener('click', async () => {
       exportMemoryButton.disabled = true;
