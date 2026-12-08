@@ -1,5 +1,5 @@
 // Onyxx guest voices: the local-model shelf. It started as the same shelf
-// as the Live Math space and grew past it: 42 voices now, every id checked
+// as the Live Math space and grew past it: 41 verified voices now, every id checked
 // live against the hub (repo exists, not gated, ONNX files plus tokenizer
 // plus chat template where the voice is a chat voice present, architecture
 // in Transformers.js 3.7.3's registry). sizeMB is the measured 4-bit
