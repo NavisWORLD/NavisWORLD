@@ -176,7 +176,7 @@ export async function exportGitMemoryBundle() {
 }
 
 export async function importGitMemoryBundle(text) {
-  const lines = String(text || '').trim().split(/\\r?\\n/);
+  const lines = String(text || '').trim().split(/\r?\n/);
   if (lines.length < 1) throw new Error('memory bundle is empty');
   let header, rows;
   try {
