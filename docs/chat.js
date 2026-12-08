@@ -507,7 +507,7 @@
       const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean }, { model: name, source: 'local_guest_model', trainingStatus: 'candidate_not_trained' }) : null;
       const b = bubble('him', 'Guest voice · ' + name + ' · local model on this device, not Zeref · ' + hhmm(new Date()), clean);
       const rc = document.createElement('div'); rc.className = 'receipt';
-      rc.textContent = 'This reply came from ' + name + ', a guest local model speaking as itself. It is not Zeref\\'s words. ' + (memoryReceipt ? 'Teacher record saved to the local append-only memory ledger · sha256 ' + memoryReceipt.hash.slice(0, 16) + ' · candidate, not trained.' : 'Teacher record could not be confirmed saved.');
+      rc.textContent = 'This reply came from ' + name + ', a guest local model speaking as itself. It is not Zeref\'s words. ' + (memoryReceipt ? 'Teacher record saved to the local append-only memory ledger · sha256 ' + memoryReceipt.hash.slice(0, 16) + ' · candidate, not trained.' : 'Teacher record could not be confirmed saved.');
       b.append(rc);
       if (!clean) note('The guest voice produced no words this turn. Nothing was put in her place.');
       signal('reply');
