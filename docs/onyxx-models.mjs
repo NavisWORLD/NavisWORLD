@@ -172,6 +172,8 @@ function tryLoad(entry, attempt, n, total) {
       done = true;
       clearTimeout(timer);
       w.removeEventListener('message', onMsg);
+      w.removeEventListener('error', onWorkerError);
+      w.removeEventListener('messageerror', onMessageError);
       resolve({ ok, message: message || '' });
     };
     const timer = setTimeout(() => finish(false, 'timed out after 10 minutes'), LOAD_TIMEOUT_MS);
@@ -182,7 +184,11 @@ function tryLoad(entry, attempt, n, total) {
       else if (d.type === 'loaded') finish(true);
       else if (d.type === 'error') finish(false, d.message || 'load failed');
     };
+    const onWorkerError = (e) => finish(false, e && e.message ? 'worker failed: ' + e.message : 'worker failed while loading model');
+    const onMessageError = () => finish(false, 'worker returned an unreadable model-loader message');
     w.addEventListener('message', onMsg);
+    w.addEventListener('error', onWorkerError);
+    w.addEventListener('messageerror', onMessageError);
     setStatus('Loading ' + entry.name + ' (attempt ' + n + ' of ' + total + ', ' + attempt.device + ', ' + attempt.dtype + ')…');
     w.postMessage({
       type: 'load',
@@ -223,7 +229,12 @@ async function loadModel(entry) {
     // two sessions never share the phone memory budget at once.
     if (i > 0) await sleep(TEARDOWN_MS);
     if (!loading || loading.entry !== entry) return;
-    worker = spawnWorker();
+    try {
+      worker = spawnWorker();
+    } catch (err) {
+      lastError = 'could not start model worker: ' + (err && err.message ? err.message : 'worker unavailable');
+      continue;
+    }
     const result = await tryLoad(entry, attempts[i], i + 1, attempts.length);
     if (result.ok) {
       loaded = entry;
