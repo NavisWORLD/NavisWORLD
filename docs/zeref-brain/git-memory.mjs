@@ -161,6 +161,34 @@ export async function verifyMemoryLedger(events = null) {
   return { valid: true, checked: sequence, head: previousHash };
 }
 
+function memoryTerms(value) {
+  return String(value || '').toLowerCase().match(/[\\p{L}\\p{N}]{3,}/gu) || [];
+}
+
+export async function retrieveMemoryContext(query, limit = 5) {
+  const terms = Array.from(new Set(memoryTerms(query)));
+  if (!terms.length) return '';
+  const rows = await readMemoryEvents();
+  const candidates = rows.filter((row) => row.type === 'zeref_turn' || row.type === 'guest_teacher_turn');
+  const scored = candidates.map((row) => {
+    let data = {};
+    try { data = JSON.parse(row.content); } catch { data = { response: row.content }; }
+    const searchable = memoryTerms([data.prompt, data.response, data.additionalThought, row.metadata && row.metadata.model].join(' '));
+    const overlap = terms.reduce((count, term) => count + (searchable.includes(term) ? 1 : 0), 0);
+    return { row, data, score: overlap * 10 + row.sequence / Math.max(1, rows.length) };
+  }).filter((item) => item.score > 1).sort((a, b) => b.score - a.score || b.row.sequence - a.row.sequence).slice(0, Math.max(1, Math.min(10, limit)));
+  if (!scored.length) return '';
+  return 'Retrieved persistent memory records (historical records, not proof of model training):\\n' + scored.map(({ row, data }) => {
+    const prompt = String(data.prompt || '').slice(0, 500);
+    const response = String(data.response || '').slice(0, 900);
+    if (row.type === 'guest_teacher_turn') {
+      const model = row.metadata && row.metadata.model ? row.metadata.model : 'unnamed guest model';
+      return 'Guest teacher candidate #' + row.sequence + ' from ' + model + ' (not Zeref, not trained): prompt "' + prompt + '"; candidate answer "' + response + '".';
+    }
+    return 'Zeref experience #' + row.sequence + ' (recorded prior turn): prompt "' + prompt + '"; Zeref answer "' + response + '".';
+  }).join('\\n');
+}
+
 export async function exportGitMemoryBundle() {
   const events = await readMemoryEvents();
   const verification = await verifyMemoryLedger(events);
@@ -237,6 +265,7 @@ if (typeof window !== 'undefined') {
     verify: verifyMemoryLedger,
     exportBundle: exportGitMemoryBundle,
     importBundle: importGitMemoryBundle,
+    retrieveContext: retrieveMemoryContext,
     downloadBundle: downloadGitMemoryBundle,
   };
 }
