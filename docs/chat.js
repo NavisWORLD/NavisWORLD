@@ -585,7 +585,7 @@
       try {
         const memory = await import('./zeref-brain/git-memory.mjs');
         const memoryText = await memory.retrieveMemoryContext(text, 5);
-        if (memoryText) contextInfo.text = [contextInfo.text, memoryText].filter(Boolean).join('\\n\\n');
+        if (memoryText) contextInfo.text = [contextInfo.text, memoryText].filter(Boolean).join('\n\n');
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'persistent memory retrieval unavailable'].filter(Boolean).join('; ');
       }
