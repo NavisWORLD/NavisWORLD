@@ -134,7 +134,7 @@ try:
           const adaptive = await import('./zeref-brain/adaptive-state.mjs');
           const state = await adaptive.restoreHebbianFastState({ expectedCheckpointPin: 48304 });
           const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('zeref_session_context_v1', 2);
+            const request = indexedDB.open('zeref_session_context_v1', 3);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
           });
