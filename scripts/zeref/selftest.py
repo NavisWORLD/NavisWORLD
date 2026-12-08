@@ -280,8 +280,15 @@ check(".mw-wake" in css and ".mw.idle .portrait" in css and "mw-idle-sway" in cs
 models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
 worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
 check('src="onyxx-models.mjs"' in html and "onyxx-model-worker.js" in models_js, "shelf module is loaded and owns its worker")
-check(models_js.count("{ id: '") == 42, "shelf carries the 42 named guest voices")
+check(models_js.count("{ id: '") == 41, "shelf carries the 41 verified named guest voices")
 check("onnx-community/Qwen3-0.6B-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "HuggingFaceTB/SmolLM3-3B-ONNX" in models_js and "onnx-community/Phi-4-mini-instruct-ONNX" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
+check("onnx-community/SmolLM2-135M-ONNX" in models_js and "onnx-community/SmolLM2-360M-ONNX" in models_js
+      and "onnx-community/Qwen2.5-0.5B" in models_js and "onnx-community/Qwen2.5-1.5B-Instruct" in models_js
+      and "onnx-community/Qwen3-1.7B-ONNX" in models_js
+      and all(bad not in models_js for bad in ["Xenova/SmolLM2-135M", "Xenova/SmolLM2-360M", "Xenova/SmolLM2-1.7B", "Xenova/Qwen2.5-0.5B", "Xenova/Qwen2.5-1.5B-Instruct"]),
+      "all previously missing shelf IDs replaced with existing public ONNX repositories")
+_shelf_ids = re.findall(r"\\{ id: '([^']+)'", models_js)
+check(len(_shelf_ids) == len(set(_shelf_ids)), "guest shelf contains no duplicate model IDs")
 check("transformers@3.7.3" in worker_js and "graphOptimizationLevel" in worker_js and "session_options" in worker_js and "sleep(TEARDOWN_MS)" in models_js and "terminate()" in models_js, "worker loads lean: fresh worker per attempt, teardown pause, optimizer off, unload terminates")
 check("Math.random(" not in models_js and "Math.random(" not in worker_js and "innerHTML" not in models_js and "fetch(" not in models_js, "shelf adds no randomness, no HTML injection, no fetch of its own")
 check("__zerefLocalModel" in js and "zeref-mouth-changed" in js and "talkGuest" in js and "mouth-line" in html and "mouth-switch" in html, "guest voice answers only as the chosen mouth, labeled as itself")
