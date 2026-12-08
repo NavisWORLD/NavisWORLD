@@ -582,6 +582,13 @@
       } catch (err) {
         contextInfo.error = err && err.message ? err.message : 'knowledge context unavailable';
       }
+      try {
+        const memory = await import('./zeref-brain/git-memory.mjs');
+        const memoryText = await memory.retrieveMemoryContext(text, 5);
+        if (memoryText) contextInfo.text = [contextInfo.text, memoryText].filter(Boolean).join('\\n\\n');
+      } catch (err) {
+        contextInfo.error = [contextInfo.error, 'persistent memory retrieval unavailable'].filter(Boolean).join('; ');
+      }
       const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text, maxNewTokens: /\b(ascii|draw|drawing|sketch|diagram|text art)\b/i.test(text) ? 160 : 64 });
       const step = manifest.provenance.training_steps;
       let independent = null;
