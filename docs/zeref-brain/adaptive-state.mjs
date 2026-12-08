@@ -1,7 +1,7 @@
 // Persistent browser-side RAWRPHOS Hebbian fast state.
 // Only state returned by a real ONNX inference is persisted in IndexedDB.
 const DB = 'zeref_session_context_v1';
-const VERSION = 2;
+const VERSION = 3;
 const STORE = 'hebbian_fast_state';
 const DEFAULT_SESSION_KEY = 'bb-deada969';
 
@@ -28,6 +28,8 @@ function openDB() {
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'sessionKey' });
       if (!req.result.objectStoreNames.contains('conversation_transcript')) req.result.createObjectStore('conversation_transcript', { keyPath: 'sessionKey' });
+      if (!req.result.objectStoreNames.contains('memory_events')) req.result.createObjectStore('memory_events', { keyPath: 'hash' });
+      if (!req.result.objectStoreNames.contains('memory_meta')) req.result.createObjectStore('memory_meta', { keyPath: 'key' });
     };
     req.onsuccess = () => { req.result.onversionchange = () => req.result.close(); resolve(req.result); };
     req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
