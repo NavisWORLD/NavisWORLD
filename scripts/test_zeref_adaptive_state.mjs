@@ -112,7 +112,7 @@ const verified = await memory.verifyMemoryLedger();
 assert.equal(verified.valid, true);
 assert.equal(verified.checked, 2);
 const bundle = await memory.exportGitMemoryBundle();
-const lines = bundle.trim().split('\n').map((line) => JSON.parse(line));
+const lines = bundle.trim().split(/\r?\n/).map((line) => JSON.parse(line));
 assert.equal(lines[0].schema, 'zeref-git-memory-bundle-v1');
 assert.equal(lines[0].eventCount, 2);
 assert.equal(lines[2].hash, secondEvent.hash);
