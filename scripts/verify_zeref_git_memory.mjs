@@ -14,4 +14,4 @@ if (header.eventCount !== events.length) throw new Error('memory event count doe
 const result = await verifyMemoryLedger(events);
 if (!result.valid) throw new Error('memory chain invalid after ' + result.checked + ' events: ' + result.reason);
 if (result.head !== header.head) throw new Error('memory head hash does not match header');
-process.stdout.write('ZEREF GIT MEMORY VERIFIED ' + events.length + ' events · head ' + result.head + '\\n');
+process.stdout.write('ZEREF GIT MEMORY VERIFIED ' + events.length + ' events · head ' + result.head + '\n');
