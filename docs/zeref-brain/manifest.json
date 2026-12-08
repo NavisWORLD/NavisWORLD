@@ -1,98 +1,98 @@
 {
- "schema": "zeref-browser-brain-v1",
- "provenance": {
-  "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-  "training_steps": 50864,
-  "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-  "release_tag": "zeref-006-cycle-102-8eec342bd24d",
-  "release_asset_sha256": "f83ec636a5869dad2a834d868a249b751e80a551f97ef8c2c0bda91378c41b00",
-  "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
-  "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
-  "torch": "2.6.0+cpu",
-  "onnxruntime": "1.32.0",
-  "onnx": "1.23.2",
-  "onnxslim": "0.1.99",
-  "python": "3.11.18",
-  "exported_at": "2026-12-07T02:15:56+0000"
- },
- "onnx": {
-  "file": "zeref-step.onnx",
-  "bytes": 96773022,
-  "sha256": "e70edb26109dbca088a49becad43f95f40cce1c35fa6c796d93c2b1087b36f92",
-  "dtype": "float32",
-  "opset": 17,
-  "chunks": [
-   {
-    "file": "zeref-step.onnx.part00",
-    "bytes": 47185920,
-    "sha256": "816e6498b18af68ec3419e92fdeb651dc38b67be3e1ed5472c784d99d6baed14"
-   },
-   {
-    "file": "zeref-step.onnx.part01",
-    "bytes": 47185920,
-    "sha256": "e21e736bfc47b7f86444896fdbd2378573f13b93bc13982aefe2e3defbae2089"
-   },
-   {
-    "file": "zeref-step.onnx.part02",
-    "bytes": 2401182,
-    "sha256": "a97265ab79de0d573c86c1263932c121c2ae142546f55a5de45b07d55a4764f5"
-   }
-  ]
- },
- "tokenizer": {
-  "file": "tokenizer.json",
-  "sha256": "f704e9b75e816cc4ef203bc6c4afeeb966cbc11f369fb3b5f4d81c1505c8619c",
-  "metadata_sha256": "f704e9b75e816cc4ef203bc6c4afeeb966cbc11f369fb3b5f4d81c1505c8619c",
-  "type": "byte-level BPE",
-  "special_ids": [
-   0,
-   1,
-   2,
-   3
-  ]
- },
- "dims": {
-  "n_layers": 44,
-  "n_heads": 4,
-  "head_dim": 64,
-  "state_width": 54,
-  "hebbian_dim": 32,
-  "vocab_size": 4096,
-  "max_seq_len": 2048,
-  "bos_id": 1,
-  "eos_id": 2
- },
- "decoding": {
-  "mode": "greedy (temperature 0, argmax)",
-  "max_new_tokens": 64,
-  "repetition_penalty": 1.15,
-  "no_repeat_ngram": 3,
-  "stop": "eos_id",
-  "prefill": "whole prompt in one call (S=0), then one token per call",
-  "prompt": "guest_hebbian.assemble_messages({}, history, text) then 'role: content' lines + '\\nassistant:', BOS prepended",
-  "served_replay_messages": 6,
-  "max_assembled_bytes": 1900
- },
- "parity": {
-  "onnxruntime_python_vs_torch_greedy": "9/9",
-  "note": "token-for-token, CPU fp32, same prompt ids, slimmed graph"
- },
- "browser_session_options": {
-  "executionProviders": [
-   "wasm"
-  ],
-  "graphOptimizationLevel": "disabled",
-  "numThreads": 1
- },
- "senses": "none (no private owner state or data)",
- "classification": "chainborn continuant",
- "ledger_accounting": {
-  "S_lived": 1603,
-  "S_taught_lessons": 2537,
-  "S_taught_self_study": 0,
-  "R_pin": 50864,
-  "S_world_ticks": 10,
-  "world_chain_tail_sha256": "2eb70414fc33938d068e0ff950d080ac4c392de781a7b4cb205c4a40e6602475"
- },
- "ledger_sha256": "60e6a05f05733b6276a5c232cf24221fa49400030c0b59e1cee46ef28a0edba7"
+  "schema": "zeref-browser-brain-v1",
+  "provenance": {
+    "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
+    "training_steps": 50864,
+    "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+    "release_tag": "zeref-browser-brain-50864",
+    "release_asset_sha256": "f83ec636a5869dad2a834d868a249b751e80a551f97ef8c2c0bda91378c41b00",
+    "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
+    "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
+    "torch": "2.6.0+cpu",
+    "onnxruntime": "1.32.0",
+    "onnx": "1.23.2",
+    "onnxslim": "0.1.99",
+    "python": "3.11.18",
+    "exported_at": "2026-12-07T02:15:56+0000"
+  },
+  "onnx": {
+    "file": "zeref-step.onnx",
+    "bytes": 96773022,
+    "sha256": "e70edb26109dbca088a49becad43f95f40cce1c35fa6c796d93c2b1087b36f92",
+    "dtype": "float32",
+    "opset": 17,
+    "chunks": [
+      {
+        "file": "zeref-step.onnx.part00",
+        "bytes": 47185920,
+        "sha256": "816e6498b18af68ec3419e92fdeb651dc38b67be3e1ed5472c784d99d6baed14"
+      },
+      {
+        "file": "zeref-step.onnx.part01",
+        "bytes": 47185920,
+        "sha256": "e21e736bfc47b7f86444896fdbd2378573f13b93bc13982aefe2e3defbae2089"
+      },
+      {
+        "file": "zeref-step.onnx.part02",
+        "bytes": 2401182,
+        "sha256": "a97265ab79de0d573c86c1263932c121c2ae142546f55a5de45b07d55a4764f5"
+      }
+    ]
+  },
+  "tokenizer": {
+    "file": "tokenizer.json",
+    "sha256": "f704e9b75e816cc4ef203bc6c4afeeb966cbc11f369fb3b5f4d81c1505c8619c",
+    "metadata_sha256": "f704e9b75e816cc4ef203bc6c4afeeb966cbc11f369fb3b5f4d81c1505c8619c",
+    "type": "byte-level BPE",
+    "special_ids": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "dims": {
+    "n_layers": 44,
+    "n_heads": 4,
+    "head_dim": 64,
+    "state_width": 54,
+    "hebbian_dim": 32,
+    "vocab_size": 4096,
+    "max_seq_len": 2048,
+    "bos_id": 1,
+    "eos_id": 2
+  },
+  "decoding": {
+    "mode": "greedy (temperature 0, argmax)",
+    "max_new_tokens": 64,
+    "repetition_penalty": 1.15,
+    "no_repeat_ngram": 3,
+    "stop": "eos_id",
+    "prefill": "whole prompt in one call (S=0), then one token per call",
+    "prompt": "guest_hebbian.assemble_messages({}, history, text) then 'role: content' lines + '\\nassistant:', BOS prepended",
+    "served_replay_messages": 6,
+    "max_assembled_bytes": 1900
+  },
+  "parity": {
+    "onnxruntime_python_vs_torch_greedy": "9/9",
+    "note": "token-for-token, CPU fp32, same prompt ids, slimmed graph"
+  },
+  "browser_session_options": {
+    "executionProviders": [
+      "wasm"
+    ],
+    "graphOptimizationLevel": "disabled",
+    "numThreads": 1
+  },
+  "senses": "none (no private owner state or data)",
+  "classification": "chainborn continuant",
+  "ledger_accounting": {
+    "S_lived": 1603,
+    "S_taught_lessons": 2537,
+    "S_taught_self_study": 0,
+    "R_pin": 50864,
+    "S_world_ticks": 10,
+    "world_chain_tail_sha256": "2eb70414fc33938d068e0ff950d080ac4c392de781a7b4cb205c4a40e6602475"
+  },
+  "ledger_sha256": "60e6a05f05733b6276a5c232cf24221fa49400030c0b59e1cee46ef28a0edba7"
 }
