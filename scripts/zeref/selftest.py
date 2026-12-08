@@ -298,6 +298,17 @@ check("__zerefLiveReceipt" in her54_js and "__zerefLiveCard" in her54_js,
 check("carries no quantum-record dice receipt" not in js and "carries no quantum-record dice receipt" not in html
       and "did carry her live quantum record" in js and "do carry her live quantum record" in html,
       "guest footer no longer denies the quantum record it now carries")
+# Guest dtypes: Transformers.js 3.7.3 rejects 'quantized', which used to be
+# the fallback attempt and failed every voice that fell through to it on a
+# phone. Every dtype the shelf passes must be in the accepted set.
+check("dtype: 'quantized'" not in models_js and "dtype: 'q8'" in models_js and "dtype: 'fp32'" in models_js, 'guest attempts use only dtypes the library accepts; the invalid quantized dtype is gone')
+check(all(m.group(1) in ('auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'bnb4', 'q4f16') for m in re.finditer(r"dtype: '([a-z0-9]+)'", models_js)), "every dtype the shelf passes is in the accepted set")
+check("VALID_DTYPES" in worker_js and "unsupported dtype" in worker_js, "guest worker rejects a dtype the library does not accept before it reaches the library")
+# One mouth at a time on a phone: loading her brain unloads the guest voice
+# first, and loading a guest voice unloads her brain first, each with the
+# teardown pause, so the two WASM sessions never peak together.
+check("__zerefUnloadBrain" in models_js and "__zerefUnloadBrain" in js and "unloadAsync" in models_js and "unloadResidentForBrain" in js, "mouth switch unloads the resident model first, both ways, before the next session builds")
+check("release()" in bjs and "executionMode" in bjs and "sequential" in bjs, "pinned brain session can be released and builds lean: WASM only, optimizer off, sequential, one thread")
 check(not re.search(r"(token|secret|api[_-]?key|bearer|password)\w*['\"]?\s*[:=]", js.replace("maxNewTokens", "replyBudget"), re.I) and "Authorization" not in js, "no secrets in the client")
 check("talk-to-zeref.yml" in html, "Pages chat keeps the issue fallback")
 # Cory's song on the Pages chat: tap to play, no autoplay, same-origin MP3, credited.

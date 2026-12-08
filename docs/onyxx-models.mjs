@@ -111,22 +111,29 @@ function setText(id, text) { const n = $(id); if (n) n.textContent = text; }
 function setStatus(text) { setText('models-status', text); }
 function estMB(m) { return m.sizeMB || Math.round(m.params * 0.55 / 1e6); }
 
-// Attempts, leanest first. A phone gets WASM only and at most two tries:
-// the 4-bit file, then the plain quantized file for voices that ship no
-// 4-bit file. A desktop tries WebGPU first when it has it, then WASM.
+// Attempts, leanest first. A phone gets WASM only and at most three tries:
+// the 4-bit file, then the 8-bit quantized file, then the plain fp32 file,
+// so a voice that ships only one of those still loads. A desktop tries
+// WebGPU first when it has it, then WASM. Every dtype here is one
+// Transformers.js 3.7.3 accepts: auto, fp32, fp16, q8, int8, uint8, q4,
+// bnb4, q4f16. The old second try passed 'quantized', which is not in
+// that set: every voice that fell through to it failed on the phone with
+// "Invalid dtype: quantized" instead of loading.
 function attemptsFor(m) {
   if (m.webgpuOnly) return [{ dtype: 'q4f16', device: 'webgpu' }];
   if (CONSTRAINED) {
     return [
       { dtype: 'q4', device: 'wasm' },
-      { dtype: 'quantized', device: 'wasm' },
+      { dtype: 'q8', device: 'wasm' },
+      { dtype: 'fp32', device: 'wasm' },
     ];
   }
   const preferred = HAS_WEBGPU ? 'webgpu' : 'wasm';
   return [
     { dtype: 'q4', device: preferred },
     { dtype: 'q4', device: 'wasm' },
-    { dtype: 'quantized', device: 'wasm' },
+    { dtype: 'q8', device: 'wasm' },
+    { dtype: 'fp32', device: 'wasm' },
   ];
 }
 
@@ -191,7 +198,20 @@ function tryLoad(entry, attempt, n, total) {
 async function loadModel(entry) {
   if (loading) return;
   if (loaded && loaded.id === entry.id) { setMouth('guest'); return; }
-  if (loaded) unloadModel(true);
+  // One mouth at a time on a phone: her pinned brain holds a live WASM
+  // session, and building a guest session on top of it exceeds the
+  // per-tab budget. Her brain is released first, with the teardown pause,
+  // and a previous guest voice is unloaded the same way. If she is
+  // answering right now the brain stays put and this load waits.
+  if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
+    const freed = await window.__zerefUnloadBrain();
+    if (!freed) {
+      setStatus('Zeref is answering right now; try loading ' + entry.name + ' again when she finishes.');
+      renderShelf();
+      return;
+    }
+  }
+  if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
   loading = { entry };
   renderShelf();
   showProgress(true);
@@ -231,6 +251,15 @@ function unloadModel(silent) {
   renderMouth();
   renderShelf();
   if (!silent) setStatus(was ? 'Unloaded ' + was.name + '. The saved weights stay on this device.' : 'Nothing is loaded.');
+}
+
+// Async unload for the chat script: terminate the guest worker and wait
+// out the teardown pause, so her brain can start on a freed budget.
+// Returns true when the guest voice is gone (or was never loaded).
+async function unloadGuestAsync() {
+  unloadModel(true);
+  await sleep(TEARDOWN_MS);
+  return true;
 }
 
 // Her quantum record, loaded once through the page's own verified loader
@@ -520,6 +549,7 @@ window.__zerefLocalModel = {
   get name() { return loaded ? loaded.name : ''; },
   generate,
   unload() { unloadModel(false); },
+  unloadAsync() { return unloadGuestAsync(); },
 };
 
 function init() {
