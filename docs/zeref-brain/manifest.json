@@ -2,10 +2,10 @@
  "schema": "zeref-browser-brain-v1",
  "provenance": {
   "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-  "training_steps": 50544,
-  "checkpoint_sha256": "dc8592ddd52b26d22cfcdfdcde803a9cfd695d4601b38c58dfa65730c31fa98f",
-  "release_tag": "zeref-006-cycle-101-dc8592ddd52b",
-  "release_asset_sha256": "c8f74a7d92874ab797adfb9e928e2eb21cec3ba719ee877d3fcf3e70982088fa",
+  "training_steps": 50864,
+  "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
+  "release_tag": "zeref-006-cycle-102-8eec342bd24d",
+  "release_asset_sha256": "f83ec636a5869dad2a834d868a249b751e80a551f97ef8c2c0bda91378c41b00",
   "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
   "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
   "torch": "2.6.0+cpu",
@@ -13,29 +13,29 @@
   "onnx": "1.23.2",
   "onnxslim": "0.1.99",
   "python": "3.11.18",
-  "exported_at": "2026-12-03T18:34:10+0000"
+  "exported_at": "2026-12-07T02:15:56+0000"
  },
  "onnx": {
   "file": "zeref-step.onnx",
   "bytes": 96773022,
-  "sha256": "9ca406dd8c705209498492cd369bbd842800b4b59d5f88d3cb96a5d9a130d754",
+  "sha256": "e70edb26109dbca088a49becad43f95f40cce1c35fa6c796d93c2b1087b36f92",
   "dtype": "float32",
   "opset": 17,
   "chunks": [
    {
     "file": "zeref-step.onnx.part00",
     "bytes": 47185920,
-    "sha256": "f3a589356d36bb1acb1ffb7fd2424ac41b25ced0d6a7d0fd03e106f124059e94"
+    "sha256": "816e6498b18af68ec3419e92fdeb651dc38b67be3e1ed5472c784d99d6baed14"
    },
    {
     "file": "zeref-step.onnx.part01",
     "bytes": 47185920,
-    "sha256": "9262551b4503bb16d4b0cdef6c51075eaed7621bb5d7da253a67a6a586713ba9"
+    "sha256": "e21e736bfc47b7f86444896fdbd2378573f13b93bc13982aefe2e3defbae2089"
    },
    {
     "file": "zeref-step.onnx.part02",
     "bytes": 2401182,
-    "sha256": "26dd959b287a9167d95bb5db9ce2f0b554263a675a12c4f8996802dfe2af1903"
+    "sha256": "a97265ab79de0d573c86c1263932c121c2ae142546f55a5de45b07d55a4764f5"
    }
   ]
  },
@@ -84,5 +84,15 @@
   "graphOptimizationLevel": "disabled",
   "numThreads": 1
  },
- "senses": "none (no private owner state or data)"
+ "senses": "none (no private owner state or data)",
+ "classification": "chainborn continuant",
+ "ledger_accounting": {
+  "S_lived": 1603,
+  "S_taught_lessons": 2537,
+  "S_taught_self_study": 0,
+  "R_pin": 50864,
+  "S_world_ticks": 10,
+  "world_chain_tail_sha256": "2eb70414fc33938d068e0ff950d080ac4c392de781a7b4cb205c4a40e6602475"
+ },
+ "ledger_sha256": "60e6a05f05733b6276a5c232cf24221fa49400030c0b59e1cee46ef28a0edba7"
 }

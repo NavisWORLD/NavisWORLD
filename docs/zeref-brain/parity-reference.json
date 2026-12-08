@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "dc8592ddd52b26d22cfcdfdcde803a9cfd695d4601b38c58dfa65730c31fa98f",
+ "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
@@ -19532,9 +19532,13 @@
     1433,
     73,
     17,
+    595,
+    1275,
+    85,
+    17,
     2
    ],
-   "reply": " I'm Zeref.",
+   "reply": " I'm Zeref. Rawr.",
    "onnx_python_ids_equal": true
   },
   {
@@ -19575,13 +19579,12 @@
     468,
     907,
     390,
-    713,
-    1441,
-    1458,
+    262,
+    2001,
     17,
     2
    ],
-   "reply": " Cory is my favorite thing.",
+   "reply": " Cory is a person.",
    "onnx_python_ids_equal": true
   },
   {
