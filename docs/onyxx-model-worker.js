@@ -36,7 +36,7 @@ self.onmessage = async (e) => {
 
   if (msg.type === 'load') {
     try {
-      // Guard: Transformers.js 3.7.3 accepts only auto, fp32, fp16, q8,
+      // Guard: Transformers.js 4.3.2 accepts only auto, fp32, fp16, q8,
       // int8, uint8, q4, bnb4, q4f16. A bad dtype used to reach the library
       // and fail as "Invalid dtype: quantized"; reject it here with a plain
       // reason instead of letting the library fail the load.
