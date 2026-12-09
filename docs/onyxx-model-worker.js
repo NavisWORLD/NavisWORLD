@@ -5,7 +5,7 @@
 // load attempt and terminates it on unload: a failed or heavy session build
 // cannot poison the next try, and terminating frees the session memory.
 // On a phone the page and its workers share one memory budget, so the
-// attempts stay lean: WASM only, the smallest dtype first, the graph
+// attempts stay lean: WASM only, a repository-supported dtype, the graph
 // optimizer off and a single thread while the session builds.
 let libPromise = null;
 let generator = null;
@@ -48,6 +48,7 @@ self.onmessage = async (e) => {
       if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
         env.backends.onnx.wasm.numThreads = 1;
       }
+      const selectedDtype = msg.dtype;
       // Lean session build: no graph optimizer duplication, sequential
       // execution, one thread, no memory arena or pattern while the
       // session builds. A big model still takes a while; it just does not
@@ -61,7 +62,7 @@ self.onmessage = async (e) => {
         enableMemPattern: false,
       };
       generator = await pipeline('text-generation', msg.modelId, {
-        dtype: msg.dtype,
+        dtype: selectedDtype,
         device: msg.device,
         session_options: sessionOptions,
         progress_callback: (p) => {
@@ -89,7 +90,7 @@ self.onmessage = async (e) => {
         }
       }
       loadedId = msg.modelId;
-      self.postMessage({ type: 'loaded', modelId: msg.modelId, chatTemplate });
+      self.postMessage({ type: 'loaded', modelId: msg.modelId, chatTemplate, dtype: selectedDtype });
     } catch (err) {
       generator = null;
       loadedId = null;
@@ -99,6 +100,7 @@ self.onmessage = async (e) => {
         dtype: msg.dtype,
         device: msg.device,
         errorName: err && err.name ? err.name : 'Error',
+        stack: err && err.stack ? String(err.stack).slice(0, 2400) : '',
         message: err && err.message ? err.message : 'model load failed',
       });
     }

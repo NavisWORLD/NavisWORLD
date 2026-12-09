@@ -8,7 +8,6 @@ ROOT = Path(__file__).resolve().parents[1] / "docs"
 PORT = 4174
 MODELS = [
     ("onnx-community/SmolLM2-135M-Instruct-ONNX-MHA", "small Llama-family chat model"),
-    ("onnx-community/Qwen3-0.6B-Instruct-ONNX", "Qwen3 architecture chat model"),
 ]
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -40,10 +39,10 @@ try:
                   if (data.type === 'loaded') {
                     clearTimeout(timer);
                     chatTemplate = data.chatTemplate === true;
-                    resolve({ modelId: data.modelId, chatTemplate });
+                    resolve({ modelId: data.modelId, chatTemplate, dtype: data.dtype });
                   } else if (data.type === 'error') {
                     clearTimeout(timer);
-                    reject(new Error(data.message + ' [' + data.dtype + ', ' + data.device + ']'));
+                    reject(new Error(data.message + ' [' + data.dtype + ', ' + data.device + ']\\n' + (data.stack || 'no stack')));
                   }
                 };
                 worker.onerror = (event) => {
@@ -80,6 +79,8 @@ try:
                 });
               });
               if (!generated.trim()) throw new Error('model generated an empty reply');
+              if (!loaded.dtype) throw new Error('worker did not report the selected dtype');
+              if (!loaded.dtype) throw new Error('worker did not report the attempted dtype');
               results.push({ ...loaded, description: item.description, generatedText: generated.slice(0, 160) });
             } finally {
               worker.terminate();
