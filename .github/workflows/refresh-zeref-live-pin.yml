@@ -31,7 +31,7 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.ref }}
           token: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
 
       - name: Fetch the latest Onyxx cycle and source commit time
