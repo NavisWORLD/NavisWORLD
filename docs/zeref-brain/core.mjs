@@ -60,42 +60,140 @@ export function applyRules(logits, gen) {
 export function argmax(a) { let m = 0; for (let j = 1; j < a.length; j++) if (a[j] > a[m]) m = j; return m; }
 
 // session: an onnxruntime InferenceSession of the step graph; dims: manifest.dims.
-export async function generate(ort, session, dims, promptIds, { maxNewTokens = MAX_NEW_TOKENS, onPiece, pick = null, initialFastState = null, initialCondition54 = null } = {}) {
+async function conditionHash(values) {
+  const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function checkedCondition54(values) {
+  const state = Float32Array.from(values || []);
+  if (state.length !== 54 || !state.every((value) => Number.isFinite(value) && Math.abs(value) <= 1))
+    throw new Error('condition54 must contain 54 finite values in [-1,1]');
+  return state;
+}
+
+function makeCache(L, H, Dh, W, n, fastValues) {
+  return {
+    pk: new ort.Tensor('float32', new Float32Array(0), [L, 1, H, 0, Dh]),
+    pv: new ort.Tensor('float32', new Float32Array(0), [L, 1, H, 0, Dh]),
+    ps: new ort.Tensor('float32', new Float32Array(0), [L, 1, 0, W]),
+    fast: new ort.Tensor('float32', Float32Array.from(fastValues), [1, n, n]),
+  };
+}
+
+function disposeTensor(tensor) {
+  if (tensor && typeof tensor.dispose === 'function') {
+    try { tensor.dispose(); } catch { /* cpu tensor or already disposed */ }
+  }
+}
+
+// session: an onnxruntime InferenceSession of the step graph; dims: manifest.dims.
+// condition54Provider is called at prefill and before every decode step. It must return
+// the current bounded 54D state. Diagnostics optionally run a parallel zero-state pass
+// to measure the actual per-step logit shift; this approximately doubles inference work.
+export async function generate(ort, session, dims, promptIds, {
+  maxNewTokens = MAX_NEW_TOKENS,
+  onPiece,
+  pick = null,
+  initialFastState = null,
+  initialCondition54 = null,
+  condition54Provider = null,
+  condition54Diagnostics = false,
+  onCondition54Receipt = null,
+} = {}) {
   const { n_layers: L, n_heads: H, head_dim: Dh, state_width: W, hebbian_dim: n, eos_id } = dims;
   if (promptIds.length + maxNewTokens > dims.max_seq_len) throw new Error('context limit exceeded');
   const fastValues = initialFastState == null ? new Float32Array(n * n) : Float32Array.from(initialFastState);
   if (fastValues.length !== n * n || !fastValues.every(Number.isFinite)) throw new Error('invalid persisted Hebbian fast-state vector');
-  let pk = new ort.Tensor('float32', new Float32Array(0), [L, 1, H, 0, Dh]);
-  let pv = new ort.Tensor('float32', new Float32Array(0), [L, 1, H, 0, Dh]);
-  let ps = new ort.Tensor('float32', new Float32Array(0), [L, 1, 0, W]);
-  let fast = new ort.Tensor('float32', fastValues, [1, n, n]);
-  let conditionTensor = null;
-  if (initialCondition54 !== null && initialCondition54 !== undefined) {
-    const conditionValues = Float32Array.from(initialCondition54);
-    if (conditionValues.length !== 54 || !conditionValues.every((v) => Number.isFinite(v) && Math.abs(v) <= 1))
-      throw new Error('condition54 must contain 54 finite values in [-1,1]');
-    conditionTensor = new ort.Tensor('float32', conditionValues, [1, 54]);
+  if (condition54Provider !== null && typeof condition54Provider !== 'function')
+    throw new Error('condition54Provider must be a function');
+  let conditionValues = initialCondition54 == null ? null : checkedCondition54(initialCondition54);
+  if (condition54Provider) {
+    const initial = await condition54Provider({ stage: 'prefill', stepIndex: 0, tokenIds: [] });
+    if (initial !== null && initial !== undefined) conditionValues = checkedCondition54(initial);
   }
+  const diagnostics = condition54Diagnostics === true && conditionValues !== null;
+  const primary = makeCache(L, H, Dh, W, n, fastValues);
+  const baseline = diagnostics ? makeCache(L, H, Dh, W, n, fastValues) : null;
+  const receipts = [];
   let logits = null;
-  const step = async (ts) => {
-    const inputs = { ids: new ort.Tensor('int64', BigInt64Array.from(ts.map(BigInt)), [1, ts.length]), pk, pv, ps, fast };
-    if (conditionTensor) inputs.condition54 = conditionTensor;
-    const o = await session.run(inputs);
-    for (const old of [pk, pv, ps, fast]) if (old.dispose) try { old.dispose(); } catch { /* cpu tensor */ }
-    pk = o.nk; pv = o.nv; ps = o.ns; fast = o.nfast; logits = o.logits.data;
-  };
-  await step(promptIds); // whole-prompt prefill in one call, as the server does
   const gen = [];
-  for (let i = 0; i < maxNewTokens; i++) {
-    const t = pick ? await pick(applyRules(logits, gen), i) : argmax(applyRules(logits, gen));
-    gen.push(t);
-    if (onPiece) onPiece(t, gen);
-    if (t === eos_id) break;
-    await step([t]);
+
+  const runCache = async (cache, tokenIds, condition) => {
+    const idsTensor = new ort.Tensor('int64', BigInt64Array.from(tokenIds.map(BigInt)), [1, tokenIds.length]);
+    const conditionTensor = condition === null ? null : new ort.Tensor('float32', Float32Array.from(condition), [1, 54]);
+    const inputs = { ids: idsTensor, ...cache };
+    if (conditionTensor) inputs.condition54 = conditionTensor;
+    let output;
+    try {
+      output = await session.run(inputs);
+    } finally {
+      disposeTensor(idsTensor);
+      disposeTensor(conditionTensor);
+    }
+    const nextLogits = Float32Array.from(output.logits.data);
+    disposeTensor(output.logits);
+    for (const key of ['pk', 'pv', 'ps', 'fast']) disposeTensor(cache[key]);
+    cache.pk = output.nk;
+    cache.pv = output.nv;
+    cache.ps = output.ns;
+    cache.fast = output.nfast;
+    return nextLogits;
+  };
+
+  const step = async (tokenIds, stage, stepIndex) => {
+    if (stage !== 'prefill' && condition54Provider) {
+      const next = await condition54Provider({
+        stage,
+        stepIndex,
+        tokenId: tokenIds[0],
+        tokenIds: gen.slice(),
+      });
+      if (next !== null && next !== undefined) conditionValues = checkedCondition54(next);
+    }
+    logits = await runCache(primary, tokenIds, conditionValues);
+    let maxLogitShift = null;
+    if (baseline) {
+      const zero = new Float32Array(54);
+      const baselineLogits = await runCache(baseline, tokenIds, zero);
+      let max = 0;
+      for (let i = 0; i < logits.length; i++) max = Math.max(max, Math.abs(logits[i] - baselineLogits[i]));
+      maxLogitShift = max;
+    }
+    if (conditionValues) {
+      const receipt = {
+        stage,
+        stepIndex,
+        c54_hash: await conditionHash(conditionValues),
+        max_logit_shift: maxLogitShift,
+        logit_shift_measured: maxLogitShift !== null,
+      };
+      receipts.push(receipt);
+      if (typeof onCondition54Receipt === 'function') onCondition54Receipt(receipt);
+    }
+  };
+
+  try {
+    await step(promptIds, 'prefill_seq_gt_1', 0);
+    for (let i = 0; i < maxNewTokens; i++) {
+      const t = pick ? await pick(applyRules(logits, gen), i) : argmax(applyRules(logits, gen));
+      gen.push(t);
+      if (onPiece) onPiece(t, gen);
+      if (t === eos_id) break;
+      await step([t], 'decode_step_' + (i + 1), i + 1);
+    }
+    return {
+      tokenIds: gen,
+      fastState: Float32Array.from(primary.fast.data),
+      condition54Receipts: receipts,
+    };
+  } finally {
+    for (const cache of [primary, baseline]) {
+      if (!cache) continue;
+      for (const tensor of Object.values(cache)) disposeTensor(tensor);
+    }
   }
-  const fastState = Float32Array.from(fast.data);
-  for (const tensor of [pk, pv, ps, fast, conditionTensor]) if (tensor && tensor.dispose) try { tensor.dispose(); } catch { /* cpu tensor */ }
-  return { tokenIds: gen, fastState };
 }
 
 // One turn: history is [{role:'user'|'assistant', content}], text is the visitor's words.
