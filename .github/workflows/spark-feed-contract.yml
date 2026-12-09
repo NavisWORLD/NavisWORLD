@@ -1,0 +1,32 @@
+name: Spark feed receipt contract
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/refresh-zeref-live-pin.yml"
+      - "docs/onyxx-her54.js"
+      - "scripts/zeref_spark_feed_receipt.py"
+      - "tests/test_zeref_spark_feed_receipt.py"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/refresh-zeref-live-pin.yml"
+      - "docs/onyxx-her54.js"
+      - "scripts/zeref_spark_feed_receipt.py"
+      - "tests/test_zeref_spark_feed_receipt.py"
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile receipt helper and tests
+        run: python -m compileall -q scripts/zeref_spark_feed_receipt.py tests/test_zeref_spark_feed_receipt.py
+      - name: Run receipt contract tests
+        run: python tests/test_zeref_spark_feed_receipt.py
