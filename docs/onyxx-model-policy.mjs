@@ -29,10 +29,10 @@ export function modelRiskReason(model, profile) {
 }
 
 export function modelBlockReason(model, profile, allowRisky = false) {
-  const risk = modelRiskReason(model, profile);
-  if (!risk || allowRisky) return '';
-  if (!Number.isFinite(estimateModelMB(model))) return risk;
-  return risk;
+  const size = estimateModelMB(model);
+  if (!Number.isFinite(size)) return 'model size is unknown; refusing an unbounded download';
+  if (allowRisky) return '';
+  return modelRiskReason(model, profile);
 }
 
 export function modelLoadAttempts(model, profile) {
