@@ -87,7 +87,7 @@ async function verifyRows(rows) {
   return { valid: true, checked: rows.length, head: previous };
 }
 
-async function appendOne({ prompt, primaryReply, observerReflection, c54Hash, condition54Receipts = [] }) {
+async function appendOne({ prompt, primaryReply, observerReflection, c54Hash, condition54Receipts = [], condition54Used = false }) {
   for (const [name, value] of Object.entries({ prompt, primaryReply, observerReflection })) {
     if (typeof value !== 'string' || !value.trim()) throw new Error(name + ' must be non-empty text');
     if (new TextEncoder().encode(value).byteLength > 16000) throw new Error(name + ' exceeds 16000 bytes');
@@ -131,6 +131,7 @@ async function appendOne({ prompt, primaryReply, observerReflection, c54Hash, co
         primaryReply,
         observerReflection,
         c54Hash,
+        condition54Used: condition54Used === true,
         condition54Receipts: safeReceipts,
         reflectionMode: 'caller-supplied-observer-output',
         canonicalUntouched: IDENTITY,
