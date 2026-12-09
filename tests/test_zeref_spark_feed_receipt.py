@@ -102,3 +102,14 @@ def test_public_feed_is_monotonic_and_does_not_overwrite_equal_ticks():
     assert not should_publish_spark_feed({"tick": 18}, incoming)
     assert not should_publish_spark_feed({"tick": 19}, incoming)
     assert not should_publish_spark_feed({"tick": 17}, {"state": "stale", "tick": 20})
+
+
+def test_public_publisher_and_panel_keep_qvm_feed_separate_from_local_pin():
+    workflow = (ROOT / ".github/workflows/refresh-zeref-live-pin.yml").read_text(encoding="utf-8")
+    panel = (ROOT / "docs/onyxx-her54.js").read_text(encoding="utf-8")
+    assert "Publish fresh Rigetti simulator feed separately from the local injector pin" in workflow
+    assert 'live.get("source") == "caller"' in workflow
+    assert 'pin["spark_feed"] = feed' in workflow
+    assert "spark_live_step" in workflow
+    assert "sparkFeedFromReceipt(data)" in panel
+    assert "SIMULATED, not a QPU." in panel
