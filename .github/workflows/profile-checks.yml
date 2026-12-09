@@ -42,6 +42,8 @@ jobs:
         run: node scripts/test_zeref_condition54.mjs
       - name: Onyxx model loading policy tests
         run: node scripts/test_onyxx_model_policy.mjs
+      - name: Onyxx per-model HER54 translation and transfer tests
+        run: node scripts/test_onyxx_model_translator.mjs
       - name: Install Playwright Chromium
         run: |
           python -m pip install playwright
