@@ -87,13 +87,28 @@ async function verifyRows(rows) {
   return { valid: true, checked: rows.length, head: previous };
 }
 
-async function appendOne({ prompt, primaryReply, observerReflection, c54Hash }) {
+async function appendOne({ prompt, primaryReply, observerReflection, c54Hash, condition54Receipts = [] }) {
   for (const [name, value] of Object.entries({ prompt, primaryReply, observerReflection })) {
     if (typeof value !== 'string' || !value.trim()) throw new Error(name + ' must be non-empty text');
     if (new TextEncoder().encode(value).byteLength > 16000) throw new Error(name + ' exceeds 16000 bytes');
   }
   if (typeof c54Hash !== 'string' || !/^[a-f0-9]{64}$/.test(c54Hash))
     throw new Error('c54Hash must be a lowercase SHA-256 digest');
+  if (!Array.isArray(condition54Receipts) || condition54Receipts.length > 512)
+    throw new Error('condition54Receipts must be an array of at most 512 entries');
+  const safeReceipts = condition54Receipts.map((receipt) => {
+    if (!isRecord(receipt) || typeof receipt.stage !== 'string'
+      || typeof receipt.c54_hash !== 'string' || !/^[a-f0-9]{64}$/.test(receipt.c54_hash)
+      || (receipt.max_logit_shift !== null && (!Number.isFinite(receipt.max_logit_shift) || receipt.max_logit_shift < 0)))
+      throw new Error('invalid condition54 step receipt');
+    return {
+      stage: receipt.stage,
+      stepIndex: Number.isInteger(receipt.stepIndex) ? receipt.stepIndex : null,
+      c54_hash: receipt.c54_hash,
+      max_logit_shift: receipt.max_logit_shift,
+      logit_shift_measured: receipt.logit_shift_measured === true,
+    };
+  });
   const db = await openDB();
   try {
     for (let attempt = 0; attempt < 8; attempt++) {
@@ -116,6 +131,7 @@ async function appendOne({ prompt, primaryReply, observerReflection, c54Hash }) 
         primaryReply,
         observerReflection,
         c54Hash,
+        condition54Receipts: safeReceipts,
         reflectionMode: 'caller-supplied-observer-output',
         canonicalUntouched: IDENTITY,
         canonicalMemoryRead: false,
