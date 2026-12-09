@@ -140,15 +140,25 @@ try:
                 maxNew: 24
               };
               if (priorTeacher) {
-                const serializedInput = JSON.stringify(generationPayload.messages || generationPayload.prompt);
-                if (!serializedInput.includes(priorTeacher.reply)) {
+                const transferLine = encoded.packet.context.find((line) =>
+                  line.startsWith('Cross-model teacher packet: ')
+                );
+                if (!transferLine) {
+                  throw new Error("receiving model generation request omitted the cross-model teacher packet");
+                }
+                let receivedTransfer;
+                try {
+                  receivedTransfer = JSON.parse(transferLine.slice('Cross-model teacher packet: '.length));
+                } catch (error) {
+                  throw new Error("receiving model teacher packet is not valid JSON: " + String(error));
+                }
+                if (receivedTransfer.schema !== "zeref-cross-model-transfer/v1"
+                  || receivedTransfer.teacherReply !== priorTeacher.reply) {
                   throw new Error("receiving model generation request omitted the prior model's exact teacher answer");
                 }
-                if (!serializedInput.includes(priorTeacher.sourceModelId) || !serializedInput.includes(item.id)) {
+                if (receivedTransfer.sourceModelId !== priorTeacher.sourceModelId
+                  || receivedTransfer.targetModelId !== item.id) {
                   throw new Error("receiving model generation request omitted cross-model provenance");
-                }
-                if (!serializedInput.includes("zeref-cross-model-transfer/v1")) {
-                  throw new Error("receiving model generation request omitted the transfer schema");
                 }
                 if (encoded.packet.state.length !== 54 || !Array.isArray(encoded.packet.missingChannels)) {
                   throw new Error("receiving model HER54 packet is malformed");
