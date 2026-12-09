@@ -49,6 +49,49 @@ jobs:
           echo "SOURCE_COMMIT_AT=$SOURCE_COMMIT_AT" >> "$GITHUB_ENV"
           echo "Onyxx source: $SOURCE_COMMIT at $SOURCE_COMMIT_AT"
 
+      - name: Publish fresh Rigetti simulator feed separately from the local injector pin
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from scripts.zeref_spark_feed_receipt import (
+              build_spark_feed_receipt,
+              should_publish_spark_feed,
+          )
+
+          lines = [
+              line for line in Path("incoming/onyxx-cycles.jsonl").read_text(encoding="utf-8").splitlines()
+              if line.strip()
+          ]
+          if not lines:
+              print("No Onyxx cycle available for the separate Rigetti feed.")
+              raise SystemExit(0)
+
+          record = json.loads(lines[-1])
+          feed = build_spark_feed_receipt(
+              record,
+              os.environ["SOURCE_COMMIT"],
+              os.environ["SOURCE_COMMIT_AT"],
+          )
+          if feed is None:
+              print("No fresh, verified Rigetti 54D feed. Preserving the existing public feed.")
+              raise SystemExit(0)
+
+          pin_path = Path("docs/live/zeref_pin_weights.json")
+          pin = json.loads(pin_path.read_text(encoding="utf-8"))
+          current = pin.get("spark_feed")
+          if not should_publish_spark_feed(current, feed):
+              print("No newer Rigetti feed tick. Preserving the existing feed receipt.")
+              raise SystemExit(0)
+
+          pin["spark_feed"] = feed
+          pin_path.write_text(json.dumps(pin, indent=1, ensure_ascii=False) + "\\n", encoding="utf-8")
+          print("Published separate Rigetti simulator feed tick %d from Onyxx cycle %d." % (
+              feed["tick"], feed["onyxx_cycle_tick"]
+          ))
+          PY
+
       - name: Validate live injection and refresh only the Spark fields
         run: |
           python - <<'PY'
@@ -92,6 +135,9 @@ jobs:
           step = injector.get("live_step")
           if isinstance(step, bool) or not isinstance(step, int) or step <= 0:
               raise SystemExit("Injector live_step is invalid.")
+          if live.get("source") == "caller":
+              print("Physics-layer Spark feed is a separate Rigetti observation; preserving the local injector step pin.")
+              raise SystemExit(0)
           if live.get("step") != step:
               raise SystemExit("Injector and physics-layer Spark steps do not match.")
 
@@ -145,7 +191,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           if git diff --quiet -- docs/live/zeref_pin_weights.json; then
-            echo "No new verified Spark injection to publish."
+            echo "No new verified Spark feed or injector receipt to publish."
             exit 0
           fi
           git config user.name "github-actions[bot]"
