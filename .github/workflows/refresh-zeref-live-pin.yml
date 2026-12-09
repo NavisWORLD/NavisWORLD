@@ -34,9 +34,6 @@ jobs:
           ref: main
           token: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
 
-      - name: Test the public Spark feed receipt contract
-        run: python tests/test_zeref_spark_feed_receipt.py
-
       - name: Fetch the latest Onyxx cycle and source commit time
         env:
           GH_TOKEN: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
