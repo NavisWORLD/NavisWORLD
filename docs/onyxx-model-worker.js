@@ -11,7 +11,7 @@ let libPromise = null;
 let generator = null;
 let loadedId = null;
 
-const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.3';
+const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
 function loadLib() {
   if (!libPromise) libPromise = import(TRANSFORMERS_URL);
