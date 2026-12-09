@@ -113,6 +113,42 @@ main{max-width:1120px;margin:auto;padding:28px 16px 70px}h1{font-size:clamp(2rem
 <p class="small" id="lm-status" aria-live="polite">Starting deterministic CST simulation…</p>
 <p class="note">The plotted 42D vector is an explicit visualization adapter generated from the 12D state and phase offsets. It is not presented as the production HER54 sensorium or as live browser telemetry. To inspect actual recorded Onyxx turns, use the <a href="heartbeat-observatory.html">CNS Heartbeat Observatory</a>.</p>
 <div class="actions"><a class="button" href="https://github.com/NavisWORLD/The-beast-box-/blob/main/apps/beastbox-cloud/lib/physics/cst-integrator.mjs">Inspect CST integrator source</a><a class="button secondary" href="https://github.com/NavisWORLD/The-beast-box-/blob/main/.github/workflows/zeref-spark-loop.yml">Inspect continuous spark workflow</a><a class="button secondary" href="https://github.com/NavisWORLD/The-beast-box-/tree/zeref-spark">Open spark tick ledger</a></div>
+<div class="layer" style="margin-top:14px">
+<h3>Live spark receipts · public branch snapshots</h3>
+<p class="small">The display reads committed, hash-chained tick receipts. Rigetti cloud simulator attempts and local statevector fallback are shown separately.</p>
+<div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+<div class="metric"><span>Rigetti simulator attempt</span><strong id="spark-cloud-status">Loading…</strong></div>
+<div class="metric"><span>Rigetti tick number</span><strong id="spark-cloud-tick">—</strong></div>
+<div class="metric"><span>Local statevector tick</span><strong id="spark-local-tick">—</strong></div>
+<div class="metric"><span>Local simulator status</span><strong id="spark-local-status">Loading…</strong></div>
+<div class="metric"><span>Per-second live snapshot</span><strong id="spark-live-tick">—</strong></div>
+<div class="metric"><span>Snapshot age</span><strong id="spark-live-age">—</strong></div>
+</div>
+<p class="small" id="spark-receipt-time">Fetching public branch receipts…</p>
+</div>
+<script>
+(()=> {
+ const urls={
+  cloud:'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json',
+  local:'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/local-sim/latest.json',
+  live:'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/latest.json'
+ };
+ const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+ const get=async url=>{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.json();};
+ async function refresh(){
+  const [cloud,local,live]=await Promise.allSettled([get(urls.cloud),get(urls.local),get(urls.live)]);
+  if(cloud.status==='fulfilled'){const d=cloud.value;set('spark-cloud-status',d.status==='ok'?'success':d.status==='failed'?'failed · cloud target':'unavailable');set('spark-cloud-tick',Number(d.tick||0).toLocaleString());}
+  else set('spark-cloud-status','receipt unavailable');
+  if(local.status==='fulfilled'){const d=local.value;set('spark-local-tick',Number(d.tick||0).toLocaleString());set('spark-local-status',d.status==='ok'?'running · local sim':String(d.status||'unknown'));}
+  else set('spark-local-status','receipt unavailable');
+  if(live.status==='fulfilled'){const d=live.value;set('spark-live-tick',String(d.recorded_tick??'—')+' · '+Number(d.seconds_since_recorded||0).toLocaleString()+' s');const at=Date.parse(d.at||'');set('spark-live-age',Number.isFinite(at)?Math.max(0,Math.floor((Date.now()-at)/1000)).toLocaleString()+' s':'unknown');}
+  else set('spark-live-tick','receipt unavailable');
+  const stamp=local.status==='fulfilled'?local.value.at:(cloud.status==='fulfilled'?cloud.value.at:null);
+  set('spark-receipt-time',stamp?'Latest spark receipt timestamp: '+stamp+'. Cloud simulator status and local fallback are deliberately not conflated.':'No public receipt could be loaded.');
+ }
+ refresh();setInterval(refresh,15000);
+})();
+</script>
 </section>
 <script>
 (()=> {
