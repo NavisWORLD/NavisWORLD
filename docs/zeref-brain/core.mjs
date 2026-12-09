@@ -143,7 +143,7 @@ export async function generate(ort, session, dims, promptIds, {
   };
 
   const step = async (tokenIds, stage, stepIndex) => {
-    if (stage !== 'prefill' && condition54Provider) {
+    if (stage.startsWith('decode_step_') && condition54Provider) {
       const next = await condition54Provider({
         stage,
         stepIndex,
