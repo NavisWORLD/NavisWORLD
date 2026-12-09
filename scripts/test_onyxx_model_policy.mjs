@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadAttempts } from '../docs/onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadAttempts, selectAvailableDtype } from '../docs/onyxx-model-policy.mjs';
 
 const iphone = createDeviceModelProfile({ isIOS: true, hasWebGPU: false, deviceMemory: 6 });
 assert.equal(iphone.constrained, true);
@@ -31,4 +31,10 @@ assert.deepEqual(modelLoadAttempts({ webgpuOnly: true }, desktopCpu), [
   { dtype: 'fp32', device: 'wasm' },
 ]);
 assert.match(modelBlockReason({}, desktop), /size is unknown/);
+
+assert.equal(selectAvailableDtype('q4', ['q8', 'fp32'], 'wasm'), 'q8');
+assert.equal(selectAvailableDtype('q4', ['q4f16', 'q8'], 'webgpu'), 'q4f16');
+assert.equal(selectAvailableDtype('q4', ['q4f16'], 'wasm'), null);
+assert.equal(selectAvailableDtype('q4', ['fp32'], 'wasm'), 'fp32');
+assert.equal(selectAvailableDtype('q4', [], 'wasm'), null);
 console.log('Onyxx model policy: mobile limits, no phone fp32 fallback, WebGPU fallback, and size guards passed.');
