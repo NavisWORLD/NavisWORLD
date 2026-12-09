@@ -4,9 +4,10 @@
 // page thread never pays for it. The main thread spawns a FRESH worker per
 // load attempt and terminates it on unload: a failed or heavy session build
 // cannot poison the next try, and terminating frees the session memory.
-// On a phone the page and its workers share one memory budget, so the
-// attempts stay lean: WASM only, a repository-supported dtype, the graph
-// optimizer off and a single thread while the session builds.
+// The page and its workers share one memory budget. The host chooses a
+// device-aware attempt order: WebGPU q4f16 may be tried even on constrained
+// devices, then quantized WASM fallbacks. The graph optimizer stays off and
+// WASM uses one thread while the session builds.
 let libPromise = null;
 let generator = null;
 let loadedId = null;
