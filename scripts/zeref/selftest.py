@@ -305,8 +305,10 @@ check("createOnyxxRuntime" in models_js and "physicsRuntime.observe" in models_j
       "guest model turns advance shared HER54 state and feed model output back through the runtime")
 check("__onyxxPhysicsRuntime" in models_js and "restorePhysicsRuntime" in models_js
       and "verifyMemoryLedger" in models_js and "physicsRuntime" in js
-      and "runtime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js and "runtime.feedback(clean)" in js and "content.physicsRuntime" in models_js,
-      "pinned and guest model mouths restore and retain verified HER54 snapshots with output feedback")
+      and "runtime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js
+      and "physicsRuntime.feedback(answer)" in models_js and "content.physicsRuntime" in models_js
+      and "runtime.feedback(clean)" not in js,
+      "pinned and guest model mouths restore and retain verified HER54 snapshots with exactly-once output feedback")
 check("initialCondition54" in cjs and "conditionTensor" in cjs and "session.inputNames" in bjs
       and "conditionSpec.path !== 'cond54_direct'" in bjs and "physicsSnapshot.state" in js
       and "condition54," in js,
