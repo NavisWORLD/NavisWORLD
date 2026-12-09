@@ -769,12 +769,11 @@
             ...(Array.isArray(r.condition54Receipts) ? r.condition54Receipts : []),
             ...(Array.isArray(independent.condition54Receipts) ? independent.condition54Receipts : []),
           ];
-          const lastReceipt = condition54Receipts[condition54Receipts.length - 1];
           experimentalMemoryReceipt = await experimental.appendExperimentalTurn({
             prompt: text,
             primaryReply: r.text,
             observerReflection: independent.text,
-            c54Hash: lastReceipt ? lastReceipt.c54_hash : condition54Hash,
+            c54Hash: condition54Hash,
             condition54Used: condition54Receipts.length > 0,
             condition54Receipts,
           });
