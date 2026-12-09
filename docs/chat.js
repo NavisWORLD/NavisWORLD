@@ -741,7 +741,7 @@
       }
       if (heartbeatReceipt) {
         const hr = document.createElement('div'); hr.className = 'receipt';
-        hr.textContent = 'CNS heartbeat persisted · tick ' + v(heartbeatReceipt.sequence) + ' · sha256 ' + heartbeatReceipt.hash.slice(0, 16);
+        hr.textContent = 'CNS heartbeat persisted · ledger sequence ' + v(heartbeatReceipt.sequence) + ' · sha256 ' + heartbeatReceipt.hash.slice(0, 16);
         b.append(hr);
       }
       if (r.text.trim() === '') note('She produced no words this turn (an empty reply). Nothing was put in her place.');
