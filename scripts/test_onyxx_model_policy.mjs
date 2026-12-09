@@ -12,7 +12,11 @@ assert.equal(modelBlockReason({ params: 500e6, sizeMB: 786 }), '');
 assert.match(modelLoadWarning({ params: 500e6, sizeMB: 786 }, iphone), /may run out of memory/);
 assert.deepEqual(modelLoadAttempts(small, iphone), [
   { dtype: 'q4', device: 'wasm' },
+  { dtype: 'q2', device: 'wasm' },
+  { dtype: 'q1', device: 'wasm' },
   { dtype: 'q8', device: 'wasm' },
+  { dtype: 'int8', device: 'wasm' },
+  { dtype: 'uint8', device: 'wasm' },
 ]);
 assert.ok(!modelLoadAttempts(small, iphone).some(x => x.dtype === 'fp32'));
 
@@ -44,8 +48,18 @@ assert.equal(modelLoadWarning({ params: 135e6, sizeMB: 182 }, iphone), '');
 const mobileGpu = createDeviceModelProfile({ isIOS: true, hasWebGPU: true, deviceMemory: null });
 assert.deepEqual(modelLoadAttempts(small, mobileGpu), [
   { dtype: 'q4f16', device: 'webgpu' },
+  { dtype: 'q4', device: 'webgpu' },
+  { dtype: 'q2f16', device: 'webgpu' },
+  { dtype: 'q2', device: 'webgpu' },
+  { dtype: 'q1f16', device: 'webgpu' },
+  { dtype: 'q1', device: 'webgpu' },
+  { dtype: 'fp16', device: 'webgpu' },
   { dtype: 'q4', device: 'wasm' },
+  { dtype: 'q2', device: 'wasm' },
+  { dtype: 'q1', device: 'wasm' },
   { dtype: 'q8', device: 'wasm' },
+  { dtype: 'int8', device: 'wasm' },
+  { dtype: 'uint8', device: 'wasm' },
 ]);
 assert.deepEqual(modelLoadAttempts({}, desktop).slice(0, 2), [
   { dtype: 'q4f16', device: 'webgpu' },
@@ -54,6 +68,11 @@ assert.deepEqual(modelLoadAttempts({}, desktop).slice(0, 2), [
 
 assert.deepEqual(modelLoadAttempts(small, iphone, ['q8']), [{ dtype: 'q8', device: 'wasm' }]);
 assert.deepEqual(modelLoadAttempts(small, iphone, ['fp32']), []);
+assert.deepEqual(modelLoadAttempts(small, mobileGpu, ['q2f16', 'q1', 'fp32']), [
+  { dtype: 'q2f16', device: 'webgpu' },
+  { dtype: 'q1', device: 'webgpu' },
+  { dtype: 'q1', device: 'wasm' },
+]);
 assert.deepEqual(modelLoadAttempts(small, desktop, ['q4f16', 'q8']), [
   { dtype: 'q4f16', device: 'webgpu' },
   { dtype: 'q8', device: 'wasm' },
