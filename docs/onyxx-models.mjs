@@ -1,5 +1,5 @@
 // Onyxx guest voices: the local-model shelf. It started as the same shelf
-// as the Live Math space and grew past it: 42 voices now, every id checked
+// as the Live Math space and grew past it: 41 verified voices now, every id checked
 // live against the hub (repo exists, not gated, ONNX files plus tokenizer
 // plus chat template where the voice is a chat voice present, architecture
 // in Transformers.js 3.7.3's registry). sizeMB is the measured 4-bit
@@ -52,15 +52,15 @@ const SHELF = [
   { id: 'Xenova/LaMini-GPT-124M', name: 'LaMini-GPT 124M', params: 124e6, paramsLabel: '124M', kind: 'base' },
   { id: 'Xenova/pythia-160m', name: 'Pythia 160M', params: 160e6, paramsLabel: '160M', kind: 'base' },
   { id: 'Xenova/pythia-410m', name: 'Pythia 410M', params: 410e6, paramsLabel: '410M', kind: 'base' },
-  { id: 'Xenova/SmolLM2-135M', name: 'SmolLM2 135M', params: 135e6, paramsLabel: '135M', kind: 'base' },
-  { id: 'Xenova/SmolLM2-360M', name: 'SmolLM2 360M', params: 360e6, paramsLabel: '360M', kind: 'base' },
-  { id: 'Xenova/Qwen2.5-0.5B', name: 'Qwen2.5 0.5B', params: 500e6, paramsLabel: '0.5B', kind: 'chat' },
-  { id: 'Xenova/Qwen2.5-1.5B-Instruct', name: 'Qwen2.5 1.5B Instruct', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat' },
+  { id: 'onnx-community/SmolLM2-135M-ONNX', name: 'SmolLM2 135M', params: 135e6, paramsLabel: '135M', kind: 'base' },
+  { id: 'onnx-community/SmolLM2-360M-ONNX', name: 'SmolLM2 360M', params: 360e6, paramsLabel: '360M', kind: 'base' },
+  { id: 'onnx-community/Qwen2.5-0.5B', name: 'Qwen2.5 0.5B', params: 500e6, paramsLabel: '0.5B', kind: 'base' },
+  { id: 'onnx-community/Qwen2.5-1.5B-Instruct', name: 'Qwen2.5 1.5B Instruct', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat' },
   { id: 'onnx-community/Qwen3-0.6B-ONNX', name: 'Qwen3 0.6B', params: 600e6, paramsLabel: '0.6B', kind: 'chat' },
   { id: 'onnx-community/Llama-3.2-1B-Instruct-ONNX', name: 'Llama 3.2 1B Instruct', params: 1e9, paramsLabel: '1B', kind: 'chat' },
   { id: 'Xenova/Qwen1.5-1.8B-Chat', name: 'Qwen1.5 1.8B Chat', params: 1.8e9, paramsLabel: '1.8B', kind: 'chat', sizeMB: 1800 },
   { id: 'onnx-community/Qwen2.5-Coder-1.5B-Instruct', name: 'Qwen2.5 Coder 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat' },
-  { id: 'Xenova/SmolLM2-1.7B', name: 'SmolLM2 1.7B', params: 1.7e9, paramsLabel: '1.7B', kind: 'chat' },
+  { id: 'onnx-community/Qwen3-1.7B-ONNX', name: 'SmolLM2 1.7B', params: 1.7e9, paramsLabel: '1.7B', kind: 'chat' },
   { id: 'Xenova/TinyLlama-1.1B-Chat-v1.0', name: 'TinyLlama 1.1B Chat', params: 1.1e9, paramsLabel: '1.1B', kind: 'chat' },
   { id: 'Xenova/codegen-350M-mono', name: 'CodeGen 350M', params: 350e6, paramsLabel: '350M', kind: 'base' },
   { id: 'Xenova/bloom-560m', name: 'BLOOM 560M', params: 560e6, paramsLabel: '560M', kind: 'base' },
@@ -72,8 +72,7 @@ const SHELF = [
   { id: 'onnx-community/Qwen2.5-Coder-0.5B-Instruct', name: 'Qwen2.5 Coder 0.5B', params: 500e6, paramsLabel: '0.5B', kind: 'chat', sizeMB: 822 },
   { id: 'onnx-community/Qwen2.5-Math-1.5B-Instruct', name: 'Qwen2.5 Math 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', sizeMB: 1677 },
   { id: 'onnx-community/Qwen2.5-Coder-3B-Instruct', name: 'Qwen2.5 Coder 3B', params: 3e9, paramsLabel: '3B', kind: 'chat', sizeMB: 3043 },
-  { id: 'onnx-community/Qwen3-1.7B-ONNX', name: 'Qwen3 1.7B', params: 1.7e9, paramsLabel: '1.7B', kind: 'chat', sizeMB: 2048 },
-  { id: 'onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX', name: 'DeepSeek R1 Distill Qwen 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', sizeMB: 1875 },
+    { id: 'onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX', name: 'DeepSeek R1 Distill Qwen 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', sizeMB: 1875 },
   { id: 'onnx-community/Phi-4-mini-instruct-ONNX', name: 'Phi-4 Mini 3.8B', params: 3.8e9, paramsLabel: '3.8B', kind: 'chat', sizeMB: 2687 },
   { id: 'onnx-community/gemma-3-270m-it-ONNX', name: 'Gemma 3 270M Instruct', params: 270e6, paramsLabel: '270M', kind: 'chat', sizeMB: 308 },
   { id: 'onnx-community/gemma-3-1b-it-ONNX', name: 'Gemma 3 1B Instruct', params: 1e9, paramsLabel: '1B', kind: 'chat', sizeMB: 820 },
@@ -173,6 +172,8 @@ function tryLoad(entry, attempt, n, total) {
       done = true;
       clearTimeout(timer);
       w.removeEventListener('message', onMsg);
+      w.removeEventListener('error', onWorkerError);
+      w.removeEventListener('messageerror', onMessageError);
       resolve({ ok, message: message || '' });
     };
     const timer = setTimeout(() => finish(false, 'timed out after 10 minutes'), LOAD_TIMEOUT_MS);
@@ -183,7 +184,11 @@ function tryLoad(entry, attempt, n, total) {
       else if (d.type === 'loaded') finish(true);
       else if (d.type === 'error') finish(false, d.message || 'load failed');
     };
+    const onWorkerError = (e) => finish(false, e && e.message ? 'worker failed: ' + e.message : 'worker failed while loading model');
+    const onMessageError = () => finish(false, 'worker returned an unreadable model-loader message');
     w.addEventListener('message', onMsg);
+    w.addEventListener('error', onWorkerError);
+    w.addEventListener('messageerror', onMessageError);
     setStatus('Loading ' + entry.name + ' (attempt ' + n + ' of ' + total + ', ' + attempt.device + ', ' + attempt.dtype + ')…');
     w.postMessage({
       type: 'load',
@@ -224,7 +229,12 @@ async function loadModel(entry) {
     // two sessions never share the phone memory budget at once.
     if (i > 0) await sleep(TEARDOWN_MS);
     if (!loading || loading.entry !== entry) return;
-    worker = spawnWorker();
+    try {
+      worker = spawnWorker();
+    } catch (err) {
+      lastError = 'could not start model worker: ' + (err && err.message ? err.message : 'worker unavailable');
+      continue;
+    }
     const result = await tryLoad(entry, attempts[i], i + 1, attempts.length);
     if (result.ok) {
       loaded = entry;
@@ -407,6 +417,11 @@ export async function buildGuestInjection(text, opts) {
   if (opts && opts.record) rec = opts.record;
   else { try { rec = await ensureRecord(); } catch { rec = null; } }
   const lines = [await quantumLine(rec, hashed.hex, roll), mathLine()];
+  try {
+    const memory = await import('./zeref-brain/git-memory.mjs');
+    const memoryText = await memory.retrieveMemoryContext(text, 4);
+    if (memoryText) lines.push(memoryText);
+  } catch { /* guest context remains available without local memory */ }
   const signals = signalsLine();
   if (signals) lines.push(signals);
   lines.push(biasLine(hashed.bias));
