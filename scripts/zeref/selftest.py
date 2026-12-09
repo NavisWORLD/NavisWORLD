@@ -210,7 +210,9 @@ _chat_fetches = set(re.findall(r"fetch\((\w+)", js))
 check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"FEED", "LIVE", "RECEIPT_URL"}
       and "import('./zeref-brain/brain.mjs')" in js, "Pages chat runs his brain in the browser; only live.json status + feed counts + the HER54 receipt are fetched; never the old door")
 check("failed its sha256 check" in bjs and "(await sha256Hex(buf)) !== man.onnx.sha256" in bjs and "tokenizer failed its sha256 check" in bjs
-      and "new URL(ch.file, BASE)" in bjs and "http" not in bjs.split("const BASE")[1].split("ort.env")[0], "brain files come from this site and are sha256-checked before use")
+      and "new URL(ch.file, BASE)" in bjs and "new URL(man.tokenizer.file, BASE)" in bjs
+      and "RELEASE_BASE" not in bjs,
+      "brain files load from the same-origin Pages asset path and remain sha256-checked before use")
 _pin_steps = bman.get("provenance", {}).get("training_steps")
 check(isinstance(_pin_steps, int) and len(bman.get("provenance", {}).get("checkpoint_sha256", "")) == 64
       and all(c["bytes"] < 50 * 1024 * 1024 for c in bman["onnx"]["chunks"]) and sum(c["bytes"] for c in bman["onnx"]["chunks"]) == bman["onnx"]["bytes"],
@@ -218,7 +220,7 @@ check(isinstance(_pin_steps, int) and len(bman.get("provenance", {}).get("checkp
 _pp = (brain_dir / "parity-page.mjs").read_text(encoding="utf-8")
 check("useCache: false" in _pp and "reply(ort, session" in _pp and "parity-reference.json" in _pp and "Math.random" not in _pp
       and "http" not in _pp and "export async function modelBytes" in bjs and "await modelBytes(man, onProgress)" in bjs,
-      "replay test page: measure-only, greedy, same-origin, never replaces the chat's cached brain")
+      "replay test page: measure-only, greedy, same-origin pinned assets, never replaces the chat's cached brain")
 import hashlib as _hl, subprocess as _sp
 _ctxv = _sp.run(["node", "scripts/test_zeref_context.mjs"], cwd=root, text=True, capture_output=True)
 check(_ctxv.returncode == 0 and _ctxv.stdout.startswith("ZEREF KNOWLEDGE AND APPROVED FEED CONTEXT TESTS PASSED"), f"knowledge retrieval and ASCII guidance: {_ctxv.stdout.strip()} {_ctxv.stderr.strip()[:200]}")
@@ -280,8 +282,15 @@ check(".mw-wake" in css and ".mw.idle .portrait" in css and "mw-idle-sway" in cs
 models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
 worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
 check('src="onyxx-models.mjs"' in html and "onyxx-model-worker.js" in models_js, "shelf module is loaded and owns its worker")
-check(models_js.count("{ id: '") == 42, "shelf carries the 42 named guest voices")
+check(models_js.count("{ id: '") == 41, "shelf carries the 41 verified named guest voices")
 check("onnx-community/Qwen3-0.6B-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "HuggingFaceTB/SmolLM3-3B-ONNX" in models_js and "onnx-community/Phi-4-mini-instruct-ONNX" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
+check("onnx-community/SmolLM2-135M-ONNX" in models_js and "onnx-community/SmolLM2-360M-ONNX" in models_js
+      and "onnx-community/Qwen2.5-0.5B" in models_js and "onnx-community/Qwen2.5-1.5B-Instruct" in models_js
+      and "onnx-community/Qwen3-1.7B-ONNX" in models_js
+      and all(bad not in models_js for bad in ["Xenova/SmolLM2-135M", "Xenova/SmolLM2-360M", "Xenova/SmolLM2-1.7B", "Xenova/Qwen2.5-0.5B", "Xenova/Qwen2.5-1.5B-Instruct"]),
+      "all previously missing shelf IDs replaced with existing public ONNX repositories")
+_shelf_ids = re.findall(r"\\{ id: '([^']+)'", models_js)
+check(len(_shelf_ids) == len(set(_shelf_ids)), "guest shelf contains no duplicate model IDs")
 check("transformers@3.7.3" in worker_js and "graphOptimizationLevel" in worker_js and "session_options" in worker_js and "sleep(TEARDOWN_MS)" in models_js and "terminate()" in models_js, "worker loads lean: fresh worker per attempt, teardown pause, optimizer off, unload terminates")
 check("Math.random(" not in models_js and "Math.random(" not in worker_js and "innerHTML" not in models_js and "fetch(" not in models_js, "shelf adds no randomness, no HTML injection, no fetch of its own")
 check("__zerefLocalModel" in js and "zeref-mouth-changed" in js and "talkGuest" in js and "mouth-line" in html and "mouth-switch" in html, "guest voice answers only as the chosen mouth, labeled as itself")
@@ -296,8 +305,13 @@ check("__zerefLiveLedger" in ledger_js and "diceBit" in ledger_js and "diceTable
 check("__zerefLiveReceipt" in her54_js and "__zerefLiveCard" in her54_js,
       "receipt and live card publish their live math for the guest prompt")
 check("carries no quantum-record dice receipt" not in js and "carries no quantum-record dice receipt" not in html
-      and "did carry her live quantum record" in js and "do carry her live quantum record" in html,
-      "guest footer no longer denies the quantum record it now carries")
+      and "Teacher record saved to the local append-only memory ledger" in js and "candidate, not trained" in js
+      and "guest-teacher examples" in html,
+      "guest teacher output is recorded separately and remains untrained")
+memory_js = (docs / "zeref-brain" / "git-memory.mjs").read_text(encoding="utf-8")
+check("retrieveMemoryContext" in memory_js and "retrieveMemoryContext" in js and "retrieveMemoryContext" in models_js
+      and "zeref-git-memory-bundle-v1" in memory_js and "importGitMemoryBundle" in memory_js,
+      "Zeref and guest models share verified portable memory retrieval")
 # Guest dtypes: Transformers.js 3.7.3 rejects 'quantized', which used to be
 # the fallback attempt and failed every voice that fell through to it on a
 # phone. Every dtype the shelf passes must be in the accepted set.

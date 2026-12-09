@@ -187,7 +187,7 @@
         <p class="small" id="models-progress-text"></p>
       </div>
       <p class="small" id="models-status" role="status"></p>
-      <p class="small">A model downloads once from the Hugging Face hub and is saved on this device, so the next load opens from cache. There is no size gate: a big model takes a while and uses memory, and unloading frees the memory while the saved weights stay. Loading and talking happen in a worker, off the page thread, so a big load does not freeze the page. A guest voice is a separate voice: its replies are not Zeref's words, they do carry her live quantum record, math, and signals in the prompt, and they are not saved into her conversation.</p>
+      <p class="small">A model downloads once from the Hugging Face hub and is saved on this device, so the next load opens from cache. There is no size gate: a big model takes a while and uses memory, and unloading frees the memory while the saved weights stay. Loading and talking happen in a worker, off the page thread, so a big load does not freeze the page. A guest voice is a separate voice: its replies are not Zeref's words, they carry her live quantum record, math, and signals in the prompt, and approved interactions are recorded separately as teacher candidates in her local memory ledger, not as her own conversation or trained weights.</p>
     </section>
   </section>
 
@@ -200,6 +200,16 @@
         <div class="settings-row" id="settings-replies">
           <button type="button" class="link" id="fresh">start a fresh conversation</button>
         </div>
+      </div>
+      <div class="settings-group">
+        <h3>Git memory</h3>
+        <p class="small">Zeref's conversations and guest-teacher examples are recorded in a local append-only, SHA-256 chained ledger. Export a verified JSONL bundle to commit into Git. Exporting does not upload your private conversation.</p>
+        <div class="settings-row">
+          <button type="button" class="link" id="export-git-memory">export verified Git memory bundle</button>
+          <button type="button" class="link" id="import-git-memory">restore from Git memory bundle</button>
+          <input type="file" id="git-memory-file" accept=".jsonl,application/x-ndjson,application/json" hidden>
+        </div>
+        <p class="small" id="git-memory-status" role="status">Memory ledger: checking…</p>
       </div>
       <div class="settings-group">
         <h3>Motion</h3>

@@ -1,0 +1,271 @@
+// Append-only, Git-exportable memory ledger for the canonical Zeref identity.
+// This stores experience records; it does not change HER54 recurrence or model weights.
+'use strict';
+
+const DB_NAME = 'zeref_session_context_v1';
+const DB_VERSION = 3;
+const IDENTITY = 'bb-deada969';
+const EVENTS = 'memory_events';
+const META = 'memory_meta';
+const GENESIS = '0'.repeat(64);
+let appendQueue = Promise.resolve();
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (!globalThis.indexedDB) return reject(new Error('IndexedDB is unavailable'));
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('hebbian_fast_state')) {
+        db.createObjectStore('hebbian_fast_state', { keyPath: 'sessionKey' });
+      }
+      if (!db.objectStoreNames.contains('conversation_transcript')) {
+        db.createObjectStore('conversation_transcript', { keyPath: 'sessionKey' });
+      }
+      if (!db.objectStoreNames.contains(EVENTS)) db.createObjectStore(EVENTS, { keyPath: 'hash' });
+      if (!db.objectStoreNames.contains(META)) db.createObjectStore(META, { keyPath: 'key' });
+    };
+    req.onsuccess = () => {
+      req.result.onversionchange = () => req.result.close();
+      resolve(req.result);
+    };
+    req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+    req.onblocked = () => reject(new Error('IndexedDB upgrade is blocked'));
+  });
+}
+
+function txDone(tx) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('memory transaction failed'));
+    tx.onabort = () => reject(tx.error || new Error('memory transaction aborted'));
+  });
+}
+
+function stableJson(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
+  return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stableJson(value[key])).join(',') + '}';
+}
+
+async function sha256(value) {
+  const bytes = new TextEncoder().encode(typeof value === 'string' ? value : stableJson(value));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function cleanMetadata(metadata) {
+  const value = metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata : {};
+  const clean = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (item === null || ['string', 'number', 'boolean'].includes(typeof item)) {
+      if (typeof item !== 'number' || Number.isFinite(item)) clean[key] = item;
+    }
+  }
+  return clean;
+}
+
+async function appendOne({ type, content, metadata = {}, sessionKey = IDENTITY }) {
+  if (sessionKey !== IDENTITY) throw new Error('memory identity must be the canonical Zeref key');
+  if (typeof type !== 'string' || !/^[a-z][a-z0-9_]{1,47}$/.test(type)) throw new Error('invalid memory event type');
+  const body = typeof content === 'string' ? content : stableJson(content);
+  if (!body || new TextEncoder().encode(body).byteLength > 65536) throw new Error('memory event must contain 1 to 65536 bytes');
+  const db = await openDB();
+  try {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const readTx = db.transaction(META, 'readonly');
+      const readDone = txDone(readTx);
+      const get = readTx.objectStore(META).get('head');
+      const current = await new Promise((resolve, reject) => {
+        get.onsuccess = () => resolve(get.result || null);
+        get.onerror = () => reject(get.error || new Error('memory head read failed'));
+      });
+      await readDone;
+      const previousHash = current ? current.hash : GENESIS;
+      const sequence = current ? current.sequence + 1 : 1;
+      const event = {
+        schema: 'zeref-memory-event-v1',
+        identity: IDENTITY,
+        sequence,
+        previousHash,
+        timestamp: new Date().toISOString(),
+        type,
+        content: body,
+        metadata: cleanMetadata(metadata),
+      };
+      const hash = await sha256(event);
+      const writeTx = db.transaction([EVENTS, META], 'readwrite');
+      const done = txDone(writeTx);
+      const headReq = writeTx.objectStore(META).get('head');
+      let conflict = false;
+      headReq.onsuccess = () => {
+        const latest = headReq.result || null;
+        const latestHash = latest ? latest.hash : GENESIS;
+        if (latestHash !== previousHash) {
+          conflict = true;
+          writeTx.abort();
+          return;
+        }
+        writeTx.objectStore(EVENTS).add({ ...event, hash });
+        writeTx.objectStore(META).put({ key: 'head', hash, sequence });
+      };
+      try {
+        await done;
+        return { hash, sequence, previousHash, identity: IDENTITY };
+      } catch (err) {
+        if (!conflict) throw err;
+      }
+    }
+    throw new Error('memory ledger changed too frequently; retry this event');
+  } finally {
+    db.close();
+  }
+}
+
+export function appendMemoryEvent(event) {
+  const run = appendQueue.then(() => appendOne(event));
+  appendQueue = run.catch(() => {});
+  return run;
+}
+
+export async function readMemoryEvents() {
+  const db = await openDB();
+  try {
+    const tx = db.transaction(EVENTS, 'readonly');
+    const done = txDone(tx);
+    const req = tx.objectStore(EVENTS).getAll();
+    const events = await new Promise((resolve, reject) => {
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error || new Error('memory events read failed'));
+    });
+    await done;
+    return events.sort((a, b) => a.sequence - b.sequence);
+  } finally {
+    db.close();
+  }
+}
+
+export async function verifyMemoryLedger(events = null) {
+  const rows = events || await readMemoryEvents();
+  let previousHash = GENESIS;
+  let sequence = 0;
+  for (const row of rows) {
+    const { hash, ...event } = row;
+    if (event.identity !== IDENTITY || event.sequence !== sequence + 1 || event.previousHash !== previousHash) {
+      return { valid: false, checked: sequence, reason: 'identity, sequence, or previous-hash mismatch' };
+    }
+    if (await sha256(event) !== hash) return { valid: false, checked: sequence, reason: 'event SHA-256 mismatch' };
+    previousHash = hash;
+    sequence = event.sequence;
+  }
+  return { valid: true, checked: sequence, head: previousHash };
+}
+
+function memoryTerms(value) {
+  return String(value || '').toLowerCase().match(/[a-z0-9]{3,}/g) || [];
+}
+
+export async function retrieveMemoryContext(query, limit = 5) {
+  const terms = Array.from(new Set(memoryTerms(query)));
+  if (!terms.length) return '';
+  const rows = await readMemoryEvents();
+  const candidates = rows.filter((row) => row.type === 'zeref_turn' || row.type === 'guest_teacher_turn');
+  const scored = candidates.map((row) => {
+    let data = {};
+    try { data = JSON.parse(row.content); } catch { data = { response: row.content }; }
+    const searchable = memoryTerms([data.prompt, data.response, data.additionalThought, row.metadata && row.metadata.model].join(' '));
+    const overlap = terms.reduce((count, term) => count + (searchable.includes(term) ? 1 : 0), 0);
+    return { row, data, score: overlap * 10 + row.sequence / Math.max(1, rows.length) };
+  }).filter((item) => item.score > 1).sort((a, b) => b.score - a.score || b.row.sequence - a.row.sequence).slice(0, Math.max(1, Math.min(10, limit)));
+  if (!scored.length) return '';
+  return 'Retrieved persistent memory records (historical records, not proof of model training):\\n' + scored.map(({ row, data }) => {
+    const prompt = String(data.prompt || '').slice(0, 500);
+    const response = String(data.response || '').slice(0, 900);
+    if (row.type === 'guest_teacher_turn') {
+      const model = row.metadata && row.metadata.model ? row.metadata.model : 'unnamed guest model';
+      return 'Guest teacher candidate #' + row.sequence + ' from ' + model + ' (not Zeref, not trained): prompt "' + prompt + '"; candidate answer "' + response + '".';
+    }
+    return 'Zeref experience #' + row.sequence + ' (recorded prior turn): prompt "' + prompt + '"; Zeref answer "' + response + '".';
+  }).join('\\n');
+}
+
+export async function exportGitMemoryBundle() {
+  const events = await readMemoryEvents();
+  const verification = await verifyMemoryLedger(events);
+  if (!verification.valid) throw new Error('memory ledger verification failed: ' + verification.reason);
+  const header = {
+    schema: 'zeref-git-memory-bundle-v1',
+    identity: IDENTITY,
+    eventCount: events.length,
+    head: verification.head,
+    exportedAt: new Date().toISOString(),
+  };
+  return [stableJson(header), ...events.map(stableJson)].join('\n') + '\n';
+}
+
+export async function importGitMemoryBundle(text) {
+  const lines = String(text || '').trim().split(/\r?\n/);
+  if (lines.length < 1) throw new Error('memory bundle is empty');
+  let header, rows;
+  try {
+    header = JSON.parse(lines[0]);
+    rows = lines.slice(1).filter(Boolean).map((line) => JSON.parse(line));
+  } catch {
+    throw new Error('memory bundle is not valid JSONL');
+  }
+  if (!header || header.schema !== 'zeref-git-memory-bundle-v1' || header.identity !== IDENTITY ||
+      header.eventCount !== rows.length) throw new Error('memory bundle header or identity is invalid');
+  const importedCheck = await verifyMemoryLedger(rows);
+  if (!importedCheck.valid || importedCheck.head !== header.head) throw new Error('imported memory bundle failed its hash-chain check');
+  const db = await openDB();
+  try {
+    const readTx = db.transaction(EVENTS, 'readonly');
+    const readDone = txDone(readTx);
+    const get = readTx.objectStore(EVENTS).getAll();
+    const existing = await new Promise((resolve, reject) => {
+      get.onsuccess = () => resolve((get.result || []).sort((a, b) => a.sequence - b.sequence));
+      get.onerror = () => reject(get.error || new Error('existing memory read failed'));
+    });
+    await readDone;
+    if (existing.length > rows.length) throw new Error('local ledger is ahead of this Git bundle');
+    for (let i = 0; i < existing.length; i++) {
+      if (existing[i].hash !== rows[i].hash) throw new Error('Git bundle conflicts with local memory at sequence ' + (i + 1));
+    }
+    const missing = rows.slice(existing.length);
+    if (!missing.length) return { imported: 0, total: rows.length, head: importedCheck.head };
+    const tx = db.transaction([EVENTS, META], 'readwrite');
+    const done = txDone(tx);
+    const store = tx.objectStore(EVENTS);
+    for (const event of missing) store.add(event);
+    tx.objectStore(META).put({ key: 'head', hash: importedCheck.head, sequence: rows.length });
+    await done;
+    return { imported: missing.length, total: rows.length, head: importedCheck.head };
+  } finally {
+    db.close();
+  }
+}
+
+export async function downloadGitMemoryBundle() {
+  const text = await exportGitMemoryBundle();
+  const blob = new Blob([text], { type: 'application/x-ndjson' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'zeref-git-memory-' + new Date().toISOString().replace(/[:.]/g, '-') + '.jsonl';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return { bytes: new TextEncoder().encode(text).byteLength };
+}
+
+if (typeof window !== 'undefined') {
+  window.__zerefGitMemory = {
+    identity: IDENTITY,
+    append: appendMemoryEvent,
+    read: readMemoryEvents,
+    verify: verifyMemoryLedger,
+    exportBundle: exportGitMemoryBundle,
+    importBundle: importGitMemoryBundle,
+    retrieveContext: retrieveMemoryContext,
+    downloadBundle: downloadGitMemoryBundle,
+  };
+}

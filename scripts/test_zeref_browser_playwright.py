@@ -40,6 +40,7 @@ try:
         context = browser.new_context()
         page = context.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("requestfailed", lambda request: errors.append("request failed: " + request.url + " :: " + str(request.failure)))
         page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
         page.route("https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"fetched_at": "test", "heartbeat": {}, "diary": {}, "spark": {}, "brain": {}})))
@@ -59,25 +60,23 @@ try:
           if (manifest.provenance.training_steps !== 48304) throw new Error('browser manifest is not step 48304');
           if (manifest.dims.state_width !== 54) throw new Error('model state width is not 54');
           if (manifest.onnx.dtype !== 'float32') throw new Error('model dtype is not float32');
-          const chunks = [];
-          let total = 0;
-          for (const chunk of manifest.onnx.chunks) {
-            const response = await fetch('./zeref-brain/' + chunk.file, { cache: 'no-store' });
-            if (!response.ok) throw new Error(chunk.file + ' HTTP ' + response.status);
-            const bytes = await response.arrayBuffer();
-            const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
-            if (bytes.byteLength !== chunk.bytes || digest !== chunk.sha256) throw new Error(chunk.file + ' SHA-256 mismatch');
-            chunks.push(new Uint8Array(bytes));
-            total += bytes.byteLength;
-          }
-          const all = new Uint8Array(total);
-          let offset = 0;
-          for (const chunk of chunks) { all.set(chunk, offset); offset += chunk.byteLength; }
-          const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', all)), b => b.toString(16).padStart(2, '0')).join('');
-          if (total !== manifest.onnx.bytes || digest !== manifest.onnx.sha256) throw new Error('combined ONNX SHA-256 mismatch');
-
           const brainModule = await import('./zeref-brain/brain.mjs');
-          const model = await brainModule.modelBytes(manifest, () => {}, { useCache: false });
+          // modelBytes is the production fetch path: it downloads each same-origin
+          // chunk once, verifies each chunk and the aggregate SHA-256, and returns
+          // the verified buffer. Do not fetch the 96 MB model a second time here;
+          // the duplicate pass can exhaust Chromium's memory and reset the local
+          // static server connection before the real loader gets its turn.
+          let model;
+          try {
+            model = await brainModule.modelBytes(manifest, () => {}, { useCache: false });
+          } catch (error) {
+            const requests = performance.getEntriesByType('resource').filter(x => x.name.includes('zeref-step')).map(x => ({name:x.name, duration:x.duration, transferSize:x.transferSize}));
+            throw new Error('production model download failed: ' + String(error) + '; requests: ' + JSON.stringify(requests));
+          }
+          const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', model.buf)), b => b.toString(16).padStart(2, '0')).join('');
+          if (model.buf.byteLength !== manifest.onnx.bytes || digest !== manifest.onnx.sha256) {
+            throw new Error('production modelBytes returned an invalid ONNX buffer');
+          }
           const ort = brainModule.ort;
           const session = await ort.InferenceSession.create(model.buf, {
             executionProviders: ['wasm'],
@@ -96,13 +95,19 @@ try:
           if (manifest.dims.state_width !== 54) throw new Error('state tensor width is not 54');
           await session.release();
 
+          const memory = await import('./zeref-brain/git-memory.mjs');
+          const memoryEvent = await memory.appendMemoryEvent({ type: 'browser_continuity_test', content: { prompt: 'test', response: 'persisted' }, sessionKey: 'bb-deada969' });
+          const memoryCheck = await memory.verifyMemoryLedger();
+          if (!memoryCheck.valid || memoryCheck.checked !== 1) throw new Error('Git memory ledger did not verify');
+          const memoryBundle = await memory.exportGitMemoryBundle();
+          if (!memoryBundle.includes('zeref-git-memory-bundle-v1')) throw new Error('Git memory bundle export failed');
           const adaptive = await import('./zeref-brain/adaptive-state.mjs');
           const vector = new Float32Array(1024);
           vector[0] = 12.5;
           vector[1023] = -4.25;
           await adaptive.saveHebbianFastState({ checkpointPin: 48304, stepCount: 11, fastState: vector });
           const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('zeref_session_context_v1', 2);
+            const request = indexedDB.open('zeref_session_context_v1', 3);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
           });
@@ -128,7 +133,7 @@ try:
           const adaptive = await import('./zeref-brain/adaptive-state.mjs');
           const state = await adaptive.restoreHebbianFastState({ expectedCheckpointPin: 48304 });
           const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('zeref_session_context_v1', 2);
+            const request = indexedDB.open('zeref_session_context_v1', 3);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
           });
