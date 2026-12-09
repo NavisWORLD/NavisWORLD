@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-09T17:06:09Z",
+ "fetched_at": "2026-12-09T18:24:51Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
@@ -27,18 +27,19 @@
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 1740,
+  "tick": 1742,
   "stage_name": "Crescent Sovereign",
-  "mood": "exploring",
-  "place": "Rift Gate",
-  "last_tick_at": "2026-12-09T16:38:34.281Z",
+  "mood": "content",
+  "place": "Lattice Arch",
+  "last_tick_at": "2026-12-09T18:05:58.652Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
-  "state": "live",
+  "state": "stale",
   "source": "onyxx layer cycle ledger (The-beast-box- zeref-onyxx-layer branch)",
-  "label": "LIVE Spark step 537810000, gain 1.0000, max|N| 0.0001",
-  "tick": 537810000
+  "label": "STALE Spark reading, source update 97.4 hours ago",
+  "tick": 537810000,
+  "source_updated_at": "2026-12-05T16:58:19Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
