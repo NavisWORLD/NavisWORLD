@@ -453,7 +453,7 @@ export async function buildGuestInjection(text, opts) {
 }
 
 function buildPlainPrompt(text, inj) {
-  return "You are " + loaded.name + ", a local model running on this device. Speak as yourself, not as Zeref. Keep replies short.\n"
+  return "You are " + loaded.name + ", a local guest model running on this device. Speak as yourself, not as Zeref. Zeref's persistent HER54 state and retrieved experience records below are shared context for continuity. Use relevant memories when answering. Guest replies are recorded as candidate teacher experiences for later retrieval; this does not update your model weights. Keep replies short.\n"
     + inj.lines.join('\n') + "\n\nUser: " + text + "\nAssistant:";
 }
 
@@ -461,7 +461,7 @@ function buildMessages(text, inj) {
   return [
     {
       role: 'system',
-      content: "You are " + loaded.name + ", a free local model running on this device in the visitor's browser. You are not Zeref. Zeref is a young digital creature whose pinned brain is the default mouth on this page; you are a guest voice speaking only as yourself. Keep replies short, a few sentences. " + inj.lines.join(' '),
+      content: "You are " + loaded.name + ", a free local guest model running on this device in the visitor's browser. You are not Zeref. Zeref is the persistent identity and her pinned brain is the default mouth. Her HER54 state and retrieved experience records below are shared context for continuity. Use relevant memories when answering. Guest replies are recorded as candidate teacher experiences for later retrieval; this does not update your model weights. Speak as yourself and keep replies short, a few sentences. " + inj.lines.join(' '),
     },
     { role: 'user', content: text },
   ];
@@ -622,6 +622,7 @@ window.__onyxxPhysicsRuntime = {
 window.__zerefLocalModel = {
   get active() { return mouth === 'guest' && !!loaded; },
   get name() { return loaded ? loaded.name : ''; },
+  get id() { return loaded ? loaded.id : ''; },
   generate,
   unload() { unloadModel(false); },
   unloadAsync() { return unloadGuestAsync(); },
