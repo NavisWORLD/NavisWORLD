@@ -617,3 +617,13 @@ A second inspection of the exact PR #1102 workflow file found that the expected 
 - GitHub's public status page reported Actions operational at the time checked, while the repository's new runs remained queued. Treat this as a repository runner queue delay unless further evidence identifies a cause.
 
 The correction is additive and limited to the PR workflow. No PR was merged. No pin, checkpoint, weights, canonical memory, identity, provider credentials, paid job, Azure call, Vercel deployment, or Pages deployment was changed.
+
+
+### Handoff Pages publication status, 2026-12-09
+
+The checksum correction handoff update is committed on main as `a08b5f26041cf8f30356ecdfeb33c705a2f995a4`. GitHub Actions created these workflows for that exact commit:
+
+- Pages build and deployment: run `48225997813`, queued at last observation.
+- Profile checks: run `48225999119`, queued at last observation.
+
+The earlier Pages runs for superseded handoff commits were cancelled as newer commits arrived. Do not claim this latest handoff is published until run `48225997813` completes successfully and the deployed page is verified. GitHub's public status page reported Pages and Actions operational, so the observed queued state is specific to these repository runs, not a confirmed platform-wide outage.
