@@ -635,12 +635,13 @@
       let physicsContext = '';
       let condition54 = null;
       let physicsBefore = null;
+      let physicsRuntime = null;
       try {
-        const runtime = window.__onyxxPhysicsRuntime;
-        if (runtime && typeof runtime.snapshot === 'function') physicsBefore = runtime.snapshot();
-        if (runtime && typeof runtime.prepareTurn === 'function') {
-          physicsContext = await runtime.prepareTurn(text);
-          const physicsSnapshot = typeof runtime.snapshot === 'function' ? runtime.snapshot() : null;
+        physicsRuntime = window.__onyxxPhysicsRuntime || null;
+        if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
+        if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
+          physicsContext = await physicsRuntime.prepareTurn(text);
+          const physicsSnapshot = typeof physicsRuntime.snapshot === 'function' ? physicsRuntime.snapshot() : null;
           if (physicsSnapshot && Array.isArray(physicsSnapshot.state) && physicsSnapshot.state.length === 54) {
             condition54 = physicsSnapshot.state.map((value) =>
               Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
@@ -649,6 +650,27 @@
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'HER54 runtime unavailable'].filter(Boolean).join('; ');
       }
+      const makeTokenConditionProvider = (runtime, markAdvanced) => {
+        let previousText = '';
+        return ({ stage, tokenIds }) => {
+          if (!runtime || typeof runtime.snapshot !== 'function' || typeof runtime.feedback !== 'function')
+            throw new Error('HER54 runtime is unavailable during token feedback');
+          if (stage !== 'prefill') {
+            const decoded = brain.decodeTokenIds(tokenIds || []);
+            const delta = decoded.startsWith(previousText) ? decoded.slice(previousText.length) : decoded;
+            previousText = decoded;
+            if (delta) {
+              runtime.feedback(delta);
+              markAdvanced();
+            }
+          }
+          const snapshot = runtime.snapshot();
+          if (!Array.isArray(snapshot.state) || snapshot.state.length !== 54)
+            throw new Error('HER54 runtime returned an invalid 54D state');
+          return snapshot.state.map((value) =>
+            Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
+        };
+      };
       // Shared teacher memory flows back into Zeref's own pinned inference.
       // Guest answers remain attributed teacher candidates, not Zeref output.
       try {
@@ -659,11 +681,22 @@
         contextInfo.error = [contextInfo.error, 'shared teacher memory unavailable'].filter(Boolean).join('; ');
       }
       contextInfo.text = [contextInfo.text, physicsContext].filter(Boolean).join('\n\n');
-      const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text, condition54, maxNewTokens: /\b(ascii|draw|drawing|sketch|diagram|text art)\b/i.test(text) ? 160 : 64 });
+      const primaryFeedback = { advanced: false };
+      const diagnostics = new URLSearchParams(location.search).get('her54-diagnostics') === '1';
+      const r = await brain.talk(h, text, {
+        onPiece: (t, gen) => { made = gen.length; },
+        makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined,
+        contextText: contextInfo.text,
+        condition54,
+        condition54Provider: condition54 ? makeTokenConditionProvider(physicsRuntime, () => { primaryFeedback.advanced = true; }) : undefined,
+        condition54Diagnostics: diagnostics,
+        maxNewTokens: /\\b(ascii|draw|drawing|sketch|diagram|text art)\\b/i.test(text) ? 160 : 64,
+      });
       let replyPhysicsContext = '';
       try {
-        const runtime = window.__onyxxPhysicsRuntime;
-        if (runtime && typeof runtime.feedback === 'function') replyPhysicsContext = runtime.feedback(r.text);
+        if (!primaryFeedback.advanced && physicsRuntime && typeof physicsRuntime.feedback === 'function')
+          physicsRuntime.feedback(r.text);
+        if (physicsRuntime && typeof physicsRuntime.context === 'function') replyPhysicsContext = physicsRuntime.context();
       } catch { /* the reply remains valid if the optional runtime is unavailable */ }
       const step = manifest.provenance.training_steps;
       let independent = null;
@@ -675,24 +708,38 @@
           adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0,
           sensorStatus: sensorStatusText(),
         });
+        const independentSnapshot = physicsRuntime && typeof physicsRuntime.snapshot === 'function'
+          ? physicsRuntime.snapshot() : null;
+        const independentCondition54 = independentSnapshot && Array.isArray(independentSnapshot.state)
+          && independentSnapshot.state.length === 54
+          ? independentSnapshot.state.map((value) => Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0)
+          : condition54;
+        const independentFeedback = { advanced: false };
         independent = await brain.talk(
           [...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }],
           thoughtPrompt,
           {
             makePick: useDice ? qm.dice(brain.record, roll + 1).makePick : undefined,
-            contextText: [contextInfo.text, replyPhysicsContext].filter(Boolean).join('\n\n'),
-            condition54,
+            contextText: [contextInfo.text, replyPhysicsContext].filter(Boolean).join('\\n\\n'),
+            condition54: independentCondition54,
+            condition54Provider: independentCondition54
+              ? makeTokenConditionProvider(physicsRuntime, () => { independentFeedback.advanced = true; })
+              : undefined,
+            condition54Diagnostics: diagnostics,
             maxNewTokens: 48,
           },
         );
+        independent.condition54FeedbackAdvanced = independentFeedback.advanced;
       } catch (err) {
         independentError = err && err.message ? err.message : 'independent contribution unavailable';
       }
       let physicsSnapshot = null;
       try {
-        const runtime = window.__onyxxPhysicsRuntime;
-        if (r.text && runtime && typeof runtime.feedback === 'function') runtime.feedback(r.text);
-        if (independent && independent.text.trim() && runtime && typeof runtime.feedback === 'function') runtime.feedback(independent.text);
+        const runtime = physicsRuntime;
+        if (r.text && !primaryFeedback.advanced && runtime && typeof runtime.feedback === 'function')
+          runtime.feedback(r.text);
+        if (independent && independent.text.trim() && !independent.condition54FeedbackAdvanced
+          && runtime && typeof runtime.feedback === 'function') runtime.feedback(independent.text);
         if (runtime && typeof runtime.snapshot === 'function') physicsSnapshot = runtime.snapshot();
       } catch { /* durable conversation memory remains independent of runtime availability */ }
       const savedMessages = [...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }];
