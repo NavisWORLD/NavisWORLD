@@ -307,6 +307,10 @@ check("__onyxxPhysicsRuntime" in models_js and "restorePhysicsRuntime" in models
       and "verifyMemoryLedger" in models_js and "physicsRuntime" in js
       and "runtime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js and "runtime.feedback(clean)" in js and "content.physicsRuntime" in models_js,
       "pinned and guest model mouths restore and retain verified HER54 snapshots with output feedback")
+check("initialCondition54" in cjs and "conditionTensor" in cjs and "session.inputNames" in bjs
+      and "conditionSpec.path !== 'cond54_direct'" in bjs and "physicsSnapshot.state" in js
+      and "condition54," in js,
+      "verified HER54 54D runtime state is passed as a real condition54 tensor to the pinned ONNX brain")
 check("__zerefLiveLedger" in ledger_js and "diceBit" in ledger_js and "diceTableSha" in ledger_js and "condition54Max" in ledger_js,
       "ledger publishes its live snapshot for the guest prompt")
 check("__zerefLiveReceipt" in her54_js and "__zerefLiveCard" in her54_js,

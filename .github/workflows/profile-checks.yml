@@ -32,6 +32,8 @@ jobs:
         run: node scripts/test_zeref_agency.mjs
       - name: Onyxx physics-first runtime tests
         run: node scripts/test_onyxx_physics_runtime.mjs
+      - name: Zeref browser HER54 tensor injection tests
+        run: node scripts/test_zeref_condition54.mjs
       - name: Onyxx model loading policy tests
         run: node scripts/test_onyxx_model_policy.mjs
       - name: Install Playwright Chromium

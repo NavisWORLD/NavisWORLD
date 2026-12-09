@@ -601,14 +601,22 @@
         contextInfo.error = [contextInfo.error, 'persistent memory retrieval unavailable'].filter(Boolean).join('; ');
       }
       let physicsContext = '';
+      let condition54 = null;
       try {
         const runtime = window.__onyxxPhysicsRuntime;
-        if (runtime && typeof runtime.prepareTurn === 'function') physicsContext = await runtime.prepareTurn(text);
+        if (runtime && typeof runtime.prepareTurn === 'function') {
+          physicsContext = await runtime.prepareTurn(text);
+          const physicsSnapshot = typeof runtime.snapshot === 'function' ? runtime.snapshot() : null;
+          if (physicsSnapshot && Array.isArray(physicsSnapshot.state) && physicsSnapshot.state.length === 54) {
+            condition54 = physicsSnapshot.state.map((value) =>
+              Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
+          }
+        }
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'HER54 runtime unavailable'].filter(Boolean).join('; ');
       }
       contextInfo.text = [contextInfo.text, physicsContext].filter(Boolean).join('\n\n');
-      const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text, maxNewTokens: /\b(ascii|draw|drawing|sketch|diagram|text art)\b/i.test(text) ? 160 : 64 });
+      const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text, condition54, maxNewTokens: /\b(ascii|draw|drawing|sketch|diagram|text art)\b/i.test(text) ? 160 : 64 });
       let replyPhysicsContext = '';
       try {
         const runtime = window.__onyxxPhysicsRuntime;
@@ -630,6 +638,7 @@
           {
             makePick: useDice ? qm.dice(brain.record, roll + 1).makePick : undefined,
             contextText: [contextInfo.text, replyPhysicsContext].filter(Boolean).join('\n\n'),
+            condition54,
             maxNewTokens: 48,
           },
         );

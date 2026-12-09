@@ -142,6 +142,18 @@ export async function loadBrain(man, onProgress = () => {}) {
     session = await ort.InferenceSession.create(buf, sessionOptions);
     buf = null;
   }
+  const conditionSpec = man.conditioning || null;
+  const expectsCondition54 = !!conditionSpec && conditionSpec.input === 'condition54';
+  const hasCondition54 = Array.isArray(session.inputNames) && session.inputNames.includes('condition54');
+  if (expectsCondition54 && (!hasCondition54 || conditionSpec.path !== 'cond54_direct'
+      || !(conditionSpec.direct_weight_l2 > 0) || !(conditionSpec.nonzero_input_logit_max_abs_delta > 0))) {
+    try { session.release(); } catch { /* failed capability check */ }
+    throw new Error('manifest requires trained condition54 direct input, but the verified ONNX session does not provide it');
+  }
+  if (!expectsCondition54 && hasCondition54) {
+    try { session.release(); } catch { /* failed capability check */ }
+    throw new Error('ONNX session has an undeclared condition54 input; refusing an ambiguous model contract');
+  }
   const cached = stored;
   const sessionKey = 'bb-deada969';
   const restored = await restoreHebbianFastState({
@@ -162,8 +174,11 @@ export async function loadBrain(man, onProgress = () => {}) {
       sha256: restored.status === 'OK' ? restored.sha256 : null,
     },
     talk: async (history, text, opts = {}) => {
+      const condition54 = expectsCondition54 ? opts.condition54 : null;
+      if (expectsCondition54 && (!Array.isArray(condition54) || condition54.length !== 54))
+        throw new Error('HER54 runtime did not provide the 54D condition vector required by this brain');
       const result = await reply(ort, session, man.dims, tokenizer, history, text,
-        { ...opts, initialFastState: adaptiveFastState });
+        { ...opts, initialFastState: adaptiveFastState, initialCondition54: condition54 });
       try {
         const nextStepCount = adaptiveStepCount + 1;
         const saved = await saveHebbianFastState({
