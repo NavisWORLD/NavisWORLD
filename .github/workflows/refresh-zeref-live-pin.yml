@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: write
-  actions: read
 
 concurrency:
   group: refresh-public-zeref-live-pin
@@ -19,97 +18,140 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 8
     steps:
       - name: Require cross-repository token
         env:
           CROSS_REPO_TOKEN: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
         run: |
           if [ -z "$CROSS_REPO_TOKEN" ]; then
-            echo "::error::Add NAVISWORLD_CROSS_REPO_TOKEN with Actions read/write on The-beast-box- and Contents read/write on NavisWORLD."
+            echo "::error::NAVISWORLD_CROSS_REPO_TOKEN is required to read the Beast Box Onyxx cycle ledger."
             exit 1
           fi
-
-      - name: Trigger fresh HER54 measurement
-        env:
-          GH_TOKEN: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
-        run: |
-          SOURCE_BRANCH="emeth/phase2-her54-sensorium"
-          SOURCE_SHA=$(gh api "repos/NavisWORLD/The-beast-box-/branches/$SOURCE_BRANCH" --jq '.commit.sha')
-          echo "Publisher source: $SOURCE_BRANCH@$SOURCE_SHA"
-          gh workflow run publish-zeref-live.yml \
-            --repo NavisWORLD/The-beast-box- \
-            --ref "$SOURCE_BRANCH"
-          RUN_ID=""
-          for attempt in $(seq 1 90); do
-            RUN_ID=$(gh run list --repo NavisWORLD/The-beast-box- \
-              --workflow publish-zeref-live.yml \
-              --commit "$SOURCE_SHA" \
-              --event workflow_dispatch \
-              --limit 1 --json databaseId \
-              --jq '.[0].databaseId // empty')
-            if [ -n "$RUN_ID" ]; then break; fi
-            sleep 2
-          done
-          if [ -z "$RUN_ID" ]; then
-            echo "::error::Could not locate the dispatched publisher run."
-            exit 1
-          fi
-          echo "SOURCE_RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
-          gh run watch "$RUN_ID" --repo NavisWORLD/The-beast-box- --exit-status
 
       - uses: actions/checkout@v4
         with:
           ref: main
           token: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
 
-      - name: Download generated receipt artifact
+      - name: Fetch the latest Onyxx cycle and source commit time
         env:
           GH_TOKEN: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
         run: |
-          gh run download "$SOURCE_RUN_ID" \
-            --repo NavisWORLD/The-beast-box- \
-            --name zeref-her54-live-receipt \
-            --dir incoming
-          RECEIPT=$(find incoming -type f -name zeref_pin_weights.json -print -quit)
-          test -n "$RECEIPT"
-          mkdir -p incoming/normalized
-          cp "$RECEIPT" incoming/normalized/zeref_pin_weights.json
-          mv incoming/normalized/zeref_pin_weights.json incoming/zeref_pin_weights.json
+          set -Eeuo pipefail
+          mkdir -p incoming
+          SOURCE_COMMIT=$(gh api "repos/NavisWORLD/The-beast-box-/commits?sha=zeref-onyxx-layer&per_page=1" --jq '.[0].sha')
+          SOURCE_COMMIT_AT=$(gh api "repos/NavisWORLD/The-beast-box-/commits?sha=zeref-onyxx-layer&per_page=1" --jq '.[0].commit.committer.date')
+          test -n "$SOURCE_COMMIT"
+          test -n "$SOURCE_COMMIT_AT"
+          curl -fsSL --max-time 30             "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl"             -o incoming/onyxx-cycles.jsonl
+          echo "SOURCE_COMMIT=$SOURCE_COMMIT" >> "$GITHUB_ENV"
+          echo "SOURCE_COMMIT_AT=$SOURCE_COMMIT_AT" >> "$GITHUB_ENV"
+          echo "Onyxx source: $SOURCE_COMMIT at $SOURCE_COMMIT_AT"
 
-      - name: Validate receipt and publish atomically
+      - name: Validate live injection and refresh only the Spark fields
         env:
-          SOURCE_RUN_ID: ${{ env.SOURCE_RUN_ID }}
+          SOURCE_COMMIT: ${{ env.SOURCE_COMMIT }}
+          SOURCE_COMMIT_AT: ${{ env.SOURCE_COMMIT_AT }}
         run: |
           python - <<'PY'
           import json
+          import math
+          import os
+          from datetime import datetime, timezone
           from pathlib import Path
-          p = Path("incoming/zeref_pin_weights.json")
-          data = json.loads(p.read_text(encoding="utf-8"))
-          assert data.get("schema") == "onyxx-her54-receipt/v1"
-          assert data.get("run_id") == __import__("os").environ["SOURCE_RUN_ID"]
-          spark = data.get("spark_live")
-          assert isinstance(spark, dict) and spark.get("applied") is True, "refusing to publish a standalone HER54 receipt without an applied live Spark injection receipt"
-          assert isinstance(spark.get("step"), int) and spark["step"] > 0
-          assert len(data.get("measurement", {}).get("polarity_snapshot_8", [])) == 8
-          m = data["measurement"]
-          assert m["energy_delta"] < m["energy_gate_limit"]
-          assert m["breathing_last_1000_mean"] > 0.1
-          assert m["condition54_max_abs"] < m["condition54_gate_limit"]
-          assert len(m.get("sign_switch_counts_8", [])) == 8
-          assert all(x > 0 for x in m["sign_switch_counts_8"])
-          assert m.get("all_eight_entities_switched") is True
-          assert all(abs(x) > 0 for x in m["polarity_snapshot_8"])
-          out = Path("docs/live/zeref_pin_weights.json")
-          out.parent.mkdir(parents=True, exist_ok=True)
-          out.write_text(json.dumps(data, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+
+          source_at = datetime.fromisoformat(
+              os.environ["SOURCE_COMMIT_AT"].replace("Z", "+00:00")
+          )
+          now = datetime.now(timezone.utc)
+          age = max(0.0, (now - source_at).total_seconds())
+          if age > 600:
+              print("No fresh Onyxx cycle. Source commit is %.1f minutes old; preserving the current pin." % (age / 60.0))
+              raise SystemExit(0)
+
+          lines = [
+              line for line in Path("incoming/onyxx-cycles.jsonl").read_text(encoding="utf-8").splitlines()
+              if line.strip()
+          ]
+          if not lines:
+              raise SystemExit("Onyxx cycle ledger is empty.")
+          record = json.loads(lines[-1])
+          if record.get("schema") != "zeref-onyxx-layer-cycle/v1":
+              raise SystemExit("Latest Onyxx cycle has an unexpected schema.")
+          if record.get("chain_verified") is not True:
+              raise SystemExit("Latest Onyxx cycle chain is not verified.")
+
+          injector = record.get("injector")
+          appetite = record.get("appetite")
+          live = appetite.get("spark_live") if isinstance(appetite, dict) else None
+          if not isinstance(injector, dict) or injector.get("fresh") is not True:
+              print("Latest Onyxx cycle has no fresh injector receipt; preserving the current pin.")
+              raise SystemExit(0)
+          if not isinstance(live, dict) or live.get("applied") is not True:
+              print("Latest Onyxx cycle did not apply the live Spark feed; preserving the current pin.")
+              raise SystemExit(0)
+
+          step = injector.get("live_step")
+          if isinstance(step, bool) or not isinstance(step, int) or step <= 0:
+              raise SystemExit("Injector live_step is invalid.")
+          if live.get("step") != step:
+              raise SystemExit("Injector and physics-layer Spark steps do not match.")
+
+          fields = ("gain", "norm2", "max_abs", "condition54_max_abs", "mix", "branch_value")
+          for field in fields:
+              value = injector.get(field)
+              if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                  raise SystemExit("Injector field %s is missing or non-finite." % field)
+          if not 0.0 <= float(injector["max_abs"]) <= 1.0 + 1e-9:
+              raise SystemExit("Live Spark vector is outside the validated bound.")
+
+          pin_path = Path("docs/live/zeref_pin_weights.json")
+          pin = json.loads(pin_path.read_text(encoding="utf-8"))
+          current_step = pin.get("spark_live_step")
+          if isinstance(current_step, int) and step < current_step:
+              print("Incoming Spark step %d is behind published step %d; preserving the current pin." % (step, current_step))
+              raise SystemExit(0)
+          if isinstance(current_step, int) and step == current_step and pin.get("spark_live", {}).get("hash") == injector.get("hash"):
+              print("Spark pin already reflects this exact injection receipt.")
+              raise SystemExit(0)
+
+          pin["spark_prev_step"] = current_step
+          pin["spark_prev_step_at"] = pin.get("spark_live_step_at")
+          pin["spark_live_step"] = step
+          pin["spark_live_step_at"] = source_at.isoformat(timespec="seconds").replace("+00:00", "Z")
+          pin["spark_live"] = {
+              "schema": "zeref-spark-brain-injector/v1",
+              "applied": True,
+              "fresh": True,
+              "step": step,
+              "gain": float(injector["gain"]),
+              "branch_value": float(injector["branch_value"]),
+              "branch_sign": int(injector["branch_sign"]),
+              "norm2": float(injector["norm2"]),
+              "max_abs": float(injector["max_abs"]),
+              "condition54_max_abs": float(injector["condition54_max_abs"]),
+              "mix": float(injector["mix"]),
+              "sequence": int(injector["seq"]),
+              "receipt_sha256": injector["hash"],
+              "onyxx_cycle_tick": int(record["tick"]),
+              "onyxx_chain_head": record["chain_head"],
+              "source_commit": os.environ["SOURCE_COMMIT"],
+              "source_commit_at": pin["spark_live_step_at"],
+          }
+          pin_path.write_text(json.dumps(pin, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+          print("Validated live Spark injection step %d from Onyxx cycle %d." % (step, record["tick"]))
           PY
+
+      - name: Commit the updated public pin
+        run: |
+          set -Eeuo pipefail
           if git diff --quiet -- docs/live/zeref_pin_weights.json; then
-            echo "Receipt unchanged; no commit required."
+            echo "No new verified Spark injection to publish."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/live/zeref_pin_weights.json
-          git commit -m "Refresh autonomous Zeref live pin receipt"
+          git commit -m "Refresh Zeref live Spark pin from verified Onyxx cycle"
           git push origin HEAD:main
