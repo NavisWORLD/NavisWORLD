@@ -81,8 +81,8 @@ try:
               });
               if (!generated.trim()) throw new Error('model generated an empty reply');
               if (!loaded.dtype) throw new Error('worker did not report the selected dtype');
-              if (loaded.availableDtypes.length && !loaded.availableDtypes.includes(loaded.dtype)) throw new Error('worker selected a dtype not shipped by the repository');
-              if (!loaded.availableDtypes.length && !loaded.discoveryError) throw new Error('worker neither discovered model dtypes nor reported why discovery was unavailable');
+              if (loaded.discoveryError) throw new Error('model dtype discovery failed: ' + loaded.discoveryError);
+              if (!loaded.availableDtypes.length || !loaded.availableDtypes.includes(loaded.dtype)) throw new Error('worker did not select a dtype shipped by the repository');
               results.push({ ...loaded, description: item.description, generatedText: generated.slice(0, 160) });
             } finally {
               worker.terminate();
