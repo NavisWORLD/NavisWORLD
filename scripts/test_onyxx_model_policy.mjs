@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadAttempts, selectAvailableDtype } from '../docs/onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadAttempts } from '../docs/onyxx-model-policy.mjs';
 
 const iphone = createDeviceModelProfile({ isIOS: true, hasWebGPU: false, deviceMemory: 6 });
 assert.equal(iphone.constrained, true);
