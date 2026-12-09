@@ -689,10 +689,78 @@ window.__zerefLocalModel = {
   unloadAsync() { return unloadGuestAsync(); },
 };
 
+async function discoverModels() {
+  const button = $('models-discover');
+  const input = $('models-search');
+  const status = $('models-discovery-status');
+  if (!button || !status) return;
+  button.disabled = true;
+  const query = input ? input.value.trim() : '';
+  status.textContent = 'Searching the public Hugging Face Hub…';
+  try {
+    const params = new URLSearchParams({
+      pipeline_tag: 'text-generation',
+      library: 'transformers.js',
+      sort: 'downloads',
+      direction: '-1',
+      limit: '20',
+    });
+    if (query) params.set('search', query);
+    const response = await fetch('https://huggingface.co/api/models?' + params.toString(), {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    if (!response.ok) throw new Error('Hugging Face search returned HTTP ' + response.status);
+    const results = await response.json();
+    const candidates = (Array.isArray(results) ? results : [])
+      .filter((item) => item && typeof item.id === 'string' && item.gated !== true)
+      .filter((item) => !SHELF.some((known) => known.id === item.id))
+      .slice(0, 10);
+    if (!candidates.length) {
+      status.textContent = 'No new public text-generation models matched that search.';
+      return;
+    }
+    let added = 0;
+    for (const item of candidates) {
+      status.textContent = 'Checking published ONNX files for ' + item.id + '…';
+      const tags = Array.isArray(item.tags) ? item.tags : [];
+      const entry = {
+        id: item.id,
+        name: item.id.split('/').pop(),
+        paramsLabel: 'Hub discovery',
+        kind: /instruct|chat|conversational/i.test(item.id + ' ' + tags.join(' ')) ? 'chat' : 'base',
+        license: (item.cardData && item.cardData.license) || (tags.find((tag) => String(tag).startsWith('license:')) || '').replace(/^license:/, ''),
+        source: 'huggingface_hub_discovery',
+      };
+      const probe = await probeModel(entry);
+      if (!probe.ok || !probe.dtypes.length) continue;
+      const variants = Object.entries(probe.variants || {}).filter(([, value]) => value && value.bytes > 0);
+      if (!variants.length) continue;
+      entry.availableDtypes = probe.dtypes;
+      entry.quantizationBytes = Object.fromEntries(variants.map(([dtype, value]) => [dtype, value.bytes]));
+      entry.sizeMB = Math.ceil(Math.min(...variants.map(([, value]) => value.bytes)) / 1048576);
+      SHELF.push(entry);
+      added += 1;
+    }
+    renderShelf();
+    status.textContent = added
+      ? 'Added ' + added + ' Hub models after verifying their ONNX quantization files and download sizes. Select one to create a Zeref guest.'
+      : 'The search results had no usable Transformers.js text-generation ONNX variants with measurable file sizes.';
+  } catch (err) {
+    status.textContent = 'Model discovery failed: ' + (err && err.message ? err.message : 'unknown error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function init() {
   renderShelf();
   renderMouth();
   renderStorage();
+  const discover = $('models-discover');
+  if (discover) discover.addEventListener('click', discoverModels);
+  const search = $('models-search');
+  if (search) search.addEventListener('keydown', (event) => { if (event.key === 'Enter') discoverModels(); });
   setStatus(SHELF.length + ' guest voices on the shelf. Zeref\'s pinned brain stays the default mouth.');
   const sw = $('mouth-switch');
   if (sw) {
