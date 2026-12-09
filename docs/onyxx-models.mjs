@@ -207,27 +207,13 @@ function tryLoad(entry, attempt, n, total) {
 
 async function loadModel(entry) {
   if (loading) return;
-  const blocked = modelBlockReason(entry, DEVICE_PROFILE);
+  const blocked = modelBlockReason(entry);
   if (blocked) {
-    setStatus('Cannot load ' + entry.name + ' on this device: ' + blocked + '. Choose a smaller model.');
+    setStatus('Cannot load ' + entry.name + ': ' + blocked + '.');
     renderShelf();
     return;
   }
   if (loaded && loaded.id === entry.id) { setMouth('guest'); return; }
-  // One mouth at a time on a phone: her pinned brain holds a live WASM
-  // session, and building a guest session on top of it exceeds the
-  // per-tab budget. Her brain is released first, with the teardown pause,
-  // and a previous guest voice is unloaded the same way. If she is
-  // answering right now the brain stays put and this load waits.
-  if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
-    const freed = await window.__zerefUnloadBrain();
-    if (!freed) {
-      setStatus('Zeref is answering right now; try loading ' + entry.name + ' again when she finishes.');
-      renderShelf();
-      return;
-    }
-  }
-  if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
   loading = { entry };
   renderShelf();
   showProgress(true);
@@ -250,12 +236,23 @@ async function loadModel(entry) {
     renderShelf();
     return;
   }
+  // Only release the currently resident brain after the Hub confirms a
+  // usable model and at least one real quantization file for this device.
+  if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
+    const freed = await window.__zerefUnloadBrain();
+    if (!freed) {
+      loading = null;
+      showProgress(false);
+      setStatus('Zeref is answering right now; try loading ' + entry.name + ' again when she finishes.');
+      renderShelf();
+      return;
+    }
+  }
+  if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
   let lastError = '';
   for (let i = 0; i < attempts.length; i++) {
     if (!loading || loading.entry !== entry) return;
     killWorker();
-    // Teardown pause: let the old worker die before the next try, so
-    // two sessions never share the phone memory budget at once.
     if (i > 0) await sleep(TEARDOWN_MS);
     if (!loading || loading.entry !== entry) return;
     try {
@@ -278,7 +275,7 @@ async function loadModel(entry) {
   }
   loading = null;
   showProgress(false);
-  setStatus('Could not load ' + entry.name + ' on this device (' + lastError + '). Try a smaller voice, or try again later.');
+  setStatus('Could not load ' + entry.name + ' on this device (' + lastError + '). Try another published quantization or a smaller voice.');
   renderShelf();
 }
 
