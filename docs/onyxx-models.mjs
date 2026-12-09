@@ -543,12 +543,16 @@ export async function buildGuestInjection(text, opts) {
     const verification = await memory.verifyMemoryLedger(events);
     if (verification.valid && loaded && loaded.id) {
       const transfers = [];
+      const queryTerms = Array.from(new Set(String(text || '').toLowerCase().match(/[a-z0-9]{3,}/g) || []));
       for (let i = events.length - 1; i >= 0 && transfers.length < 3; i--) {
         const event = events[i];
         if (!event || event.type !== 'guest_teacher_turn') continue;
         let data = {};
         try { data = JSON.parse(event.content); } catch { continue; }
         if (!data.response || data.modelId === loaded.id) continue;
+        const searchable = String(data.prompt || '') + ' ' + String(data.response || '');
+        const lowerSearchable = searchable.toLowerCase();
+        if (queryTerms.length && !queryTerms.some((term) => lowerSearchable.includes(term))) continue;
         let teacher = data.transfer;
         if (!teacher || teacher.schema !== 'zeref-teacher-output/v1') {
           const sourceCodec = resolveModelCodec({
