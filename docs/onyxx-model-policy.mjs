@@ -30,7 +30,7 @@ export function modelBlockReason(model, profile) {
 
 export function modelLoadAttempts(model, profile) {
   const attempts = [];
-  if (model && model.webgpuOnly && profile.hasWebGPU && !profile.constrained) {
+  if (profile.hasWebGPU && !profile.constrained) {
     attempts.push({ dtype: 'q4f16', device: 'webgpu' });
   }
   if (profile.constrained) {
