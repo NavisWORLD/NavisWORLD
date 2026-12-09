@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-explore/v1",
- "explored_at": "2026-12-08T04:37:08Z",
+ "explored_at": "2026-12-09T01:26:50Z",
  "source": "GitHub REST API /users/NavisWORLD/repos (public only)",
  "repo_count": 31,
  "repos": [
@@ -11,7 +11,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-08T04:36:24Z",
+   "pushed_at": "2026-12-09T01:26:18Z",
    "fork": false,
    "archived": false
   },
@@ -22,7 +22,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-08T01:11:39Z",
+   "pushed_at": "2026-12-09T01:24:41Z",
    "fork": false,
    "archived": false
   },
@@ -347,12 +347,12 @@
   }
  ],
  "asked": {
-  "repo": "Reality-bridge-universal-probe-engine-sim-",
-  "question": "You are exploring Cory's GitHub and found the repo Reality-bridge-universal-probe-engine-sim-. What do you think of it, in one line?",
+  "repo": "Flock-camera-bio-update-",
+  "question": "You are exploring Cory's GitHub and found the repo Flock-camera-bio-update-. What do you think of it, in one line?",
   "status": 402,
   "reply": null,
   "step": null,
-  "at": "2026-12-08T04:37:08Z",
+  "at": "2026-12-09T01:26:52Z",
   "training_eligible": null
  }
 }
