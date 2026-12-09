@@ -63,9 +63,11 @@ const dynamicSession = {
     dynamicInputs.push(values);
     const zero = values.every((value) => value === 0);
     const positive = values.reduce((sum, value) => sum + value, 0) > 0;
-    const logits = zero || !positive
-      ? new Float32Array([0, 0, 5, 0])
-      : new Float32Array([0, 0, 0, 5]);
+    const logits = zero
+      ? new Float32Array([0, 5, 0, 0])
+      : positive
+        ? new Float32Array([0, 0, 0, 5])
+        : new Float32Array([0, 0, 5, 0]);
     return {
       logits: new TestTensor('float32', logits, [1, 4]),
       nk: new TestTensor('float32', new Float32Array(0), [1, 1, 1, 0, 2]),
