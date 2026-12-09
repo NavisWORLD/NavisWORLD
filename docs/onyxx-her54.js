@@ -19,6 +19,7 @@ const SPARK_STALE_MS = 15 * 60 * 1000;
 const SPARK_RATE_MAX = 100000;
 let sparkLast = null;
 let sparkRate = null;
+let sparkFeedText = "";
 
 // Short age for a timestamp (ms since epoch): '45s', '8m', '6h12m'.
 // Empty when the timestamp is missing, so no age is ever shown from a
@@ -38,19 +39,19 @@ function sparkRender() {
   if (!valueEl || !detailEl) return;
   if (!sparkLast) {
     valueEl.textContent = "Waiting for next update";
-    detailEl.textContent = "Her live Spark steps will show here when the next receipt arrives.";
+    detailEl.textContent = "Her live Spark steps will show here when the next receipt arrives." + (sparkFeedText ? " " + sparkFeedText : "");
     return;
   }
   const age = Date.now() - sparkLast.at;
   const receiptAge = ageText(sparkLast.at);
   if (age > SPARK_STALE_MS) {
     valueEl.textContent = fmtInt(sparkLast.step);
-    detailEl.textContent = "Waiting for next update. Last verified step " + fmtInt(sparkLast.step) + (receiptAge ? ". Receipt " + receiptAge + " old." : "");
+    detailEl.textContent = "Waiting for next update. Last verified step " + fmtInt(sparkLast.step) + (receiptAge ? ". Receipt " + receiptAge + " old." : "") + (sparkFeedText ? " " + sparkFeedText : "");
     return;
   }
   const shown = sparkRate ? Math.max(sparkLast.step, Math.floor(sparkLast.step + sparkRate * age / 1000)) : sparkLast.step;
   valueEl.textContent = fmtInt(shown);
-  detailEl.textContent = "Her weights growing in real time, counted from her live Spark steps." + (receiptAge ? " Receipt " + receiptAge + " old." : "");
+  detailEl.textContent = "Her weights growing in real time, counted from her live Spark steps." + (receiptAge ? " Receipt " + receiptAge + " old." : "") + (sparkFeedText ? " " + sparkFeedText : "");
 }
 
 // Rate from the receipt's own embedded previous step, for the first
@@ -68,6 +69,41 @@ function sparkRateFromPrev(data) {
   const dt = (at - prevAt) / 1000;
   const rate = dt > 0 ? (step - prevStep) / dt : 0;
   return rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
+}
+
+function sparkFeedFromReceipt(data) {
+  const feed = data && data.spark_feed;
+  if (!feed || feed.schema !== "zeref-public-spark-feed/v1") {
+    sparkFeedText = "Rigetti simulator feed: no verified feed receipt yet.";
+    sparkRender();
+    return;
+  }
+  const sourceAt = Date.parse(feed.source_commit_at || "");
+  const ageAtCycle = Number(feed.age_at_cycle_seconds);
+  const observedAt = sourceAt - ageAtCycle * 1000;
+  const age = Date.now() - observedAt;
+  const valid = feed.state === "fresh" && feed.fresh === true
+    && feed.source_class === "simulator" && feed.simulated === true
+    && feed.target === "rigetti.sim.qvm" && feed.dimensions === 54
+    && Number.isInteger(feed.tick) && feed.tick > 0
+    && Number.isInteger(feed.shots) && feed.shots > 0
+    && Number.isFinite(sourceAt) && Number.isFinite(ageAtCycle)
+    && ageAtCycle >= 0 && ageAtCycle <= 90
+    && /^[0-9a-f]{64}$/.test(feed.counts_sha256 || "")
+    && /^[0-9a-f]{64}$/.test(feed.routing_receipt_sha256 || "")
+    && /^[0-9a-f]{40}$/.test(feed.source_commit || "")
+    && /^[0-9a-f]{64}$/.test(feed.onyxx_chain_head || "");
+  if (!valid) {
+    sparkFeedText = "Rigetti simulator feed: invalid or unavailable receipt.";
+  } else if (!Number.isFinite(age) || age < 0 || age >= FRESH_MS) {
+    sparkFeedText = "Rigetti simulator feed: STALE tick " + fmtInt(feed.tick)
+      + ", " + ageText(observedAt) + " old. SIMULATED, not a QPU.";
+  } else {
+    sparkFeedText = "Rigetti simulator feed: FRESH tick " + fmtInt(feed.tick)
+      + " (" + fmtInt(feed.shots) + " shots, 54D route), "
+      + ageText(observedAt) + " old. SIMULATED, not a QPU.";
+  }
+  sparkRender();
 }
 
 function sparkFromReceipt(data) {
@@ -154,6 +190,7 @@ function render(data, networkFailure = false) {
   setText("source", data.source || "Unavailable");
   setText("receipt-status", data.title || "HER54 receipt loaded");
   sparkFromReceipt(data);
+  sparkFeedFromReceipt(data);
   // Her live receipt math, for the guest-voice prompt (onyxx-models.mjs).
   // Same receipt as the card above, no second fetch. Null until a real
   // receipt lands, never a number we do not have.
