@@ -5,11 +5,13 @@
 // load attempt and terminates it on unload: a failed or heavy session build
 // cannot poison the next try, and terminating frees the session memory.
 // On a phone the page and its workers share one memory budget, so the
-// attempts stay lean: WASM only, the smallest dtype first, the graph
+// attempts stay lean: WASM only, a repository-supported dtype, the graph
 // optimizer off and a single thread while the session builds.
 let libPromise = null;
 let generator = null;
 let loadedId = null;
+
+import { selectAvailableDtype } from './onyxx-model-policy.mjs';
 
 const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
@@ -35,6 +37,8 @@ self.onmessage = async (e) => {
   if (!msg || typeof msg.type !== 'string') return;
 
   if (msg.type === 'load') {
+    let availableDtypes = [];
+    let selectedDtype = null;
     try {
       // Guard: Transformers.js 4.3.2 accepts only auto, fp32, fp16, q8,
       // int8, uint8, q4, bnb4, q4f16. A bad dtype used to reach the library
@@ -42,7 +46,12 @@ self.onmessage = async (e) => {
       // reason instead of letting the library fail the load.
       const VALID_DTYPES = ['auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'bnb4', 'q4f16'];
       if (VALID_DTYPES.indexOf(msg.dtype) === -1) throw new Error('unsupported dtype ' + msg.dtype + '; use one of ' + VALID_DTYPES.join(', '));
-      const { pipeline, env } = await loadLib();
+      const { pipeline, env, ModelRegistry } = await loadLib();
+      availableDtypes = await ModelRegistry.get_available_dtypes(msg.modelId);
+      selectedDtype = selectAvailableDtype(msg.dtype, availableDtypes, msg.device);
+      if (!selectedDtype) {
+        throw new Error('no compatible ONNX quantization for ' + msg.device + '; available dtypes: ' + (availableDtypes.join(', ') || 'none'));
+      }
       env.allowLocalModels = false;
       env.useBrowserCache = true;
       if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
@@ -61,7 +70,7 @@ self.onmessage = async (e) => {
         enableMemPattern: false,
       };
       generator = await pipeline('text-generation', msg.modelId, {
-        dtype: msg.dtype,
+        dtype: selectedDtype,
         device: msg.device,
         session_options: sessionOptions,
         progress_callback: (p) => {
@@ -89,7 +98,7 @@ self.onmessage = async (e) => {
         }
       }
       loadedId = msg.modelId;
-      self.postMessage({ type: 'loaded', modelId: msg.modelId, chatTemplate });
+      self.postMessage({ type: 'loaded', modelId: msg.modelId, chatTemplate, dtype: selectedDtype, availableDtypes });
     } catch (err) {
       generator = null;
       loadedId = null;
@@ -99,6 +108,7 @@ self.onmessage = async (e) => {
         dtype: msg.dtype,
         device: msg.device,
         errorName: err && err.name ? err.name : 'Error',
+        availableDtypes,
         message: err && err.message ? err.message : 'model load failed',
       });
     }
