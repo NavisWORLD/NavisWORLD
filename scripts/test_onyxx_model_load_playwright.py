@@ -43,7 +43,7 @@ try:
                     resolve({ modelId: data.modelId, chatTemplate, dtype: data.dtype, availableDtypes: data.availableDtypes || [] });
                   } else if (data.type === 'error') {
                     clearTimeout(timer);
-                    reject(new Error(data.message + ' [' + data.dtype + ', ' + data.device + ']'));
+                    reject(new Error(data.message + ' [' + data.dtype + ', ' + data.device + ']\\n' + (data.stack || 'no stack')));
                   }
                 };
                 worker.onerror = (event) => {
