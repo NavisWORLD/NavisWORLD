@@ -24,11 +24,12 @@ const dims = {
   max_seq_len: 32,
 };
 const condition54 = Array.from({ length: 54 }, (_, i) => (i - 27) / 54);
+const expectedCondition54 = Array.from(Float32Array.from(condition54));
 const received = [];
 const session = {
   async run(inputs) {
     assert.ok(inputs.condition54, 'condition54 must be present on every ONNX step');
-    assert.deepEqual(Array.from(inputs.condition54.data), condition54);
+    assert.deepEqual(Array.from(inputs.condition54.data), expectedCondition54);
     received.push(Array.from(inputs.condition54.data));
     const logits = received.length === 1
       ? new Float32Array([0, 0, 0, 5])
