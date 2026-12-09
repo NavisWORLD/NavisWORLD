@@ -297,6 +297,20 @@ async function ensureRecord() {
 let guestTurns = 0;
 const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
 
+function prepareRuntimeTurn(text, messageBias) {
+  const observation = {
+    ledger: liveLedger(),
+    receipt: liveReceipt(),
+    card: liveCard(),
+    rho: liveRho(),
+    sparkStep: liveStep(),
+    senses: (() => { try { return window.__zerefOnyxx && window.__zerefOnyxx.summary || null; } catch { return null; } })(),
+    messageBias: Number.isFinite(messageBias) ? messageBias : null,
+  };
+  physicsRuntime.observe(observation, text);
+  return physicsRuntime.context();
+}
+
 // A message hashed to one bias number, bounded [-1, 1], the way the
 // Live Math space hashes each message into her Spark as bias. FNV-1a,
 // deterministic: the same words always give the same number, and no
@@ -418,17 +432,8 @@ export async function buildGuestInjection(text, opts) {
   let rec = null;
   if (opts && opts.record) rec = opts.record;
   else { try { rec = await ensureRecord(); } catch { rec = null; } }
-  const observation = {
-    ledger: liveLedger(),
-    receipt: liveReceipt(),
-    card: liveCard(),
-    rho: liveRho(),
-    sparkStep: liveStep(),
-    senses: (() => { try { return window.__zerefOnyxx && window.__zerefOnyxx.summary || null; } catch { return null; } })(),
-    messageBias: hashed.bias,
-  };
-  physicsRuntime.observe(observation, text);
-  const lines = [await quantumLine(rec, hashed.hex, roll), mathLine(), physicsRuntime.context()];
+  const runtimeContext = prepareRuntimeTurn(text, hashed.bias);
+  const lines = [await quantumLine(rec, hashed.hex, roll), mathLine(), runtimeContext];
   try {
     const memory = await import('./zeref-brain/git-memory.mjs');
     const memoryText = await memory.retrieveMemoryContext(text, 4);
@@ -573,6 +578,18 @@ async function renderStorage() {
 
 // The mouth the chat script reads. `active` is true only when a guest
 // voice is loaded AND chosen as the mouth.
+window.__onyxxPhysicsRuntime = {
+  prepareTurn(text) {
+    const hashed = hashBias(text);
+    return prepareRuntimeTurn(text, hashed.bias);
+  },
+  feedback(text) {
+    physicsRuntime.feedback(text);
+    return physicsRuntime.context();
+  },
+  snapshot() { return physicsRuntime.snapshot(); },
+};
+
 window.__zerefLocalModel = {
   get active() { return mouth === 'guest' && !!loaded; },
   get name() { return loaded ? loaded.name : ''; },
