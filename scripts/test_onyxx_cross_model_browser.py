@@ -9,6 +9,7 @@ PORT = 4175
 MODELS = [
     {"id": "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA", "kind": "chat", "description": "SmolLM2 instruct guest"},
     {"id": "Xenova/pythia-14m", "kind": "base", "description": "Pythia base guest"},
+    {"id": "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA", "kind": "chat", "description": "SmolLM2 return guest"},
 ]
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -87,8 +88,13 @@ try:
               });
               const snapshot = window.__onyxxPhysicsRuntime && window.__onyxxPhysicsRuntime.snapshot
                 ? window.__onyxxPhysicsRuntime.snapshot() : null;
-              const state = snapshot && Array.isArray(snapshot.state) && snapshot.state.length === 54
-                ? snapshot.state : Array(54).fill(null);
+              if (!snapshot || !Array.isArray(snapshot.state) || snapshot.state.length !== 54) {
+                throw new Error("live Onyxx runtime did not expose its 54D state");
+              }
+              if (!Number.isInteger(snapshot.tick) || snapshot.tick < 1 || !Number.isInteger(snapshot.observed) || snapshot.observed < 1) {
+                throw new Error("live Onyxx runtime has no observed 54D state to transfer");
+              }
+              const state = snapshot.state;
               const contextLines = [];
               let transferReceipt = null;
               if (priorTeacher) {
@@ -120,6 +126,32 @@ try:
                 transferReceipt.stateFingerprint = encoded.stateFingerprint;
                 transferReceipt.stateObserved = state.filter((value) => Number.isFinite(value)).length;
               }
+              const generationPayload = {
+                type: "generate",
+                id: results.length + 901,
+                isChat: codec.protocol === "native-chat-template",
+                messages: codec.protocol === "native-chat-template" ? encoded.messages : null,
+                prompt: codec.protocol === "native-chat-template" ? null : encoded.prompt,
+                maxNew: 24
+              };
+              if (priorTeacher) {
+                const serializedInput = JSON.stringify(generationPayload.messages || generationPayload.prompt);
+                if (!serializedInput.includes(priorTeacher.reply)) {
+                  throw new Error("receiving model generation request omitted the prior model's exact teacher answer");
+                }
+                if (!serializedInput.includes(priorTeacher.sourceModelId) || !serializedInput.includes(item.id)) {
+                  throw new Error("receiving model generation request omitted cross-model provenance");
+                }
+                if (!serializedInput.includes("zeref-cross-model-transfer/v1")) {
+                  throw new Error("receiving model generation request omitted the transfer schema");
+                }
+                if (encoded.packet.state.length !== 54 || encoded.packet.stateFingerprint !== undefined) {
+                  throw new Error("receiving model HER54 packet is malformed");
+                }
+                if (encoded.packet.state.filter((value) => Number.isFinite(value)).length < 1) {
+                  throw new Error("receiving model HER54 packet contains no observed channels");
+                }
+              }
               const generated = await new Promise((resolve, reject) => {
                 const timer = setTimeout(() => reject(new Error('generation timed out after 180 seconds')), 180000);
                 worker.onmessage = (event) => {
@@ -132,14 +164,7 @@ try:
                     reject(new Error(data.message || 'generation failed'));
                   }
                 };
-                worker.postMessage({
-                  type: 'generate',
-                  id: results.length + 901,
-                  isChat: codec.protocol === 'native-chat-template',
-                  messages: codec.protocol === 'native-chat-template' ? encoded.messages : null,
-                  prompt: codec.protocol === 'native-chat-template' ? null : encoded.prompt,
-                  maxNew: 24
-                });
+                worker.postMessage(generationPayload);
               });
               if (!generated.trim()) throw new Error('model generated an empty reply');
               if (!loaded.dtype) throw new Error('worker did not report the selected dtype');
@@ -161,11 +186,20 @@ try:
               worker.terminate();
             }
           }
-          if (results.length !== 2 || !results[1].transferReceipt) {
-            throw new Error('two-model transfer path did not complete');
+          if (results.length !== 3 || results.slice(1).some((result) => !result.transferReceipt)) {
+            throw new Error('A to B to A cross-model transfer path did not complete');
           }
-          if (results[1].transferReceipt.sourceModelId === results[1].transferReceipt.targetModelId) {
-            throw new Error('cross-model transfer source and target unexpectedly match');
+          for (const result of results.slice(1)) {
+            if (result.transferReceipt.sourceModelId === result.transferReceipt.targetModelId) {
+              throw new Error('cross-model transfer source and target unexpectedly match');
+            }
+            if (result.transferReceipt.stateObserved < 1) {
+              throw new Error('cross-model transfer did not carry observed HER54 channels');
+            }
+          }
+          if (results[1].transferReceipt.targetFamily !== 'pythia'
+            || results[2].transferReceipt.targetFamily !== 'smollm') {
+            throw new Error('model-specific translation did not reach both target model families');
           }
           return results;
         }""", MODELS)
