@@ -37,20 +37,23 @@ export function modelLoadWarning(model, profile) {
   return '';
 }
 
-export function modelLoadAttempts(model, profile) {
+export function modelLoadAttempts(model, profile, availableDtypes = null) {
   const attempts = [];
-  // WebGPU is a capability, not a desktop-only feature. Try it whenever the
-  // browser exposes it, including recent mobile Safari implementations.
-  if (profile.hasWebGPU) attempts.push({ dtype: 'q4f16', device: 'webgpu' });
-  if (profile.constrained) {
-    // Never fall back to fp32 on constrained devices. q4 and q8 are attempted
-    // only after the user explicitly chooses a model in the shelf.
-    attempts.push({ dtype: 'q4', device: 'wasm' }, { dtype: 'q8', device: 'wasm' });
-    return attempts;
+  const add = (dtype, device) => {
+    if (!Array.isArray(availableDtypes) || availableDtypes.includes(dtype)) attempts.push({ dtype, device });
+  };
+  // Prefer the model's actual published low-bit variants. The physics runtime
+  // coordinates this order; ModelRegistry is the authority on file existence.
+  if (profile.hasWebGPU) {
+    add('q4f16', 'webgpu');
+    add('q4', 'webgpu');
+    add('fp16', 'webgpu');
+    if (!profile.constrained) add('fp32', 'webgpu');
   }
-  const preferred = profile.hasWebGPU ? 'webgpu' : 'wasm';
-  attempts.push({ dtype: 'q4', device: preferred });
-  if (preferred !== 'wasm') attempts.push({ dtype: 'q4', device: 'wasm' });
-  attempts.push({ dtype: 'q8', device: 'wasm' }, { dtype: 'fp32', device: 'wasm' });
+  add('q4', 'wasm');
+  add('q8', 'wasm');
+  add('int8', 'wasm');
+  add('uint8', 'wasm');
+  if (!profile.constrained) add('fp32', 'wasm');
   return attempts;
 }
