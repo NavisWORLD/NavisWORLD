@@ -112,10 +112,17 @@ await assert.rejects(
 );
 
 const browserSource = readFileSync(new URL('../docs/zeref-brain/brain.mjs', import.meta.url), 'utf8');
+const chatSource = readFileSync(new URL('../docs/chat.js', import.meta.url), 'utf8');
+const physicsSource = readFileSync(new URL('../docs/onyxx-physics-runtime.mjs', import.meta.url), 'utf8');
 assert.ok(browserSource.includes("conditionSpec.per_token_dynamic !== true"));
 assert.ok(browserSource.includes("conditionSpec.direct_weight_std"));
 assert.ok(browserSource.includes("conditionSpec.direct_weight_spectral_norm"));
 assert.ok(browserSource.includes("typeof opts.condition54Provider !== 'function'"));
 assert.ok(browserSource.includes("decodeTokenIds: (ids) => tokenizer.decode(ids)"));
+assert.ok(chatSource.includes("runtime.feedbackToken(tokenText)"));
+assert.ok(chatSource.includes("condition54Provider: condition54 ? makeTokenConditionProvider"));
+assert.ok(physicsSource.includes("function feedbackToken(tokenText)"));
+assert.ok(chatSource.includes("experimental.appendExperimentalTurn"));
+assert.ok(chatSource.includes("experimental.retrieveExperimentalTurns"));
 
-console.log('Zeref browser condition54 tensor test passed: dynamic prefill/decode, state hashes, logit shifts, trained-weight gate, bounds, disposal');
+console.log('Zeref browser condition54 tensor test passed: dynamic per-token feedback, state hashes, logit shifts, trained-weight gate, isolated retrieval, bounds, disposal');
