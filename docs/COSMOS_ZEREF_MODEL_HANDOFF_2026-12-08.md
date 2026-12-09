@@ -589,3 +589,15 @@ New workflow runs on that exact head:
 All five workflows and the new export job were queued at the time of this update. Queued is not a pass. Wait for the export job to finish and inspect its artifact and measured values. If it fails, fix only the narrow export or validation issue and rerun on the exact new head.
 
 No PR was merged. No checkpoint, pin, training artifact, canonical memory, identity, or production deployment was changed by this validation job.
+
+
+### Condition54 validation preflight correction, 2026-12-09
+
+While reviewing the newly added read-only export workflow against the actual pinned release workflow, I found and fixed one preflight mismatch before the new job ran.
+
+- The established release archive layout is `accepted-checkpoint/tokenizer/tokenizer.json`, not `accepted-checkpoint/config.json`.
+- The initial PR validation job asserted the nonexistent config path and would have failed before running the exporter.
+- Updated the assertion to match the existing production export workflow's actual archive-layout check.
+- Fix commit: `fc29c7d7e49b0bde41e9da735293ac389ebc4a7d`.
+- The latest PR #1102 head is now this commit. Its next CI run must be observed before claiming validation has started or passed.
+- No archive, model, checkpoint, pin, browser asset, or deployment was changed by this workflow edit.
