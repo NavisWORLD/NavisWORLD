@@ -8,7 +8,6 @@ ROOT = Path(__file__).resolve().parents[1] / "docs"
 PORT = 4174
 MODELS = [
     ("onnx-community/SmolLM2-135M-Instruct-ONNX-MHA", "small Llama-family chat model"),
-    ("onnx-community/Qwen3-0.6B-Instruct-ONNX", "Qwen3 architecture chat model"),
 ]
 
 class QuietHandler(SimpleHTTPRequestHandler):
