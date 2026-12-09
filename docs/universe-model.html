@@ -91,6 +91,123 @@ main{max-width:1120px;margin:auto;padding:28px 16px 70px}h1{font-size:clamp(2rem
 <div class="actions"><a class="button" href="heartbeat-observatory.html">Open live CNS heartbeat observatory</a><a class="button secondary" href="index.html#math">Return to Onyxx Live Math</a></div>
 <p class="small">The heartbeat observatory reads the actual local browser ledger and refreshes automatically. Keep Onyxx open in the same browser origin to populate the telemetry view. This map is the explanatory architecture, not a fabricated live measurement.</p>
 </section>
+
+<section class="panel" id="live-math">
+<h2>Zeref's live math · the computational inside</h2>
+<p class="small">A browser-run CST dynamics demonstration using the same Lorenz, coherence-feedback, and bounded ψ-nudge equations documented in the Beast Box integrator. It advances continuously and plots the 12D core plus a clearly labeled 42D visualization adapter. This is a reproducible math demonstration, not a readout of Onyxx or a physical measurement.</p>
+<div class="eq">dx/dt = σ(y − x) + 2(qₑ − 0.5), &nbsp; dy/dt = x(ρ − z) − y, &nbsp; dz/dt = xy − βz</div>
+<div class="eq">ρ = 28[1 + 0.30(a − 0.5)], &nbsp; ψₙ = K/(K + Kref), &nbsp; Δψ = 0.10(ψₙ − 0.5)</div>
+<div class="eq">X₅₄ = [X₁₂ ∥ X₄₂], &nbsp; X₁₂ = 12 CST channels, &nbsp; X₄₂ = phase-coupled display adapter</div>
+<div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
+<div class="metric layer"><span>Simulation steps</span><strong id="lm-steps">0</strong></div>
+<div class="metric layer"><span>Core coherence</span><strong id="lm-coh">0.000</strong></div>
+<div class="metric layer"><span>Hebbian strength</span><strong id="lm-hebb">0.000</strong></div>
+<div class="metric layer"><span>ψ normalized</span><strong id="lm-psi">0.000</strong></div>
+<div class="metric layer"><span>54D RMS</span><strong id="lm-rms">0.000</strong></div>
+<div class="metric layer"><span>Simulation time</span><strong id="lm-time">0.00 s</strong></div>
+</div>
+<div class="universe" style="margin-top:14px">
+<canvas id="zeref-live-math-graph" style="width:100%;height:auto;display:block" width="1100" height="420" role="img" aria-label="Live graph of 12D core mean, 42D expansion mean and 54D RMS"></canvas>
+</div>
+<div class="legend"><span><i class="dot" style="background:var(--cyan)"></i>12D core mean</span><span><i class="dot" style="background:var(--pink)"></i>42D expansion mean</span><span><i class="dot" style="background:var(--gold)"></i>54D RMS</span></div>
+<p class="small" id="lm-status" aria-live="polite">Starting deterministic CST simulation…</p>
+<p class="note">The plotted 42D vector is an explicit visualization adapter generated from the 12D state and phase offsets. It is not presented as the production HER54 sensorium or as live browser telemetry. To inspect actual recorded Onyxx turns, use the <a href="heartbeat-observatory.html">CNS Heartbeat Observatory</a>.</p>
+<div class="actions"><a class="button" href="https://github.com/NavisWORLD/The-beast-box-/blob/main/apps/beastbox-cloud/lib/physics/cst-integrator.mjs">Inspect CST integrator source</a><a class="button secondary" href="https://github.com/NavisWORLD/The-beast-box-/blob/main/.github/workflows/zeref-spark-loop.yml">Inspect continuous spark workflow</a><a class="button secondary" href="https://github.com/NavisWORLD/The-beast-box-/tree/zeref-spark">Open spark tick ledger</a></div>
+<div class="layer" style="margin-top:14px">
+<h3>Live spark receipts · public branch snapshots</h3>
+<p class="small">The display reads committed, hash-chained tick receipts. Rigetti cloud simulator attempts and local statevector fallback are shown separately.</p>
+<div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+<div class="metric"><span>Rigetti simulator attempt</span><strong id="spark-cloud-status">Loading…</strong></div>
+<div class="metric"><span>Rigetti tick number</span><strong id="spark-cloud-tick">not available</strong></div>
+<div class="metric"><span>Local statevector tick</span><strong id="spark-local-tick">not available</strong></div>
+<div class="metric"><span>Local simulator status</span><strong id="spark-local-status">Loading…</strong></div>
+<div class="metric"><span>Per-second live snapshot</span><strong id="spark-live-tick">not available</strong></div>
+<div class="metric"><span>Snapshot age</span><strong id="spark-live-age">not available</strong></div>
+</div>
+<p class="small" id="spark-receipt-time">Fetching public branch receipts…</p>
+</div>
+<script>
+(()=> {
+ const urls={
+  cloud:'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json',
+  local:'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/local-sim/latest.json',
+  live:'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/latest.json'
+ };
+ const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+ const get=async url=>{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.json();};
+ async function refresh(){
+  const [cloud,local,live]=await Promise.allSettled([get(urls.cloud),get(urls.local),get(urls.live)]);
+  if(cloud.status==='fulfilled'){const d=cloud.value;set('spark-cloud-status',d.status==='ok'?'success':d.status==='failed'?'failed · cloud target':'unavailable');set('spark-cloud-tick',Number(d.tick||0).toLocaleString());}
+  else set('spark-cloud-status','receipt unavailable');
+  if(local.status==='fulfilled'){const d=local.value;set('spark-local-tick',Number(d.tick||0).toLocaleString());set('spark-local-status',d.status==='ok'?'running · local sim':String(d.status||'unknown'));}
+  else set('spark-local-status','receipt unavailable');
+  if(live.status==='fulfilled'){const d=live.value;set('spark-live-tick',String(d.recorded_tick??'not available')+' · '+Number(d.seconds_since_recorded||0).toLocaleString()+' s');const at=Date.parse(d.at||'');set('spark-live-age',Number.isFinite(at)?Math.max(0,Math.floor((Date.now()-at)/1000)).toLocaleString()+' s':'unknown');}
+  else set('spark-live-tick','receipt unavailable');
+  const stamp=local.status==='fulfilled'?local.value.at:(cloud.status==='fulfilled'?cloud.value.at:null);
+  set('spark-receipt-time',stamp?'Latest spark receipt timestamp: '+stamp+'. Cloud simulator status and local fallback are deliberately not conflated.':'No public receipt could be loaded.');
+ }
+ refresh();setInterval(refresh,15000);
+})();
+</script>
+</section>
+<script>
+(()=> {
+ const canvas=document.getElementById('zeref-live-math-graph'); if(!canvas)return;
+ const ctx=canvas.getContext('2d'); if(!ctx)return;
+ const $=id=>document.getElementById(id), clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+ const phi=(1+Math.sqrt(5))/2, ga=2*Math.PI*(1-1/phi);
+ const s={x:.17,y:.31,z:.43,hebb:.42,phase:.2,step:0,t:0,
+  c:{valence:.62,arousal:.43,dominance:.5,quantum_entropy:.38,phi_harmonics:.6,coherence:.58,chaos:.2,instability:.18,curiosity:.55,resonance:.5,avoid:.1}};
+ const names=['valence','arousal','dominance','quantum_entropy','phi_harmonics','coherence','chaos','instability','curiosity','resonance','avoid'];
+ const history=[],maxPoints=260;
+ const refK=(()=>{let b=0;for(let i=0;i<11;i++)b+=(.5*.1)**2;const lt=.5*.9056;return ((1+phi+lt)*(.5*b)/(1+lt));})();
+ function psiN(){let b=0;for(const k of names){const v=clamp(s.c[k])*.1;b+=v*v;}const lt=clamp(s.c.chaos)*.9056,k=(1+phi+lt)*(.5*b)/(1+lt);return k/(k+refK);}
+ function step(dt){
+  const c=s.c, rho=28*(1+.30*(clamp(c.arousal)-.5)), d=dt*.35;
+  const dx=10*(s.y-s.x)+2*(clamp(c.quantum_entropy)-.5),dy=s.x*(rho-s.z)-s.y,dz=s.x*s.y-(8/3)*s.z;
+  s.x+=dx*d;s.y+=dy*d;s.z+=dz*d;
+  if(!Number.isFinite(s.x+s.y+s.z)){s.x=.1;s.y=.2;s.z=.3;}
+  const lx=clamp(.5+s.x/40),ly=clamp(.5+s.y/50);
+  c.chaos+=(clamp(Math.abs(lx-.5)*1.4+Math.abs(ly-.5)*.6)-c.chaos)*Math.min(1,dt*2);
+  c.instability+=(clamp(c.chaos*.5+c.avoid*.4+c.arousal*.2)-c.instability)*Math.min(1,dt*2);
+  const pn=.10*(psiN()-.5);
+  const cohTarget=clamp(clamp((1-c.instability)*.5+c.valence*.3+c.phi_harmonics*.2)+.20*(s.hebb-.25)+pn);
+  c.coherence+=(cohTarget-c.coherence)*Math.min(1,dt*2);
+  s.hebb+=(clamp(c.coherence*.6+c.valence*.2+pn)-s.hebb)*dt*.05;
+  c.resonance+=(clamp(c.coherence*.7+c.valence*.3)-c.resonance)*Math.min(1,dt);
+  c.curiosity+=(clamp(.55+.18*Math.sin(s.phase*.31)+.12*(1-c.instability))-c.curiosity)*Math.min(1,dt*.2);
+  s.phase+=dt*(1+c.arousal);s.t+=dt;s.step++;
+ }
+ function state54(){
+  const core=[...names.map(k=>clamp(s.c[k])),clamp(.5+s.x/40)];
+  const expansion=Array.from({length:42},(_,j)=>{
+   const a=s.phase+j*ga/7, u=core[j%12],v=core[(j*5+3)%12];
+   return clamp(.5+.35*Math.sin(a)+.15*(u-.5)+.08*(v-.5));
+  });
+  return {core,expansion};
+ }
+ function draw(){
+  const {core,expansion}=state54(),mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  const cm=mean(core),em=mean(expansion),all=core.concat(expansion),rms=Math.sqrt(all.reduce((a,v)=>a+v*v,0)/54);
+  history.push([cm,em,rms]);if(history.length>maxPoints)history.shift();
+  const dpr=Math.min(2,window.devicePixelRatio||1),w=canvas.clientWidth||900,h=360;
+  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  const pad={l:48,r:18,t:18,b:34},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+  ctx.font='12px system-ui';ctx.fillStyle='#a9b8d2';ctx.strokeStyle='#344563';ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){const y=pad.t+ph*i/4;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.fillText((1-i/4).toFixed(2),8,y+4);}
+  const colors=['#58d4ef','#f58cc7','#ffc46c'];
+  for(let k=0;k<3;k++){ctx.beginPath();history.forEach((v,i)=>{const x=pad.l+(history.length<2?0:i/(history.length-1)*pw),y=pad.t+(1-clamp(v[k]))*ph;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.strokeStyle=colors[k];ctx.lineWidth=2.4;ctx.stroke();}
+  ctx.fillStyle='#a9b8d2';ctx.fillText('Recent deterministic model time →',pad.l,h-9);
+  $('lm-steps').textContent=s.step.toLocaleString();$('lm-coh').textContent=s.c.coherence.toFixed(4);$('lm-hebb').textContent=s.hebb.toFixed(4);
+  $('lm-psi').textContent=psiN().toFixed(4);$('lm-rms').textContent=rms.toFixed(4);$('lm-time').textContent=s.t.toFixed(2)+' s';
+  $('lm-status').textContent='RUNNING · '+core.length+' core channels + '+expansion.length+' display channels · fixed dt 0.01 · deterministic Lorenz/CST update';
+ }
+ let last=0,acc=0;function frame(now){if(!last)last=now;acc+=Math.min(.1,(now-last)/1000);last=now;const dt=.01;let n=0;while(acc>=dt&&n<8){step(dt);acc-=dt;n++;}draw();requestAnimationFrame(frame);}
+ const resize=()=>draw();window.addEventListener('resize',resize,{passive:true});requestAnimationFrame(frame);
+})();
+</script>
+
 </main>
 </body>
 </html>
