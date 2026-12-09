@@ -145,8 +145,11 @@ try:
                 if (!serializedInput.includes("zeref-cross-model-transfer/v1")) {
                   throw new Error("receiving model generation request omitted the transfer schema");
                 }
-                if (encoded.packet.state.length !== 54 || encoded.packet.stateFingerprint !== undefined) {
+                if (encoded.packet.state.length !== 54 || !Array.isArray(encoded.packet.missingChannels)) {
                   throw new Error("receiving model HER54 packet is malformed");
+                }
+                if (typeof encoded.stateFingerprint !== "string" || !encoded.stateFingerprint) {
+                  throw new Error("receiving model HER54 packet is missing its state fingerprint");
                 }
                 if (encoded.packet.state.filter((value) => Number.isFinite(value)).length < 1) {
                   throw new Error("receiving model HER54 packet contains no observed channels");
