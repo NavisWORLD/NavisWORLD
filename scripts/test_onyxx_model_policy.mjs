@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadAttempts } from '../docs/onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadWarning, modelLoadAttempts } from '../docs/onyxx-model-policy.mjs';
 
 const iphone = createDeviceModelProfile({ isIOS: true, hasWebGPU: false, deviceMemory: 6 });
 assert.equal(iphone.constrained, true);
@@ -7,7 +7,8 @@ assert.equal(iphone.maxModelMB, 300);
 const small = { params: 135e6, sizeMB: 182 };
 assert.equal(estimateModelMB(small), 182);
 assert.equal(modelBlockReason(small, iphone), '');
-assert.match(modelBlockReason({ params: 500e6, sizeMB: 786 }, iphone), /exceeds/);
+assert.equal(modelBlockReason({ params: 500e6, sizeMB: 786 }), '');
+assert.match(modelLoadWarning({ params: 500e6, sizeMB: 786 }, iphone), /may run out of memory/);
 assert.deepEqual(modelLoadAttempts(small, iphone), [
   { dtype: 'q4', device: 'wasm' },
   { dtype: 'q8', device: 'wasm' },
@@ -30,10 +31,18 @@ assert.deepEqual(modelLoadAttempts({ webgpuOnly: true }, desktopCpu), [
   { dtype: 'q8', device: 'wasm' },
   { dtype: 'fp32', device: 'wasm' },
 ]);
-assert.match(modelBlockReason({}, desktop), /size is unknown/);
+assert.match(modelBlockReason({}), /size is unknown/);
+assert.equal(modelLoadWarning({ params: 135e6, sizeMB: 182 }, iphone), '');
+
+const mobileGpu = createDeviceModelProfile({ isIOS: true, hasWebGPU: true, deviceMemory: null });
+assert.deepEqual(modelLoadAttempts(small, mobileGpu), [
+  { dtype: 'q4f16', device: 'webgpu' },
+  { dtype: 'q4', device: 'wasm' },
+  { dtype: 'q8', device: 'wasm' },
+]);
 assert.deepEqual(modelLoadAttempts({}, desktop).slice(0, 2), [
   { dtype: 'q4f16', device: 'webgpu' },
   { dtype: 'q4', device: 'webgpu' },
 ]);
 
-console.log('Onyxx model policy: mobile limits, no phone fp32 fallback, WebGPU fallback, and size guards passed.');
+console.log('Onyxx model policy: explicit large-model attempts, device warnings, mobile WebGPU detection, and no constrained fp32 fallback passed.');
