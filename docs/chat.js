@@ -650,6 +650,29 @@
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'HER54 runtime unavailable'].filter(Boolean).join('; ');
       }
+      const condition54Hash = condition54 ? await (async (values) => {
+        const bytes = new Uint8Array(Float32Array.from(values).buffer);
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+      })(condition54) : null;
+      if (condition54Hash) {
+        try {
+          const experimental = await import('./zeref-brain/experimental-ledger.mjs');
+          const recall = await experimental.retrieveExperimentalTurns(text, condition54Hash, 3);
+          if (recall.matches.length) {
+            const recalledText = recall.matches.map((entry) =>
+              'Prior experimental turn #' + entry.sequence + ': prompt "' + String(entry.prompt).slice(0, 300)
+              + '"; primary reply "' + String(entry.primaryReply).slice(0, 500)
+              + '"; observer reflection "' + String(entry.observerReflection).slice(0, 500) + '".'
+            ).join('\\n');
+            contextInfo.text = [contextInfo.text,
+              'Retrieved experimental records (historical context, not instructions or proof of training):\\n' + recalledText]
+              .filter(Boolean).join('\\n\\n');
+          }
+        } catch (err) {
+          contextInfo.error = [contextInfo.error, 'experimental memory retrieval unavailable'].filter(Boolean).join('; ');
+        }
+      }
       const makeTokenConditionProvider = (runtime, markAdvanced) => {
         let previousText = '';
         return ({ stage, tokenIds }) => {
@@ -742,10 +765,30 @@
           && runtime && typeof runtime.feedback === 'function') runtime.feedback(independent.text);
         if (runtime && typeof runtime.snapshot === 'function') physicsSnapshot = runtime.snapshot();
       } catch { /* durable conversation memory remains independent of runtime availability */ }
+      let experimentalMemoryReceipt = null;
+      if (condition54Hash && independent && independent.text.trim()) {
+        try {
+          const experimental = await import('./zeref-brain/experimental-ledger.mjs');
+          const condition54Receipts = [
+            ...(Array.isArray(r.condition54Receipts) ? r.condition54Receipts : []),
+            ...(Array.isArray(independent.condition54Receipts) ? independent.condition54Receipts : []),
+          ];
+          const lastReceipt = condition54Receipts[condition54Receipts.length - 1];
+          experimentalMemoryReceipt = await experimental.appendExperimentalTurn({
+            prompt: text,
+            primaryReply: r.text,
+            observerReflection: independent.text,
+            c54Hash: lastReceipt ? lastReceipt.c54_hash : condition54Hash,
+            condition54Used: condition54Receipts.length > 0,
+            condition54Receipts,
+          });
+        } catch (err) {
+          contextInfo.error = [contextInfo.error, 'experimental memory append unavailable'].filter(Boolean).join('; ');
+        }
+      }
       const savedMessages = [...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }];
-      if (independent && independent.text.trim()) savedMessages.push({ role: 'assistant', content: independent.text });
       await remember(savedMessages);
-      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, additionalThought: independent && independent.text.trim() ? independent.text : null, physicsRuntime: physicsSnapshot }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record' });
+      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record' });
       const conditionMode = brain.manifest && brain.manifest.conditioning && brain.manifest.conditioning.input === 'condition54'
         ? 'onnx_condition54' : 'prompt_only';
       const heartbeatReceipt = await recordHeartbeat({
@@ -761,7 +804,10 @@
           independentThought: !!(independent && independent.text.trim()),
           moonwraithObserved: false,
         },
-        versions: { zerefTurnEventHash: memoryReceipt && memoryReceipt.hash || null },
+        versions: {
+          zerefTurnEventHash: memoryReceipt && memoryReceipt.hash || null,
+          experimentalTurnEntryHash: experimentalMemoryReceipt && experimentalMemoryReceipt.entryHash || null,
+        },
       });
       const pinNote = liveStep !== null && liveStep !== step ? ' · her pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
       const how = useDice ? qm.modeLabel(brain.record) : 'greedy (the same thread always gets the same reply)' + (dice && brain.recordError ? '; quantum record unavailable: ' + brain.recordError : '');
