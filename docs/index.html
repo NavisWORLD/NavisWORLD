@@ -215,6 +215,15 @@
           <input type="file" id="git-memory-file" accept=".jsonl,application/x-ndjson,application/json" hidden>
         </div>
         <p class="small" id="git-memory-status" role="status">Memory ledger: checking…</p>
+        <p class="small">Optional Git sync: choose a private repository you control. A public repository would expose every committed conversation and guest record. Use a fine-grained GitHub token with Contents read and write access. The token is used for this sync only, never saved in browser storage, and cleared from the field afterward.</p>
+        <div class="settings-row">
+          <input id="git-memory-repo" type="text" maxlength="120" placeholder="owner/private-repository" aria-label="Private GitHub repository">
+          <input id="git-memory-branch" type="text" maxlength="100" value="main" placeholder="main" aria-label="Git branch">
+          <input id="git-memory-token" type="password" autocomplete="off" maxlength="500" placeholder="Fine-grained GitHub token" aria-label="GitHub token">
+        </div>
+        <label class="small"><input id="git-memory-private-confirm" type="checkbox"> I confirm the destination repository is private and I want to sync this memory there.</label>
+        <div class="settings-row"><button type="button" class="brain-go" id="git-memory-sync">Sync verified memory with private GitHub repo</button></div>
+        <p class="small" id="git-memory-sync-status" role="status">Git synchronization is manual and only runs when you press the button.</p>
       </div>
       <div class="settings-group">
         <h3>Motion</h3>
@@ -247,6 +256,7 @@
 <script src="onyxx-ledger.js"></script>
 <script src="chat.js"></script>
 <script type="module" src="moonwraith/panel.mjs"></script>
+<script type="module" src="zeref-brain/git-sync-ui.mjs"></script>
 <script type="module" src="onyxx-sender.mjs"></script>
 <script type="module" src="onyxx-models.mjs"></script>
 </body>
