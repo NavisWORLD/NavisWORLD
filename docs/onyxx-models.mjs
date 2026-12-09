@@ -10,7 +10,8 @@
 // a guest only answers when chosen as the mouth. There is no size gate:
 // any voice on the shelf may load, big or small. Loading and talking
 // happen in a worker off the page thread, with a fresh worker per load
-// attempt, so a big load does not freeze or refresh the page on a phone.
+// attempt. Oversized models require an explicit advanced opt-in because a
+// failed allocation can still close a mobile browser tab.
 //
 // Plugged into her: the chosen voice also gets her live quantum record,
 // math, and signals in its prompt, the same way the Live Math space
