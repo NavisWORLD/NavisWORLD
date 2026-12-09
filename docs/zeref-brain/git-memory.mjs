@@ -173,7 +173,7 @@ export async function retrieveMemoryContext(query, limit = 5) {
   const scored = candidates.map((row) => {
     let data = {};
     try { data = JSON.parse(row.content); } catch { data = { response: row.content }; }
-    const searchable = memoryTerms([data.prompt, data.response, data.additionalThought, data.modelId, data.modelName, data.dtype, data.device, data.outcome, row.metadata && row.metadata.model].join(' '));
+    const searchable = memoryTerms([data.prompt, data.response, data.additionalThought, data.modelId, data.modelName, data.dtype, data.device, data.outcome, data.kind, data.tick, data.model && data.model.name, data.model && data.model.conditioning, data.body && data.body.status, row.metadata && row.metadata.model].join(' '));
     const overlap = terms.reduce((count, term) => count + (searchable.includes(term) ? 1 : 0), 0);
     return { row, data, score: overlap * 10 + row.sequence / Math.max(1, rows.length) };
   }).filter((item) => item.score > 1).sort((a, b) => b.score - a.score || b.row.sequence - a.row.sequence).slice(0, Math.max(1, Math.min(10, limit)));
