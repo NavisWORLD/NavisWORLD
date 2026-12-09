@@ -104,6 +104,12 @@ export function createOnyxxRuntime(options = {}) {
     return advance(input);
   }
 
+  // A generated token is fed back through all 54 channels before the next decode step.
+  // The token piece is encoded deterministically; this advances state, not model weights.
+  function feedbackToken(tokenText) {
+    return advance(hashFeatures(tokenText, 54));
+  }
+
   function restore(saved) {
     if (!saved || saved.identity !== identity || saved.dimensions !== 54
       || !Array.isArray(saved.state) || saved.state.length !== 54) return false;
@@ -136,7 +142,7 @@ export function createOnyxxRuntime(options = {}) {
       + '. Adapter mode: prompt-conditioned; no model weights changed. State=' + vector;
   }
 
-  return Object.freeze({ observe, feedback, snapshot, context, setGain, restore });
+  return Object.freeze({ observe, feedback, feedbackToken, snapshot, context, setGain, restore });
 }
 
 export { projectObservation };
