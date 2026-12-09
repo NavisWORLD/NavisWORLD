@@ -86,8 +86,11 @@ try:
                   isChat: item.kind === 'chat'
                 });
               });
-              const snapshot = window.__onyxxPhysicsRuntime && window.__onyxxPhysicsRuntime.snapshot
-                ? window.__onyxxPhysicsRuntime.snapshot() : null;
+              if (!window.__onyxxPhysicsRuntime || typeof window.__onyxxPhysicsRuntime.prepareTurn !== "function") {
+                throw new Error("live Onyxx HER54 runtime adapter is unavailable");
+              }
+              await window.__onyxxPhysicsRuntime.prepareTurn("CNS cross-model integration test for " + item.id);
+              const snapshot = window.__onyxxPhysicsRuntime.snapshot();
               if (!snapshot || !Array.isArray(snapshot.state) || snapshot.state.length !== 54) {
                 throw new Error("live Onyxx runtime did not expose its 54D state");
               }
@@ -125,6 +128,8 @@ try:
               if (transferReceipt) {
                 transferReceipt.stateFingerprint = encoded.stateFingerprint;
                 transferReceipt.stateObserved = state.filter((value) => Number.isFinite(value)).length;
+                transferReceipt.runtimeTick = snapshot.tick;
+                transferReceipt.runtimeGain = snapshot.gain;
               }
               const generationPayload = {
                 type: "generate",
@@ -171,6 +176,7 @@ try:
               });
               if (!generated.trim()) throw new Error('model generated an empty reply');
               if (!loaded.dtype) throw new Error('worker did not report the selected dtype');
+              window.__onyxxPhysicsRuntime.feedback(generated);
               const teacherCodec = translator.resolveModelCodec({ modelId: item.id, kind: item.kind, chatTemplate: item.kind === 'chat' && loaded.chatTemplate });
               const teacher = translator.decodeModelOutput({ codec: teacherCodec, text: generated });
               if (!teacher.nonEmpty) throw new Error('teacher output decoder rejected the model reply');
@@ -196,8 +202,8 @@ try:
             if (result.transferReceipt.sourceModelId === result.transferReceipt.targetModelId) {
               throw new Error('cross-model transfer source and target unexpectedly match');
             }
-            if (result.transferReceipt.stateObserved < 1) {
-              throw new Error('cross-model transfer did not carry observed HER54 channels');
+            if (result.transferReceipt.stateObserved < 1 || result.transferReceipt.runtimeTick < 1) {
+              throw new Error('cross-model transfer did not carry an evolved, observed HER54 state');
             }
           }
           if (results[1].transferReceipt.targetFamily !== 'pythia'
