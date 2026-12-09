@@ -674,18 +674,14 @@
         }
       }
       const makeTokenConditionProvider = (runtime, markAdvanced) => {
-        let previousText = '';
-        return ({ stage, tokenIds }) => {
-          if (!runtime || typeof runtime.snapshot !== 'function' || typeof runtime.feedback !== 'function')
-            throw new Error('HER54 runtime is unavailable during token feedback');
+        return ({ stage, tokenId, tokenIds }) => {
+          if (!runtime || typeof runtime.snapshot !== 'function' || typeof runtime.feedbackToken !== 'function')
+            throw new Error('HER54 token feedback runtime is unavailable');
           if (stage !== 'prefill') {
-            const decoded = brain.decodeTokenIds(tokenIds || []);
-            const delta = decoded.startsWith(previousText) ? decoded.slice(previousText.length) : decoded;
-            previousText = decoded;
-            if (delta) {
-              runtime.feedback(delta);
-              markAdvanced();
-            }
+            let tokenText = brain.decodeTokenIds([tokenId]);
+            if (!tokenText || tokenText.includes('\\uFFFD')) tokenText = 'token:' + String(tokenId);
+            runtime.feedbackToken(tokenText);
+            markAdvanced();
           }
           const snapshot = runtime.snapshot();
           if (!Array.isArray(snapshot.state) || snapshot.state.length !== 54)
