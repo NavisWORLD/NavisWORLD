@@ -11,8 +11,6 @@ let libPromise = null;
 let generator = null;
 let loadedId = null;
 
-import { selectAvailableDtype } from './onyxx-model-policy.mjs';
-
 const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
 function loadLib() {
@@ -37,9 +35,6 @@ self.onmessage = async (e) => {
   if (!msg || typeof msg.type !== 'string') return;
 
   if (msg.type === 'load') {
-    let availableDtypes = [];
-    let selectedDtype = null;
-    let discoveryError = '';
     try {
       // Guard: Transformers.js 4.3.2 accepts only auto, fp32, fp16, q8,
       // int8, uint8, q4, bnb4, q4f16. A bad dtype used to reach the library
@@ -47,26 +42,13 @@ self.onmessage = async (e) => {
       // reason instead of letting the library fail the load.
       const VALID_DTYPES = ['auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'bnb4', 'q4f16'];
       if (VALID_DTYPES.indexOf(msg.dtype) === -1) throw new Error('unsupported dtype ' + msg.dtype + '; use one of ' + VALID_DTYPES.join(', '));
-      const { pipeline, env, ModelRegistry } = await loadLib();
+      const { pipeline, env } = await loadLib();
       env.allowLocalModels = false;
-      env.localModelPath = env.localModelPath || '/models/';
-      env.remoteHost = env.remoteHost || 'https://huggingface.co/';
-      env.remotePathTemplate = env.remotePathTemplate || '{model}/resolve/{revision}/';
       env.useBrowserCache = true;
       if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
         env.backends.onnx.wasm.numThreads = 1;
       }
-      try {
-        availableDtypes = await ModelRegistry.get_available_dtypes(msg.modelId);
-      } catch (err) {
-        discoveryError = err && err.message ? err.message : 'dtype discovery failed';
-      }
-      selectedDtype = availableDtypes.length
-        ? selectAvailableDtype(msg.dtype, availableDtypes, msg.device, msg.allowFp32 === true)
-        : (discoveryError ? msg.dtype : null);
-      if (!selectedDtype) {
-        throw new Error('no compatible ONNX quantization for ' + msg.device + '; available dtypes: ' + (availableDtypes.join(', ') || 'none'));
-      }
+      const selectedDtype = msg.dtype;
       // Lean session build: no graph optimizer duplication, sequential
       // execution, one thread, no memory arena or pattern while the
       // session builds. A big model still takes a while; it just does not
@@ -108,7 +90,7 @@ self.onmessage = async (e) => {
         }
       }
       loadedId = msg.modelId;
-      self.postMessage({ type: 'loaded', modelId: msg.modelId, chatTemplate, dtype: selectedDtype, availableDtypes, discoveryError });
+      self.postMessage({ type: 'loaded', modelId: msg.modelId, chatTemplate, dtype: selectedDtype });
     } catch (err) {
       generator = null;
       loadedId = null;
@@ -118,8 +100,6 @@ self.onmessage = async (e) => {
         dtype: msg.dtype,
         device: msg.device,
         errorName: err && err.name ? err.name : 'Error',
-        availableDtypes,
-        discoveryError,
         stack: err && err.stack ? String(err.stack).slice(0, 2400) : '',
         message: err && err.message ? err.message : 'model load failed',
       });
