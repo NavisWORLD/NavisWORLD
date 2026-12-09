@@ -670,3 +670,46 @@ This continuation adds explicit offline acceptance gates to the existing additiv
 - Vercel remains explicitly out of scope.
 
 No canonical memory, identity, public pin, production checkpoint, model weights, credentials, subscriptions, Azure resources, or paid quantum jobs were changed by this continuation.
+
+
+### Live HER54 token-loop wiring continuation, 2026-12-09
+
+This continuation adds the missing dynamic feedback path to the browser-side inference loop. It is additive and preserves the pinned checkpoint and canonical identity.
+
+#### Browser inference and token feedback
+
+- `docs/zeref-brain/core.mjs` now accepts a `condition54Provider` callback at prefill and before every decode step. The callback must return exactly 54 finite values in [-1, 1]. The runtime state is re-read for each decode step rather than reusing the prefill vector.
+- Each prefill/decode step emits a receipt containing the stage, step index, SHA-256 of the exact float32 condition vector, and an optional measured max-logit shift against a parallel zero-condition baseline.
+- Diagnostic mode is opt-in with the page query parameter `her54-diagnostics=1`. It runs a second inference path and approximately doubles inference work. It is off by default.
+- `reply()` now exposes the per-step receipts to the caller. This was an additional plumbing correction after inspection showed that the generation loop created receipts but the reply wrapper did not return them.
+- `docs/onyxx-physics-runtime.mjs` adds `feedbackToken()`, which advances all 54 runtime channels from each generated token piece. This advances the deterministic physics state; it does not update neural model weights.
+- `docs/onyxx-models.mjs` exposes `feedbackToken()` on the browser runtime adapter. This was a required wiring correction after inspection showed the chat provider could not call the new method through the global adapter.
+- `docs/chat.js` now feeds each decoded token piece into the live runtime before the next ONNX decode step, requests a fresh 54D state, and does the same for the independent observer pass. It can retrieve and append experimental turns through a separate IndexedDB database.
+- The separate experimental database is `zeref_exp_ledger_v1`. Its hash-chained entries contain the prompt, primary response, caller-supplied observer reflection, pre-turn condition hash, and per-step condition receipts. It does not read or write `zeref_session_context_v1`; the canonical identity remains `bb-deada969`.
+- The browser test now covers changing 54D vectors across prefill/decode, distinct state hashes, nonzero paired logit shifts, disposal, the trained-weight gate, runtime-adapter token feedback, and experimental ledger isolation/retrieval. The Playwright test additionally checks the experimental ledger survives reload while the canonical memory head remains unchanged.
+
+#### New source commits on NavisWORLD main
+
+- `414c2946e98e9390782efadb137e8d8f77fd72c4`: add full 54D token feedback to the physics runtime.
+- `8383f324500dfd5153a982d5dad827a61945f20b`: connect token pieces to the physics feedback callback.
+- `ff2cea10fbc682fcd50e78e3a31990bcf3b12ae2`: correct partial-token replacement-character detection.
+- `1473fdc3439d22c67d17d28f1044199600c3d426`: test that token feedback advances all 54 channels.
+- `bbd93be5e5a0db78558e1241a590e83d60f43de7`: add static checks for chat, runtime, and experimental-memory wiring.
+- `2520ab1013f287cea421bdd28e6f36f7a936d83c`: use the pre-turn state hash as the experimental retrieval key.
+- `271651883830e5aa7ede107a76041dcb232e760b`: return generated per-token condition54 receipts through the reply API.
+- `b7f9856637f3a4f8b0628aca556aebd6e91340c3`: expose token feedback through the browser global adapter.
+- `b3409e73006bf3b1f5855bc579e9963880e687d8`: add adapter wiring assertions to the browser condition54 test.
+
+#### Current verification and merge state
+
+- Latest observed NavisWORLD main before this note: `b3409e73006bf3b1f5855bc579e9963880e687d8`.
+- Profile checks run `48233597159` and Pages build run `48233595870` were queued for that exact commit. The Playwright and node acceptance tests have not yet produced a completed run. Queued is not a pass.
+- PR #1102 is open, non-draft, head `d8aa0b16adf86f5d724d5947661e98a612312fc6`, with required checks queued and merge state unstable.
+- PR #1103 is open and draft, head `1cae63df82c9be5e440b9a26cbf36dab8577779d`, with checks queued.
+- PR #1105 is open and draft, head `c19374abbb9bb0a793f0726604d46c2c1a9e6a79`, with checks queued.
+- None of these three PRs has been merged. They must not be merged until their exact current heads pass their required checks and their artifacts/receipts are inspected.
+- The current production browser brain manifest still does not declare trained condition54 weights. The browser's new trained-weight gate intentionally refuses to claim tensor conditioning until PR #1102 proves the pinned checkpoint has a nonzero trained direct path and the manifest is updated from that verified artifact.
+- The latest NavisWORLD Pages run was still queued, so this new browser runtime code is committed on GitHub main but not yet verified as deployed. Do not claim the live site is running this version until the Pages run succeeds and the deployed commit is checked.
+- No paid Azure or cloud provider calls, paid quantum jobs, external model jobs, checkpoint rewrites, pin changes, canonical-memory writes, Vercel actions, or physical quantum jobs were performed.
+
+The remaining finish-line work is runner completion, browser test review, exact checkpoint condition54 proof, safe PR merges, Pages deployment verification, and a fresh live-site smoke test. The current evidence proves new code is committed and the tests are wired into the profile workflow; it does not yet prove the live deployment or cross-model autonomous learning.
