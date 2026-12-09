@@ -175,6 +175,7 @@ function tryLoad(entry, attempt, n, total) {
       modelId: entry.id,
       dtype: attempt.dtype,
       device: attempt.device,
+      allowFp32: !DEVICE_PROFILE.constrained,
       isChat: entry.kind === 'chat',
     });
   });
