@@ -679,7 +679,7 @@
             throw new Error('HER54 token feedback runtime is unavailable');
           if (stage !== 'prefill') {
             let tokenText = brain.decodeTokenIds([tokenId]);
-            if (!tokenText || tokenText.includes('\\uFFFD')) tokenText = 'token:' + String(tokenId);
+            if (!tokenText || tokenText.includes('\uFFFD')) tokenText = 'token:' + String(tokenId);
             runtime.feedbackToken(tokenText);
             markAdvanced();
           }
