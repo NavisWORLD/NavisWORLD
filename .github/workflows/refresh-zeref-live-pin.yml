@@ -44,7 +44,7 @@ jobs:
           SOURCE_COMMIT_AT=$(gh api "repos/NavisWORLD/The-beast-box-/commits?sha=zeref-onyxx-layer&per_page=1" --jq '.[0].commit.committer.date')
           test -n "$SOURCE_COMMIT"
           test -n "$SOURCE_COMMIT_AT"
-          curl -fsSL --max-time 30             "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl"             -o incoming/onyxx-cycles.jsonl
+          curl -fsSL --max-time 30             "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/${SOURCE_COMMIT}/zeref/onyxx-cycles.jsonl"             -o incoming/onyxx-cycles.jsonl
           echo "SOURCE_COMMIT=$SOURCE_COMMIT" >> "$GITHUB_ENV"
           echo "SOURCE_COMMIT_AT=$SOURCE_COMMIT_AT" >> "$GITHUB_ENV"
           echo "Onyxx source: $SOURCE_COMMIT at $SOURCE_COMMIT_AT"
