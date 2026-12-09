@@ -19,30 +19,35 @@ export function estimateModelMB(model) {
   return Infinity;
 }
 
-export function modelBlockReason(model, profile) {
+export function modelRiskReason(model, profile) {
   const size = estimateModelMB(model);
   if (!Number.isFinite(size)) return 'model size is unknown; refusing an unbounded download';
   if (size > profile.maxModelMB) {
-    return 'estimated ' + size + ' MB exceeds this device profile limit of ' + profile.maxModelMB + ' MB';
+    return 'estimated ' + size + ' MB is above this device profile\'s recommended ' + profile.maxModelMB + ' MB budget';
   }
   return '';
 }
 
+export function modelBlockReason(model, profile, allowRisky = false) {
+  const risk = modelRiskReason(model, profile);
+  if (!risk || allowRisky) return '';
+  if (!Number.isFinite(estimateModelMB(model))) return risk;
+  return risk;
+}
+
 export function modelLoadAttempts(model, profile) {
   const attempts = [];
-  if (profile.hasWebGPU && !profile.constrained) {
-    attempts.push({ dtype: 'q4f16', device: 'webgpu' });
-  }
+  // WebGPU is worth trying even on a constrained device when it is exposed.
+  // q4f16 is the low-footprint LLM path; WASM remains the compatibility fallback.
+  if (profile.hasWebGPU) attempts.push({ dtype: 'q4f16', device: 'webgpu' });
   if (profile.constrained) {
-    // Avoid an fp32 fallback on phones: it can multiply the memory footprint
-    // after a quantized download has already failed.
+    // Never fall back to fp32 on a constrained device. The user can explicitly
+    // opt into a larger model, but we still keep its execution quantized.
     attempts.push({ dtype: 'q4', device: 'wasm' }, { dtype: 'q8', device: 'wasm' });
     return attempts;
   }
-  const preferred = profile.hasWebGPU ? 'webgpu' : 'wasm';
-  attempts.push({ dtype: 'q4', device: preferred });
-  if (preferred !== 'wasm') attempts.push({ dtype: 'q4', device: 'wasm' });
-  attempts.push({ dtype: 'q8', device: 'wasm' }, { dtype: 'fp32', device: 'wasm' });
+  if (profile.hasWebGPU) attempts.push({ dtype: 'q4', device: 'webgpu' });
+  attempts.push({ dtype: 'q4', device: 'wasm' }, { dtype: 'q8', device: 'wasm' }, { dtype: 'fp32', device: 'wasm' });
   return attempts;
 }
 
