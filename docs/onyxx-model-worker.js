@@ -11,7 +11,7 @@ let libPromise = null;
 let generator = null;
 let loadedId = null;
 
-const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.3';
+const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
 function loadLib() {
   if (!libPromise) libPromise = import(TRANSFORMERS_URL);
@@ -36,7 +36,7 @@ self.onmessage = async (e) => {
 
   if (msg.type === 'load') {
     try {
-      // Guard: Transformers.js 3.7.3 accepts only auto, fp32, fp16, q8,
+      // Guard: Transformers.js 4.3.2 accepts only auto, fp32, fp16, q8,
       // int8, uint8, q4, bnb4, q4f16. A bad dtype used to reach the library
       // and fail as "Invalid dtype: quantized"; reject it here with a plain
       // reason instead of letting the library fail the load.
@@ -75,25 +75,32 @@ self.onmessage = async (e) => {
           });
         },
       });
-      if (msg.isChat) {
-        // A chat voice must be able to take a conversation. Check the
-        // template now, at load time, so a model without one fails here
-        // with a plain reason instead of after the whole download.
+      let chatTemplate = false;
+      if (msg.isChat && generator.tokenizer
+        && typeof generator.tokenizer.apply_chat_template === 'function') {
         try {
-          generator.tokenizer.apply_chat_template(
+          const rendered = generator.tokenizer.apply_chat_template(
             [{ role: 'user', content: 'hi' }],
             { tokenize: false, add_generation_prompt: true },
           );
-        } catch (err) {
-          throw new Error('this model has no chat template, so it cannot take a conversation');
+          chatTemplate = typeof rendered === 'string' && rendered.length > 0;
+        } catch {
+          chatTemplate = false;
         }
       }
       loadedId = msg.modelId;
-      self.postMessage({ type: 'loaded', modelId: msg.modelId });
+      self.postMessage({ type: 'loaded', modelId: msg.modelId, chatTemplate });
     } catch (err) {
       generator = null;
       loadedId = null;
-      self.postMessage({ type: 'error', message: err && err.message ? err.message : 'model load failed' });
+      self.postMessage({
+        type: 'error',
+        modelId: msg.modelId,
+        dtype: msg.dtype,
+        device: msg.device,
+        errorName: err && err.name ? err.name : 'Error',
+        message: err && err.message ? err.message : 'model load failed',
+      });
     }
     return;
   }

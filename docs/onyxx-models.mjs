@@ -1,12 +1,8 @@
-// Onyxx guest voices: the local-model shelf. It started as the same shelf
-// as the Live Math space and grew past it: 41 verified voices now, every id checked
-// live against the hub (repo exists, not gated, ONNX files plus tokenizer
-// plus chat template where the voice is a chat voice present, architecture
-// in Transformers.js 3.7.3's registry). sizeMB is the measured 4-bit
-// download, not an estimate. GitHub-hosted models were checked too and none
-// proved loadable: the two repos with a full layout keep their weights
-// behind Git LFS, and raw.githubusercontent.com serves only the pointer
-// text, so the shelf stays hub-hosted.
+// Onyxx guest voices: a curated Hugging Face shelf of browser-loadable ONNX
+// repositories. Entries are checked for task, Transformers.js support, and
+// model-card provenance. A repository existing does not prove it will fit
+// this device or expose a chat template, so both are handled at load time.
+// The small SmolLM2 instruct model is the first mobile smoke-test target.
 //
 // A guest voice runs on this device, in a worker, from weights downloaded
 // once from the Hugging Face hub and saved in this browser. It speaks as
@@ -38,6 +34,7 @@
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
+import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadAttempts } from './onyxx-model-policy.mjs';
 
 'use strict';
 
@@ -45,6 +42,7 @@ import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
 // file is bigger than the 4-bit estimate (a quantized-only file, or a
 // 4-bit-plus-16-bit file). The estimate is labeled "about" on the card.
 const SHELF = [
+  { id: 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA', name: 'SmolLM2 135M Instruct', params: 135e6, paramsLabel: '135M', kind: 'chat', sizeMB: 182, license: 'Apache-2.0', verifiedOpen: true },
   { id: 'Xenova/distilgpt2', name: 'DistilGPT-2', params: 82e6, paramsLabel: '82M', kind: 'base' },
   { id: 'Xenova/gpt2', name: 'GPT-2', params: 124e6, paramsLabel: '124M', kind: 'base' },
   { id: 'Xenova/gpt-neo-125M', name: 'GPT-Neo 125M', params: 125e6, paramsLabel: '125M', kind: 'base' },
@@ -54,35 +52,28 @@ const SHELF = [
   { id: 'Xenova/pythia-160m', name: 'Pythia 160M', params: 160e6, paramsLabel: '160M', kind: 'base' },
   { id: 'Xenova/pythia-410m', name: 'Pythia 410M', params: 410e6, paramsLabel: '410M', kind: 'base' },
   { id: 'onnx-community/SmolLM2-135M-ONNX', name: 'SmolLM2 135M', params: 135e6, paramsLabel: '135M', kind: 'base' },
-  { id: 'onnx-community/SmolLM2-360M-ONNX', name: 'SmolLM2 360M', params: 360e6, paramsLabel: '360M', kind: 'base' },
-  { id: 'onnx-community/Qwen2.5-0.5B', name: 'Qwen2.5 0.5B', params: 500e6, paramsLabel: '0.5B', kind: 'base' },
-  { id: 'onnx-community/Qwen2.5-1.5B-Instruct', name: 'Qwen2.5 1.5B Instruct', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat' },
-  { id: 'onnx-community/Qwen3-0.6B-ONNX', name: 'Qwen3 0.6B', params: 600e6, paramsLabel: '0.6B', kind: 'chat' },
-  { id: 'onnx-community/Llama-3.2-1B-Instruct-ONNX', name: 'Llama 3.2 1B Instruct', params: 1e9, paramsLabel: '1B', kind: 'chat' },
+  { id: 'onnx-community/SmolLM2-360M-ONNX', name: 'SmolLM2 360M', params: 360e6, paramsLabel: '360M', kind: 'base', sizeMB: 369, license: 'Apache-2.0', verifiedOpen: true },
+  { id: 'onnx-community/Qwen2.5-0.5B', name: 'Qwen2.5 0.5B', params: 500e6, paramsLabel: '0.5B', kind: 'base', sizeMB: 786, license: 'Apache-2.0', verifiedOpen: true },
+  { id: 'onnx-community/Qwen2.5-1.5B-Instruct', name: 'Qwen2.5 1.5B Instruct', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', license: 'Apache-2.0', verifiedOpen: true },
+  { id: 'onnx-community/Qwen3-0.6B-Instruct-ONNX', name: 'Qwen3 0.6B Instruct', params: 600e6, paramsLabel: '0.6B', kind: 'chat', sizeMB: 997, license: 'Apache-2.0', verifiedOpen: true }, 
   { id: 'Xenova/Qwen1.5-1.8B-Chat', name: 'Qwen1.5 1.8B Chat', params: 1.8e9, paramsLabel: '1.8B', kind: 'chat', sizeMB: 1800 },
-  { id: 'onnx-community/Qwen2.5-Coder-1.5B-Instruct', name: 'Qwen2.5 Coder 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat' },
-  { id: 'onnx-community/Qwen3-1.7B-ONNX', name: 'SmolLM2 1.7B', params: 1.7e9, paramsLabel: '1.7B', kind: 'chat' },
+  { id: 'onnx-community/Qwen2.5-Coder-1.5B-Instruct', name: 'Qwen2.5 Coder 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', license: 'Apache-2.0', verifiedOpen: true }, 
+  { id: 'onnx-community/Qwen3-1.7B-ONNX', name: 'Qwen3 1.7B', params: 1.7e9, paramsLabel: '1.7B', kind: 'chat', license: 'Apache-2.0', verifiedOpen: true }, 
   { id: 'Xenova/TinyLlama-1.1B-Chat-v1.0', name: 'TinyLlama 1.1B Chat', params: 1.1e9, paramsLabel: '1.1B', kind: 'chat' },
   { id: 'Xenova/codegen-350M-mono', name: 'CodeGen 350M', params: 350e6, paramsLabel: '350M', kind: 'base' },
   { id: 'Xenova/bloom-560m', name: 'BLOOM 560M', params: 560e6, paramsLabel: '560M', kind: 'base' },
   { id: 'Xenova/LaMini-GPT-774M', name: 'LaMini-GPT 774M', params: 774e6, paramsLabel: '774M', kind: 'base' },
-  { id: 'onnx-community/Phi-3.5-mini-instruct-onnx-web', name: 'Phi-3.5 Mini 3.8B', params: 3.8e9, paramsLabel: '3.8B', kind: 'chat', sizeMB: 2200, webgpuOnly: true },
+  { id: 'onnx-community/Phi-3.5-mini-instruct-onnx-web', name: 'Phi-3.5 Mini 3.8B', params: 3.8e9, paramsLabel: '3.8B', kind: 'chat', sizeMB: 2200, webgpuOnly: true, license: 'MIT', verifiedOpen: true }, 
   // Added 2026-12-04: more open voices, all verified live against the hub.
   // Chat voices first, then base voices. Sizes are the measured 4-bit files.
-  { id: 'onnx-community/Qwen2.5-0.5B-Instruct', name: 'Qwen2.5 0.5B Instruct', params: 500e6, paramsLabel: '0.5B', kind: 'chat', sizeMB: 750 },
-  { id: 'onnx-community/Qwen2.5-Coder-0.5B-Instruct', name: 'Qwen2.5 Coder 0.5B', params: 500e6, paramsLabel: '0.5B', kind: 'chat', sizeMB: 822 },
+  { id: 'onnx-community/Qwen2.5-0.5B-Instruct', name: 'Qwen2.5 0.5B Instruct', params: 500e6, paramsLabel: '0.5B', kind: 'chat', sizeMB: 786, license: 'Apache-2.0', verifiedOpen: true }, 
+  { id: 'onnx-community/Qwen2.5-Coder-0.5B-Instruct', name: 'Qwen2.5 Coder 0.5B', params: 500e6, paramsLabel: '0.5B', kind: 'chat', sizeMB: 822, license: 'Apache-2.0', verifiedOpen: true }, 
   { id: 'onnx-community/Qwen2.5-Math-1.5B-Instruct', name: 'Qwen2.5 Math 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', sizeMB: 1677 },
   { id: 'onnx-community/Qwen2.5-Coder-3B-Instruct', name: 'Qwen2.5 Coder 3B', params: 3e9, paramsLabel: '3B', kind: 'chat', sizeMB: 3043 },
     { id: 'onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX', name: 'DeepSeek R1 Distill Qwen 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', sizeMB: 1875 },
-  { id: 'onnx-community/Phi-4-mini-instruct-ONNX', name: 'Phi-4 Mini 3.8B', params: 3.8e9, paramsLabel: '3.8B', kind: 'chat', sizeMB: 2687 },
-  { id: 'onnx-community/gemma-3-270m-it-ONNX', name: 'Gemma 3 270M Instruct', params: 270e6, paramsLabel: '270M', kind: 'chat', sizeMB: 308 },
-  { id: 'onnx-community/gemma-3-1b-it-ONNX', name: 'Gemma 3 1B Instruct', params: 1e9, paramsLabel: '1B', kind: 'chat', sizeMB: 820 },
-  { id: 'onnx-community/EXAONE-3.5-2.4B-Instruct', name: 'EXAONE 3.5 2.4B', params: 2.4e9, paramsLabel: '2.4B', kind: 'chat', sizeMB: 2279 },
-  { id: 'HuggingFaceTB/SmolLM3-3B-ONNX', name: 'SmolLM3 3B', params: 3e9, paramsLabel: '3B', kind: 'chat', sizeMB: 2843 },
-  { id: 'Xenova/openelm-270M-Instruct', name: 'OpenELM 270M Instruct', params: 270e6, paramsLabel: '270M', kind: 'chat', sizeMB: 325 },
+  { id: 'HuggingFaceTB/SmolLM3-3B-ONNX', name: 'SmolLM3 3B', params: 3e9, paramsLabel: '3B', kind: 'chat', sizeMB: 2843, license: 'Apache-2.0', verifiedOpen: true }, 
   { id: 'onnx-community/Qwen2.5-1.5B', name: 'Qwen2.5 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'base', sizeMB: 1705 },
   { id: 'onnx-community/SmolLM-360M-ONNX', name: 'SmolLM 360M', params: 360e6, paramsLabel: '360M', kind: 'base', sizeMB: 369 },
-  { id: 'onnx-community/MobileLLM-350M', name: 'MobileLLM 350M', params: 350e6, paramsLabel: '350M', kind: 'base', sizeMB: 324 },
   { id: 'Xenova/pythia-14m', name: 'Pythia 14M', params: 14e6, paramsLabel: '14M', kind: 'base', sizeMB: 29 },
   { id: 'Xenova/pythia-31m', name: 'Pythia 31M', params: 31e6, paramsLabel: '31M', kind: 'base', sizeMB: 60 },
   { id: 'Xenova/pythia-70m', name: 'Pythia 70M', params: 70e6, paramsLabel: '70M', kind: 'base', sizeMB: 125 },
@@ -94,8 +85,14 @@ const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent || '') ||
   (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
 const LOW_MEMORY = typeof navigator.deviceMemory === 'number' && navigator.deviceMemory < 4;
 const SMALL_SCREEN = (window.innerWidth || 1024) < 768;
-const CONSTRAINED = IS_IOS || LOW_MEMORY || SMALL_SCREEN;
 const HAS_WEBGPU = typeof navigator !== 'undefined' && !!navigator.gpu;
+const DEVICE_PROFILE = createDeviceModelProfile({
+  isIOS: IS_IOS,
+  lowMemory: LOW_MEMORY,
+  smallScreen: SMALL_SCREEN,
+  hasWebGPU: HAS_WEBGPU,
+  deviceMemory: typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : null,
+});
 const TEARDOWN_MS = 700;
 const LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -109,32 +106,14 @@ const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function setText(id, text) { const n = $(id); if (n) n.textContent = text; }
 function setStatus(text) { setText('models-status', text); }
-function estMB(m) { return m.sizeMB || Math.round(m.params * 0.55 / 1e6); }
+function estMB(m) { return estimateModelMB(m); }
 
-// Attempts, leanest first. A phone gets WASM only and at most three tries:
-// the 4-bit file, then the 8-bit quantized file, then the plain fp32 file,
-// so a voice that ships only one of those still loads. A desktop tries
-// WebGPU first when it has it, then WASM. Every dtype here is one
-// Transformers.js 3.7.3 accepts: auto, fp32, fp16, q8, int8, uint8, q4,
-// bnb4, q4f16. The old second try passed 'quantized', which is not in
-// that set: every voice that fell through to it failed on the phone with
-// "Invalid dtype: quantized" instead of loading.
+// Attempts are selected by the tested device policy. Phones stay on WASM
+// and never fall through to fp32, which can exhaust Safari's shared memory.
+// Desktop tries WebGPU when available, then WASM. The worker validates every
+// dtype before handing it to Transformers.js.
 function attemptsFor(m) {
-  if (m.webgpuOnly) return [{ dtype: 'q4f16', device: 'webgpu' }];
-  if (CONSTRAINED) {
-    return [
-      { dtype: 'q4', device: 'wasm' },
-      { dtype: 'q8', device: 'wasm' },
-      { dtype: 'fp32', device: 'wasm' },
-    ];
-  }
-  const preferred = HAS_WEBGPU ? 'webgpu' : 'wasm';
-  return [
-    { dtype: 'q4', device: preferred },
-    { dtype: 'q4', device: 'wasm' },
-    { dtype: 'q8', device: 'wasm' },
-    { dtype: 'fp32', device: 'wasm' },
-  ];
+  return modelLoadAttempts(m, DEVICE_PROFILE);
 }
 
 function spawnWorker() {
@@ -168,22 +147,22 @@ function tryLoad(entry, attempt, n, total) {
   return new Promise((resolve) => {
     const w = worker;
     let done = false;
-    const finish = (ok, message) => {
+    const finish = (ok, message, chatTemplate) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       w.removeEventListener('message', onMsg);
       w.removeEventListener('error', onWorkerError);
       w.removeEventListener('messageerror', onMessageError);
-      resolve({ ok, message: message || '' });
+      resolve({ ok, message: message || '', chatTemplate: chatTemplate !== false });
     };
     const timer = setTimeout(() => finish(false, 'timed out after 10 minutes'), LOAD_TIMEOUT_MS);
     const onMsg = (e) => {
       const d = e && e.data;
       if (!d) return;
       if (d.type === 'progress') updateProgress(d);
-      else if (d.type === 'loaded') finish(true);
-      else if (d.type === 'error') finish(false, d.message || 'load failed');
+      else if (d.type === 'loaded') finish(true, '', d.chatTemplate);
+      else if (d.type === 'error') finish(false, (d.message || 'load failed') + (d.dtype ? ' [' + d.dtype + ', ' + (d.device || 'unknown device') + ']' : ''));
     };
     const onWorkerError = (e) => finish(false, e && e.message ? 'worker failed: ' + e.message : 'worker failed while loading model');
     const onMessageError = () => finish(false, 'worker returned an unreadable model-loader message');
@@ -203,6 +182,12 @@ function tryLoad(entry, attempt, n, total) {
 
 async function loadModel(entry) {
   if (loading) return;
+  const blocked = modelBlockReason(entry, DEVICE_PROFILE);
+  if (blocked) {
+    setStatus('Cannot load ' + entry.name + ' on this device: ' + blocked + '. Choose a smaller model.');
+    renderShelf();
+    return;
+  }
   if (loaded && loaded.id === entry.id) { setMouth('guest'); return; }
   // One mouth at a time on a phone: her pinned brain holds a live WASM
   // session, and building a guest session on top of it exceeds the
@@ -238,7 +223,7 @@ async function loadModel(entry) {
     }
     const result = await tryLoad(entry, attempts[i], i + 1, attempts.length);
     if (result.ok) {
-      loaded = entry;
+      loaded = { ...entry, chatTemplate: result.chatTemplate !== false };
       loading = null;
       showProgress(false);
       setStatus('Loaded ' + entry.name + '. It is the guest voice now; use the mouth switch in Talk to answer with it, or unload it here.');
@@ -467,6 +452,11 @@ export async function buildGuestInjection(text, opts) {
   return { lines, bias: hashed.bias, biasHex: hashed.hex, roll };
 }
 
+function buildPlainPrompt(text, inj) {
+  return "You are " + loaded.name + ", a local model running on this device. Speak as yourself, not as Zeref. Keep replies short.\n"
+    + inj.lines.join('\n') + "\n\nUser: " + text + "\nAssistant:";
+}
+
 function buildMessages(text, inj) {
   return [
     {
@@ -496,12 +486,13 @@ async function generate(text, opts) {
       }
     };
     worker.addEventListener('message', onMsg);
+    const useChatTemplate = loaded.kind === 'chat' && loaded.chatTemplate;
     worker.postMessage({
       type: 'generate',
       id,
-      isChat: loaded.kind === 'chat',
-      messages: loaded.kind === 'chat' ? buildMessages(text, inj) : null,
-      prompt: loaded.kind === 'chat' ? null : inj.lines.join('\n') + '\n\n' + text,
+      isChat: useChatTemplate,
+      messages: useChatTemplate ? buildMessages(text, inj) : null,
+      prompt: useChatTemplate ? null : (loaded.kind === 'chat' ? buildPlainPrompt(text, inj) : inj.lines.join('\n') + '\n\n' + text),
       maxNew: (opts && opts.maxNew) || 160,
     });
   });
@@ -542,10 +533,20 @@ function renderShelf() {
     const size = document.createElement('p');
     size.textContent = 'About ' + estMB(m).toLocaleString('en-US') + ' MB, first download only; saved on this device after.';
     card.append(size);
+    const license = document.createElement('p');
+    license.textContent = m.license ? 'License: ' + m.license + (m.verifiedOpen ? ' · open license verified on the base model card' : '') : 'License: check the model card before redistribution.';
+    card.append(license);
     if (m.webgpuOnly) {
       const need = document.createElement('p');
-      need.textContent = HAS_WEBGPU ? 'Needs WebGPU (this device offers it).' : 'Needs WebGPU; this device does not offer it.';
+      need.textContent = HAS_WEBGPU ? 'WebGPU preferred; WASM fallback available.' : 'WebGPU unavailable; trying compatible WASM variants.';
       card.append(need);
+    }
+    const blocked = modelBlockReason(m, DEVICE_PROFILE);
+    if (blocked) {
+      const limit = document.createElement('p');
+      limit.className = 'model-state';
+      limit.textContent = 'Unavailable on this device: ' + blocked + '.';
+      card.append(limit);
     }
     const state = document.createElement('p');
     state.className = 'model-state';
@@ -562,8 +563,8 @@ function renderShelf() {
     } else if (loading) {
       btn.textContent = 'Loading…';
       btn.disabled = true;
-    } else if (m.webgpuOnly && !HAS_WEBGPU) {
-      btn.textContent = 'Needs WebGPU';
+    } else if (blocked) {
+      btn.textContent = 'Too large for this device';
       btn.disabled = true;
     } else {
       btn.textContent = 'Load';
