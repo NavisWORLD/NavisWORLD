@@ -260,6 +260,8 @@ async function loadModel(entry) {
   }
   entry.availableDtypes = probe.dtypes;
   entry.quantizationBytes = Object.fromEntries(Object.entries(probe.variants).map(([dtype, item]) => [dtype, item.bytes]));
+  const measuredSizes = Object.values(entry.quantizationBytes).filter((bytes) => Number.isFinite(bytes) && bytes > 0);
+  if (measuredSizes.length) entry.sizeMB = Math.ceil(Math.min(...measuredSizes) / 1048576);
   const attempts = attemptsFor(entry, probe.dtypes);
   if (!attempts.length) {
     await recordGuestLoadOutcome(entry, { dtype: 'none', device: 'hub' }, false, 'no published quantization matched this device');
@@ -625,7 +627,9 @@ function renderShelf() {
     card.append(size);
     if (Array.isArray(m.availableDtypes)) {
       const variants = document.createElement('p');
-      variants.textContent = 'Published ONNX variants: ' + (m.availableDtypes.join(', ') || 'none detected');
+      const measured = Object.entries(m.quantizationBytes || {}).filter(([, bytes]) => Number.isFinite(bytes) && bytes > 0)
+        .map(([dtype, bytes]) => dtype + ' ' + (bytes / 1048576).toFixed(1) + ' MB');
+      variants.textContent = 'Published ONNX variants: ' + (measured.length ? measured.join(' · ') : m.availableDtypes.join(', '));
       card.append(variants);
     }
     const license = document.createElement('p');
