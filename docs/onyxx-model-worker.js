@@ -75,25 +75,32 @@ self.onmessage = async (e) => {
           });
         },
       });
-      if (msg.isChat) {
-        // A chat voice must be able to take a conversation. Check the
-        // template now, at load time, so a model without one fails here
-        // with a plain reason instead of after the whole download.
+      let chatTemplate = false;
+      if (msg.isChat && generator.tokenizer
+        && typeof generator.tokenizer.apply_chat_template === 'function') {
         try {
-          generator.tokenizer.apply_chat_template(
+          const rendered = generator.tokenizer.apply_chat_template(
             [{ role: 'user', content: 'hi' }],
             { tokenize: false, add_generation_prompt: true },
           );
-        } catch (err) {
-          throw new Error('this model has no chat template, so it cannot take a conversation');
+          chatTemplate = typeof rendered === 'string' && rendered.length > 0;
+        } catch {
+          chatTemplate = false;
         }
       }
       loadedId = msg.modelId;
-      self.postMessage({ type: 'loaded', modelId: msg.modelId });
+      self.postMessage({ type: 'loaded', modelId: msg.modelId, chatTemplate });
     } catch (err) {
       generator = null;
       loadedId = null;
-      self.postMessage({ type: 'error', message: err && err.message ? err.message : 'model load failed' });
+      self.postMessage({
+        type: 'error',
+        modelId: msg.modelId,
+        dtype: msg.dtype,
+        device: msg.device,
+        errorName: err && err.name ? err.name : 'Error',
+        message: err && err.message ? err.message : 'model load failed',
+      });
     }
     return;
   }
