@@ -162,7 +162,7 @@ function tryLoad(entry, attempt, n, total) {
       if (!d) return;
       if (d.type === 'progress') updateProgress(d);
       else if (d.type === 'loaded') finish(true, '', d.chatTemplate, d.dtype);
-      else if (d.type === 'error') finish(false, (d.message || 'load failed') + (d.dtype ? ' [' + d.dtype + ', ' + (d.device || 'unknown device') + ']' : ''));
+      else if (d.type === 'error') finish(false, (d.errorName ? d.errorName + ': ' : '') + (d.message || 'load failed') + (d.dtype ? ' [' + d.dtype + ', ' + (d.device || 'unknown device') + ']' : ''));
     };
     const onWorkerError = (e) => finish(false, e && e.message ? 'worker failed: ' + e.message : 'worker failed while loading model');
     const onMessageError = () => finish(false, 'worker returned an unreadable model-loader message');
