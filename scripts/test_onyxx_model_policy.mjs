@@ -31,6 +31,10 @@ assert.deepEqual(modelLoadAttempts({ webgpuOnly: true }, desktopCpu), [
   { dtype: 'fp32', device: 'wasm' },
 ]);
 assert.match(modelBlockReason({}, desktop), /size is unknown/);
+assert.deepEqual(modelLoadAttempts({}, desktop).slice(0, 2), [
+  { dtype: 'q4f16', device: 'webgpu' },
+  { dtype: 'q4', device: 'webgpu' },
+]);
 
 assert.equal(selectAvailableDtype('q4', ['q8', 'fp32'], 'wasm'), 'q8');
 assert.equal(selectAvailableDtype('q4', ['q4f16', 'q8'], 'webgpu'), 'q4f16');
