@@ -118,11 +118,11 @@ main{max-width:1120px;margin:auto;padding:28px 16px 70px}h1{font-size:clamp(2rem
 <p class="small">The display reads committed, hash-chained tick receipts. Rigetti cloud simulator attempts and local statevector fallback are shown separately.</p>
 <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
 <div class="metric"><span>Rigetti simulator attempt</span><strong id="spark-cloud-status">Loading…</strong></div>
-<div class="metric"><span>Rigetti tick number</span><strong id="spark-cloud-tick">—</strong></div>
-<div class="metric"><span>Local statevector tick</span><strong id="spark-local-tick">—</strong></div>
+<div class="metric"><span>Rigetti tick number</span><strong id="spark-cloud-tick">not available</strong></div>
+<div class="metric"><span>Local statevector tick</span><strong id="spark-local-tick">not available</strong></div>
 <div class="metric"><span>Local simulator status</span><strong id="spark-local-status">Loading…</strong></div>
-<div class="metric"><span>Per-second live snapshot</span><strong id="spark-live-tick">—</strong></div>
-<div class="metric"><span>Snapshot age</span><strong id="spark-live-age">—</strong></div>
+<div class="metric"><span>Per-second live snapshot</span><strong id="spark-live-tick">not available</strong></div>
+<div class="metric"><span>Snapshot age</span><strong id="spark-live-age">not available</strong></div>
 </div>
 <p class="small" id="spark-receipt-time">Fetching public branch receipts…</p>
 </div>
@@ -141,7 +141,7 @@ main{max-width:1120px;margin:auto;padding:28px 16px 70px}h1{font-size:clamp(2rem
   else set('spark-cloud-status','receipt unavailable');
   if(local.status==='fulfilled'){const d=local.value;set('spark-local-tick',Number(d.tick||0).toLocaleString());set('spark-local-status',d.status==='ok'?'running · local sim':String(d.status||'unknown'));}
   else set('spark-local-status','receipt unavailable');
-  if(live.status==='fulfilled'){const d=live.value;set('spark-live-tick',String(d.recorded_tick??'—')+' · '+Number(d.seconds_since_recorded||0).toLocaleString()+' s');const at=Date.parse(d.at||'');set('spark-live-age',Number.isFinite(at)?Math.max(0,Math.floor((Date.now()-at)/1000)).toLocaleString()+' s':'unknown');}
+  if(live.status==='fulfilled'){const d=live.value;set('spark-live-tick',String(d.recorded_tick??'not available')+' · '+Number(d.seconds_since_recorded||0).toLocaleString()+' s');const at=Date.parse(d.at||'');set('spark-live-age',Number.isFinite(at)?Math.max(0,Math.floor((Date.now()-at)/1000)).toLocaleString()+' s':'unknown');}
   else set('spark-live-tick','receipt unavailable');
   const stamp=local.status==='fulfilled'?local.value.at:(cloud.status==='fulfilled'?cloud.value.at:null);
   set('spark-receipt-time',stamp?'Latest spark receipt timestamp: '+stamp+'. Cloud simulator status and local fallback are deliberately not conflated.':'No public receipt could be loaded.');
