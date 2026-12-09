@@ -187,3 +187,212 @@ Before claiming PR #1102 is validated, arrange an actual execution of the update
 ### Review caution: nonzero weights are not proof of training
 
 The current PR #1102 exporter checks that `cond_in.weight` has a finite, nonzero L2 norm and that `cond54` / `cond54_direct` are enabled. That proves the tensor is present and nonzero, but a randomly initialized tensor can also be nonzero. Before describing this as a proven trained direct path, inspect the checkpoint's training provenance and the code that updates `cond_in`. Establish that the pinned checkpoint's direct conditioning parameters were included in the approved training run, or compare against a trustworthy initialization checkpoint / recorded parameter hash or training receipt. Keep the runtime logit-delta test as a separate proof that the exported graph is functionally sensitive to condition54. Do not overstate either result.
+
+
+---
+
+## Continuation handoff: COSMOS multi-provider bridge and final integration pass
+
+Update recorded: 2026-12-08 conversation, GitHub API state observed at 2026-12-09T03:46Z.
+
+This section extends the earlier handoff. It does not replace the PR #1102 condition54 work, change the HER54 design, or authorize merging unrelated changes. The two integration tracks are complementary and must remain separately testable:
+
+- PR #1102 is the trained HER54 to browser ONNX numerical-conditioning track.
+- PR #1103 is the provider observation, translation-profile, local roundtrip, and opt-in Zeref bridge track.
+
+Do not confuse completion of one track with completion of the other.
+
+### Current additive provider bridge PR
+
+Repository: https://github.com/NavisWORLD/The-beast-box-
+
+PR #1103:
+https://github.com/NavisWORLD/The-beast-box-/pull/1103
+
+Branch: `additive/cosmos-multi-provider-observation-v1`
+
+Observed head commit: `c84cdd2c2c6aa12e10d40585ac2e088df22dd29b`
+
+PR state at inspection:
+- Open.
+- Draft.
+- Not merged.
+- GitHub reported mergeable true, mergeable_state unstable.
+- The branch contained 17 commits ahead of the merge base.
+- A fresh comparison showed the branch 1 commit behind current main. The merge base was `8feaa975d165c74753d5d45047a4e2db5a58b19c`; current main was `81f01d6fb552fd3eab47b6572ef621f60e30ac0b`.
+- Reinspect the exact diff and synchronize the branch with current main before merge. Do not force-push or overwrite unrelated work.
+
+PR #1103 adds 10 files, 729 additions, and zero deletions according to the inspected compare result. The files are:
+- `.github/workflows/cosmos-quantum-observation-contract.yml`
+- `beastbox/quantum_providers/__init__.py`
+- `beastbox/quantum_providers/observation.py`
+- `beastbox/quantum_providers/roundtrip.py`
+- `beastbox/quantum_providers/zeref_bridge.py`
+- `docs/experiments/COSMOS_MULTI_PROVIDER_OBSERVATION_V1.md`
+- `docs/experiments/COSMOS_MULTI_PROVIDER_ROUNDTRIP_V1.md`
+- `tests/test_cosmos_provider_roundtrip.py`
+- `tests/test_cosmos_quantum_provider_observation.py`
+- `tests/test_cosmos_zeref_provider_bridge.py`
+
+No existing files are deleted or modified by this PR's observed diff. Reconfirm after syncing because the diff can change.
+
+### What the provider bridge currently implements
+
+1. Observation normalization:
+   - Supports provider labels `pasqal`, `quantinuum`, and `rigetti`.
+   - Validates measurement count totals against the declared shot count.
+   - Produces deterministic four-outcome probabilities and a 12-value measurement feature vector.
+   - Produces a SHA-256 receipt and verifies the receipt before use.
+   - This 12-value vector is a normalized observation feature representation. It is not claimed to be a native 12D quantum state or a replacement for the established HER54 core.
+
+2. Explicit Zeref state bridge:
+   - `apply_observation_to_zeref` verifies the observation receipt before updating a caller-supplied StateFamily.
+   - It checks the dimensions `dyn12=12`, `dyn42=42`, and `dyn54=54`.
+   - It checks the invariant `dyn54 == dyn12 + dyn42`.
+   - It creates a provenance-bearing bridge record with a SHA-256 digest.
+   - It does not automatically import, start, or mutate the canonical Zeref runtime. The caller must explicitly provide the state object.
+
+3. Separate simulated Git-memory ledger:
+   - `append_git_memory_record` writes JSONL records to a caller-selected path.
+   - It validates the existing chain and appends a new record with parent/hash linkage.
+   - It is a separate experimental ledger. It does not write to canonical Zeref memory, change the canonical identity, or modify IndexedDB.
+   - Keep this separation until a separately reviewed integration proves compatibility and the user explicitly approves any canonical memory wiring.
+
+4. Three-provider offline roundtrip:
+   - The harness passes a 12-value observation through Pasqal, Quantinuum, and Rigetti provider profiles.
+   - It uses deterministic local count generation, receipt normalization, the explicit StateFamily bridge, and the append-only experimental ledger.
+   - The profile dialect labels are Pulser sequence plan, TKET circuit plan, and Quil program plan.
+   - These are translation manifests/profiles, not executable native circuits and not authenticated SDK adapters.
+   - Every hop is labeled `local-deterministic-simulator`.
+   - The harness can prove the software contract and deterministic handoff among the three profiles. It cannot prove cloud execution, provider emulator execution, physical hardware execution, hardware-to-hardware transfer, adaptive learning, or quantum advantage.
+
+### CI state for PR #1103 at the inspected head
+
+Head SHA: `c84cdd2c2c6aa12e10d40585ac2e088df22dd29b`
+
+The following workflow runs were all queued at the last API inspection. None may be described as passing until a completed conclusion is fetched:
+
+| Workflow | Run ID | Last observed state |
+|---|---:|---|
+| Repository security audit | 48223158795 | queued |
+| Configuration contract | 48223158664 | queued |
+| Owner chat, HF catalog and native tiny-batch integration | 48223158772 | queued |
+| COSMOS Quantum Observation Contract | 48223158808 | queued |
+| Finisher V2 pristine history and versioned security | 48223158956 | queued |
+| Product CI | 48223158671 | queued |
+| CI | 48223158905 | queued |
+| Android on-device runtime candidate | 48223158902 | queued |
+| macOS Zeref app | 48223159199 | queued |
+
+The isolated COSMOS run `48223158808` had one job, `offline-contract`, also queued. The workflow run URL is:
+https://github.com/NavisWORLD/The-beast-box-/actions/runs/48223158808
+
+Recheck the current run status and job attempts. If a job fails, inspect its logs and make only a narrow additive correction. A queued job is not a pass. A cancelled job is not a pass. A green unrelated workflow is not proof that the COSMOS contract ran.
+
+### Provider access and free-only execution policy
+
+The user explicitly requested free services only and maximum effort without changing existing systems. The subscription table supplied in the conversation listed Pasqal Cloud Services Free Plan, Quantinuum H-Series Basic, Rigetti Superconducting Quantum Processors Basic, and an Azure usage-based plan. Those labels alone do not establish the actual quota, target access, or zero-cost status of a particular execution.
+
+Documented provider paths:
+- Pasqal Cloud SDK uses `pasqal-cloud` and Pulser. Pasqal's Explorer offer documentation describes free access to cloud emulation. Official references: https://docs.pasqal.com/cloud/quick-start/ and https://docs.pasqal.com/cloud/set-up/
+- Quantinuum Nexus uses the `qnexus` Python client and supports emulator and hardware workflows. The user's Basic subscription label is not proof that a specific emulator target or quota is free. Official reference: https://docs.quantinuum.com/nexus/
+- Rigetti's Quil/pyQuil toolchain includes local QVM simulation; local QVM execution is distinct from a QCS cloud job and from physical QPU access. Official reference: https://docs.rigetti.com/
+- Azure Quantum is usage-based in the supplied subscription table. Do not submit jobs, create resources, or invoke a billable target unless the user explicitly confirms a verified free entitlement and approves the specific action. Official job submission documentation: https://learn.microsoft.com/en-us/azure/quantum/how-to-submit-jobs-python
+
+No live provider authentication or provider account connection was available during this work. No SDK calls, cloud writes, Azure calls, paid service calls, or quantum jobs were submitted. Do not claim otherwise.
+
+Recommended execution order:
+1. Finish offline contract tests and reconcile PR #1103 with current main.
+2. Inspect each provider's current account entitlement and target list without submitting jobs.
+3. Start with the documented Pasqal free Explorer emulator only after confirming the user's account actually has that entitlement and the selected target is explicitly an emulator.
+4. Use local Rigetti QVM for a no-cloud Quil execution path if the SDK can be installed and tested in an isolated environment.
+5. Treat Quantinuum Basic as unverified for free execution until its exact emulator entitlement and quota are confirmed.
+6. Keep Azure disabled for this pass unless a verified no-cost target is available and the user explicitly authorizes it.
+7. Implement each real provider adapter independently. Each adapter must translate the shared observation into that provider's actual SDK object, submit only to an approved free emulator, retrieve a real result, normalize it, verify the receipt, feed the result through the explicit StateFamily bridge, and append the result to the separate experimental Git ledger.
+8. Record provider name, SDK and version, emulator/target identifier, job identifier, submitted circuit/sequence hash, shot count, returned counts, result timestamp, normalized vector, receipt hash, and ledger parent/hash. Never record credentials or tokens.
+9. Do not pass a result to the next provider until the preceding provider result has been fetched and verified. Keep simulated, emulator, and hardware source classes distinct in every record.
+
+A true cross-provider roundtrip requires three separately executed provider stages and verified outputs from each stage. A single local loop that labels three manifests with provider names is not that proof. A real emulator roundtrip is also not physical QPU execution.
+
+### Zeref learning and memory boundaries
+
+Use these capability labels precisely:
+- Context transfer: a prior model's text/output is inserted into another model's request.
+- Experience retention: an event is stored in an append-only record and can be retrieved later.
+- State conditioning: a verified numerical state is supplied to a model or runtime input.
+- Parameter training: model weights are changed by an approved training process and verified against checkpoint provenance.
+- Code evolution: source changes are proposed, reviewed, tested, and committed as explicit code changes.
+
+The current PR #1103 establishes an experimental, opt-in state bridge and separate ledger. It does not automatically teach all guest models, alter guest model weights, autonomously rewrite its own code, or connect itself to the canonical memory runtime. Continue the per-model translation work from the NavisWORLD PR #78 A-to-B-to-A model transfer receipts. Keep prompt codecs, numerical ONNX condition54 injection, provider measurement normalization, and memory persistence as separate adapters with explicit schemas and tests.
+
+The intended complete learning loop must eventually prove this sequence with actual loaded models and provider results where applicable:
+1. Capture a versioned HER54 snapshot and its source fingerprint.
+2. Translate context into Guest A's native request format.
+3. Supply the same 54D snapshot to the ONNX condition54 input on prefill and every decode step when the pinned brain is the inference target.
+4. Capture Guest A's actual generated output and exact request/response provenance.
+5. Feed the output through the approved HER54 feedback/update path.
+6. Record the state transition and verify the 12D + 42D = 54D invariant.
+7. Translate the accumulated experience into Guest B's native request format.
+8. Prove Guest B's actual request contains the intended teacher context and source provenance.
+9. Capture Guest B's actual output and feed it back through the approved state path.
+10. Append the event to the separate Git-backed experience ledger and verify hash-chain replay.
+11. Demonstrate retrieval in a later independent turn, not merely the same in-memory process.
+12. Keep model inference, contextual transfer, state conditioning, persistent retrieval, parameter training, and code evolution as separately reported results.
+
+Do not connect the experimental ledger to canonical Zeref memory or replace the canonical identity key unless a distinct migration plan, compatibility tests, rollback plan, and explicit user approval exist.
+
+### Final countdown: ordered remaining gates
+
+Treat the following as the final integration checklist, not as a claim that all items are already complete.
+
+Gate A: Preserve and reconcile
+- Confirm the PR #1103 head and diff.
+- Inspect the one-commit divergence from current main and safely synchronize the branch.
+- Confirm no existing source files, loops, model pins, checkpoints, identities, subscriptions, or deployments were changed.
+- Recheck PR #1102 independently. It remains the separate condition54 export/browser proof track.
+
+Gate B: Offline software proof
+- Wait for all required PR #1103 workflows to finish.
+- Run the new observation, roundtrip, and Zeref bridge tests.
+- Confirm deterministic outputs, count conservation, receipt verification, state dimensions, state invariant, and three-record hash chain.
+- Run relevant repository quality, security, and package tests.
+- Inspect and fix every failure before moving to provider execution.
+
+Gate C: Genuine free emulator proof
+- Confirm account entitlement and zero-cost emulator target before any submission.
+- Implement and test provider-native adapters one at a time.
+- Retrieve real emulator results and validate the result provenance.
+- Complete the three-provider sequential roundtrip using returned results, not generated local counts.
+- If a provider's free status is uncertain, leave it disabled and report it as blocked rather than risking charges.
+
+Gate D: Zeref feedback and persistence proof
+- Feed verified provider observations through the explicit state bridge.
+- Verify the live state family invariant and deterministic provenance.
+- Append to the separate Git-memory ledger.
+- Replay the chain and retrieve an earlier experience in a later process/turn.
+- Keep canonical memory untouched until the separate integration is approved.
+
+Gate E: Complete model loop
+- Revalidate PR #78's per-model A-to-B-to-A contextual transfer.
+- Complete PR #1102's trained condition54 export and actual browser consumption proof.
+- Verify numerical condition input is present at prefill and each decode step.
+- Prove real guest inference, feedback, later retrieval, and provenance across independent model requests.
+- Do not equate successful text transfer with weight training.
+
+Gate F: Publish and close out
+- Verify the latest GitHub Pages deployment against the exact merged commit.
+- Keep Vercel excluded from the current target.
+- Produce a final receipt bundle with commit SHAs, PRs, workflow URLs and run IDs, job conclusions, test commands, SDK versions, emulator target IDs, job IDs, artifact hashes, state fingerprints, ledger hashes, and measured tolerances.
+- Merge only after required checks are green, the branch diff is reviewed, and the user has authorized the merge.
+- Do not bulk-close or merge unrelated PRs as part of this pass.
+
+### Immediate next actions for the continuing agent
+
+1. Poll the nine PR #1103 workflow runs listed above and inspect failed job logs.
+2. Fetch the latest PR #1103 diff and current main branch before syncing. The branch was one commit behind main at the last comparison.
+3. Reconcile the branch without rewriting or dropping commits, then rerun all required checks on the resulting head SHA.
+4. Inspect PR #1102 and its exporter workflow separately. Do not let PR #1103's green tests substitute for condition54 export or browser tests.
+5. Only after the offline gates are green, verify the user's actual free Pasqal emulator entitlement and begin a read-only target discovery followed by an explicitly approved emulator job.
+6. Keep all outputs and observations in the separate experimental ledger until a reviewed, explicit canonical integration is authorized.
+
+This continuation records the observed state, not an assertion that the final countdown has completed. Update this section with new exact receipts as each gate is passed. Preserve the original handoff text above as historical context.
