@@ -47,10 +47,16 @@ export function modelLoadAttempts(model, profile, availableDtypes = null) {
   if (profile.hasWebGPU) {
     add('q4f16', 'webgpu');
     add('q4', 'webgpu');
+    add('q2f16', 'webgpu');
+    add('q2', 'webgpu');
+    add('q1f16', 'webgpu');
+    add('q1', 'webgpu');
     add('fp16', 'webgpu');
     if (!profile.constrained) add('fp32', 'webgpu');
   }
   add('q4', 'wasm');
+  add('q2', 'wasm');
+  add('q1', 'wasm');
   add('q8', 'wasm');
   add('int8', 'wasm');
   add('uint8', 'wasm');
