@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   modelFamily,
   resolveModelCodec,
@@ -66,5 +67,24 @@ assert.throws(() => encodeModelInput({ codec: sourceCodec, state: Array(53).fill
 assert.throws(() => encodeModelInput({ codec: sourceCodec, state: Array(54).fill(1.2) }), /finite values/);
 assert.throws(() => translateTeacherForGuest({ ...teacher, nonEmpty: false }, 'Xenova/gpt2'), /empty teacher output/);
 assert.throws(() => translateTeacherForGuest(teacher, ''), /targetModelId/);
+
+
+const [modelsSource, chatSource] = await Promise.all([
+  readFile(new URL('../docs/onyxx-models.mjs', import.meta.url), 'utf8'),
+  readFile(new URL('../docs/chat.js', import.meta.url), 'utf8'),
+]);
+assert.match(modelsSource, /translateTeacherForGuest/);
+assert.match(modelsSource, /Verified cross-model teacher transfers/);
+assert.match(modelsSource, /verifyMemoryLedger\(events\)/);
+assert.match(modelsSource, /encodeModelInput\(/);
+assert.match(chatSource, /retrieveMemoryContext\(text, 6\)/);
+assert.match(chatSource, /transferSchema/);
+assert.match(chatSource, /candidate_not_trained/);
+
+const reverseCodec = resolveModelCodec({ modelId: 'Xenova/pythia-160m', kind: 'base', chatTemplate: false });
+const reverseTeacher = decodeModelOutput({ codec: reverseCodec, text: 'A useful Pythia teacher observation.' });
+const reverseTransfer = translateTeacherForGuest(reverseTeacher, 'onnx-community/Qwen3-0.6B-Instruct-ONNX');
+assert.equal(reverseTransfer.sourceFamily, 'pythia');
+assert.equal(reverseTransfer.targetFamily, 'qwen');
 
 console.log('Per-model HER54 translation contract passed: 11 model families, 54D null preservation, model-specific protocols, teacher output decoding, and cross-family transfer.');
