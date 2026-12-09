@@ -601,3 +601,19 @@ While reviewing the newly added read-only export workflow against the actual pin
 - Fix commit: `fc29c7d7e49b0bde41e9da735293ac389ebc4a7d`.
 - The latest PR #1102 head is now this commit. Its next CI run must be observed before claiming validation has started or passed.
 - No archive, model, checkpoint, pin, browser asset, or deployment was changed by this workflow edit.
+
+
+### Condition54 checksum preflight correction and runner status, 2026-12-09
+
+A second inspection of the exact PR #1102 workflow file found that the expected checkpoint SHA file still used a double-escaped newline. The prior note that newline handling had been corrected was therefore incomplete: the actual source still wrote the two-character sequence `\\n`, which would make the shell checksum comparison fail.
+
+- Fixed the Python source to write a real newline using `"\\n"`.
+- Fix commit on PR #1102 branch `zeref/browser-condition54-onnx`: `4d2fb70c24f0c8dc36a03d573cbec11ea5a2dad4`.
+- Current PR #1102 head: `4d2fb70c24f0c8dc36a03d573cbec11ea5a2dad4`.
+- New CI run: `48225946329`. The `condition54-export` job is `148037555651`.
+- Product CI, Finisher V2, security audit, configuration/environment contracts, and the condition54 export were queued at the last check. Queued is not a pass.
+- The commit also has a Vercel status context reporting `Account is blocked`. Vercel is explicitly out of scope and this status is not evidence about GitHub Pages or the browser runtime.
+- Main's pinned public manifest remains at training step 50,864 and checkpoint SHA-256 `8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134`. Its landed browser manifest has no `conditioning` object. The export job must prove the pinned checkpoint itself has a trained nonzero `cond54_direct` path; do not manufacture or zero-fill that capability to make the test pass.
+- GitHub's public status page reported Actions operational at the time checked, while the repository's new runs remained queued. Treat this as a repository runner queue delay unless further evidence identifies a cause.
+
+The correction is additive and limited to the PR workflow. No PR was merged. No pin, checkpoint, weights, canonical memory, identity, provider credentials, paid job, Azure call, Vercel deployment, or Pages deployment was changed.
