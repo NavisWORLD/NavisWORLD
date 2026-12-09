@@ -135,6 +135,9 @@ try:
             primaryReply: 'Fusion releases energy and light.',
             observerReflection: 'The answer connects stars, energy, and light.',
             c54Hash: 'b'.repeat(64),
+            condition54Used: true,
+            condition54Receipts: [{ stage: 'prefill_seq_gt_1', stepIndex: 0, c54_hash: 'b'.repeat(64),
+              max_logit_shift: 0.125, logit_shift_measured: true }],
           });
           const experimentalCheck = await experimental.verifyExperimentalLedger();
           const experimentalRecall = await experimental.retrieveExperimentalTurns('stars energy', 'b'.repeat(64));
@@ -143,6 +146,9 @@ try:
             throw new Error('experimental ledger chain did not verify');
           if (experimentalRecall.matches[0]?.entryHash !== experimentalB.entryHash)
             throw new Error('experimental ledger did not retrieve by lexical overlap and c54 hash');
+          if (!experimentalRecall.matches[0].condition54Used
+            || experimentalRecall.matches[0].condition54Receipts[0].max_logit_shift !== 0.125)
+            throw new Error('experimental ledger did not preserve per-token conditioning receipts');
           if (experimentalA.prevHash !== '0'.repeat(64) || experimentalB.prevHash !== experimentalA.entryHash)
             throw new Error('experimental ledger is not append-only hash chained');
           if (canonicalHeadBeforeExperiment.head !== canonicalHeadAfterExperiment.head)
