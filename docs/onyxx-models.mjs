@@ -34,7 +34,7 @@
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
-import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadAttempts } from './onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelRiskReason, modelLoadAttempts } from './onyxx-model-policy.mjs';
 
 'use strict';
 
@@ -180,14 +180,15 @@ function tryLoad(entry, attempt, n, total) {
   });
 }
 
-async function loadModel(entry) {
+async function loadModel(entry, options = {}) {
   if (loading) return;
-  const blocked = modelBlockReason(entry, DEVICE_PROFILE);
+  const blocked = modelBlockReason(entry, DEVICE_PROFILE, options.allowRisky === true);
   if (blocked) {
-    setStatus('Cannot load ' + entry.name + ' on this device: ' + blocked + '. Choose a smaller model.');
+    setStatus('Cannot load ' + entry.name + ': ' + blocked + '.');
     renderShelf();
     return;
   }
+  if (options.allowRisky === true) setStatus('Experimental load: ' + entry.name + '. This model is above the recommended device budget; the browser may terminate the worker if memory runs out.');
   if (loaded && loaded.id === entry.id) { setMouth('guest'); return; }
   // One mouth at a time on a phone: her pinned brain holds a live WASM
   // session, and building a guest session on top of it exceeds the
@@ -541,11 +542,12 @@ function renderShelf() {
       need.textContent = HAS_WEBGPU ? 'WebGPU preferred; WASM fallback available.' : 'WebGPU unavailable; trying compatible WASM variants.';
       card.append(need);
     }
+    const risk = modelRiskReason(m, DEVICE_PROFILE);
     const blocked = modelBlockReason(m, DEVICE_PROFILE);
-    if (blocked) {
+    if (risk) {
       const limit = document.createElement('p');
       limit.className = 'model-state';
-      limit.textContent = 'Unavailable on this device: ' + blocked + '.';
+      limit.textContent = 'Experimental: ' + risk + '. You can try it, but the browser may run out of memory.';
       card.append(limit);
     }
     const state = document.createElement('p');
@@ -564,8 +566,11 @@ function renderShelf() {
       btn.textContent = 'Loading…';
       btn.disabled = true;
     } else if (blocked) {
-      btn.textContent = 'Too large for this device';
+      btn.textContent = 'Cannot estimate size';
       btn.disabled = true;
+    } else if (risk) {
+      btn.textContent = 'Try anyway (experimental)';
+      btn.addEventListener('click', () => loadModel(m, { allowRisky: true }));
     } else {
       btn.textContent = 'Load';
       btn.addEventListener('click', () => loadModel(m));
