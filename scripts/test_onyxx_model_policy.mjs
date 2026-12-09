@@ -25,9 +25,15 @@ assert.equal(desktop.maxModelMB, 4096);
 assert.deepEqual(modelLoadAttempts({ webgpuOnly: true }, desktop), [
   { dtype: 'q4f16', device: 'webgpu' },
   { dtype: 'q4', device: 'webgpu' },
+  { dtype: 'q2f16', device: 'webgpu' },
+  { dtype: 'q2', device: 'webgpu' },
+  { dtype: 'q1f16', device: 'webgpu' },
+  { dtype: 'q1', device: 'webgpu' },
   { dtype: 'fp16', device: 'webgpu' },
   { dtype: 'fp32', device: 'webgpu' },
   { dtype: 'q4', device: 'wasm' },
+  { dtype: 'q2', device: 'wasm' },
+  { dtype: 'q1', device: 'wasm' },
   { dtype: 'q8', device: 'wasm' },
   { dtype: 'int8', device: 'wasm' },
   { dtype: 'uint8', device: 'wasm' },
@@ -37,6 +43,8 @@ assert.deepEqual(modelLoadAttempts({ webgpuOnly: true }, desktop), [
 const desktopCpu = createDeviceModelProfile({ hasWebGPU: false, deviceMemory: 8 });
 assert.deepEqual(modelLoadAttempts({ webgpuOnly: true }, desktopCpu), [
   { dtype: 'q4', device: 'wasm' },
+  { dtype: 'q2', device: 'wasm' },
+  { dtype: 'q1', device: 'wasm' },
   { dtype: 'q8', device: 'wasm' },
   { dtype: 'int8', device: 'wasm' },
   { dtype: 'uint8', device: 'wasm' },
