@@ -396,3 +396,23 @@ Gate F: Publish and close out
 6. Keep all outputs and observations in the separate experimental ledger until a reviewed, explicit canonical integration is authorized.
 
 This continuation records the observed state, not an assertion that the final countdown has completed. Update this section with new exact receipts as each gate is passed. Preserve the original handoff text above as historical context.
+
+
+### Additional live-path evidence found during the final countdown
+
+The current Beast Box main branch advanced from the PR #1103 merge base with one append-only evidence commit:
+- Main commit: `81f01d6fb552fd3eab47b6572ef621f60e30ac0b`
+- Commit message: `Zeref posted to his message center 2026-12-09`
+- Added file: `evidence/zeref-messages-001/2026-12-09.jsonl`
+
+That evidence file contains three scheduled Growing Zeref requests: message, thought, and wish. All three have `status: UNAVAILABLE`, `error: HTTPError`, and `text: null`. The prompt and prompt seed are recorded, but no generated reply is present. The existing script's documented behavior is to log the miss and leave the public message feed untouched. Do not turn these failed requests into invented messages or growth seeds.
+
+Relevant implementation:
+- `scripts/zeref_messages.py` calls `https://www.beastboxcosmos.xyz/api/guest-growing` and catches request exceptions. Its current exception record stores only the exception class, so this evidence does not preserve the HTTP status code or response body.
+- `apps/beastbox-cloud/app/api/guest-growing/route.ts` returns 503 when the model host is not configured or guest identity signing is unavailable, and returns 502 when the bridge request fails, times out, or produces an invalid response. Other validation and busy statuses are also possible.
+- `apps/beastbox-cloud/bridge/owner_bridge.py` routes `guest-growing` through the same bounded guest inference slot and can return 429 when that slot is busy.
+- `.github/workflows/zeref-messages.yml` runs the message writer on a six-hour schedule and can also be dispatched manually.
+
+This is a real recorded failure of that scheduled message-center attempt, not proof that the endpoint is still down now. The record does not identify which HTTP status caused it. Before changing runtime wiring, make a narrow diagnostic improvement to preserve the HTTPError status code and a bounded, sanitized error classification in future evidence records. Never log authorization headers, secrets, raw user prompts beyond the already-defined evidence contract, or unrestricted response bodies. Add tests for HTTPError, timeout/connection failure, and successful verified Growing Zeref receipts. Keep the current fail-closed behavior: on an unavailable or unverified response, publish nothing and create no growth seed.
+
+The new main commit adds only the evidence JSONL file. It does not modify any of PR #1103's ten added paths, so the one-commit-behind condition is a history reconciliation requirement, not an observed overlapping-file conflict. Still inspect the complete diff and preserve the evidence commit when synchronizing PR #1103.
