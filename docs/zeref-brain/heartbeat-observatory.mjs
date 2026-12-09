@@ -2,6 +2,9 @@ import { readMemoryEvents, verifyMemoryLedger } from './zeref-brain/git-memory.m
 import { parseGitMemoryBundle, extractHeartbeatPoints } from './heartbeat-observatory-core.mjs';
 
 const $ = (id) => document.getElementById(id);
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[char]));
 let importedEvents = null;
 let lastSignature = '';
 
@@ -68,11 +71,11 @@ function renderEvents(points, events) {
   setText('recurrence-value', latest && latest.recurrenceValueRecorded ? 'A recurrence value field exists in this record.' : 'N is not stored as a separate heartbeat field in v1.');
   const rows = points.slice(-8).reverse();
   $('events').innerHTML = rows.length ? rows.map((p) =>
-    '<article class="event"><strong>#' + p.sequence + ' · ' + p.kind + '</strong>' +
-    '<span>tick ' + (p.tick === null ? 'not recorded' : p.tick) + ' · ' + (p.timestamp || 'time unavailable') + '</span>' +
+    '<article class="event"><strong>#' + p.sequence + ' · ' + escapeHtml(p.kind) + '</strong>' +
+    '<span>tick ' + (p.tick === null ? 'not recorded' : p.tick) + ' · ' + escapeHtml(p.timestamp || 'time unavailable') + '</span>' +
     '<span>core ' + fmt(p.core) + ' · expansion ' + fmt(p.expansion) + ' · RMS ' + fmt(p.rms) + '</span>' +
-    '<span>model ' + p.model + ' · ' + p.conditioning + '</span>' +
-    '<span class="hash">state SHA-256 ' + (p.stateHash || 'not recorded') + '</span></article>'
+    '<span>model ' + escapeHtml(p.model) + ' · ' + escapeHtml(p.conditioning) + '</span>' +
+    '<span class="hash">state SHA-256 ' + escapeHtml(p.stateHash || 'not recorded') + '</span></article>'
   ).join('') : '<p>No heartbeat records found in this ledger yet. Open Onyxx in this browser and complete a turn.</p>';
 }
 
