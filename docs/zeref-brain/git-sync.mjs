@@ -81,6 +81,10 @@ export async function syncMemoryWithGitHub({ token, repository, branch = 'main',
   if (!secret) throw new Error('Enter a GitHub token with Contents read and write permission');
   const localText = await exportGitMemoryBundle();
   const local = parseBundle(localText);
+  const repositoryResponse = await githubRequest('https://api.github.com/repos/' + repository, secret);
+  if (!repositoryResponse.ok) throw new Error('Could not verify the destination repository (HTTP ' + repositoryResponse.status + ')');
+  const repositoryInfo = await repositoryResponse.json();
+  if (repositoryInfo.private !== true) throw new Error('The destination repository is public. Choose a private repository so personal memory is not published.');
   const apiBase = 'https://api.github.com/repos/' + repository + '/contents/' +
     path.split('/').map(encodeURIComponent).join('/');
   const getUrl = apiBase + '?ref=' + encodeURIComponent(branch);
