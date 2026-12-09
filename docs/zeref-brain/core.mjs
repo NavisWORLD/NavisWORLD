@@ -212,5 +212,6 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
     initialCondition54: opts.initialCondition54,
   });
   return { text: tokenizer.decode(generated.tokenIds), messages, promptIds, tokenIds: generated.tokenIds,
-    fastState: generated.fastState, receipt: dice ? dice.receipt : { mode: 'greedy' } };
+    fastState: generated.fastState, condition54Receipts: generated.condition54Receipts,
+    receipt: dice ? dice.receipt : { mode: 'greedy' } };
 }
