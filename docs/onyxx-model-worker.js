@@ -109,6 +109,7 @@ self.onmessage = async (e) => {
         device: msg.device,
         errorName: err && err.name ? err.name : 'Error',
         availableDtypes,
+        stack: err && err.stack ? String(err.stack).slice(0, 2400) : '',
         message: err && err.message ? err.message : 'model load failed',
       });
     }
