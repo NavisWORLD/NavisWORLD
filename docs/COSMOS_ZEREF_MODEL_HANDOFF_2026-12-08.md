@@ -558,3 +558,34 @@ The current `StateFamily` bridge updates a caller-owned experimental state and v
 7. Continue to preserve the canonical identity, IndexedDB, existing memory, trained weights, checkpoints, and current HER54 loops.
 
 No PR was merged in this continuation. No paid provider job, Azure call, canonical memory mutation, pin change, or Vercel deployment was performed.
+
+
+## Continuation update: read-only condition54 export validation added, 2026-12-09
+
+### PR #1102 validation commit
+
+Beast Box PR: https://github.com/NavisWORLD/The-beast-box-/pull/1102
+
+- Added a read-only `condition54-export` job to the existing `.github/workflows/ci.yml` workflow. It runs only for pull requests whose head branch is `zeref/browser-condition54-onnx`.
+- This avoids relying on the separate scheduled publisher workflow, which does not run on pull_request events.
+- The job has `contents: read`, checkout credentials are disabled, and it cannot publish a release, push a branch, update a pin, or write model files to the repository.
+- It installs the CPU export stack, downloads the exact pinned checkpoint release, verifies the tarball SHA-256 against the public pin, extracts the accepted checkpoint, and runs the changed `scripts/zeref_onnx_export.py`.
+- It checks manifest fields for condition54 [1, 54], `cond54_direct`, positive finite direct weight norm, positive finite nonzero-input logit delta, ONNX/PyTorch nonzero-input max absolute difference <= 1e-4, and 9/9 existing greedy parity.
+- It verifies each exported ONNX chunk digest and the concatenated graph digest, reconstructs the graph in the runner workspace, opens it with ONNX Runtime, and asserts the actual input metadata contains `condition54` with shape [1, 54].
+- It uploads the export receipt as a workflow artifact for inspection. It does not deploy or place the artifact.
+
+Commits:
+- Initial read-only validation job: `634291002a1cf82e19fd0899205ada3c9e8e70a8`.
+- Corrected receipt newline handling before execution: `26b7fed9e71329dcc0aed398ccb0d61c50f61139`.
+- Latest observed PR #1102 head: `26b7fed9e71329dcc0aed398ccb0d61c50f61139`.
+
+New workflow runs on that exact head:
+- CI: `48225568665`, including the new `condition54-export` job `148036311330`.
+- Product CI: `48225569747`.
+- Finisher V2: `48225568620`.
+- Configuration contract: `48225568706`.
+- Repository security audit: `48225568640`.
+
+All five workflows and the new export job were queued at the time of this update. Queued is not a pass. Wait for the export job to finish and inspect its artifact and measured values. If it fails, fix only the narrow export or validation issue and rerun on the exact new head.
+
+No PR was merged. No checkpoint, pin, training artifact, canonical memory, identity, or production deployment was changed by this validation job.
