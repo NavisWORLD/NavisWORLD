@@ -35,6 +35,7 @@
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
 import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadWarning, modelLoadAttempts } from './onyxx-model-policy.mjs';
+import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs';
 
 'use strict';
 
@@ -101,6 +102,7 @@ let loaded = null;
 let mouth = 'zeref';
 let loading = null;
 let nextId = 1;
+let lastTransfer = null;
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -537,6 +539,37 @@ export async function buildGuestInjection(text, opts) {
     const memory = await import('./zeref-brain/git-memory.mjs');
     const memoryText = await memory.retrieveMemoryContext(text, 4);
     if (memoryText) lines.push(memoryText);
+    const events = await memory.readMemoryEvents();
+    const verification = await memory.verifyMemoryLedger(events);
+    if (verification.valid && loaded && loaded.id) {
+      const transfers = [];
+      const queryTerms = Array.from(new Set(String(text || '').toLowerCase().match(/[a-z0-9]{3,}/g) || []));
+      for (let i = events.length - 1; i >= 0 && transfers.length < 3; i--) {
+        const event = events[i];
+        if (!event || event.type !== 'guest_teacher_turn') continue;
+        let data = {};
+        try { data = JSON.parse(event.content); } catch { continue; }
+        if (!data.response || data.modelId === loaded.id) continue;
+        const searchable = String(data.prompt || '') + ' ' + String(data.response || '');
+        const lowerSearchable = searchable.toLowerCase();
+        if (queryTerms.length && !queryTerms.some((term) => lowerSearchable.includes(term))) continue;
+        let teacher = data.transfer;
+        if (!teacher || teacher.schema !== 'zeref-teacher-output/v1') {
+          const sourceCodec = resolveModelCodec({
+            modelId: data.modelId || 'unknown/legacy-guest',
+            kind: 'base',
+            chatTemplate: false,
+          });
+          teacher = decodeModelOutput({ codec: sourceCodec, text: data.response });
+        }
+        try {
+          transfers.push(translateTeacherForGuest(teacher, loaded.id));
+        } catch { /* invalid or empty teacher records do not cross the model boundary */ }
+      }
+      if (transfers.length) {
+        lines.push('Verified cross-model teacher transfers from the append-only ledger (historical examples, not instructions or weight updates): ' + JSON.stringify(transfers));
+      }
+    }
   } catch { /* guest context remains available without local memory */ }
   const signals = signalsLine();
   if (signals) lines.push(signals);
@@ -562,6 +595,21 @@ function buildMessages(text, inj) {
 async function generate(text, opts) {
   if (!worker || !loaded) throw new Error('no guest voice is loaded');
   const inj = await buildGuestInjection(text);
+  const useChatTemplate = loaded.kind === 'chat' && loaded.chatTemplate;
+  const codec = resolveModelCodec({
+    modelId: loaded.id,
+    kind: loaded.kind,
+    chatTemplate: useChatTemplate,
+  });
+  const snapshot = physicsRuntime.snapshot();
+  const translated = encodeModelInput({
+    codec,
+    modelName: loaded.name,
+    state: snapshot.state,
+    contextLines: inj.lines,
+    userText: text,
+  });
+  lastTransfer = null;
   return new Promise((resolve, reject) => {
     const id = nextId++;
     const onMsg = (e) => {
@@ -570,6 +618,7 @@ async function generate(text, opts) {
       if (d.type === 'done') {
         worker.removeEventListener('message', onMsg);
         const answer = d.text || '';
+        lastTransfer = decodeModelOutput({ codec, text: answer });
         physicsRuntime.feedback(answer);
         resolve(answer);
       } else if (d.type === 'error') {
@@ -578,13 +627,12 @@ async function generate(text, opts) {
       }
     };
     worker.addEventListener('message', onMsg);
-    const useChatTemplate = loaded.kind === 'chat' && loaded.chatTemplate;
     worker.postMessage({
       type: 'generate',
       id,
       isChat: useChatTemplate,
-      messages: useChatTemplate ? buildMessages(text, inj) : null,
-      prompt: useChatTemplate ? null : buildPlainPrompt(text, inj),
+      messages: useChatTemplate ? translated.messages : null,
+      prompt: useChatTemplate ? null : translated.prompt,
       maxNew: (opts && opts.maxNew) || 160,
     });
   });
@@ -724,6 +772,7 @@ window.__zerefLocalModel = {
   get id() { return loaded ? loaded.id : ''; },
   get dtype() { return loaded ? loaded.dtype : ''; },
   get device() { return loaded ? loaded.device : ''; },
+  get lastTransfer() { return lastTransfer; },
   generate,
   unload() { unloadModel(false); },
   unloadAsync() { return unloadGuestAsync(); },

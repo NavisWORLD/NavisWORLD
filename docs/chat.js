@@ -556,7 +556,8 @@
         // The guest adapter already advances HER54 once after generation.
         if (runtime && typeof runtime.snapshot === 'function') physicsSnapshot = runtime.snapshot();
       } catch { /* guest memory remains recordable when the physics adapter is unavailable */ }
-      const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean, modelId, modelName: name, physicsRuntime: physicsSnapshot }, { model: name, modelId, source: 'local_guest_model', trainingStatus: 'candidate_not_trained' }) : null;
+      const transfer = guest && guest.lastTransfer ? guest.lastTransfer : null;
+      const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean, modelId, modelName: name, physicsRuntime: physicsSnapshot, transfer }, { model: name, modelId, source: 'local_guest_model', trainingStatus: 'candidate_not_trained', transferSchema: transfer && transfer.schema || null }) : null;
       const heartbeatReceipt = clean ? await recordHeartbeat({
         kind: 'guest',
         inputText: text,
@@ -647,6 +648,15 @@
         }
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'HER54 runtime unavailable'].filter(Boolean).join('; ');
+      }
+      // Shared teacher memory flows back into Zeref's own pinned inference.
+      // Guest answers remain attributed teacher candidates, not Zeref output.
+      try {
+        const sharedMemory = await import('./zeref-brain/git-memory.mjs');
+        const teacherContext = await sharedMemory.retrieveMemoryContext(text, 6);
+        if (teacherContext) contextInfo.text = [contextInfo.text, teacherContext].filter(Boolean).join('\n\n');
+      } catch (err) {
+        contextInfo.error = [contextInfo.error, 'shared teacher memory unavailable'].filter(Boolean).join('; ');
       }
       contextInfo.text = [contextInfo.text, physicsContext].filter(Boolean).join('\n\n');
       const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text, condition54, maxNewTokens: /\b(ascii|draw|drawing|sketch|diagram|text art)\b/i.test(text) ? 160 : 64 });
