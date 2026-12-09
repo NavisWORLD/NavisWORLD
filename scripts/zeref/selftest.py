@@ -304,6 +304,10 @@ check("createOnyxxRuntime" in models_js and "physicsRuntime.observe" in models_j
       and "physicsRuntime.feedback" in models_js and "physicsRuntime.context()" in models_js
       and "onyxx-physics-runtime.mjs" in models_js,
       "guest model turns advance shared HER54 state and feed model output back through the runtime")
+check("__onyxxPhysicsRuntime" in models_js and "restorePhysicsRuntime" in models_js
+      and "verifyMemoryLedger" in models_js and "physicsRuntime" in js
+      and "runtime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js,
+      "pinned and guest model mouths share verified, append-only HER54 runtime continuity")
 check("__zerefLiveLedger" in ledger_js and "diceBit" in ledger_js and "diceTableSha" in ledger_js and "condition54Max" in ledger_js,
       "ledger publishes its live snapshot for the guest prompt")
 check("__zerefLiveReceipt" in her54_js and "__zerefLiveCard" in her54_js,
