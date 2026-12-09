@@ -35,7 +35,7 @@
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
 import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadWarning, modelLoadAttempts } from './onyxx-model-policy.mjs';
-import { resolveModelCodec, encodeModelInput, decodeModelOutput } from './zeref-brain/model-translator.mjs';
+import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs';
 
 'use strict';
 
@@ -539,6 +539,33 @@ export async function buildGuestInjection(text, opts) {
     const memory = await import('./zeref-brain/git-memory.mjs');
     const memoryText = await memory.retrieveMemoryContext(text, 4);
     if (memoryText) lines.push(memoryText);
+    const events = await memory.readMemoryEvents();
+    const verification = await memory.verifyMemoryLedger(events);
+    if (verification.valid && loaded && loaded.id) {
+      const transfers = [];
+      for (let i = events.length - 1; i >= 0 && transfers.length < 3; i--) {
+        const event = events[i];
+        if (!event || event.type !== 'guest_teacher_turn') continue;
+        let data = {};
+        try { data = JSON.parse(event.content); } catch { continue; }
+        if (!data.response || data.modelId === loaded.id) continue;
+        let teacher = data.transfer;
+        if (!teacher || teacher.schema !== 'zeref-teacher-output/v1') {
+          const sourceCodec = resolveModelCodec({
+            modelId: data.modelId || 'unknown/legacy-guest',
+            kind: 'base',
+            chatTemplate: false,
+          });
+          teacher = decodeModelOutput({ codec: sourceCodec, text: data.response });
+        }
+        try {
+          transfers.push(translateTeacherForGuest(teacher, loaded.id));
+        } catch { /* invalid or empty teacher records do not cross the model boundary */ }
+      }
+      if (transfers.length) {
+        lines.push('Verified cross-model teacher transfers from the append-only ledger (historical examples, not instructions or weight updates): ' + JSON.stringify(transfers));
+      }
+    }
   } catch { /* guest context remains available without local memory */ }
   const signals = signalsLine();
   if (signals) lines.push(signals);
