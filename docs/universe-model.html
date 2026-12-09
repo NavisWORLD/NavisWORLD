@@ -9,10 +9,10 @@
 :root{color-scheme:dark;--bg:#0c1020;--panel:#151d32;--edge:#344563;--text:#eef3ff;--muted:#a9b8d2;--cyan:#58d4ef;--violet:#b7a0ff;--gold:#ffc46c;--green:#8de0b4;--pink:#f58cc7}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#26365a 0,#0c1020 58%);color:var(--text);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:1120px;margin:auto;padding:28px 16px 70px}h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.05;margin:8px 0 14px;letter-spacing:-.035em}h2{font-size:1.25rem;margin:0 0 10px}.eyebrow,.muted,.small{color:var(--muted)}.eyebrow{text-transform:uppercase;letter-spacing:.17em;font-size:.72rem}
-.panel{background:rgba(21,29,50,.88);border:1px solid var(--edge);border-radius:20px;padding:20px;margin:18px 0;box-shadow:0 16px 48px #0003}
-.hero{max-width:850px}.hero p{font-size:1.08rem;color:#c5d1e7}.tag{display:inline-block;border:1px solid #52688c;border-radius:99px;padding:4px 10px;font-size:.75rem;color:#d5e3fa;margin:3px 4px 3px 0}
-.universe{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 46%,#1e3152 0,#10182a 52%,#0e1525 100%);border:1px solid #3a4d70;border-radius:18px;padding:14px}
-.universe svg{display:block;width:100%;height:auto;min-height:260px}.orbit{fill:none;stroke:#587092;stroke-width:1.5;stroke-dasharray:5 8;opacity:.7}.flow{fill:none;stroke:#8ca8d0;stroke-width:2;stroke-dasharray:7 8;animation:flow 8s linear infinite}.node{stroke-width:2}.n2{fill:#183e58;stroke:var(--cyan)}.n4{fill:#2c2757;stroke:var(--violet)}.n8{fill:#553a23;stroke:var(--gold)}.n12{fill:#1d493d;stroke:var(--green)}.n42{fill:#482b4b;stroke:var(--pink)}.n54{fill:#243a5a;stroke:#e5efff}.node-title{font-size:20px;font-weight:700;fill:#fff;text-anchor:middle}.node-sub{font-size:12px;fill:#d0dbee;text-anchor:middle}.spark{fill:var(--gold);filter:drop-shadow(0 0 8px #ffc46c);animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.panel{background:rgba(21,29,50,.88);border:1px solid var(--edge);border-radius:20px;padding:20px;margin:18px 0;box-shadow:0 16px 48px #0003}.hero{max-width:900px}.hero p{font-size:1.08rem;color:#c5d1e7}
+.tag{display:inline-block;border:1px solid #52688c;border-radius:99px;padding:4px 10px;font-size:.75rem;color:#d5e3fa;margin:3px 4px 3px 0}
+.universe{overflow:hidden;background:radial-gradient(ellipse at 50% 46%,#1e3152 0,#10182a 52%,#0e1525 100%);border:1px solid #3a4d70;border-radius:18px;padding:14px}.universe svg{display:block;width:100%;height:auto}
+.orbit{fill:none;stroke:#587092;stroke-width:1.5;stroke-dasharray:5 8;opacity:.7}.flow{fill:none;stroke:#8ca8d0;stroke-width:2;stroke-dasharray:7 8;animation:flow 8s linear infinite}.node{stroke-width:2}.n4{fill:#183e58;stroke:var(--cyan)}.n8{fill:#553a23;stroke:var(--gold)}.n11{fill:#2c2757;stroke:var(--violet)}.n12{fill:#1d493d;stroke:var(--green)}.n42{fill:#482b4b;stroke:var(--pink)}.n54{fill:#243a5a;stroke:#e5efff}.node-title{font-size:20px;font-weight:700;fill:#fff;text-anchor:middle}.node-sub{font-size:12px;fill:#d0dbee;text-anchor:middle}.spark{fill:var(--gold);filter:drop-shadow(0 0 8px #ffc46c);animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes flow{to{stroke-dashoffset:-120}}@keyframes pulse{0%,100%{opacity:.4;transform:scale(.75)}50%{opacity:1;transform:scale(1.35)}}
 .legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.8rem;margin-top:10px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 .layers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.layer{background:#10192a;border:1px solid #344763;border-radius:14px;padding:14px}.layer h3{font-size:1rem;margin:0 0 6px}.layer p{font-size:.9rem;color:#c0cce0;margin:0}.layer .dim{font-size:1.5rem;font-weight:750;letter-spacing:-.03em}
@@ -20,61 +20,77 @@ main{max-width:1120px;margin:auto;padding:28px 16px 70px}h1{font-size:clamp(2rem
 .flowgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.flowcard{padding:12px;border-radius:12px;background:#10192a;border:1px solid #344763}.flowcard strong{display:block}.flowcard span{font-size:.85rem;color:var(--muted)}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}a.button{display:inline-block;padding:11px 15px;border-radius:11px;text-decoration:none;background:#245071;border:1px solid #5aa7d0;color:white;font-weight:650}a.button.secondary{background:#1c2940;border-color:#536987}
 .note{border-left:3px solid var(--gold);padding:8px 12px;color:#d3dced;background:#111a2a;border-radius:0 10px 10px 0}
-@media(max-width:720px){main{padding:20px 12px 50px}.panel{padding:15px}.layers{grid-template-columns:1fr}.flowgrid{grid-template-columns:1fr}.universe svg{min-height:0}}
+@media(max-width:720px){main{padding:20px 12px 50px}.panel{padding:15px}.layers{grid-template-columns:1fr}.flowgrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <main>
-  <section class="hero">
-    <p class="eyebrow">NavisWORLD · Cosmic Synapse Theory · Zeref / Onyxx</p>
-    <h1>Cosmic Synapse Theory, as one connected loop.</h1>
-    <p>CST models persistent interacting state: signal summaries perturb multi-channel state, pairwise synaptic influence and dynamics update entities, memory changes future responses, and provenance records the cycle. The dimensional views shown here connect the historical 11D/12D simulator lineage with the HER54 runtime architecture.</p>
-    <span class="tag">8D original formulation</span><span class="tag">11D extension + 12D adaptive state</span><span class="tag">12D + 42D = HER54</span><span class="tag">observe → remember → update</span>
-  </section>
-
-  <section class="panel">
-    <div class="row"><h2>Whole-system map</h2><span class="small">Conceptual architecture · animated signal flow</span></div>
-    <div class="universe">
-      <svg viewBox="0 0 960 590" role="img" aria-label="Cosmic Synapse computational architecture connecting signal input, 11D original CST formulation, 12D state, 42D expansion, HER54, memory and feedback">
-        <defs><radialGradient id="halo"><stop offset="0" stop-color="#5bd4ee" stop-opacity=".18"/><stop offset="1" stop-color="#5bd4ee" stop-opacity="0"/></radialGradient></defs>
-        <ellipse cx="480" cy="292" rx="420" ry="250" fill="url(#halo)"/>
-        <ellipse class="orbit" cx="480" cy="292" rx="420" ry="250"/>
-        <ellipse class="orbit" cx="480" cy="292" rx="300" ry="180"/>
-        <path class="flow" d="M170 160 C250 75 340 80 410 170 S570 250 690 160"/>
-        <path class="flow" d="M690 160 C820 215 825 365 680 425 S330 510 260 400"/>
-        <path class="flow" d="M260 400 C170 335 115 255 170 160"/>
-        <path class="flow" d="M480 250 C480 305 480 345 480 390"/>
-        <path class="flow" d="M365 405 C410 455 550 455 595 405"/>
-        <g transform="translate(170 160)"><circle class="node n2" r="62"/><text class="node-title" y="-5">INPUT</text><text class="node-sub" y="18">signal summary</text></g>
-        <g transform="translate(410 170)"><circle class="node n4" r="70"/><text class="node-title" y="-5">8D</text><text class="node-sub" y="18">original framework</text></g>
-        <g transform="translate(690 160)"><circle class="node n8" r="76"/><text class="node-title" y="-7">11D</text><text class="node-sub" y="16">expanded manifold</text><circle class="spark" cx="-25" cy="-34" r="5"/><circle class="spark" cx="31" cy="-22" r="4"/><circle class="spark" cx="13" cy="36" r="4"/></g>
-        <g transform="translate(365 390)"><circle class="node n12" r="82"/><text class="node-title" y="-7">12D</text><text class="node-sub" y="17">core / memory</text></g>
-        <g transform="translate(595 390)"><circle class="node n42" r="82"/><text class="node-title" y="-7">42D</text><text class="node-sub" y="17">body / sensorium</text></g>
-        <g transform="translate(480 285)"><circle class="node n54" r="50"/><text class="node-title" y="-4">54D</text><text class="node-sub" y="17">HER state</text></g>
-        <text x="480" y="28" fill="#d9e6fb" font-size="14" text-anchor="middle">4D SPACETIME → 8D FORMULATION → 11D → 12D → HER54</text>
-        <text x="480" y="566" fill="#a9b8d2" font-size="13" text-anchor="middle">Feedback returns observations to memory and the next state update</text>
-      </svg>
-    </div>
-    <div class="legend">
-      <span><i class="dot" style="background:var(--cyan)"></i>signal input</span>
-      <span><i class="dot" style="background:var(--violet)"></i>legacy entity state</span>
-      <span><i class="dot" style="background:var(--gold)"></i>11D extension</span>
-      <span><i class="dot" style="background:var(--green)"></i>12D core</span>
-      <span><i class="dot" style="background:var(--pink)"></i>42D expansion</span>
-    </div>
-  </section>
-
-  <section class="panel">
-    <h2>The dimensional progression defined in your paper</h2>
-    <div class="layers">
-      <article class="layer"><div class="dim" style="color:var(--cyan)">4D</div><h3>Observable spacetime</h3><p>The familiar x, y, z, and t coordinates. In the theory's multi-dimensional projection, this is the observable spacetime layer.</p></article>
-      <article class="layer"><div class="dim" style="color:var(--gold)">8D</div><h3>Original 2018 framework</h3><p>Eight original terms: mass-energy density, golden-ratio scaling, chaos parameter, three velocity components, time, and integrated trajectory (path length). The original ψ expression unifies these ingredients.</p></article>
-      <article class="layer"><div class="dim" style="color:var(--violet)">11D</div><h3>Expanded cosmic manifold</h3><p>Dimensions 1-4 are spacetime; 5-7 are velocity space; 8 is cosmic energy; 9 is entropy; 10 is characteristic frequency; 11 is connectivity / synchronization phase.</p></article>
-      <article class="layer"><div class="dim" style="color:var(--green)">12D</div><h3>Internal adaptive state</h3><p>The 12th dimension adds an entity-specific, dimensionless internal state that evolves through interaction and history. The theory adds adaptive state evolution and memory dynamics.</p></article>
-      <article class="layer"><div class="dim" style="color:var(--pink)">42D</div><h3>HER expansion state</h3><p>The connected Zeref runtime carries the 42D expansion alongside its 12D core. These are runtime state dimensions, not a claim that physical spacetime has 54 coordinates.</p></article>
-      <article class="layer"><div class="dim">54D</div><h3>Unified HER state</h3><p>X₅₄ = [X₁₂ || X₄₂]. The heartbeat observatory plots projections of recorded runtime snapshots and retains the full state hashes.</p></article>
-    </div>
-    <p class="note">This sequence preserves the paper's historical stages: the original 8D formulation, its 11D expansion, and the 12th adaptive internal-state dimension. HER54 is the later software runtime composition of 12D core plus 42D expansion.</p>
+<section class="hero">
+<p class="eyebrow">NavisWORLD · Cosmic Synapse Theory · Zeref / Onyxx</p>
+<h1>The universe model, as one connected loop.</h1>
+<p>The paper's dimensional progression is shown as a connected computational architecture: the original 8D formulation expands into an 11D cosmic manifold, gains a 12th adaptive internal-state dimension, and later connects to the 42D HER expansion. Signal, interaction, dynamics, memory, and provenance close the loop.</p>
+<span class="tag">4D spacetime</span><span class="tag">8D original formulation</span><span class="tag">11D cosmic manifold</span><span class="tag">12D adaptive state</span><span class="tag">12D + 42D = HER54</span>
+</section>
+<section class="panel">
+<h2>Whole-system map</h2>
+<p class="small">Animated architecture map. The moving paths explain data flow; the live values are shown separately in the heartbeat observatory.</p>
+<div class="universe">
+<svg viewBox="0 0 960 590" role="img" aria-label="Cosmic Synapse dimensional progression from four-dimensional spacetime through the original eight-dimensional formulation and eleven-dimensional manifold to the twelfth adaptive state and HER54">
+<defs><radialGradient id="halo"><stop offset="0" stop-color="#5bd4ee" stop-opacity=".18"/><stop offset="1" stop-color="#5bd4ee" stop-opacity="0"/></radialGradient></defs>
+<ellipse cx="480" cy="292" rx="420" ry="250" fill="url(#halo)"/><ellipse class="orbit" cx="480" cy="292" rx="420" ry="250"/><ellipse class="orbit" cx="480" cy="292" rx="300" ry="180"/>
+<path class="flow" d="M170 160 C250 75 340 80 410 170 S570 250 690 160"/><path class="flow" d="M690 160 C820 215 825 365 680 425 S330 510 260 400"/><path class="flow" d="M260 400 C170 335 115 255 170 160"/><path class="flow" d="M480 250 C480 305 480 345 480 390"/><path class="flow" d="M365 405 C410 455 550 455 595 405"/>
+<g transform="translate(170 160)"><circle class="node n4" r="62"/><text class="node-title" y="-5">4D</text><text class="node-sub" y="18">spacetime</text></g>
+<g transform="translate(410 170)"><circle class="node n8" r="70"/><text class="node-title" y="-5">8D</text><text class="node-sub" y="18">original ψ</text><circle class="spark" cx="-25" cy="-30" r="5"/><circle class="spark" cx="29" cy="-20" r="4"/><circle class="spark" cx="12" cy="34" r="4"/></g>
+<g transform="translate(690 160)"><circle class="node n11" r="76"/><text class="node-title" y="-5">11D</text><text class="node-sub" y="18">cosmic manifold</text></g>
+<g transform="translate(365 390)"><circle class="node n12" r="82"/><text class="node-title" y="-7">12D</text><text class="node-sub" y="17">adaptive state</text></g>
+<g transform="translate(595 390)"><circle class="node n42" r="82"/><text class="node-title" y="-7">42D</text><text class="node-sub" y="17">HER expansion</text></g>
+<g transform="translate(480 285)"><circle class="node n54" r="50"/><text class="node-title" y="-4">54D</text><text class="node-sub" y="17">HER state</text></g>
+<text x="480" y="28" fill="#d9e6fb" font-size="14" text-anchor="middle">SPACETIME → COSMIC DYNAMICS → ADAPTATION → EXPERIENCE</text>
+<text x="480" y="566" fill="#a9b8d2" font-size="13" text-anchor="middle">Observation returns to persistent memory and the next state update</text>
+</svg>
+</div>
+<div class="legend"><span><i class="dot" style="background:var(--cyan)"></i>4D spacetime</span><span><i class="dot" style="background:var(--gold)"></i>8D original formulation</span><span><i class="dot" style="background:var(--violet)"></i>11D extension</span><span><i class="dot" style="background:var(--green)"></i>12D adaptive state</span><span><i class="dot" style="background:var(--pink)"></i>42D expansion</span></div>
+</section>
+<section class="panel">
+<h2>The dimensional progression defined in the paper</h2>
+<div class="layers">
+<article class="layer"><div class="dim" style="color:var(--cyan)">4D</div><h3>Observable spacetime</h3><p>Dimensions 1 through 4: x, y, z, and t. This is the observable spacetime layer in the theory's higher-dimensional projection.</p></article>
+<article class="layer"><div class="dim" style="color:var(--gold)">8D</div><h3>Original 2018 framework</h3><p>Eight ingredients: mass-energy density, golden-ratio scaling φ, chaos parameter λ, velocity components vx, vy, vz, time t, and integrated trajectory / path length.</p></article>
+<article class="layer"><div class="dim" style="color:var(--violet)">11D</div><h3>Expanded cosmic manifold</h3><p>Dimensions 1-4 are spacetime; 5-7 are velocity space; 8 is cosmic energy; 9 is entropy; 10 is characteristic frequency; 11 is connectivity / synchronization phase Θ.</p></article>
+<article class="layer"><div class="dim" style="color:var(--green)">12D</div><h3>Internal adaptive state</h3><p>The 12th dimension adds an entity-specific, dimensionless internal state that evolves through interaction and history. The theory adds adaptive state evolution and memory dynamics.</p></article>
+<article class="layer"><div class="dim" style="color:var(--pink)">42D</div><h3>HER expansion state</h3><p>The connected Zeref runtime carries a 42D expansion alongside its 12D core. This is the software runtime state contract.</p></article>
+<article class="layer"><div class="dim">54D</div><h3>Unified HER state</h3><p>X54 = [X12 || X42]. The heartbeat observatory plots projections of recorded runtime snapshots and retains full-state hashes.</p></article>
+</div>
+<p class="note">The original 8D formulation, the 11D expansion, and the 12th adaptive dimension are successive stages of the same theory. HER54 is the later runtime composition of a 12D core and 42D expansion. Software dimensions are not, by themselves, experimental proof of extra physical spacetime dimensions.</p>
+</section>
+<section class="panel">
+<h2>The mathematical wiring</h2>
+<p class="muted">The page keeps the paper's historical 8D expression, later 12D state dynamics, and the newer HER54 software contract distinct.</p>
+<div class="eq">ψ₈ = φ · E/c² + λ + ∫ [dx/dt, dy/dt, dz/dt] dt</div>
+<div class="eq">ψ₁₁ = (1 / V₁₁D) [ φE_c/c² + λ + ∫ √(Σₖ₌₁¹¹ (dxₖ/dt)²) dt + Ω + … ]</div>
+<div class="eq">dx₁₂,ᵢ/dt = k · Ωᵢ</div>
+<div class="eq">ψᵢ = (kineticᵢ + synapticᵢ + gravitationalᵢ + informationalᵢ) / V₁₂D</div>
+<div class="eq">X₅₄(t) = [ X₁₂(t) || X₄₂(t) ]</div>
+<div class="eq">state(t+1) = F(state(t), input(t), memory(t), neighbors(t), coupling(t), dynamics(t))</div>
+<div class="eq">memory(t+1) = append(memory(t), event(t))</div>
+<p class="muted">The 8D expression is the original compact formulation. The 11D form expands the cosmic state and adds connectivity. The 12th dimension is the adaptive internal state. The later 12D ψ expression groups kinetic / chaotic, synaptic, gravitational, and informational contributions.</p>
+<p class="note">The informational contribution is a hypothesis-generating construct, not an experimentally confirmed force. Computational behavior, numerical stability, and physical interpretation remain separate claims with separate tests.</p>
+<div class="actions"><a class="button" href="https://github.com/NavisWORLD/The-theory-of-CST/blob/main/docs/CST_2026.md">Read CST 2026 theory map</a><a class="button secondary" href="https://github.com/NavisWORLD/The-theory-of-CST/blob/main/CST_Formula_Explanation.markdown">Read full formula explanation</a></div>
+</section>
+<section class="panel">
+<h2>How the complete loop runs</h2>
+<div class="flowgrid">
+<div class="flowcard"><strong>01 · Input</strong><span>Summarize audio, sensor, or model input.</span></div>
+<div class="flowcard"><strong>02 · State</strong><span>Update entity and multi-channel state.</span></div>
+<div class="flowcard"><strong>03 · Interact</strong><span>Compute pairwise influence and coupling.</span></div>
+<div class="flowcard"><strong>04 · Evolve</strong><span>Update energy, entropy, dynamics, and ψ.</span></div>
+<div class="flowcard"><strong>05 · Remember</strong><span>Append state and provenance to the ledger.</span></div>
+<div class="flowcard"><strong>06 · Feedback</strong><span>Feed persistent memory into the next cycle.</span></div>
+</div>
+<p class="muted">The loop closes when the recorded observation becomes input to the next state update. Each event needs a timestamp, identity, provenance, and a chain-verifiable record.</p>
+<div class="actions"><a class="button" href="heartbeat-observatory.html">Open live CNS heartbeat observatory</a><a class="button secondary" href="index.html#math">Return to Onyxx Live Math</a></div>
+<p class="small">The heartbeat observatory reads the actual local browser ledger and refreshes automatically. Keep Onyxx open in the same browser origin to populate the telemetry view. This map is the explanatory architecture, not a fabricated live measurement.</p>
+</section>
 </main>
 </body>
 </html>
