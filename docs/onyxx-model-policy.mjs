@@ -46,11 +46,11 @@ export function modelLoadAttempts(model, profile) {
   return attempts;
 }
 
-export function selectAvailableDtype(requested, available, device) {
+export function selectAvailableDtype(requested, available, device, allowFp32 = true) {
   const shipped = Array.isArray(available) ? available : [];
   const compatible = device === 'webgpu'
     ? ['q4f16', 'q4', 'q8', 'fp16', 'fp32']
-    : ['q4', 'q8', 'int8', 'uint8', 'fp32'];
+    : ['q4', 'q8', 'int8', 'uint8', ...(allowFp32 ? ['fp16', 'fp32'] : [])];
   if (device === 'webgpu' && shipped.includes('q4f16')) return 'q4f16';
   if (requested && shipped.includes(requested) && compatible.includes(requested)) return requested;
   return compatible.find((dtype) => shipped.includes(dtype)) || null;
