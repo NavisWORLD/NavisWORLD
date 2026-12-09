@@ -180,11 +180,11 @@ function tryLoad(entry, attempt, n, total) {
   });
 }
 
-async function loadModel(entry) {
+async function loadModel(entry, forceLarge = false) {
   if (loading) return;
   const blocked = modelBlockReason(entry, DEVICE_PROFILE);
-  if (blocked) {
-    setStatus('Cannot load ' + entry.name + ' on this device: ' + blocked + '. Choose a smaller model.');
+  if (blocked && !forceLarge) {
+    setStatus('Cannot load ' + entry.name + ' automatically on this device: ' + blocked + '. Use the advanced try option only if you accept possible browser memory pressure.');
     renderShelf();
     return;
   }
@@ -545,7 +545,7 @@ function renderShelf() {
     if (blocked) {
       const limit = document.createElement('p');
       limit.className = 'model-state';
-      limit.textContent = 'Unavailable on this device: ' + blocked + '.';
+      limit.textContent = 'Advanced option: estimated download ' + estMB(m).toLocaleString('en-US') + ' MB exceeds the conservative device profile (' + blocked + '). A manual attempt may exhaust browser memory or close this tab.';
       card.append(limit);
     }
     const state = document.createElement('p');
@@ -564,8 +564,8 @@ function renderShelf() {
       btn.textContent = 'Loading…';
       btn.disabled = true;
     } else if (blocked) {
-      btn.textContent = 'Too large for this device';
-      btn.disabled = true;
+      btn.textContent = 'Try anyway (advanced)';
+      btn.addEventListener('click', () => loadModel(m, true));
     } else {
       btn.textContent = 'Load';
       btn.addEventListener('click', () => loadModel(m));
