@@ -205,6 +205,37 @@ function tryLoad(entry, attempt, n, total) {
   });
 }
 
+async function recordGuestLoadOutcome(entry, attempt, success, message) {
+  const outcome = success ? 'loaded' : 'failed';
+  const detail = 'guest-model-load:' + entry.id + ':' + (attempt.dtype || 'unknown') + ':' + (attempt.device || 'unknown') + ':' + outcome + ':' + String(message || '').slice(0, 300);
+  physicsRuntime.feedback(detail);
+  const snapshot = physicsRuntime.snapshot();
+  try {
+    const memory = await import('./zeref-brain/git-memory.mjs');
+    await memory.appendMemoryEvent({
+      type: 'guest_model_load',
+      content: {
+        modelId: entry.id,
+        modelName: entry.name,
+        dtype: attempt.dtype || 'unknown',
+        device: attempt.device || 'unknown',
+        outcome,
+        detail: String(message || '').slice(0, 1000),
+        physicsRuntime: snapshot,
+      },
+      metadata: {
+        source: 'onyxx_guest_loader',
+        modelId: entry.id,
+        dtype: attempt.dtype || 'unknown',
+        device: attempt.device || 'unknown',
+        outcome,
+      },
+      sessionKey: 'bb-deada969',
+    });
+  } catch { /* load feedback still advances HER54 when durable storage is unavailable */ }
+  return snapshot;
+}
+
 async function loadModel(entry) {
   if (loading) return;
   const blocked = modelBlockReason(entry);
@@ -220,6 +251,7 @@ async function loadModel(entry) {
   setStatus('Checking published ONNX files and quantizations for ' + entry.name + '…');
   const probe = await probeModel(entry);
   if (!probe.ok) {
+    await recordGuestLoadOutcome(entry, { dtype: 'probe', device: 'hub' }, false, probe.message);
     loading = null;
     showProgress(false);
     setStatus('Could not inspect ' + entry.name + ': ' + probe.message);
@@ -230,6 +262,7 @@ async function loadModel(entry) {
   entry.quantizationBytes = Object.fromEntries(Object.entries(probe.variants).map(([dtype, item]) => [dtype, item.bytes]));
   const attempts = attemptsFor(entry, probe.dtypes);
   if (!attempts.length) {
+    await recordGuestLoadOutcome(entry, { dtype: 'none', device: 'hub' }, false, 'no published quantization matched this device');
     loading = null;
     showProgress(false);
     setStatus('No compatible published ONNX quantization was found for ' + entry.name + '. Detected: ' + (probe.dtypes.join(', ') || 'none') + '.');
@@ -262,6 +295,7 @@ async function loadModel(entry) {
       continue;
     }
     const result = await tryLoad(entry, attempts[i], i + 1, attempts.length);
+    await recordGuestLoadOutcome(entry, attempts[i], result.ok, result.message);
     if (result.ok) {
       loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype };
       loading = null;
@@ -346,7 +380,10 @@ async function restorePhysicsRuntime() {
         const verified = await memory.verifyMemoryLedger(events);
         if (!verified.valid) return false;
         for (let i = events.length - 1; i >= 0; i--) {
-          const saved = events[i] && events[i].metadata && events[i].metadata.physicsRuntime;
+          const event = events[i];
+          let content = {};
+          try { content = event && typeof event.content === 'string' ? JSON.parse(event.content) : {}; } catch { content = {}; }
+          const saved = content.physicsRuntime || (event && event.metadata && event.metadata.physicsRuntime);
           if (saved && physicsRuntime.restore(saved)) return true;
         }
       } catch { /* runtime starts clean when no verified ledger is available */ }
