@@ -1,0 +1,85 @@
+import json
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1] / "docs"
+PORT = 4174
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT), **kwargs)
+    def log_message(self, *_args):
+        pass
+
+server = ThreadingHTTPServer(("127.0.0.1", PORT), QuietHandler)
+thread = threading.Thread(target=server.serve_forever, daemon=True)
+thread.start()
+try:
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded", timeout=60000)
+        result = page.evaluate("""async () => {
+          const worker = new Worker('./onyxx-model-worker.js', { type: 'module' });
+          let chatTemplate = false;
+          const loaded = await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('model load timed out after 10 minutes')), 600000);
+            worker.onmessage = (event) => {
+              const data = event.data || {};
+              if (data.type === 'loaded') {
+                clearTimeout(timer);
+                chatTemplate = data.chatTemplate === true;
+                resolve({ modelId: data.modelId, chatTemplate });
+              } else if (data.type === 'error') {
+                clearTimeout(timer);
+                reject(new Error(data.message + ' [' + data.dtype + ', ' + data.device + ']'));
+              }
+            };
+            worker.onerror = (event) => {
+              clearTimeout(timer);
+              reject(new Error('worker error: ' + (event.message || 'unknown')));
+            };
+            worker.postMessage({
+              type: 'load',
+              modelId: 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA',
+              dtype: 'q4',
+              device: 'wasm',
+              isChat: true
+            });
+          });
+          const generated = await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('generation timed out after 120 seconds')), 120000);
+            worker.onmessage = (event) => {
+              const data = event.data || {};
+              if (data.type === 'done') {
+                clearTimeout(timer);
+                resolve(data.text || '');
+              } else if (data.type === 'error') {
+                clearTimeout(timer);
+                reject(new Error(data.message || 'generation failed'));
+              }
+            };
+            worker.postMessage({
+              type: 'generate',
+              id: 901,
+              isChat: chatTemplate,
+              messages: chatTemplate ? [{ role: 'user', content: 'Reply with the exact text MODEL_OK.' }] : null,
+              prompt: chatTemplate ? null : 'User: Reply with the exact text MODEL_OK.\\nAssistant:',
+              maxNew: 24
+            });
+          });
+          worker.terminate();
+          if (!generated.trim()) throw new Error('model generated an empty reply');
+          return { ...loaded, generatedText: generated.slice(0, 160) };
+        }""")
+        if errors:
+            raise AssertionError("page errors: " + " | ".join(errors))
+        print(json.dumps({"modelSmoke": result, "pageErrors": errors}, sort_keys=True))
+        browser.close()
+finally:
+    server.shutdown()
+    server.server_close()
