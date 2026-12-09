@@ -257,7 +257,7 @@ check("SIMULATED" in html and "RECORDED" in html and "PINNED" in html, "honesty 
 # Transformers.js library, huggingface.co serves the model weights.
 # The library and the weights run on the visitor's device; nothing is
 # sent to either host except the download itself.
-check("Content-Security-Policy" in html and "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net;" in html and "connect-src 'self' blob: https://raw.githubusercontent.com https://cdn.jsdelivr.net https://huggingface.co;" in html and "beastboxcosmos" not in html and "img-src 'self' blob:" in html, "strict CSP (blob: only so the GLB's own textures can load; jsdelivr + huggingface.co only for the on-device local-model shelf)")
+check("Content-Security-Policy" in html and "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net;" in html and "connect-src 'self' blob: https://raw.githubusercontent.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co;" in html and "beastboxcosmos" not in html and "img-src 'self' blob:" in html, "strict CSP permits Hugging Face Hub plus model storage/CDN subdomains for on-device model downloads")
 # Fresh UI: five tabs, one panel showing; the message box, brain card,
 # creature, math card, shelf and settings each live in exactly one panel.
 check('role="tablist"' in html and all(x in html for x in ("tab-talk", "tab-zeref", "tab-math", "tab-models", "tab-settings", "panel-talk", "panel-zeref", "panel-math", "panel-models", "panel-settings")), "five tabs, five panels")
@@ -282,8 +282,8 @@ check(".mw-wake" in css and ".mw.idle .portrait" in css and "mw-idle-sway" in cs
 models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
 worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
 check('src="onyxx-models.mjs"' in html and "onyxx-model-worker.js" in models_js, "shelf module is loaded and owns its worker")
-check(models_js.count("{ id: '") == 41, "shelf carries the 41 verified named guest voices")
-check("onnx-community/Qwen3-0.6B-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "HuggingFaceTB/SmolLM3-3B-ONNX" in models_js and "onnx-community/Phi-4-mini-instruct-ONNX" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
+check(models_js.count("{ id: '") == 35, "curated shelf carries 35 named guest voices")
+check("onnx-community/Qwen3-0.6B-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "HuggingFaceTB/SmolLM3-3B-ONNX" in models_js and "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
 check("onnx-community/SmolLM2-135M-ONNX" in models_js and "onnx-community/SmolLM2-360M-ONNX" in models_js
       and "onnx-community/Qwen2.5-0.5B" in models_js and "onnx-community/Qwen2.5-1.5B-Instruct" in models_js
       and "onnx-community/Qwen3-1.7B-ONNX" in models_js
@@ -326,6 +326,14 @@ check("retrieveMemoryContext" in memory_js and "retrieveMemoryContext" in js and
 check("dtype: 'quantized'" not in models_js and "dtype: 'q8'" in models_js and "dtype: 'fp32'" in models_js, 'guest attempts use only dtypes the library accepts; the invalid quantized dtype is gone')
 check(all(m.group(1) in ('auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'bnb4', 'q4f16') for m in re.finditer(r"dtype: '([a-z0-9]+)'", models_js)), "every dtype the shelf passes is in the accepted set")
 check("VALID_DTYPES" in worker_js and "unsupported dtype" in worker_js, "guest worker rejects a dtype the library does not accept before it reaches the library")
+check("createDeviceModelProfile" in models_js and "modelBlockReason" in models_js and "modelLoadAttempts" in models_js
+      and "onyxx-model-policy.mjs" in models_js,
+      "model shelf uses device-aware download limits and dtype fallback policy")
+check("chatTemplate" in worker_js and "chat template" not in worker_js,
+      "models without chat templates remain loadable through plain-prompt fallback")
+check("SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "license: 'Apache-2.0'" in models_js
+      and "Qwen3 1.7B" in models_js and "SmolLM2 1.7B" not in models_js,
+      "mobile-friendly SmolLM2 instruct and accurately named open Qwen models are listed")
 # One mouth at a time on a phone: loading her brain unloads the guest voice
 # first, and loading a guest voice unloads her brain first, each with the
 # teardown pause, so the two WASM sessions never peak together.
