@@ -35,6 +35,7 @@
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
 import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadWarning, modelLoadAttempts } from './onyxx-model-policy.mjs';
+import { resolveModelCodec, encodeModelInput, decodeModelOutput } from './zeref-brain/model-translator.mjs';
 
 'use strict';
 
@@ -101,6 +102,7 @@ let loaded = null;
 let mouth = 'zeref';
 let loading = null;
 let nextId = 1;
+let lastTransfer = null;
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -562,6 +564,21 @@ function buildMessages(text, inj) {
 async function generate(text, opts) {
   if (!worker || !loaded) throw new Error('no guest voice is loaded');
   const inj = await buildGuestInjection(text);
+  const useChatTemplate = loaded.kind === 'chat' && loaded.chatTemplate;
+  const codec = resolveModelCodec({
+    modelId: loaded.id,
+    kind: loaded.kind,
+    chatTemplate: useChatTemplate,
+  });
+  const snapshot = physicsRuntime.snapshot();
+  const translated = encodeModelInput({
+    codec,
+    modelName: loaded.name,
+    state: snapshot.state,
+    contextLines: inj.lines,
+    userText: text,
+  });
+  lastTransfer = null;
   return new Promise((resolve, reject) => {
     const id = nextId++;
     const onMsg = (e) => {
@@ -570,6 +587,7 @@ async function generate(text, opts) {
       if (d.type === 'done') {
         worker.removeEventListener('message', onMsg);
         const answer = d.text || '';
+        lastTransfer = decodeModelOutput({ codec, text: answer });
         physicsRuntime.feedback(answer);
         resolve(answer);
       } else if (d.type === 'error') {
@@ -578,13 +596,12 @@ async function generate(text, opts) {
       }
     };
     worker.addEventListener('message', onMsg);
-    const useChatTemplate = loaded.kind === 'chat' && loaded.chatTemplate;
     worker.postMessage({
       type: 'generate',
       id,
       isChat: useChatTemplate,
-      messages: useChatTemplate ? buildMessages(text, inj) : null,
-      prompt: useChatTemplate ? null : buildPlainPrompt(text, inj),
+      messages: useChatTemplate ? translated.messages : null,
+      prompt: useChatTemplate ? null : translated.prompt,
       maxNew: (opts && opts.maxNew) || 160,
     });
   });
@@ -724,6 +741,7 @@ window.__zerefLocalModel = {
   get id() { return loaded ? loaded.id : ''; },
   get dtype() { return loaded ? loaded.dtype : ''; },
   get device() { return loaded ? loaded.device : ''; },
+  get lastTransfer() { return lastTransfer; },
   generate,
   unload() { unloadModel(false); },
   unloadAsync() { return unloadGuestAsync(); },
