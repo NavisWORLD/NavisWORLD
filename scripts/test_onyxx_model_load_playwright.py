@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1] / "docs"
 PORT = 4174
 MODELS = [
-    ("onnx-community/SmolLM2-135M-Instruct-ONNX-MHA", "small Llama-family chat model"),
+    {"id": "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA", "description": "small Llama-family chat model"},
 ]
 
 class QuietHandler(SimpleHTTPRequestHandler):
