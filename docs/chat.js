@@ -593,7 +593,7 @@
       let physicsContext = '';
       try {
         const runtime = window.__onyxxPhysicsRuntime;
-        if (runtime && typeof runtime.prepareTurn === 'function') physicsContext = runtime.prepareTurn(text);
+        if (runtime && typeof runtime.prepareTurn === 'function') physicsContext = await runtime.prepareTurn(text);
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'HER54 runtime unavailable'].filter(Boolean).join('; ');
       }
