@@ -34,7 +34,7 @@
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
-import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadAttempts } from './onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadWarning, modelLoadAttempts } from './onyxx-model-policy.mjs';
 
 'use strict';
 
@@ -541,11 +541,17 @@ function renderShelf() {
       need.textContent = HAS_WEBGPU ? 'WebGPU preferred; WASM fallback available.' : 'WebGPU unavailable; trying compatible WASM variants.';
       card.append(need);
     }
-    const blocked = modelBlockReason(m, DEVICE_PROFILE);
-    if (blocked) {
+    const blocked = modelBlockReason(m);
+    const warning = modelLoadWarning(m, DEVICE_PROFILE);
+    if (warning) {
       const limit = document.createElement('p');
       limit.className = 'model-state';
-      limit.textContent = 'Unavailable on this device: ' + blocked + '.';
+      limit.textContent = 'Large model warning: ' + warning;
+      card.append(limit);
+    } else if (blocked) {
+      const limit = document.createElement('p');
+      limit.className = 'model-state';
+      limit.textContent = 'Unavailable: ' + blocked + '.';
       card.append(limit);
     }
     const state = document.createElement('p');
@@ -564,10 +570,10 @@ function renderShelf() {
       btn.textContent = 'Loading…';
       btn.disabled = true;
     } else if (blocked) {
-      btn.textContent = 'Too large for this device';
+      btn.textContent = 'Model size unknown';
       btn.disabled = true;
     } else {
-      btn.textContent = 'Load';
+      btn.textContent = warning ? 'Try large model' : 'Load';
       btn.addEventListener('click', () => loadModel(m));
     }
     card.append(btn);
