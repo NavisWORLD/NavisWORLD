@@ -32,10 +32,14 @@ jobs:
         run: node scripts/test_zeref_agency.mjs
       - name: Onyxx physics-first runtime tests
         run: node scripts/test_onyxx_physics_runtime.mjs
+      - name: Onyxx model loading policy tests
+        run: node scripts/test_onyxx_model_policy.mjs
       - name: Install Playwright Chromium
         run: |
           python -m pip install playwright
           python -m playwright install --with-deps chromium
+      - name: Smoke test a real open-source browser model
+        run: python scripts/test_onyxx_model_load_playwright.py
       - name: Fetch and verify pinned browser brain release assets
         run: |
           python - <<'PY'
