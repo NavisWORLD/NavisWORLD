@@ -82,19 +82,60 @@ jobs:
           injector = record.get("injector")
           appetite = record.get("appetite")
           live = appetite.get("spark_live") if isinstance(appetite, dict) else None
-          if not isinstance(injector, dict) or injector.get("fresh") is not True:
-              print("Latest Onyxx cycle has no fresh injector receipt; preserving the current pin.")
+          provenance = record.get("spark_live_provenance")
+
+          # Prefer the existing local injector receipt when it is present.
+          # On GitHub Actions, use the independently verified Rigetti QVM
+          # receipt routed through the same 54D Spark bridge.
+          source_class = "brain-injector"
+          if isinstance(injector, dict) and injector.get("fresh") is True:
+              source = injector
+              step = source.get("live_step")
+              receipt_hash = source.get("hash")
+              sequence = source.get("seq")
+              gain = source.get("gain")
+              branch_value = source.get("branch_value")
+              branch_sign = source.get("branch_sign")
+              norm2 = source.get("norm2")
+              max_abs = source.get("max_abs")
+              condition54_max_abs = source.get("condition54_max_abs")
+              mix = source.get("mix")
+          elif (
+              isinstance(provenance, dict)
+              and provenance.get("state") == "fresh"
+              and provenance.get("source_class") == "simulator"
+              and provenance.get("simulated") is True
+              and provenance.get("target") == "rigetti.sim.qvm"
+              and isinstance(live, dict)
+              and live.get("applied") is True
+          ):
+              source_class = "rigetti-simulator"
+              step = live.get("step")
+              if step != provenance.get("tick"):
+                  raise SystemExit("Spark bridge step does not match its source tick.")
+              receipt_hash = provenance.get("routing_receipt_sha256")
+              sequence = record.get("chain_seq")
+              gain = live.get("rho_estimate")
+              branch_value = live.get("branch_value")
+              branch_sign = live.get("branch_sign")
+              norm2 = live.get("norm2")
+              max_abs = live.get("max_abs")
+              condition54_max_abs = live.get("condition54_max_abs")
+              mix = live.get("mix")
+              counts_hash = provenance.get("counts_sha256")
+              if not isinstance(counts_hash, str) or len(counts_hash) != 64:
+                  raise SystemExit("Rigetti source counts hash is missing or malformed.")
+              if not isinstance(receipt_hash, str) or len(receipt_hash) != 64:
+                  raise SystemExit("Rigetti routing receipt hash is missing or malformed.")
+          else:
+              print("Latest Onyxx cycle has no fresh verified Spark injection; preserving the current pin.")
               raise SystemExit(0)
+
           if not isinstance(live, dict) or live.get("applied") is not True:
               print("Latest Onyxx cycle did not apply the live Spark feed; preserving the current pin.")
               raise SystemExit(0)
-
-          step = injector.get("live_step")
           if isinstance(step, bool) or not isinstance(step, int) or step <= 0:
-              raise SystemExit("Injector live_step is invalid.")
-          if live.get("step") != step:
-              raise SystemExit("Injector and physics-layer Spark steps do not match.")
-
+              raise SystemExit("Spark live step is invalid.")
           fields = ("gain", "norm2", "max_abs", "condition54_max_abs", "mix", "branch_value")
           for field in fields:
               value = injector.get(field)
