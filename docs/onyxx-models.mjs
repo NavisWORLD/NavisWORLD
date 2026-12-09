@@ -1,12 +1,8 @@
-// Onyxx guest voices: the local-model shelf. It started as the same shelf
-// as the Live Math space and grew past it: 41 verified voices now, every id checked
-// live against the hub (repo exists, not gated, ONNX files plus tokenizer
-// plus chat template where the voice is a chat voice present, architecture
-// in Transformers.js 3.7.3's registry). sizeMB is the measured 4-bit
-// download, not an estimate. GitHub-hosted models were checked too and none
-// proved loadable: the two repos with a full layout keep their weights
-// behind Git LFS, and raw.githubusercontent.com serves only the pointer
-// text, so the shelf stays hub-hosted.
+// Onyxx guest voices: a curated Hugging Face shelf of browser-loadable ONNX
+// repositories. Entries are checked for task, Transformers.js support, and
+// model-card provenance. A repository existing does not prove it will fit
+// this device or expose a chat template, so both are handled at load time.
+// The small SmolLM2 instruct model is the first mobile smoke-test target.
 //
 // A guest voice runs on this device, in a worker, from weights downloaded
 // once from the Hugging Face hub and saved in this browser. It speaks as
@@ -98,7 +94,6 @@ const DEVICE_PROFILE = createDeviceModelProfile({
   hasWebGPU: HAS_WEBGPU,
   deviceMemory: typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : null,
 });
-const CONSTRAINED = DEVICE_PROFILE.constrained;
 const TEARDOWN_MS = 700;
 const LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -114,14 +109,10 @@ function setText(id, text) { const n = $(id); if (n) n.textContent = text; }
 function setStatus(text) { setText('models-status', text); }
 function estMB(m) { return estimateModelMB(m); }
 
-// Attempts, leanest first. A phone gets WASM only and at most three tries:
-// the 4-bit file, then the 8-bit quantized file, then the plain fp32 file,
-// so a voice that ships only one of those still loads. A desktop tries
-// WebGPU first when it has it, then WASM. Every dtype here is one
-// Transformers.js 3.7.3 accepts: auto, fp32, fp16, q8, int8, uint8, q4,
-// bnb4, q4f16. The old second try passed 'quantized', which is not in
-// that set: every voice that fell through to it failed on the phone with
-// "Invalid dtype: quantized" instead of loading.
+// Attempts are selected by the tested device policy. Phones stay on WASM
+// and never fall through to fp32, which can exhaust Safari's shared memory.
+// Desktop tries WebGPU when available, then WASM. The worker validates every
+// dtype before handing it to Transformers.js.
 function attemptsFor(m) {
   return modelLoadAttempts(m, DEVICE_PROFILE);
 }
