@@ -134,8 +134,13 @@ jobs:
           if not isinstance(live, dict) or live.get("applied") is not True:
               print("Latest Onyxx cycle did not apply the live Spark feed; preserving the current pin.")
               raise SystemExit(0)
+          live_recorded_step = live.get("step", live.get("live_step"))
+          if live_recorded_step != step:
+              raise SystemExit("Spark pin step does not match the applied appetite receipt.")
           if isinstance(step, bool) or not isinstance(step, int) or step <= 0:
               raise SystemExit("Spark live step is invalid.")
+          if isinstance(branch_sign, bool) or not isinstance(branch_sign, int) or branch_sign not in (-1, 0, 1):
+              raise SystemExit("Spark branch sign is invalid.")
           metrics = {
               "gain": gain,
               "norm2": norm2,
