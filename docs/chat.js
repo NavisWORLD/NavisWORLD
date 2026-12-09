@@ -517,6 +517,7 @@
   async function talkGuest(text, started) {
     const guest = window.__zerefLocalModel;
     const name = (guest && guest.name) || 'guest voice';
+    const modelId = (guest && guest.id) || name;
     const show = () => { state.textContent = name + ' is writing on your device… ' + Math.round((Date.now() - started) / 1000) + 's'; };
     show();
     const tick = setInterval(show, 500);
@@ -525,7 +526,7 @@
       clearInterval(tick); state.textContent = '';
       const clean = String(reply || '').trim();
       const physicsSnapshot = (() => { try { return window.__onyxxPhysicsRuntime && window.__onyxxPhysicsRuntime.snapshot(); } catch { return null; } })();
-      const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean }, { model: name, source: 'local_guest_model', trainingStatus: 'candidate_not_trained', physicsRuntime: physicsSnapshot }) : null;
+      const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean }, { model: name, modelId, source: 'local_guest_model', trainingStatus: 'candidate_not_trained', physicsRuntime: physicsSnapshot }) : null;
       const b = bubble('him', 'Guest voice · ' + name + ' · local model on this device, not Zeref · ' + hhmm(new Date()), clean);
       const rc = document.createElement('div'); rc.className = 'receipt';
       rc.textContent = 'This reply came from ' + name + ', a guest local model speaking as itself. It is not Zeref\'s words. ' + (memoryReceipt ? 'Teacher record saved to the local append-only memory ledger · sha256 ' + memoryReceipt.hash.slice(0, 16) + ' · candidate, not trained.' : 'Teacher record could not be confirmed saved.');
