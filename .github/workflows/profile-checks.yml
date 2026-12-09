@@ -50,6 +50,8 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Smoke test a real open-source browser model
         run: python scripts/test_onyxx_model_load_playwright.py
+      - name: Prove real cross-model HER54 teacher transfer in browser
+        run: python scripts/test_onyxx_cross_model_browser.py
       - name: Fetch and verify pinned browser brain release assets
         run: |
           python - <<'PY'
