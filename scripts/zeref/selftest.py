@@ -257,7 +257,7 @@ check("SIMULATED" in html and "RECORDED" in html and "PINNED" in html, "honesty 
 # Transformers.js library, huggingface.co serves the model weights.
 # The library and the weights run on the visitor's device; nothing is
 # sent to either host except the download itself.
-check("Content-Security-Policy" in html and "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net;" in html and "connect-src 'self' blob: https://raw.githubusercontent.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co;" in html and "beastboxcosmos" not in html and "img-src 'self' blob:" in html, "strict CSP permits Hugging Face Hub plus model storage/CDN subdomains for on-device model downloads")
+check("Content-Security-Policy" in html and "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net;" in html and "connect-src 'self' blob: https://api.github.com https://raw.githubusercontent.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co;" in html and "beastboxcosmos" not in html and "img-src 'self' blob:" in html, "strict CSP permits Hugging Face Hub plus model storage/CDN subdomains for on-device model downloads")
 # Fresh UI: five tabs, one panel showing; the message box, brain card,
 # creature, math card, shelf and settings each live in exactly one panel.
 check('role="tablist"' in html and all(x in html for x in ("tab-talk", "tab-zeref", "tab-math", "tab-models", "tab-settings", "panel-talk", "panel-zeref", "panel-math", "panel-models", "panel-settings")), "five tabs, five panels")
@@ -291,7 +291,7 @@ check("onnx-community/SmolLM2-135M-ONNX" in models_js and "onnx-community/SmolLM
 _shelf_ids = re.findall(r"\\{ id: '([^']+)'", models_js)
 check(len(_shelf_ids) == len(set(_shelf_ids)), "guest shelf contains no duplicate model IDs")
 check("transformers@4.3.2" in worker_js and "graphOptimizationLevel" in worker_js and "session_options" in worker_js and "sleep(TEARDOWN_MS)" in models_js and "terminate()" in models_js, "worker loads lean: fresh worker per attempt, teardown pause, optimizer off, unload terminates")
-check("Math.random(" not in models_js and "Math.random(" not in worker_js and "innerHTML" not in models_js and "fetch(" not in models_js, "shelf adds no randomness, no HTML injection, no fetch of its own")
+check("Math.random(" not in models_js and "Math.random(" not in worker_js and "innerHTML" not in models_js and "fetch(" in models_js and "huggingface.co/api/models" in models_js, "model shelf discovers public Hub models without randomness or HTML injection")
 check("__zerefLocalModel" in js and "zeref-mouth-changed" in js and "talkGuest" in js and "mouth-line" in html and "mouth-switch" in html, "guest voice answers only as the chosen mouth, labeled as itself")
 her54_js = (docs / "onyxx-her54.js").read_text(encoding="utf-8")
 check("loadRecord" in models_js and "turnSeed" in models_js and "buildGuestInjection" in models_js and "hashBias" in models_js
@@ -305,8 +305,8 @@ check("createOnyxxRuntime" in models_js and "physicsRuntime.observe" in models_j
       "guest model turns advance shared HER54 state and feed model output back through the runtime")
 check("__onyxxPhysicsRuntime" in models_js and "restorePhysicsRuntime" in models_js
       and "verifyMemoryLedger" in models_js and "physicsRuntime" in js
-      and "runtime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js,
-      "pinned and guest model mouths share verified, append-only HER54 runtime continuity")
+      and "runtime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js and "runtime.feedback(clean)" in js and "content.physicsRuntime" in models_js,
+      "pinned and guest model mouths restore and retain verified HER54 snapshots with output feedback")
 check("__zerefLiveLedger" in ledger_js and "diceBit" in ledger_js and "diceTableSha" in ledger_js and "condition54Max" in ledger_js,
       "ledger publishes its live snapshot for the guest prompt")
 check("__zerefLiveReceipt" in her54_js and "__zerefLiveCard" in her54_js,
@@ -322,15 +322,18 @@ check("retrieveMemoryContext" in memory_js and "retrieveMemoryContext" in js and
 # Guest dtypes: Transformers.js 4.3.2 rejects 'quantized', which used to be
 # the fallback attempt and failed every voice that fell through to it on a
 # phone. Every dtype the shelf passes must be in the accepted set.
-check("dtype: 'quantized'" not in models_js + policy_js and "dtype: 'q8'" in policy_js and "dtype: 'fp32'" in policy_js, 'guest attempts use only dtypes the library accepts; the invalid quantized dtype is gone')
-check(all(m.group(1) in ('auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'bnb4', 'q4f16') for m in re.finditer(r"dtype: '([a-z0-9]+)'", models_js + policy_js)), "every dtype the shelf passes is in the accepted set")
+check("dtype: 'quantized'" not in models_js + policy_js and "'q8'" in policy_js and "'fp32'" in policy_js and "'q2'" in policy_js and "'q1'" in policy_js, 'guest attempts use only published Transformers.js dtype names; invalid quantized alias is gone')
+_valid_dtype_block = re.search(r"const VALID_DTYPES = \[(.*?)\]", worker_js, re.S)
+_valid_dtypes = set(re.findall(r"'([a-z0-9]+)'", _valid_dtype_block.group(1))) if _valid_dtype_block else set()
+_policy_dtypes = set(re.findall(r"add\('([a-z0-9]+)'", policy_js))
+check(bool(_valid_dtypes) and _policy_dtypes.issubset(_valid_dtypes), "every model-specific quantization candidate is in the Transformers.js worker allowlist")
 check("VALID_DTYPES" in worker_js and "unsupported dtype" in worker_js, "guest worker rejects a dtype the library does not accept before it reaches the library")
 check("createDeviceModelProfile" in models_js and "modelBlockReason" in models_js and "modelLoadAttempts" in models_js
       and "onyxx-model-policy.mjs" in models_js,
-      "model shelf uses device-aware download limits and dtype fallback policy")
+      "model shelf uses device-aware memory warnings and per-model dtype discovery")
 check("VALID_DTYPES" in worker_js and "dtype: selectedDtype" in worker_js
-      and "modelLoadAttempts" in policy_js and "modelLoadAttempts(m, DEVICE_PROFILE)" in models_js,
-      "worker reports each attempted dtype and uses device-aware quantized fallbacks")
+      and "modelLoadAttempts" in policy_js and "attemptsFor(entry, probe.dtypes)" in models_js and "get_available_dtypes" in worker_js,
+      "worker probes published quantization variants and attempts only Hub-verified dtypes")
 check("chatTemplate" in worker_js and "chat template" not in worker_js,
       "models without chat templates remain loadable through plain-prompt fallback")
 check("SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "license: 'Apache-2.0'" in models_js

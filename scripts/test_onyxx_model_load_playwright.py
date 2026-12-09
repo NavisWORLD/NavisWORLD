@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1] / "docs"
 PORT = 4174
 MODELS = [
-    ("onnx-community/SmolLM2-135M-Instruct-ONNX-MHA", "small Llama-family chat model"),
+    {"id": "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA", "description": "small Llama-family chat model"},
 ]
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -27,10 +27,35 @@ try:
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded", timeout=60000)
         results = page.evaluate("""async (models) => {
+          const hubResponse = await fetch('https://huggingface.co/api/models?pipeline_tag=text-generation&library=transformers.js&limit=5');
+          if (!hubResponse.ok) throw new Error('Hugging Face discovery endpoint returned HTTP ' + hubResponse.status);
+          const hubModels = await hubResponse.json();
+          if (!Array.isArray(hubModels)) throw new Error('Hugging Face discovery endpoint returned an invalid model list');
           const results = [];
           for (const item of models) {
             const worker = new Worker('./onyxx-model-worker.js', { type: 'module' });
             try {
+              const probe = await new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject(new Error('model quantization probe timed out after 90 seconds')), 90000);
+                worker.onmessage = (event) => {
+                  const data = event.data || {};
+                  if (data.type === 'probe-result') {
+                    clearTimeout(timer);
+                    resolve(data);
+                  } else if (data.type === 'probe-error') {
+                    clearTimeout(timer);
+                    reject(new Error(data.message || 'model quantization probe failed'));
+                  }
+                };
+                worker.onerror = (event) => {
+                  clearTimeout(timer);
+                  reject(new Error('probe worker error: ' + (event.message || 'unknown')));
+                };
+                worker.postMessage({ type: 'probe', modelId: item.id });
+              });
+              if (!Array.isArray(probe.dtypes) || !probe.dtypes.length) throw new Error('Hub reported no ONNX quantizations');
+              const dtype = ['q4', 'q4f16', 'q8', 'int8', 'uint8', 'fp32'].find((candidate) => probe.dtypes.includes(candidate));
+              if (!dtype) throw new Error('No compatible WASM quantization in ' + probe.dtypes.join(', '));
               let chatTemplate = false;
               const loaded = await new Promise((resolve, reject) => {
                 const timer = setTimeout(() => reject(new Error('model load timed out after 10 minutes')), 600000);
@@ -52,7 +77,7 @@ try:
                 worker.postMessage({
                   type: 'load',
                   modelId: item.id,
-                  dtype: 'q4',
+                  dtype,
                   device: 'wasm',
                   isChat: true
                 });
@@ -81,7 +106,7 @@ try:
               if (!generated.trim()) throw new Error('model generated an empty reply');
               if (!loaded.dtype) throw new Error('worker did not report the selected dtype');
               if (!loaded.dtype) throw new Error('worker did not report the attempted dtype');
-              results.push({ ...loaded, description: item.description, generatedText: generated.slice(0, 160) });
+              results.push({ ...loaded, description: item.description, availableDtypes: probe.dtypes, measuredVariantBytes: probe.variants && probe.variants[dtype] ? probe.variants[dtype].bytes : 0, hubSearchResults: hubModels.length, generatedText: generated.slice(0, 160) });
             } finally {
               worker.terminate();
             }
