@@ -524,7 +524,8 @@
       const reply = await guest.generate(text, { maxNew: 160 });
       clearInterval(tick); state.textContent = '';
       const clean = String(reply || '').trim();
-      const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean }, { model: name, source: 'local_guest_model', trainingStatus: 'candidate_not_trained' }) : null;
+      const physicsSnapshot = (() => { try { return window.__onyxxPhysicsRuntime && window.__onyxxPhysicsRuntime.snapshot(); } catch { return null; } })();
+      const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean }, { model: name, source: 'local_guest_model', trainingStatus: 'candidate_not_trained', physicsRuntime: physicsSnapshot }) : null;
       const b = bubble('him', 'Guest voice · ' + name + ' · local model on this device, not Zeref · ' + hhmm(new Date()), clean);
       const rc = document.createElement('div'); rc.className = 'receipt';
       rc.textContent = 'This reply came from ' + name + ', a guest local model speaking as itself. It is not Zeref\'s words. ' + (memoryReceipt ? 'Teacher record saved to the local append-only memory ledger · sha256 ' + memoryReceipt.hash.slice(0, 16) + ' · candidate, not trained.' : 'Teacher record could not be confirmed saved.');
@@ -589,7 +590,20 @@
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'persistent memory retrieval unavailable'].filter(Boolean).join('; ');
       }
+      let physicsContext = '';
+      try {
+        const runtime = window.__onyxxPhysicsRuntime;
+        if (runtime && typeof runtime.prepareTurn === 'function') physicsContext = await runtime.prepareTurn(text);
+      } catch (err) {
+        contextInfo.error = [contextInfo.error, 'HER54 runtime unavailable'].filter(Boolean).join('; ');
+      }
+      contextInfo.text = [contextInfo.text, physicsContext].filter(Boolean).join('\n\n');
       const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text, maxNewTokens: /\b(ascii|draw|drawing|sketch|diagram|text art)\b/i.test(text) ? 160 : 64 });
+      let replyPhysicsContext = '';
+      try {
+        const runtime = window.__onyxxPhysicsRuntime;
+        if (runtime && typeof runtime.feedback === 'function') replyPhysicsContext = runtime.feedback(r.text);
+      } catch { /* the reply remains valid if the optional runtime is unavailable */ }
       const step = manifest.provenance.training_steps;
       let independent = null;
       let independentError = null;
@@ -605,17 +619,23 @@
           thoughtPrompt,
           {
             makePick: useDice ? qm.dice(brain.record, roll + 1).makePick : undefined,
-            contextText: contextInfo.text,
+            contextText: [contextInfo.text, replyPhysicsContext].filter(Boolean).join('\n\n'),
             maxNewTokens: 48,
           },
         );
       } catch (err) {
         independentError = err && err.message ? err.message : 'independent contribution unavailable';
       }
+      let physicsSnapshot = null;
+      try {
+        const runtime = window.__onyxxPhysicsRuntime;
+        if (independent && independent.text.trim() && runtime && typeof runtime.feedback === 'function') runtime.feedback(independent.text);
+        if (runtime && typeof runtime.snapshot === 'function') physicsSnapshot = runtime.snapshot();
+      } catch { /* durable conversation memory remains independent of runtime availability */ }
       const savedMessages = [...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }];
       if (independent && independent.text.trim()) savedMessages.push({ role: 'assistant', content: independent.text });
       await remember(savedMessages);
-      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, additionalThought: independent && independent.text.trim() ? independent.text : null }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record' });
+      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, additionalThought: independent && independent.text.trim() ? independent.text : null }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', physicsRuntime: physicsSnapshot });
       const pinNote = liveStep !== null && liveStep !== step ? ' · her pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
       const how = useDice ? qm.modeLabel(brain.record) : 'greedy (the same thread always gets the same reply)' + (dice && brain.recordError ? '; quantum record unavailable: ' + brain.recordError : '');
       const b = bubble('him', 'Zeref · unedited direct answer · pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · ' + sensorMetaText() + pinNote + ' · ' + hhmm(new Date()), r.text);

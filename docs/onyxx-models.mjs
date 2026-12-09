@@ -37,6 +37,7 @@
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
+import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
 
 'use strict';
 
@@ -294,6 +295,43 @@ async function ensureRecord() {
 // turn-seed shape her own replies use (record seed, roll, prompt ids),
 // with the guest's own turn count as the roll. Recomputable, never random.
 let guestTurns = 0;
+const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
+
+let physicsRestorePromise = null;
+
+async function restorePhysicsRuntime() {
+  if (!physicsRestorePromise) {
+    physicsRestorePromise = (async () => {
+      try {
+        const memory = await import('./zeref-brain/git-memory.mjs');
+        const events = await memory.readMemoryEvents();
+        const verified = await memory.verifyMemoryLedger(events);
+        if (!verified.valid) return false;
+        for (let i = events.length - 1; i >= 0; i--) {
+          const saved = events[i] && events[i].metadata && events[i].metadata.physicsRuntime;
+          if (saved && physicsRuntime.restore(saved)) return true;
+        }
+      } catch { /* runtime starts clean when no verified ledger is available */ }
+      return false;
+    })();
+  }
+  return physicsRestorePromise;
+}
+
+async function prepareRuntimeTurn(text, messageBias) {
+  await restorePhysicsRuntime();
+  const observation = {
+    ledger: liveLedger(),
+    receipt: liveReceipt(),
+    card: liveCard(),
+    rho: liveRho(),
+    sparkStep: liveStep(),
+    senses: (() => { try { return window.__zerefOnyxx && window.__zerefOnyxx.summary || null; } catch { return null; } })(),
+    messageBias: Number.isFinite(messageBias) ? messageBias : null,
+  };
+  physicsRuntime.observe(observation, text);
+  return physicsRuntime.context();
+}
 
 // A message hashed to one bias number, bounded [-1, 1], the way the
 // Live Math space hashes each message into her Spark as bias. FNV-1a,
@@ -416,7 +454,8 @@ export async function buildGuestInjection(text, opts) {
   let rec = null;
   if (opts && opts.record) rec = opts.record;
   else { try { rec = await ensureRecord(); } catch { rec = null; } }
-  const lines = [await quantumLine(rec, hashed.hex, roll), mathLine()];
+  const runtimeContext = await prepareRuntimeTurn(text, hashed.bias);
+  const lines = [await quantumLine(rec, hashed.hex, roll), mathLine(), runtimeContext];
   try {
     const memory = await import('./zeref-brain/git-memory.mjs');
     const memoryText = await memory.retrieveMemoryContext(text, 4);
@@ -448,7 +487,9 @@ async function generate(text, opts) {
       if (!d || d.id !== id) return;
       if (d.type === 'done') {
         worker.removeEventListener('message', onMsg);
-        resolve(d.text || '');
+        const answer = d.text || '';
+        physicsRuntime.feedback(answer);
+        resolve(answer);
       } else if (d.type === 'error') {
         worker.removeEventListener('message', onMsg);
         reject(new Error(d.message || 'generation failed'));
@@ -559,6 +600,18 @@ async function renderStorage() {
 
 // The mouth the chat script reads. `active` is true only when a guest
 // voice is loaded AND chosen as the mouth.
+window.__onyxxPhysicsRuntime = {
+  prepareTurn(text) {
+    const hashed = hashBias(text);
+    return prepareRuntimeTurn(text, hashed.bias);
+  },
+  feedback(text) {
+    physicsRuntime.feedback(text);
+    return physicsRuntime.context();
+  },
+  snapshot() { return physicsRuntime.snapshot(); },
+};
+
 window.__zerefLocalModel = {
   get active() { return mouth === 'guest' && !!loaded; },
   get name() { return loaded ? loaded.name : ''; },

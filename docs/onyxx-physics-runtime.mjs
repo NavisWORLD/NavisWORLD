@@ -1,0 +1,142 @@
+// Onyxx Physics-First Runtime
+// Deterministic 54-channel state coordinator for browser guest-model adapters.
+// Transformers.js receives a compact state context in its prompt. This adapter
+// does not claim to inject tensors into model weights or ONNX internals.
+
+function finite(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function bounded(value, scale) {
+  return finite(value) ? Math.tanh(value / scale) : null;
+}
+
+function hashFeatures(value, count) {
+  const bytes = new TextEncoder().encode(String(value || ''));
+  if (!bytes.length) return Array(count).fill(null);
+  const out = [];
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < count; i++) {
+    for (let j = 0; j < bytes.length; j++) {
+      hash ^= bytes[(j + i) % bytes.length];
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    out.push((hash / 4294967296) * 2 - 1);
+  }
+  return out;
+}
+
+function projectObservation(observation, message) {
+  const o = observation || {};
+  const ledger = o.ledger || {};
+  const receipt = o.receipt || {};
+  const card = o.card || {};
+  const senses = o.senses || {};
+  const sight = senses.sight || {};
+  const sound = senses.sound || {};
+  const messageBias = finite(o.messageBias) ? o.messageBias : null;
+
+  const core = [
+    bounded(ledger.gain, 10),
+    bounded(o.rho, 2),
+    bounded(ledger.condition54Max ?? receipt.condition54Max, 10),
+    bounded(ledger.condition54Rms, 10),
+    bounded(receipt.energyDelta, 2),
+    bounded(receipt.breathing, 2),
+    bounded(receipt.h54, 10),
+    bounded(receipt.h8, 10),
+    finite(o.sparkStep) ? Math.tanh(o.sparkStep / 1000000) : null,
+    finite(card.diaryTick) ? Math.tanh(card.diaryTick / 10000) : null,
+    finite(card.pinStep) ? Math.tanh(card.pinStep / 1000000) : null,
+    messageBias,
+  ];
+
+  const senseValues = [
+    bounded(sight.brightness, 255),
+    bounded(sight.hue, 360),
+    bounded(sight.motion, 10),
+    bounded(sight.gazeX, 1),
+    bounded(sight.gazeY, 1),
+    bounded(sound.loudness, 255),
+    bounded(sound.pitchHz, 4000),
+  ];
+  const textFeatures = hashFeatures(message, 35);
+  return [...core, ...senseValues, ...textFeatures];
+}
+
+export function createOnyxxRuntime(options = {}) {
+  const identity = options.identity || 'bb-deada969';
+  const initial = Array.isArray(options.initialState) && options.initialState.length === 54
+    ? options.initialState.slice()
+    : Array(54).fill(null);
+  let state = initial.map((v) => finite(v) ? Math.max(-1, Math.min(1, v)) : null);
+  let tick = 0;
+  let gain = finite(options.gain) ? options.gain : 1;
+
+  function setGain(next) {
+    if (finite(next) && next >= 0) gain = next;
+  }
+
+  function advance(input) {
+    const next = state.slice();
+    for (let i = 0; i < 54; i++) {
+      if (!finite(input[i])) continue;
+      const previous = finite(state[i]) ? state[i] : 0;
+      next[i] = Math.sin(gain * previous + input[i]);
+    }
+    state = next;
+    tick += 1;
+    return snapshot();
+  }
+
+  function observe(observation, message) {
+    const projected = projectObservation(observation, message);
+    if (observation && finite(observation.ledger && observation.ledger.gain)) {
+      setGain(observation.ledger.gain);
+    }
+    return advance(projected);
+  }
+
+  function feedback(text) {
+    const features = hashFeatures(text, 42);
+    const input = Array(54).fill(null);
+    for (let i = 0; i < 42; i++) input[i + 12] = features[i];
+    return advance(input);
+  }
+
+  function restore(saved) {
+    if (!saved || saved.identity !== identity || saved.dimensions !== 54
+      || !Array.isArray(saved.state) || saved.state.length !== 54) return false;
+    state = saved.state.map((v) => finite(v) ? Math.max(-1, Math.min(1, v)) : null);
+    tick = Number.isInteger(saved.tick) && saved.tick >= 0 ? saved.tick : 0;
+    if (finite(saved.gain) && saved.gain >= 0) gain = saved.gain;
+    return true;
+  }
+
+  function snapshot() {
+    return {
+      identity,
+      tick,
+      gain,
+      dimensions: 54,
+      coreDimensions: 12,
+      expansionDimensions: 42,
+      state: state.slice(),
+      observed: state.filter(finite).length,
+      conditioning: 'prompt',
+    };
+  }
+
+  function context() {
+    const s = snapshot();
+    const vector = s.state.map((v) => finite(v) ? v.toFixed(4) : '_').join(',');
+    return 'Onyxx runtime: identity ' + identity + ', tick ' + tick
+      + ', HER54 state [12D core | 42D expansion], observed ' + s.observed
+      + '/54 channels, recurrence N_next = sin(p*N + input), p=' + gain
+      + '. Adapter mode: prompt-conditioned; no model weights changed. State=' + vector;
+  }
+
+  return Object.freeze({ observe, feedback, snapshot, context, setGain, restore });
+}
+
+export { projectObservation };
