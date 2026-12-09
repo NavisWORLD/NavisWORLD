@@ -113,3 +113,9 @@ def test_public_publisher_and_panel_keep_qvm_feed_separate_from_local_pin():
     assert "spark_live_step" in workflow
     assert "sparkFeedFromReceipt(data)" in panel
     assert "SIMULATED, not a QPU." in panel
+
+
+def test_publisher_fetches_the_ledger_at_the_exact_source_commit():
+    workflow = (ROOT / ".github/workflows/refresh-zeref-live-pin.yml").read_text(encoding="utf-8")
+    assert 'raw.githubusercontent.com/NavisWORLD/The-beast-box-/${SOURCE_COMMIT}/zeref/onyxx-cycles.jsonl' in workflow
+    assert 'raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/' not in workflow
