@@ -119,3 +119,13 @@ def test_publisher_fetches_the_ledger_at_the_exact_source_commit():
     workflow = (ROOT / ".github/workflows/refresh-zeref-live-pin.yml").read_text(encoding="utf-8")
     assert 'raw.githubusercontent.com/NavisWORLD/The-beast-box-/${SOURCE_COMMIT}/zeref/onyxx-cycles.jsonl' in workflow
     assert 'raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/' not in workflow
+
+
+if __name__ == "__main__":
+    test_builds_a_separate_verified_rigetti_feed_receipt()
+    test_rejects_stale_unverified_or_non_rigetti_feed()
+    test_rejects_a_source_commit_older_than_the_freshness_window()
+    test_public_feed_is_monotonic_and_does_not_overwrite_equal_ticks()
+    test_public_publisher_and_panel_keep_qvm_feed_separate_from_local_pin()
+    test_publisher_fetches_the_ledger_at_the_exact_source_commit()
+    print("Zeref public Spark feed receipt contract: PASS")
