@@ -627,3 +627,46 @@ The checksum correction handoff update is committed on main as `a08b5f26041cf8f3
 - Profile checks: run `48225999119`, queued at last observation.
 
 The earlier Pages runs for superseded handoff commits were cancelled as newer commits arrived. Do not claim this latest handoff is published until run `48225997813` completes successfully and the deployed page is verified. GitHub's public status page reported Pages and Actions operational, so the observed queued state is specific to these repository runs, not a confirmed platform-wide outage.
+
+
+### Finish-line gate implementation update, 2026-12-09
+
+This continuation adds explicit offline acceptance gates to the existing additive PRs. It does not merge them or publish experimental state.
+
+#### PR #1102: condition54 export proof
+
+- Current head: `74ef65af610c616d6ff17f5d8c62dc25c81e1f9f`.
+- Added `condition54_weight_receipt`: finite direct weights, positive Frobenius norm, standard deviation in [1e-4, 2.0], positive spectral norm, and positive checkpoint `training_steps`.
+- Export manifest now carries the weight gate measurements and result.
+- Added a paired conditioned/unconditioned ONNX probe that records `prefill_seq_gt_1` and `decode_step_N` receipts with `c54_hash` and `max_logit_shift`.
+- The decode receipt currently repeats one fixed nonzero probe vector. It proves graph injection on each decode call, not live recomputation of the sensorium vector at every token. The manifest states this limitation explicitly.
+- CI also checks ONNX/PyTorch parity and the 9/9 greedy replay.
+- CI run `48232079225` is queued. The condition54 export job has not produced a receipt.
+- Main's public pin remains step 50,864 with checkpoint SHA `8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134`. The main browser manifest still has no condition54 declaration. Do not add a declaration to main until an approved checkpoint passes the trained-weight gate and the browser graph is deployed.
+
+#### PR #1103: COSMOS offline gates and experimental memory
+
+- Latest implementation commit: `1cae63df82c9be5e440b9a26cbf36dab8577779d`.
+- Gate 4 accepts only the exact `local-deterministic-simulator` execution target and rejects cloud, Azure, paid provider, and QPU target strings before the offline roundtrip begins. Receipts state `gate4_paid_and_azure_blocked: true` and `live_cloud_qpu_claimed: false`.
+- Gate 5 applies `theta = asin(x)` and reconstructs with `sin(theta)` over the bounded 54D state. Every hop records hashes and an L2 residual required to be below `1e-12`. This is a numerical encoding test, not execution of physical qubit rotations.
+- Gate 6 adds `beastbox/quantum_providers/experimental_memory.py`: a separate append-only JSONL hash chain with primary reply, caller-supplied observer reflection, c54 hash, and lexical plus state-hash retrieval. It has no canonical IndexedDB adapter, rejects a path named `zeref_session_context_v1`, and reports canonical reads/writes as false.
+- The reflection is supplied by a caller. This proves isolated storage and retrieval, not a live second-model inference or autonomous cross-model learning. No `Object.freeze` claim is made about the browser IndexedDB database.
+- Offline contract run `48232375829` and associated PR checks are queued. No provider SDK calls, paid queues, Azure calls, or QPU jobs were submitted.
+
+#### PR #1105: Growing Zeref diagnostics
+
+- Latest commit: `c19374abbb9bb0a793f0726604d46c2c1a9e6a79`.
+- HTTP failures now retain numeric status and a bounded numeric `Retry-After` value when safe.
+- Response bodies and raw headers are not persisted. This intentionally differs from the proposed response-preview field because upstream bodies and headers can contain private data.
+- Tests cover 404, 429, 502, 503, bounded retry values, transport errors, verified replies, and rejected unverified replies.
+- Latest CI run `48232309584` and associated checks are queued.
+
+#### Runner and deployment state
+
+- At the latest check, PR #1102 run `48232079225`, PR #1103 offline contract run `48232375829`, and PR #1105 run `48232309584` were still queued. These are not test passes or test failures. No runner logs exist until GitHub schedules the jobs.
+- GitHub-hosted runner availability cannot be forced by a repository code change. Do not create repeated duplicate dispatches to try to clear the queue.
+- PR #1102 is one commit behind main; PR #1103 and PR #1105 are not behind main. None is merged.
+- Pages handoff run `48226021296` and profile run `48226022671` were queued at the last observation. The exact latest Pages build receipt and deployed URL still need verification.
+- Vercel remains explicitly out of scope.
+
+No canonical memory, identity, public pin, production checkpoint, model weights, credentials, subscriptions, Azure resources, or paid quantum jobs were changed by this continuation.
