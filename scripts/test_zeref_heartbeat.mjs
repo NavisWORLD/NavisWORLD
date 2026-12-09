@@ -33,7 +33,12 @@ assert.equal(record.state.expansionDimensions, 42);
 assert.equal(record.state.after.length, 54);
 assert.equal(record.recurrence.equation, 'N_next = sin(p*N + u)');
 assert.equal(record.model.conditioning, 'prompt_only');
-assert.equal(record.model.condition54Sha256.length, 64);
+assert.equal(record.model.condition54Sha256, null);
+const conditioned = await createHeartbeatRecord({
+  model: { conditioning: 'onnx_condition54' },
+  condition54,
+});
+assert.equal(conditioned.model.condition54Sha256.length, 64);
 assert.equal(record.body.status, 'not_connected_to_this_chat_turn');
 assert.equal(record.feedback.runtimeAdvanced, true);
 assert.equal(record.input.sha256.length, 64);
