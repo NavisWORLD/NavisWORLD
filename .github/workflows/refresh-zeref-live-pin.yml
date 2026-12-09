@@ -55,7 +55,9 @@ jobs:
           import json
           import os
           from pathlib import Path
-          from scripts.zeref_spark_feed_receipt import (
+          import sys
+          sys.path.insert(0, str(Path("scripts").resolve()))
+          from zeref_spark_feed_receipt import (
               build_spark_feed_receipt,
               should_publish_spark_feed,
           )
