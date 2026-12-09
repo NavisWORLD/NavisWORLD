@@ -3,14 +3,6 @@
 // Transformers.js receives a compact state context in its prompt. This adapter
 // does not claim to inject tensors into model weights or ONNX internals.
 
-const CORE_KEYS = [
-  'gain', 'rho', 'condition54Max', 'condition54Rms',
-  'energyDelta', 'breathing', 'h54', 'h8',
-  'sparkStep', 'diaryTick', 'pinStep', 'messageBias',
-];
-
-const SENSE_KEYS = ['brightness', 'hue', 'motion', 'gazeX', 'gazeY', 'loudness', 'pitchHz'];
-
 function finite(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
