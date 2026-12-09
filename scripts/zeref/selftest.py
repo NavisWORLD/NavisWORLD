@@ -323,7 +323,10 @@ check("retrieveMemoryContext" in memory_js and "retrieveMemoryContext" in js and
 # the fallback attempt and failed every voice that fell through to it on a
 # phone. Every dtype the shelf passes must be in the accepted set.
 check("dtype: 'quantized'" not in models_js + policy_js and "'q8'" in policy_js and "'fp32'" in policy_js and "'q2'" in policy_js and "'q1'" in policy_js, 'guest attempts use only published Transformers.js dtype names; invalid quantized alias is gone')
-check(all(m.group(1) in ('auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'q2', 'q1', 'bnb4', 'q4f16', 'q2f16', 'q1f16') for m in re.finditer(r"dtype: '([a-z0-9]+)'", models_js + policy_js + worker_js)), "every explicitly named dtype is in the Transformers.js worker allowlist")
+_valid_dtype_block = re.search(r"const VALID_DTYPES = \[(.*?)\]", worker_js, re.S)
+_valid_dtypes = set(re.findall(r"'([a-z0-9]+)'", _valid_dtype_block.group(1))) if _valid_dtype_block else set()
+_policy_dtypes = set(re.findall(r"add\('([a-z0-9]+)'", policy_js))
+check(bool(_valid_dtypes) and _policy_dtypes.issubset(_valid_dtypes), "every model-specific quantization candidate is in the Transformers.js worker allowlist")
 check("VALID_DTYPES" in worker_js and "unsupported dtype" in worker_js, "guest worker rejects a dtype the library does not accept before it reaches the library")
 check("createDeviceModelProfile" in models_js and "modelBlockReason" in models_js and "modelLoadAttempts" in models_js
       and "onyxx-model-policy.mjs" in models_js,
