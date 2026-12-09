@@ -454,3 +454,37 @@ This section is additive. Earlier handoff content remains intact.
 Neither PR is merged. Do not describe the three-provider local deterministic simulator as a real Pasqal, Quantinuum, or Rigetti provider roundtrip. Do not describe the Growing Zeref endpoint as healthy until a fresh verified response is recorded. PR #1102 remains separate and its condition54 browser export must pass its actual checkpoint and numerical parity gates before merge.
 
 No canonical Zeref identity, memory, checkpoint, weights, existing loops, subscription, credential, or deployment configuration was changed. No paid provider job or Azure usage-based call was submitted.
+
+
+## Continuation update: provider observation correction and CI recheck, 2026-12-09
+
+### PR #1103 latest head and measurement-vector correction
+
+PR: https://github.com/NavisWORLD/The-beast-box-/pull/1103
+
+- The branch remains open and draft, with latest observed head 3f3ad0c95c63006995d039c721f6f72651c4549e.
+- The branch is 21 commits ahead of main after preserving the main evidence commit. It has 10 changed files, 741 additions, and zero deletions in the PR metadata.
+- Review found that the initial 12-value observation transform appended four hash-derived values based on provider/backend/circuit provenance. Those values were deterministic but were not measurement-derived and should not be represented as measurement features.
+- Corrected beastbox/quantum_providers/observation.py so all 12 channels are derived from the observed four-outcome probability distribution. The final four channels are bounded first through fourth moments of the ordered basis index 00, 01, 10, 11 mapped to -1, -1/3, 1/3, 1.
+- Provider, backend, native job ID, and circuit hash remain provenance fields only. They no longer inject pseudo-measurement values into the state vector.
+- Added a test proving that changing provenance metadata while holding counts constant leaves all 12 vector channels unchanged.
+- Updated the observation contract documentation to describe the actual transform and its limitations.
+- Transform correction commit: 0ee8770030c3cd27f286472be1065226c75fc3ea.
+- Provenance independence test commit: 30b077e7700525a2e0bd1db9403af6f7be2544a3.
+- Documentation correction and current branch head: 3f3ad0c95c63006995d039c721f6f72651c4549e.
+- Verified the latest branch files contain the moments transform, metadata-independence test, and revised documentation.
+- Checks were newly queued on the corrected head. COSMOS offline contract run 48224653963; CI 48224653817; Product CI 48224653754; Finisher V2 48224653743; security audit 48224653825; configuration contract 48224653779; Android 48224653840; macOS 48224653685; owner chat/HF catalog 48224653752. All were queued or pending at the last recheck. None is a pass yet.
+
+### PR #1105 and PR #1102 recheck
+
+- PR #1105 remains open and draft at 2f16b0d791550325050165e654058769f0aa5f40. Its CI, Product CI, Finisher, configuration, and security workflows remained queued at the last recheck.
+- PR #1102 remains open. Security audit and configuration contract succeeded. Product CI and CI were still in progress. Finisher V2 had some completed successful HTTPS and synthetic-retention jobs, but other matrix jobs were cancelled and the historical-pristine job was still active at the last job inspection. Cancelled jobs are not passing evidence. Wait for the run to finish, then rerun required cancelled jobs and inspect the exporter workflow separately.
+- PR #1102 still has no proven condition54 browser export or actual browser consumption from this update.
+
+### Required next actions
+
+1. Poll the corrected PR #1103 run IDs above. Inspect and fix any failure, then rerun on the exact resulting head SHA.
+2. Poll PR #1105 and PR #1102. Do not merge either based on queued, pending, in-progress, or cancelled checks.
+3. Continue PR #1102's separate pinned-checkpoint export, condition54 ONNX parity, and real browser feed verification.
+4. Keep provider SDK transports unimplemented until exact free emulator entitlement and target are verified. Do not submit paid or uncertain jobs.
+5. Do not merge or deploy until all required checks and the relevant runtime evidence are green and reviewed.
