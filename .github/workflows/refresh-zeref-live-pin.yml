@@ -86,7 +86,7 @@ jobs:
               raise SystemExit(0)
 
           pin["spark_feed"] = feed
-          pin_path.write_text(json.dumps(pin, indent=1, ensure_ascii=False) + "\\n", encoding="utf-8")
+          pin_path.write_text(json.dumps(pin, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
           print("Published separate Rigetti simulator feed tick %d from Onyxx cycle %d." % (
               feed["tick"], feed["onyxx_cycle_tick"]
           ))
