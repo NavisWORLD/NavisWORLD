@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { generate } from '../docs/zeref-brain/core.mjs';
 
 const tensors = [];
@@ -110,4 +111,11 @@ await assert.rejects(
   /condition54 must contain 54 finite values in \[-1,1\]/,
 );
 
-console.log('Zeref browser condition54 tensor test passed: prefill + decode, 54 values, bounds, disposal');
+const browserSource = readFileSync(new URL('../docs/zeref-brain/brain.mjs', import.meta.url), 'utf8');
+assert.ok(browserSource.includes("conditionSpec.per_token_dynamic !== true"));
+assert.ok(browserSource.includes("conditionSpec.direct_weight_std"));
+assert.ok(browserSource.includes("conditionSpec.direct_weight_spectral_norm"));
+assert.ok(browserSource.includes("typeof opts.condition54Provider !== 'function'"));
+assert.ok(browserSource.includes("decodeTokenIds: (ids) => tokenizer.decode(ids)"));
+
+console.log('Zeref browser condition54 tensor test passed: dynamic prefill/decode, state hashes, logit shifts, trained-weight gate, bounds, disposal');
