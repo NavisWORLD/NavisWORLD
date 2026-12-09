@@ -39,6 +39,7 @@ self.onmessage = async (e) => {
   if (msg.type === 'load') {
     let availableDtypes = [];
     let selectedDtype = null;
+    let discoveryError = '';
     try {
       // Guard: Transformers.js 4.3.2 accepts only auto, fp32, fp16, q8,
       // int8, uint8, q4, bnb4, q4f16. A bad dtype used to reach the library
@@ -47,8 +48,14 @@ self.onmessage = async (e) => {
       const VALID_DTYPES = ['auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'bnb4', 'q4f16'];
       if (VALID_DTYPES.indexOf(msg.dtype) === -1) throw new Error('unsupported dtype ' + msg.dtype + '; use one of ' + VALID_DTYPES.join(', '));
       const { pipeline, env, ModelRegistry } = await loadLib();
-      availableDtypes = await ModelRegistry.get_available_dtypes(msg.modelId);
-      selectedDtype = selectAvailableDtype(msg.dtype, availableDtypes, msg.device, msg.allowFp32 === true);
+      try {
+        availableDtypes = await ModelRegistry.get_available_dtypes(msg.modelId);
+      } catch (err) {
+        discoveryError = err && err.message ? err.message : 'dtype discovery failed';
+      }
+      selectedDtype = availableDtypes.length
+        ? selectAvailableDtype(msg.dtype, availableDtypes, msg.device, msg.allowFp32 === true)
+        : (discoveryError ? msg.dtype : null);
       if (!selectedDtype) {
         throw new Error('no compatible ONNX quantization for ' + msg.device + '; available dtypes: ' + (availableDtypes.join(', ') || 'none'));
       }
@@ -98,7 +105,7 @@ self.onmessage = async (e) => {
         }
       }
       loadedId = msg.modelId;
-      self.postMessage({ type: 'loaded', modelId: msg.modelId, chatTemplate, dtype: selectedDtype, availableDtypes });
+      self.postMessage({ type: 'loaded', modelId: msg.modelId, chatTemplate, dtype: selectedDtype, availableDtypes, discoveryError });
     } catch (err) {
       generator = null;
       loadedId = null;
@@ -109,6 +116,7 @@ self.onmessage = async (e) => {
         device: msg.device,
         errorName: err && err.name ? err.name : 'Error',
         availableDtypes,
+        discoveryError,
         stack: err && err.stack ? String(err.stack).slice(0, 2400) : '',
         message: err && err.message ? err.message : 'model load failed',
       });
