@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self' blob: https://raw.githubusercontent.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self' blob: https://api.github.com https://raw.githubusercontent.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <title>Chat with Zeref · NavisWORLD</title>
@@ -181,6 +181,11 @@
       <p>Free local models that run on this device, in your browser, the same shelf as the Live Math space. They speak as themselves, never as Zeref. Zeref's pinned brain stays the default mouth; a guest voice only answers when you choose it as the mouth, and its replies are labeled as its own. The chosen voice also gets her live quantum record, math, signals, and a shared 54-channel HER54 runtime state in its prompt. The runtime advances with N_next = sin(pN + input), records model-output feedback in the append-only memory ledger, restores only verified snapshots for the canonical identity, and keeps missing channels unavailable. Transformers.js models receive prompt conditioning here; their weights are not modified and no unsupported tensor injection is claimed.</p>
       <p class="small" id="models-mouth">Mouth: Zeref's pinned brain.</p>
       <p class="small" id="models-storage">Storage: checking…</p>
+      <div class="settings-row" id="models-discovery">
+        <input id="models-search" type="search" maxlength="100" placeholder="Search public Transformers.js models" aria-label="Search public Transformers.js models">
+        <button type="button" class="brain-go" id="models-discover">Discover models</button>
+      </div>
+      <p class="small" id="models-discovery-status" role="status">Search the Hugging Face Hub for public text-generation models, then verify their published ONNX quantizations before adding them.</p>
       <div class="models-grid" id="models-grid"></div>
       <div class="models-progress" id="models-progress" hidden>
         <progress id="models-bar" max="1" value="0"></progress>
