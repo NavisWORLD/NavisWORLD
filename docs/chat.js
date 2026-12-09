@@ -556,7 +556,8 @@
         // The guest adapter already advances HER54 once after generation.
         if (runtime && typeof runtime.snapshot === 'function') physicsSnapshot = runtime.snapshot();
       } catch { /* guest memory remains recordable when the physics adapter is unavailable */ }
-      const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean, modelId, modelName: name, physicsRuntime: physicsSnapshot }, { model: name, modelId, source: 'local_guest_model', trainingStatus: 'candidate_not_trained' }) : null;
+      const transfer = guest && guest.lastTransfer ? guest.lastTransfer : null;
+      const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean, modelId, modelName: name, physicsRuntime: physicsSnapshot, transfer }, { model: name, modelId, source: 'local_guest_model', trainingStatus: 'candidate_not_trained', transferSchema: transfer && transfer.schema || null }) : null;
       const heartbeatReceipt = clean ? await recordHeartbeat({
         kind: 'guest',
         inputText: text,
