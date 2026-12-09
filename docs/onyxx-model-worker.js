@@ -48,7 +48,7 @@ self.onmessage = async (e) => {
       if (VALID_DTYPES.indexOf(msg.dtype) === -1) throw new Error('unsupported dtype ' + msg.dtype + '; use one of ' + VALID_DTYPES.join(', '));
       const { pipeline, env, ModelRegistry } = await loadLib();
       availableDtypes = await ModelRegistry.get_available_dtypes(msg.modelId);
-      selectedDtype = selectAvailableDtype(msg.dtype, availableDtypes, msg.device);
+      selectedDtype = selectAvailableDtype(msg.dtype, availableDtypes, msg.device, msg.allowFp32 === true);
       if (!selectedDtype) {
         throw new Error('no compatible ONNX quantization for ' + msg.device + '; available dtypes: ' + (availableDtypes.join(', ') || 'none'));
       }
