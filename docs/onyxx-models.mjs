@@ -556,7 +556,7 @@ function renderShelf() {
       card.append(need);
     }
     const risk = modelRiskReason(m, DEVICE_PROFILE);
-    const blocked = modelBlockReason(m, DEVICE_PROFILE);
+    const blocked = modelBlockReason(m, DEVICE_PROFILE, true);
     if (risk) {
       const limit = document.createElement('p');
       limit.className = 'model-state';
