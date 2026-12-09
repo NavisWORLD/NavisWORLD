@@ -299,7 +299,7 @@ async function loadModel(entry) {
     const result = await tryLoad(entry, attempts[i], i + 1, attempts.length);
     await recordGuestLoadOutcome(entry, attempts[i], result.ok, result.message);
     if (result.ok) {
-      loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype };
+      loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype || attempts[i].dtype, device: attempts[i].device };
       loading = null;
       showProgress(false);
       setStatus('Loaded ' + entry.name + ' (' + (result.dtype || attempts[i].dtype) + ' / ' + attempts[i].device + '). Hub-verified variants: ' + entry.availableDtypes.join(', ') + '. It is the guest voice now; use the mouth switch in Talk to answer with it, or unload it here.');
@@ -722,6 +722,8 @@ window.__zerefLocalModel = {
   get active() { return mouth === 'guest' && !!loaded; },
   get name() { return loaded ? loaded.name : ''; },
   get id() { return loaded ? loaded.id : ''; },
+  get dtype() { return loaded ? loaded.dtype : ''; },
+  get device() { return loaded ? loaded.device : ''; },
   generate,
   unload() { unloadModel(false); },
   unloadAsync() { return unloadGuestAsync(); },
