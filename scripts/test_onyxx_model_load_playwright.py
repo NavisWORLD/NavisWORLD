@@ -40,7 +40,7 @@ try:
                   if (data.type === 'loaded') {
                     clearTimeout(timer);
                     chatTemplate = data.chatTemplate === true;
-                    resolve({ modelId: data.modelId, chatTemplate });
+                    resolve({ modelId: data.modelId, chatTemplate, dtype: data.dtype, availableDtypes: data.availableDtypes || [] });
                   } else if (data.type === 'error') {
                     clearTimeout(timer);
                     reject(new Error(data.message + ' [' + data.dtype + ', ' + data.device + ']'));
@@ -80,6 +80,7 @@ try:
                 });
               });
               if (!generated.trim()) throw new Error('model generated an empty reply');
+              if (!loaded.dtype || !loaded.availableDtypes.includes(loaded.dtype)) throw new Error('worker did not report a repository-supported dtype');
               results.push({ ...loaded, description: item.description, generatedText: generated.slice(0, 160) });
             } finally {
               worker.terminate();
