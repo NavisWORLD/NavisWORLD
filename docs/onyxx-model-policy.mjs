@@ -5,12 +5,12 @@ export function createDeviceModelProfile(input = {}) {
   const hasWebGPU = input.hasWebGPU === true;
   const deviceMemory = Number.isFinite(input.deviceMemory) ? input.deviceMemory : null;
   const constrained = isIOS || lowMemory || smallScreen;
-  let maxModelMB = 4096;
-  if (isIOS) maxModelMB = 300;
-  else if (lowMemory) maxModelMB = 400;
-  else if (smallScreen) maxModelMB = 450;
-  else if (deviceMemory !== null) maxModelMB = Math.max(512, Math.min(4096, Math.floor(deviceMemory * 256)));
-  return Object.freeze({ isIOS, lowMemory, smallScreen, hasWebGPU, deviceMemory, constrained, maxModelMB });
+  let conservativeModelMB = 4096;
+  if (isIOS) conservativeModelMB = 300;
+  else if (lowMemory) conservativeModelMB = 400;
+  else if (smallScreen) conservativeModelMB = 450;
+  else if (deviceMemory !== null) conservativeModelMB = Math.max(512, Math.min(4096, Math.floor(deviceMemory * 256)));
+  return Object.freeze({ isIOS, lowMemory, smallScreen, hasWebGPU, deviceMemory, constrained, maxModelMB: conservativeModelMB, conservativeModelMB });
 }
 
 export function estimateModelMB(model) {
@@ -19,23 +19,32 @@ export function estimateModelMB(model) {
   return Infinity;
 }
 
-export function modelBlockReason(model, profile) {
+// Unknown size is the only automatic block. A size estimate is a warning,
+// not a proof that a model cannot run. The user explicitly chooses to try
+// large models, and the worker reports actual download/runtime failures.
+export function modelBlockReason(model) {
   const size = estimateModelMB(model);
   if (!Number.isFinite(size)) return 'model size is unknown; refusing an unbounded download';
-  if (size > profile.maxModelMB) {
-    return 'estimated ' + size + ' MB exceeds this device profile limit of ' + profile.maxModelMB + ' MB';
+  return '';
+}
+
+export function modelLoadWarning(model, profile) {
+  const size = estimateModelMB(model);
+  if (!Number.isFinite(size)) return '';
+  if (size > profile.conservativeModelMB) {
+    return 'Estimated ' + size + ' MB is above this device\'s conservative ' + profile.conservativeModelMB + ' MB budget. You can try it, but the browser may run out of memory or close this tab.';
   }
   return '';
 }
 
 export function modelLoadAttempts(model, profile) {
   const attempts = [];
-  if (profile.hasWebGPU && !profile.constrained) {
-    attempts.push({ dtype: 'q4f16', device: 'webgpu' });
-  }
+  // WebGPU is a capability, not a desktop-only feature. Try it whenever the
+  // browser exposes it, including recent mobile Safari implementations.
+  if (profile.hasWebGPU) attempts.push({ dtype: 'q4f16', device: 'webgpu' });
   if (profile.constrained) {
-    // Avoid an fp32 fallback on phones: it can multiply the memory footprint
-    // after a quantized download has already failed.
+    // Never fall back to fp32 on constrained devices. q4 and q8 are attempted
+    // only after the user explicitly chooses a model in the shelf.
     attempts.push({ dtype: 'q4', device: 'wasm' }, { dtype: 'q8', device: 'wasm' });
     return attempts;
   }
@@ -45,4 +54,3 @@ export function modelLoadAttempts(model, profile) {
   attempts.push({ dtype: 'q8', device: 'wasm' }, { dtype: 'fp32', device: 'wasm' });
   return attempts;
 }
-
