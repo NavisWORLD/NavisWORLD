@@ -112,8 +112,33 @@ function estMB(m) { return estimateModelMB(m); }
 // and never fall through to fp32, which can exhaust Safari's shared memory.
 // Desktop tries WebGPU when available, then WASM. The worker validates every
 // dtype before handing it to Transformers.js.
-function attemptsFor(m) {
-  return modelLoadAttempts(m, DEVICE_PROFILE);
+function attemptsFor(m, availableDtypes) {
+  return modelLoadAttempts(m, DEVICE_PROFILE, availableDtypes);
+}
+
+function probeModel(entry) {
+  return new Promise((resolve) => {
+    let w;
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (w) w.terminate();
+      resolve(result);
+    };
+    const timer = setTimeout(() => finish({ ok: false, message: 'model capability probe timed out' }), 90000);
+    try { w = spawnWorker(); }
+    catch (err) { finish({ ok: false, message: err && err.message ? err.message : 'could not start probe worker' }); return; }
+    w.addEventListener('message', (event) => {
+      const data = event && event.data;
+      if (!data || data.modelId !== entry.id) return;
+      if (data.type === 'probe-result') finish({ ok: true, dtypes: data.dtypes || [], variants: data.variants || {} });
+      else if (data.type === 'probe-error') finish({ ok: false, message: data.message || 'model capability probe failed' });
+    });
+    w.addEventListener('error', (event) => finish({ ok: false, message: event && event.message ? event.message : 'probe worker failed' }));
+    w.postMessage({ type: 'probe', modelId: entry.id });
+  });
 }
 
 function spawnWorker() {
@@ -206,7 +231,25 @@ async function loadModel(entry) {
   loading = { entry };
   renderShelf();
   showProgress(true);
-  const attempts = attemptsFor(entry);
+  setStatus('Checking published ONNX files and quantizations for ' + entry.name + '…');
+  const probe = await probeModel(entry);
+  if (!probe.ok) {
+    loading = null;
+    showProgress(false);
+    setStatus('Could not inspect ' + entry.name + ': ' + probe.message);
+    renderShelf();
+    return;
+  }
+  entry.availableDtypes = probe.dtypes;
+  entry.quantizationBytes = Object.fromEntries(Object.entries(probe.variants).map(([dtype, item]) => [dtype, item.bytes]));
+  const attempts = attemptsFor(entry, probe.dtypes);
+  if (!attempts.length) {
+    loading = null;
+    showProgress(false);
+    setStatus('No compatible published ONNX quantization was found for ' + entry.name + '. Detected: ' + (probe.dtypes.join(', ') || 'none') + '.');
+    renderShelf();
+    return;
+  }
   let lastError = '';
   for (let i = 0; i < attempts.length; i++) {
     if (!loading || loading.entry !== entry) return;
@@ -226,7 +269,7 @@ async function loadModel(entry) {
       loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype };
       loading = null;
       showProgress(false);
-      setStatus('Loaded ' + entry.name + ' (' + (result.dtype || attempts[i].dtype) + ' / ' + attempts[i].device + '). It is the guest voice now; use the mouth switch in Talk to answer with it, or unload it here.');
+      setStatus('Loaded ' + entry.name + ' (' + (result.dtype || attempts[i].dtype) + ' / ' + attempts[i].device + '). Hub-verified variants: ' + entry.availableDtypes.join(', ') + '. It is the guest voice now; use the mouth switch in Talk to answer with it, or unload it here.');
       setMouth('guest');
       renderShelf();
       return;
@@ -544,8 +587,13 @@ function renderShelf() {
     kind.textContent = (m.kind === 'chat' ? 'Chat voice' : 'Base voice') + ' · ' + m.paramsLabel;
     card.append(kind);
     const size = document.createElement('p');
-    size.textContent = 'About ' + estMB(m).toLocaleString('en-US') + ' MB, first download only; saved on this device after.';
+    size.textContent = Number.isFinite(estMB(m)) ? 'About ' + estMB(m).toLocaleString('en-US') + ' MB, first download only; saved on this device after.' : 'Download size is not verified yet; the model must pass a Hub file probe before loading.';
     card.append(size);
+    if (Array.isArray(m.availableDtypes)) {
+      const variants = document.createElement('p');
+      variants.textContent = 'Published ONNX variants: ' + (m.availableDtypes.join(', ') || 'none detected');
+      card.append(variants);
+    }
     const license = document.createElement('p');
     license.textContent = m.license ? 'License: ' + m.license + (m.verifiedOpen ? ' · open license verified on the base model card' : '') : 'License: check the model card before redistribution.';
     card.append(license);
