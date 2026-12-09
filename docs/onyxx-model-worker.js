@@ -48,6 +48,12 @@ self.onmessage = async (e) => {
       const VALID_DTYPES = ['auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'bnb4', 'q4f16'];
       if (VALID_DTYPES.indexOf(msg.dtype) === -1) throw new Error('unsupported dtype ' + msg.dtype + '; use one of ' + VALID_DTYPES.join(', '));
       const { pipeline, env, ModelRegistry } = await loadLib();
+      env.allowLocalModels = false;
+      env.localModelPath = env.localModelPath || 'models/';
+      env.useBrowserCache = true;
+      if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
+        env.backends.onnx.wasm.numThreads = 1;
+      }
       try {
         availableDtypes = await ModelRegistry.get_available_dtypes(msg.modelId);
       } catch (err) {
@@ -58,11 +64,6 @@ self.onmessage = async (e) => {
         : (discoveryError ? msg.dtype : null);
       if (!selectedDtype) {
         throw new Error('no compatible ONNX quantization for ' + msg.device + '; available dtypes: ' + (availableDtypes.join(', ') || 'none'));
-      }
-      env.allowLocalModels = false;
-      env.useBrowserCache = true;
-      if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
-        env.backends.onnx.wasm.numThreads = 1;
       }
       // Lean session build: no graph optimizer duplication, sequential
       // execution, one thread, no memory arena or pattern while the
