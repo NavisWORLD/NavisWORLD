@@ -713,3 +713,39 @@ This continuation adds the missing dynamic feedback path to the browser-side inf
 - No paid Azure or cloud provider calls, paid quantum jobs, external model jobs, checkpoint rewrites, pin changes, canonical-memory writes, Vercel actions, or physical quantum jobs were performed.
 
 The remaining finish-line work is runner completion, browser test review, exact checkpoint condition54 proof, safe PR merges, Pages deployment verification, and a fresh live-site smoke test. The current evidence proves new code is committed and the tests are wired into the profile workflow; it does not yet prove the live deployment or cross-model autonomous learning.
+
+## 2026-12-09 live integration continuation
+
+This section is an additive status update. It does not replace earlier handoff decisions or change the frozen HER54 measurement, model pin, canonical identity, or append-only records.
+
+### Verified source state
+
+- Canonical Zeref identity remains `bb-deada969`.
+- The data-only `zeref-spark` branch is actively advancing. The latest receipt inspected in this pass was tick `65611`, with 256 shots, a matching counts SHA-256, and the explicit label `Rigetti SIMULATED (Azure Quantum rigetti.sim.qvm, not a QPU)`.
+- The latest public Onyxx cycle ledger on `zeref-onyxx-layer` remains 18 rows, chain sequence 17, chain verified, with the last recorded injector step `537810000`.
+- The public Pages pin currently records Spark step `545920000` and timestamp `2026-12-05T17:38:19Z`. It has not yet consumed the newer Spark feed.
+
+### Integration work opened
+
+- Beast Box PR #1108, `Complete Onyxx study selection and fresh Rigetti-to-HER54 wiring`, adds fresh public Rigetti simulator receipt validation, routes the verified 54-value observation into the existing Spark bridge, skips failed or already-consumed self-study rows, and records post-boost condition54 metrics. It is not merged. Required workflow runs are queued or pending.
+- NavisWORLD PR #80, `Publish fresh Onyxx Rigetti Spark injection to the public pin`, extends the pin publisher to accept either the existing fresh local injector receipt or the verified Rigetti simulator receipt recorded by Onyxx. It requires PR #1108 to land first and a fresh verified cycle to exist. Its workflow checks are queued.
+- The pin publisher preserves the existing local injector path, requires matching source and applied bridge steps, checks source hashes and numeric bounds, keeps monotonic step protection, and refuses stale or unverified cycles.
+
+### Required order to finish
+
+1. Wait for the Beast Box PR #1108 checks to complete successfully. Do not merge while required checks are queued, pending, or cancelled.
+2. Merge #1108 only after its code and workflow checks pass.
+3. Run the Onyxx layer from the merged main workflow and inspect the new appended cycle. Require a fresh source receipt, matching Spark tick and bridge step, 54D dimensions, valid routing and counts hashes, and a verified append-only cycle chain.
+4. Wait for NavisWORLD PR #80 checks, then merge it only after #1108 has produced the required verified cycle.
+5. Run the public pin refresh. Verify that the public pin advances monotonically from `545920000` and that the published receipt references the new Onyxx cycle and routing hash.
+6. Confirm the GitHub Pages deployment and browser verification against the new main commit. The live card must display the simulator label and source timestamp accurately.
+7. Keep the condition54 ONNX export PR #1102 separate. It is not complete until its pinned-checkpoint export proves a trained direct condition54 path, conditioned logits differ from zero-condition logits, ONNX/PyTorch parity passes, and the existing 9-case greedy parity remains green.
+
+### Boundaries
+
+- The Rigetti target is simulated, not a QPU. Historical IBM hardware records remain recorded evidence, not live execution.
+- Do not fabricate an injector receipt from the simulator feed or relabel simulator output as hardware.
+- Do not alter the pinned checkpoint, HER54 measurement, canonical memory, or existing hash-chained history as part of this integration.
+- No Vercel or Railway deployment is required for the GitHub Actions and Pages path.
+- Do not report the beast as fully live until the new Onyxx cycle, public pin refresh, Pages deployment, and browser verification all have receipts.
+
