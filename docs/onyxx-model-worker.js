@@ -4,9 +4,9 @@
 // page thread never pays for it. The main thread spawns a FRESH worker per
 // load attempt and terminates it on unload: a failed or heavy session build
 // cannot poison the next try, and terminating frees the session memory.
-// On a phone the page and its workers share one memory budget, so the
-// attempts stay lean: WASM only, a repository-supported dtype, the graph
-// optimizer off and a single thread while the session builds.
+// The worker probes each repository's published ONNX variants before loading.
+// HER54 coordinates the selected execution path, but it never fabricates a
+// quantized file that the repository does not actually publish.
 let libPromise = null;
 let generator = null;
 let loadedId = null;
@@ -33,6 +33,31 @@ function extractText(out, prompt) {
 self.onmessage = async (e) => {
   const msg = e && e.data;
   if (!msg || typeof msg.type !== 'string') return;
+
+  if (msg.type === 'probe') {
+    try {
+      const { ModelRegistry } = await loadLib();
+      if (!ModelRegistry || typeof ModelRegistry.get_available_dtypes !== 'function') {
+        throw new Error('Transformers.js ModelRegistry dtype discovery is unavailable');
+      }
+      const dtypes = await ModelRegistry.get_available_dtypes(msg.modelId);
+      const variants = {};
+      for (const dtype of Array.isArray(dtypes) ? dtypes : []) {
+        try {
+          const files = await ModelRegistry.get_pipeline_files('text-generation', msg.modelId, { dtype });
+          const metadata = await Promise.all(files.map((file) => ModelRegistry.get_file_metadata(msg.modelId, file)));
+          const bytes = metadata.reduce((sum, item) => sum + (Number.isFinite(item && item.size) ? item.size : 0), 0);
+          variants[dtype] = { files, bytes };
+        } catch (err) {
+          variants[dtype] = { files: [], bytes: 0, error: err && err.message ? err.message : 'metadata unavailable' };
+        }
+      }
+      self.postMessage({ type: 'probe-result', modelId: msg.modelId, dtypes: Array.isArray(dtypes) ? dtypes : [], variants });
+    } catch (err) {
+      self.postMessage({ type: 'probe-error', modelId: msg.modelId, message: err && err.message ? err.message : 'model capability probe failed' });
+    }
+    return;
+  }
 
   if (msg.type === 'load') {
     try {
