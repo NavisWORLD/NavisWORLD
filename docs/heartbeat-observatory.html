@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101522">
+<title>Zeref CNS Heartbeat Observatory</title>
+<style>
+:root{color-scheme:dark;--bg:#101522;--panel:#182235;--line:#33445d;--text:#edf3ff;--muted:#aab8ce;--cyan:#55c7e8;--gold:#f0ad5b;--violet:#b5a0ff;--green:#8be0b2}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#1b2b43,var(--bg) 62%);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1080px;margin:auto;padding:24px 16px 64px}a{color:var(--cyan)}h1{font-size:clamp(1.8rem,5vw,3rem);line-height:1.05;margin:8px 0}h2{font-size:1.15rem;margin:0 0 12px}.eyebrow,.muted,.small{color:var(--muted)}.eyebrow{font-size:.75rem;letter-spacing:.16em;text-transform:uppercase}
+.panel{background:rgba(24,34,53,.94);border:1px solid var(--line);border-radius:18px;padding:18px;margin:16px 0;box-shadow:0 12px 32px #0003}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}.actions{display:flex;gap:8px;flex-wrap:wrap}
+button,.file-label{border:1px solid #54718e;background:#23344d;color:var(--text);padding:10px 14px;border-radius:10px;font:inherit;cursor:pointer}button:hover,.file-label:hover{border-color:var(--cyan)}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.metric{background:#111b2a;border:1px solid #2d4058;border-radius:12px;padding:12px;min-width:0}.metric span{display:block;color:var(--muted);font-size:.78rem}.metric strong{display:block;font-size:1.05rem;overflow-wrap:anywhere;margin-top:4px}
+.good{color:var(--green)}.bad{color:#ff9d9d}.plots{display:grid;grid-template-columns:1fr 1fr;gap:14px}.plot{min-width:0;background:#111b2a;border:1px solid #2d4058;border-radius:12px;padding:10px}.plot svg{width:100%;height:auto;display:block}.axis{stroke:#8293aa;stroke-width:1.5;opacity:.7}.trajectory{fill:none;stroke:var(--cyan);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.latest{fill:var(--gold);stroke:#fff;stroke-width:1}.plot text{fill:var(--muted);font-size:12px}.gridline{stroke:#33445d;stroke-width:1;opacity:.65}.line-core{fill:none;stroke:var(--cyan);stroke-width:2.5}.line-expansion{fill:none;stroke:var(--violet);stroke-width:2.5}.line-rms{fill:none;stroke:var(--gold);stroke-width:2.5}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:.8rem}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.event{padding:12px 0;border-top:1px solid var(--line);display:grid;gap:3px}.event span{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}.hash{font-family:ui-monospace,monospace;font-size:.72rem!important}
+@media(max-width:700px){.plots{grid-template-columns:1fr}main{padding:18px 12px 48px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">NavisWORLD · read-only local telemetry</p>
+  <h1>Zeref CNS Heartbeat Observatory</h1>
+  <p class="muted">A live window into actual heartbeat events recorded by Onyxx in this browser. The viewer does not change model weights, physics state, or the append-only ledger.</p>
+  <section class="panel">
+    <div class="row"><strong id="source-status">Connecting to local browser ledger…</strong><span id="chain-status">Checking chain…</span></div>
+    <p class="small">This page reads the same IndexedDB origin as Onyxx. Keep it open in one tab and use Onyxx in another tab to see new records arrive. Nothing is uploaded. To view another device's export, import its JSONL bundle below.</p>
+    <div class="actions">
+      <button id="use-local" type="button">Use this browser's live ledger</button>
+      <label class="file-label" for="bundle-file">Import verified JSONL bundle</label>
+      <input id="bundle-file" type="file" accept=".jsonl,.ndjson,application/json">
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Latest recorded heartbeat</h2>
+    <div class="grid">
+      <div class="metric"><span>Heartbeat events</span><strong id="event-count">0</strong></div>
+      <div class="metric"><span>Runtime tick</span><strong id="latest-tick">not recorded</strong></div>
+      <div class="metric"><span>Kind</span><strong id="latest-kind">waiting</strong></div>
+      <div class="metric"><span>Observed channels</span><strong id="latest-observed">not recorded</strong></div>
+      <div class="metric"><span>Recurrence gain p</span><strong id="latest-gain">not recorded</strong></div>
+      <div class="metric"><span>Conditioning</span><strong id="latest-conditioning">not recorded</strong></div>
+      <div class="metric"><span>Model</span><strong id="latest-model">not recorded</strong></div>
+      <div class="metric"><span>Recorded at</span><strong id="latest-time">not recorded</strong></div>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>54D state projection</h2>
+    <p class="small">X = mean of the first 12 core channels. Y = mean of the 42 expansion channels. Z = RMS magnitude across observed channels. These are projections of the recorded 54D vector, not a claim that the system has only three dimensions.</p>
+    <div class="plots">
+      <div class="plot"><svg id="projection" viewBox="0 0 720 285" role="img" aria-label="Three-axis projection of recorded HER54 state snapshots"><text x="20" y="30">Waiting for recorded heartbeat data…</text></svg></div>
+      <div class="plot"><svg id="series" viewBox="0 0 720 220" role="img" aria-label="Time series of core, expansion, and RMS state projections"><text x="20" y="30">Waiting for recorded heartbeat data…</text></svg></div>
+    </div>
+    <div class="legend"><span><i class="dot" style="background:var(--cyan)"></i>12D core mean</span><span><i class="dot" style="background:var(--violet)"></i>42D expansion mean</span><span><i class="dot" style="background:var(--gold)"></i>54D RMS</span></div>
+    <p class="small" id="plot-count">0 heartbeat snapshots plotted</p>
+  </section>
+  <section class="panel">
+    <h2>Recurrence instrumentation</h2>
+    <p><strong>Recorded equation:</strong> N(next) = sin(p × N + u)</p>
+    <p id="recurrence-value" class="muted">N is not stored as a separate heartbeat field in v1.</p>
+    <p class="small">The runtime's 54 channel update is recorded. A distinct scalar recurrence value is not. The chart will not infer or fabricate N from a different measurement.</p>
+  </section>
+  <section class="panel">
+    <h2>Recent heartbeat receipts</h2>
+    <div id="events"><p class="muted">Waiting for records…</p></div>
+  </section>
+  <p class="small"><a href="index.html#math">Back to Onyxx Live Math</a> · <a href="https://github.com/NavisWORLD/NavisWORLD">Source repository</a></p>
+</main>
+<script type="module" src="./zeref-brain/heartbeat-observatory.mjs"></script>
+</body>
+</html>
