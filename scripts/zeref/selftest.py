@@ -300,6 +300,10 @@ check("loadRecord" in models_js and "turnSeed" in models_js and "buildGuestInjec
       and "__zerefLiveLedger" in models_js and "__zerefLiveReceipt" in models_js and "__zerefLiveCard" in models_js
       and "quantum record is unavailable" in models_js,
       "guest prompt carries her live quantum, math, signals, and message-hash bias, all from live page sources")
+check("createOnyxxRuntime" in models_js and "physicsRuntime.observe" in models_js
+      and "physicsRuntime.feedback" in models_js and "physicsRuntime.context()" in models_js
+      and "onyxx-physics-runtime.mjs" in models_js,
+      "guest model turns advance shared HER54 state and feed model output back through the runtime")
 check("__zerefLiveLedger" in ledger_js and "diceBit" in ledger_js and "diceTableSha" in ledger_js and "condition54Max" in ledger_js,
       "ledger publishes its live snapshot for the guest prompt")
 check("__zerefLiveReceipt" in her54_js and "__zerefLiveCard" in her54_js,
