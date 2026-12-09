@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadWarning, modelLoadAttempts } from '../docs/onyxx-model-policy.mjs';
+import { compareLedgerRows } from '../docs/zeref-brain/git-sync.mjs';
 
 const iphone = createDeviceModelProfile({ isIOS: true, hasWebGPU: false, deviceMemory: 6 });
 assert.equal(iphone.constrained, true);
@@ -45,4 +46,16 @@ assert.deepEqual(modelLoadAttempts({}, desktop).slice(0, 2), [
   { dtype: 'q4', device: 'webgpu' },
 ]);
 
-console.log('Onyxx model policy: explicit large-model attempts, device warnings, mobile WebGPU detection, and no constrained fp32 fallback passed.');
+assert.deepEqual(modelLoadAttempts(small, iphone, ['q8']), [{ dtype: 'q8', device: 'wasm' }]);
+assert.deepEqual(modelLoadAttempts(small, iphone, ['fp32']), []);
+assert.deepEqual(modelLoadAttempts(small, desktop, ['q4f16', 'q8']), [
+  { dtype: 'q4f16', device: 'webgpu' },
+  { dtype: 'q8', device: 'wasm' },
+]);
+const event = (hash) => ({ hash });
+assert.equal(compareLedgerRows([event('a')], [event('a')]), 'equal');
+assert.equal(compareLedgerRows([event('a'), event('b')], [event('a')]), 'push');
+assert.equal(compareLedgerRows([event('a')], [event('a'), event('b')]), 'pull');
+assert.equal(compareLedgerRows([event('a'), event('x')], [event('a'), event('b')]), 'diverged');
+
+console.log('Onyxx model policy: model-specific dtype filtering, large-model attempts, mobile WebGPU detection, and no constrained fp32 fallback passed. Git memory sync: append-only prefix and fork checks passed.');
