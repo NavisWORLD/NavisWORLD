@@ -85,32 +85,40 @@ try:
                   isChat: item.kind === 'chat'
                 });
               });
-              let prompt = 'User: Reply with the exact text MODEL_OK.\\nAssistant:';
+              const snapshot = window.__onyxxPhysicsRuntime && window.__onyxxPhysicsRuntime.snapshot
+                ? window.__onyxxPhysicsRuntime.snapshot() : null;
+              const state = snapshot && Array.isArray(snapshot.state) && snapshot.state.length === 54
+                ? snapshot.state : Array(54).fill(null);
+              const contextLines = [];
               let transferReceipt = null;
               if (priorTeacher) {
                 const transfer = translator.translateTeacherForGuest(priorTeacher, item.id);
-                const snapshot = window.__onyxxPhysicsRuntime && window.__onyxxPhysicsRuntime.snapshot
-                  ? window.__onyxxPhysicsRuntime.snapshot() : null;
-                const state = snapshot && Array.isArray(snapshot.state) && snapshot.state.length === 54
-                  ? snapshot.state : Array(54).fill(null);
-                const codec = translator.resolveModelCodec({ modelId: item.id, kind: item.kind, chatTemplate: false });
-                const encoded = translator.encodeModelInput({
-                  codec,
-                  modelName: item.id,
-                  state,
-                  contextLines: ['Cross-model teacher packet: ' + JSON.stringify(transfer)],
-                  userText: 'Review the other model answer as a fallible teacher example. Reply with the exact text MODEL_OK.',
-                });
-                prompt = encoded.prompt;
+                contextLines.push('Cross-model teacher packet: ' + JSON.stringify(transfer));
                 transferReceipt = {
                   schema: transfer.schema,
                   sourceModelId: transfer.sourceModelId,
                   targetModelId: transfer.targetModelId,
                   sourceFamily: transfer.sourceFamily,
-                  targetFamily: transfer.targetFamily,
-                  stateFingerprint: encoded.stateFingerprint,
-                  stateObserved: state.filter((value) => Number.isFinite(value)).length
+                  targetFamily: transfer.targetFamily
                 };
+              }
+              const codec = translator.resolveModelCodec({
+                modelId: item.id,
+                kind: item.kind,
+                chatTemplate: item.kind === 'chat' && loaded.chatTemplate
+              });
+              const encoded = translator.encodeModelInput({
+                codec,
+                modelName: item.id,
+                state,
+                contextLines,
+                userText: priorTeacher
+                  ? 'Review the other model answer as a fallible teacher example. Reply with the exact text MODEL_OK.'
+                  : 'Reply with the exact text MODEL_OK.'
+              });
+              if (transferReceipt) {
+                transferReceipt.stateFingerprint = encoded.stateFingerprint;
+                transferReceipt.stateObserved = state.filter((value) => Number.isFinite(value)).length;
               }
               const generated = await new Promise((resolve, reject) => {
                 const timer = setTimeout(() => reject(new Error('generation timed out after 180 seconds')), 180000);
@@ -127,16 +135,16 @@ try:
                 worker.postMessage({
                   type: 'generate',
                   id: results.length + 901,
-                  isChat: false,
-                  messages: null,
-                  prompt,
+                  isChat: codec.protocol === 'native-chat-template',
+                  messages: codec.protocol === 'native-chat-template' ? encoded.messages : null,
+                  prompt: codec.protocol === 'native-chat-template' ? null : encoded.prompt,
                   maxNew: 24
                 });
               });
               if (!generated.trim()) throw new Error('model generated an empty reply');
               if (!loaded.dtype) throw new Error('worker did not report the selected dtype');
-              const codec = translator.resolveModelCodec({ modelId: item.id, kind: item.kind, chatTemplate: loaded.chatTemplate });
-              const teacher = translator.decodeModelOutput({ codec, text: generated });
+              const teacherCodec = translator.resolveModelCodec({ modelId: item.id, kind: item.kind, chatTemplate: item.kind === 'chat' && loaded.chatTemplate });
+              const teacher = translator.decodeModelOutput({ codec: teacherCodec, text: generated });
               if (!teacher.nonEmpty) throw new Error('teacher output decoder rejected the model reply');
               results.push({
                 modelId: loaded.modelId,
