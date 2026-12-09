@@ -19,7 +19,7 @@ permissions:
   issues: read
 
 concurrency:
-  group: zeref-profile-commit
+  group: zeref-profile-commit-fallback
   cancel-in-progress: false
 
 jobs:
