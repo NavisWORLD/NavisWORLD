@@ -42,7 +42,8 @@ export async function createHeartbeatRecord({
     : null;
   const tick = physicsAfter && Number.isInteger(physicsAfter.tick) ? physicsAfter.tick : null;
   const conditionMode = model.conditioning || 'none';
-  const conditionHash = conditionValues ? await sha256Text(JSON.stringify(conditionValues)) : null;
+  const conditionHash = conditionMode === 'onnx_condition54' && conditionValues
+    ? await sha256Text(JSON.stringify(conditionValues)) : null;
   const inputHash = await sha256Text(inputText);
   const outputHash = await sha256Text(outputText);
   const stateHash = after ? await sha256Text(JSON.stringify(after)) : null;
