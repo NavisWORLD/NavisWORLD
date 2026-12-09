@@ -104,6 +104,15 @@ export function createOnyxxRuntime(options = {}) {
     return advance(input);
   }
 
+  function restore(saved) {
+    if (!saved || saved.identity !== identity || saved.dimensions !== 54
+      || !Array.isArray(saved.state) || saved.state.length !== 54) return false;
+    state = saved.state.map((v) => finite(v) ? Math.max(-1, Math.min(1, v)) : null);
+    tick = Number.isInteger(saved.tick) && saved.tick >= 0 ? saved.tick : 0;
+    if (finite(saved.gain) && saved.gain >= 0) gain = saved.gain;
+    return true;
+  }
+
   function snapshot() {
     return {
       identity,
@@ -127,7 +136,7 @@ export function createOnyxxRuntime(options = {}) {
       + '. Adapter mode: prompt-conditioned; no model weights changed. State=' + vector;
   }
 
-  return Object.freeze({ observe, feedback, snapshot, context, setGain });
+  return Object.freeze({ observe, feedback, snapshot, context, setGain, restore });
 }
 
 export { projectObservation };
