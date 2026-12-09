@@ -73,7 +73,7 @@ function checkedCondition54(values) {
   return state;
 }
 
-function makeCache(L, H, Dh, W, n, fastValues) {
+function makeCache(ort, L, H, Dh, W, n, fastValues) {
   return {
     pk: new ort.Tensor('float32', new Float32Array(0), [L, 1, H, 0, Dh]),
     pv: new ort.Tensor('float32', new Float32Array(0), [L, 1, H, 0, Dh]),
@@ -114,8 +114,8 @@ export async function generate(ort, session, dims, promptIds, {
     if (initial !== null && initial !== undefined) conditionValues = checkedCondition54(initial);
   }
   const diagnostics = condition54Diagnostics === true && conditionValues !== null;
-  const primary = makeCache(L, H, Dh, W, n, fastValues);
-  const baseline = diagnostics ? makeCache(L, H, Dh, W, n, fastValues) : null;
+  const primary = makeCache(ort, L, H, Dh, W, n, fastValues);
+  const baseline = diagnostics ? makeCache(ort, L, H, Dh, W, n, fastValues) : null;
   const receipts = [];
   let logits = null;
   const gen = [];
