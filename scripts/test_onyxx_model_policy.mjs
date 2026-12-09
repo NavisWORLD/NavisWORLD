@@ -37,4 +37,6 @@ assert.equal(selectAvailableDtype('q4', ['q4f16', 'q8'], 'webgpu'), 'q4f16');
 assert.equal(selectAvailableDtype('q4', ['q4f16'], 'wasm'), null);
 assert.equal(selectAvailableDtype('q4', ['fp32'], 'wasm'), 'fp32');
 assert.equal(selectAvailableDtype('q4', [], 'wasm'), null);
+assert.equal(selectAvailableDtype('q4', ['fp32'], 'wasm', false), null);
+assert.equal(selectAvailableDtype('q4', ['fp32'], 'wasm', true), 'fp32');
 console.log('Onyxx model policy: mobile limits, no phone fp32 fallback, WebGPU fallback, and size guards passed.');
