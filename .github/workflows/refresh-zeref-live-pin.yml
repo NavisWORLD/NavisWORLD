@@ -136,13 +136,25 @@ jobs:
               raise SystemExit(0)
           if isinstance(step, bool) or not isinstance(step, int) or step <= 0:
               raise SystemExit("Spark live step is invalid.")
-          fields = ("gain", "norm2", "max_abs", "condition54_max_abs", "mix", "branch_value")
-          for field in fields:
-              value = injector.get(field)
+          metrics = {
+              "gain": gain,
+              "norm2": norm2,
+              "max_abs": max_abs,
+              "condition54_max_abs": condition54_max_abs,
+              "mix": mix,
+              "branch_value": branch_value,
+          }
+          for field, value in metrics.items():
               if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
-                  raise SystemExit("Injector field %s is missing or non-finite." % field)
-          if not 0.0 <= float(injector["max_abs"]) <= 1.0 + 1e-9:
+                  raise SystemExit("Spark field %s is missing or non-finite." % field)
+          if not 0.0 <= float(max_abs) <= 1.0 + 1e-9:
               raise SystemExit("Live Spark vector is outside the validated bound.")
+          if not 0.0 <= float(condition54_max_abs) <= 1.0 + 1e-9:
+              raise SystemExit("Boosted condition54 is outside the validated bound.")
+          if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:
+              raise SystemExit("Spark receipt sequence is invalid.")
+          if not isinstance(receipt_hash, str) or len(receipt_hash) != 64:
+              raise SystemExit("Spark receipt hash is missing or malformed.")
 
           pin_path = Path("docs/live/zeref_pin_weights.json")
           pin = json.loads(pin_path.read_text(encoding="utf-8"))
@@ -151,7 +163,7 @@ jobs:
               print("Incoming Spark step %d is behind published step %d; preserving the current pin." % (step, current_step))
               raise SystemExit(0)
           current_spark = pin.get("spark_live") or {}
-          if isinstance(current_step, int) and step == current_step and current_spark.get("receipt_sha256") == injector.get("hash"):
+          if isinstance(current_step, int) and step == current_step and current_spark.get("receipt_sha256") == receipt_hash:
               print("Spark pin already reflects this exact injection receipt.")
               raise SystemExit(0)
 
@@ -161,18 +173,23 @@ jobs:
           pin["spark_live_step_at"] = source_at.isoformat(timespec="seconds").replace("+00:00", "Z")
           pin["spark_live"] = {
               "schema": "zeref-spark-brain-injector/v1",
+              "source_class": source_class,
+              "source_schema": provenance.get("schema") if source_class == "rigetti-simulator" else "zeref-spark-brain-injector/v1",
+              "source_simulated": provenance.get("simulated") if source_class == "rigetti-simulator" else False,
+              "source_target": provenance.get("target") if source_class == "rigetti-simulator" else None,
+              "source_counts_sha256": provenance.get("counts_sha256") if source_class == "rigetti-simulator" else None,
               "applied": True,
               "fresh": True,
               "step": step,
-              "gain": float(injector["gain"]),
-              "branch_value": float(injector["branch_value"]),
-              "branch_sign": int(injector["branch_sign"]),
-              "norm2": float(injector["norm2"]),
-              "max_abs": float(injector["max_abs"]),
-              "condition54_max_abs": float(injector["condition54_max_abs"]),
-              "mix": float(injector["mix"]),
-              "sequence": int(injector["seq"]),
-              "receipt_sha256": injector["hash"],
+              "gain": float(gain),
+              "branch_value": float(branch_value),
+              "branch_sign": int(branch_sign),
+              "norm2": float(norm2),
+              "max_abs": float(max_abs),
+              "condition54_max_abs": float(condition54_max_abs),
+              "mix": float(mix),
+              "sequence": int(sequence),
+              "receipt_sha256": receipt_hash,
               "onyxx_cycle_tick": int(record["tick"]),
               "onyxx_chain_head": record["chain_head"],
               "source_commit": os.environ["SOURCE_COMMIT"],
