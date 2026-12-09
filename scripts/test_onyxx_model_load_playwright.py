@@ -40,7 +40,7 @@ try:
                   if (data.type === 'loaded') {
                     clearTimeout(timer);
                     chatTemplate = data.chatTemplate === true;
-                    resolve({ modelId: data.modelId, chatTemplate, dtype: data.dtype, availableDtypes: data.availableDtypes || [] });
+                    resolve({ modelId: data.modelId, chatTemplate, dtype: data.dtype, availableDtypes: data.availableDtypes || [], discoveryError: data.discoveryError || '' });
                   } else if (data.type === 'error') {
                     clearTimeout(timer);
                     reject(new Error(data.message + ' [' + data.dtype + ', ' + data.device + ']\\n' + (data.stack || 'no stack')));
@@ -80,7 +80,9 @@ try:
                 });
               });
               if (!generated.trim()) throw new Error('model generated an empty reply');
-              if (!loaded.dtype || !loaded.availableDtypes.includes(loaded.dtype)) throw new Error('worker did not report a repository-supported dtype');
+              if (!loaded.dtype) throw new Error('worker did not report the selected dtype');
+              if (loaded.availableDtypes.length && !loaded.availableDtypes.includes(loaded.dtype)) throw new Error('worker selected a dtype not shipped by the repository');
+              if (!loaded.availableDtypes.length && !loaded.discoveryError) throw new Error('worker neither discovered model dtypes nor reported why discovery was unavailable');
               results.push({ ...loaded, description: item.description, generatedText: generated.slice(0, 160) });
             } finally {
               worker.terminate();
