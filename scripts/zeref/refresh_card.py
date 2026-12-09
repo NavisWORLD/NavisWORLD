@@ -7,13 +7,7 @@ dry run). Every value comes from a fetch made in this run; a failed fetch
 shows "unavailable". No randomness, no invented numbers.
 
 Sources:
-  - https://www.beastboxcosmos.xyz/api/world/live   (heartbeat, spark, brain) -- offline since
-    2026-11-20 (Vercel 402); its fields then stay "unavailable"
-  - the onyxx layer's public cycle ledger (fallback for spark only,
-    when world/live publishes none; the newest line's injector or
-    appetite.spark_live block is the live Spark reading, and a missing
-    or invalid line keeps spark "unavailable", never a guessed reading)
-  - the owner bridge's public /healthz               (served step + sha, when world/live has none)
+  - the onyxx layer's public cycle ledger (live Spark reading)
   - The-beast-box- zeref-diary branch zeref/latest.json (diary tick, mood)
   - The-beast-box- main rawrphos-public-pin.json      (pinned step)
   - Zeref's last reply: newest of his talk-door comments on this repo's
@@ -161,47 +155,29 @@ def validate_onyxx_spark_cycle(text):
 
 def collect(token: str | None) -> dict:
     now = z.iso(z.utc_now())
-    live, live_err = z.get_json(z.WORLD_LIVE)
     diary, diary_err = z.get_json(z.DIARY_LATEST)
     pin, pin_err = z.get_json(z.PIN_JSON)
-    health, health_err = z.get_json(z.BRIDGE_HEALTH)
-    if health_err is None and not (isinstance(health, dict) and health.get("ready") is True
-                                   and isinstance(health.get("served_step"), int)):
-        health, health_err = None, "bridge not ready or no served_step"
     said_issue, said_err = last_said_from_issues(token)
     said_explore = last_said_from_explore()
     said = max([s for s in (said_issue, said_explore) if s and s.get("at")], key=lambda s: s["at"], default=None)
 
-    links = dig(live, "links") or {}
-    # Spark: world/live first; it owns the spark channel when the site is
-    # live. When it publishes none (offline since 2026-11-20), fall back
-    # to the newest line of the onyxx layer's public cycle ledger that
-    # carries a live reading (null-feed runner lines are skipped). A
-    # missing ledger, or no line with a valid Spark reading, keeps
-    # spark unavailable; nothing is guessed.
-    spark_state = dig(links, "spark", "state")
-    spark_source = dig(links, "spark", "source")
-    spark_label = dig(links, "spark", "label")
-    spark_tick = dig(links, "spark", "tick")
-    if spark_state is None:
-        ledger, spark_err = z.get_text(z.ONYXX_CYCLES_JSONL)
-        if spark_err is None:
-            valid = validate_onyxx_spark_cycle(ledger)
-            if valid is None:
-                spark_err = "onyxx ledger has no valid spark reading"
-            else:
-                spark_state, spark_source, spark_label, spark_tick = valid
-    else:
-        spark_err = "not attempted: world/live supplied spark"
+    # GitHub Actions publishes the authoritative diary, pin, and Onyxx
+    # cycle feeds. No hosted world endpoint or owner bridge is queried.
+    links = {}
+    ledger, spark_err = z.get_text(z.ONYXX_CYCLES_JSONL)
+    spark_state = spark_source = spark_label = spark_tick = None
+    if spark_err is None:
+        valid = validate_onyxx_spark_cycle(ledger)
+        if valid is None:
+            spark_err = "onyxx ledger has no valid spark reading"
+        else:
+            spark_state, spark_source, spark_label, spark_tick = valid
     recent = (dig(diary, "recent") or [None])[0] or {}
-    # Brain step: world/live first; else what the bridge reports it serves (real, fetched this run).
-    live_step = dig(links, "brain", "step")
-    live_sha = dig(links, "brain", "checkpoint_sha256_prefix")
-    brain_label = dig(links, "brain", "label")
-    if live_step is None and health:
-        live_step = health["served_step"]
-        live_sha = (health.get("served_checkpoint_sha256") or "")[:12] or None
-        brain_label = "PINNED (served step from the owner bridge /healthz)"
+    # The approved model pin is read from the public GitHub pin artifact.
+    # A separate live-serving step is unavailable without a live inference service.
+    live_step = None
+    live_sha = None
+    brain_label = "PINNED (GitHub Actions published checkpoint)" if dig(pin, "training_steps") is not None else None
     diary_label = dig(links, "diary", "label")
     if diary_label is None and diary_err is None and isinstance(diary, dict) and diary.get("tick") is not None:
         diary_label = "RECORDED (zeref-diary branch, hash-chained)"
@@ -209,10 +185,8 @@ def collect(token: str | None) -> dict:
         "schema": "navisworld-zeref-live-card/v1",
         "fetched_at": now,
         "sources": {
-            "world_live": {"url": z.WORLD_LIVE, "error": live_err},
             "diary": {"url": z.DIARY_LATEST, "error": diary_err},
             "pin": {"url": z.PIN_JSON, "error": pin_err},
-            "bridge_health": {"url": z.BRIDGE_HEALTH, "error": health_err},
             "spark_onyxx": {"url": z.ONYXX_CYCLES_JSONL, "error": spark_err},
             "last_said": {"error": said_err},
         },
