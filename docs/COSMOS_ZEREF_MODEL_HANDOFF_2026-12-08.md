@@ -488,3 +488,73 @@ PR: https://github.com/NavisWORLD/The-beast-box-/pull/1103
 3. Continue PR #1102's separate pinned-checkpoint export, condition54 ONNX parity, and real browser feed verification.
 4. Keep provider SDK transports unimplemented until exact free emulator entitlement and target are verified. Do not submit paid or uncertain jobs.
 5. Do not merge or deploy until all required checks and the relevant runtime evidence are green and reviewed.
+
+
+## Continuation update: live branch review and condition54 wiring, 2026-12-09
+
+This update records the latest live GitHub inspection. It is additive and does not supersede earlier preservation rules.
+
+### Latest PR states
+
+Beast Box repository: https://github.com/NavisWORLD/The-beast-box-
+
+- PR #1102 is open, not merged, head `a851aa729c8f017fcfb2d646c41c2ea7f621015e`, branch `zeref/browser-condition54-onnx`. Security audit and configuration contract succeeded. Product CI run `48208201023` and CI run `48208200763` still had Python 3.12 jobs in progress. Finisher V2 run `48208200916` still had historical-pristine queued and several cancelled matrix jobs. Cancelled jobs are not passing evidence.
+- Attempts to rerun cancelled jobs while their containing workflow runs were active were rejected by GitHub with 403. Wait for each run to finish before retrying. Product CI cancelled jobs were `148022432482` and `148022433899`. Finisher cancelled jobs were `148033650922`, `148033651577`, `148033704171`, and `148033690950`.
+- PR #1103 remains open and draft at head `3f3ad0c95c63006995d039c721f6f72651c4549e`. Its corrected measurement vector now derives all twelve channels from observed probabilities. Its latest nine PR workflows and dedicated offline contract were queued or pending at inspection. No checks should be called green until their exact run conclusions are successful.
+- PR #1105 remains open and draft at head `2f16b0d791550325050165e654058769f0aa5f40`. Its CI, Product CI, Finisher, configuration, and security jobs were queued at inspection.
+
+### Condition54 browser wiring confirmed in the existing Pages code
+
+Repository: https://github.com/NavisWORLD/NavisWORLD
+
+The current `docs/zeref-brain/brain.mjs` already has a fail-closed manifest contract:
+- It reads `manifest.conditioning`.
+- If the manifest declares `condition54`, it requires the ONNX session input name `condition54`, path `cond54_direct`, positive direct weight norm, and a positive nonzero-input logit delta.
+- It rejects an ONNX session that exposes an undeclared condition54 input.
+- Its `talk` method requires an array of exactly 54 values when the manifest declares condition54.
+- It passes that state into `core.mjs`.
+
+The current `docs/zeref-brain/core.mjs` creates a float32 tensor of shape [1, 54] and includes it in the input map for the whole-prompt prefill and every subsequent one-token decode call. It retains the same tensor for the complete inference turn and disposes it at the end.
+
+The current `docs/chat.js` obtains the runtime snapshot after `window.__onyxxPhysicsRuntime.prepareTurn(text)`, checks for a 54-element state, clamps finite values to [-1, 1], and passes the resulting vector into both the main pinned inference and the independent follow-up inference. If the required runtime snapshot is unavailable, the condition54-enabled browser brain should fail closed rather than fabricate a vector.
+
+The main Pages manifest at the last inspection is still training step 50,864, checkpoint `8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134`, blob SHA `4adea11a600f825e1128261ce51a59496ff9b921`. It has no `conditioning` object. Thus the browser adapter code is already prepared, but the currently served manifest and ONNX graph do not yet prove the trained condition54 input.
+
+### Training-path evidence to inspect
+
+The main branch training workflow `.github/workflows/zeref-continuous-learning-006.yml` sets `ZEREF_12D_DIRECT: '1'` in the split-round training environment. In `scripts/zeref_continuation_006.py`, the direct path is upgraded before optimizer construction when enabled. In `models/rawrphos/architecture/model.py`, `cond_in.weight` is included in `hebbian_parameters()`, and the trainer builds the Hebbian optimizer group from that method. The direct path is zero-initialized by `upgrade_to_cond54_direct`.
+
+This establishes that the current training code has a path for updating `cond_in.weight`. It does not by itself prove that the exact pinned step-50,864 checkpoint contains a trained nonzero tensor. The updated exporter must inspect the actual pinned checkpoint, prove its config and weight norm, show a nonzero-input logit delta, and establish ONNX/PyTorch parity. Preserve the distinction between workflow configuration and checkpoint-specific evidence.
+
+### Export workflow trigger boundary
+
+The updated `.github/workflows/zeref-browser-brain-export.yml` on PR #1102 still has manual dispatch, schedule, and main-branch push triggers. It does not declare a pull_request trigger. Therefore the general PR CI, Product CI, and Finisher runs do not execute the changed exporter against the pinned checkpoint.
+
+After PR #1102's own checks finish, the safe export chain remains:
+1. Merge only after its required checks and review are green.
+2. The main-branch scheduled export workflow notices that the landed manifest lacks the condition54 contract even though pin and manifest steps are equal.
+3. It exports from the exact pinned release and opens a separate reviewed export PR.
+4. The export PR must prove nonzero condition54 sensitivity, ONNX/PyTorch parity <= 1e-4, and existing greedy parity 9/9.
+5. After the export PR is reviewed and merged, the release workflow publishes the verified assets.
+6. The NavisWORLD Pages placement workflow downloads the release, checks every digest, and places only the six verified files.
+7. Verify the Pages deployment SHA and browser replay after placement.
+
+Do not merge merely in the hope that a later schedule will succeed. Before merging #1102, confirm the exact pinned checkpoint's direct path was trained and that the exporter has a safe, reviewed execution route. If that cannot be proven in the current PR, add a read-only validation path or a manually reviewed run that checks out the exact PR head. Never grant a PR validation job unnecessary write permissions.
+
+### Provider bridge review boundary
+
+PR #1103's current `roundtrip.py` explicitly labels all three provider translation outputs as `profile-manifest-only` and uses `local-deterministic-simulator` counts. The 12-channel observation transform is now derived from four observed outcome probabilities, but it has only four measured outcomes and therefore does not represent twelve independent measurement degrees of freedom or a native quantum state. Keep this description explicit.
+
+The current `StateFamily` bridge updates a caller-owned experimental state and verifies `dyn12=12`, `dyn42=42`, and `dyn54=54` with `dyn54 == dyn12 + dyn42`. The Git-memory JSONL chain is separate from canonical Zeref memory. No provider SDK jobs or cloud submissions have been made.
+
+### Next actions
+
+1. Poll the exact current PR #1102 runs. Once finished, rerun required cancelled jobs and inspect failures.
+2. Poll the exact PR #1103 and #1105 run IDs on their current heads.
+3. Keep PR #1102 open until its pinned-checkpoint export and trained direct-path evidence are real.
+4. Complete the separate condition54 export, release, Pages placement, and browser proof chain.
+5. Complete the offline COSMOS tests before implementing provider-native SDK adapters.
+6. Verify a genuinely free emulator target before any provider job. Keep Azure usage-based calls disabled.
+7. Continue to preserve the canonical identity, IndexedDB, existing memory, trained weights, checkpoints, and current HER54 loops.
+
+No PR was merged in this continuation. No paid provider job, Azure call, canonical memory mutation, pin change, or Vercel deployment was performed.
