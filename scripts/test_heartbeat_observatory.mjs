@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseGitMemoryBundle, extractHeartbeatPoints } from '../docs/zeref-brain/heartbeat-observatory-core.mjs';
 
 const state = Array.from({ length: 54 }, (_, i) => i < 12 ? 0.25 : -0.5);
@@ -32,4 +35,17 @@ const bundle = parseGitMemoryBundle([JSON.stringify(header), JSON.stringify(even
 assert.equal(bundle.events.length, 1);
 assert.throws(() => parseGitMemoryBundle('{"schema":"wrong"}'), /header or identity is invalid/);
 assert.equal(extractHeartbeatPoints([{ type: 'zeref_heartbeat', sequence: 8, content: '{"state":{"after":[1,2]}}' }]).length, 0);
-console.log('Heartbeat observatory core: bundle parsing, 54D projections, and missing recurrence labeling passed.');
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const observatoryModule = readFileSync(resolve(root, 'docs/zeref-brain/heartbeat-observatory.mjs'), 'utf8');
+const panelModule = readFileSync(resolve(root, 'docs/zeref-brain/live-heartbeat-panel.mjs'), 'utf8');
+const dashboard = readFileSync(resolve(root, 'docs/universe-model.html'), 'utf8');
+assert.match(observatoryModule, /from '\.\/git-memory\.mjs'/);
+assert.doesNotMatch(observatoryModule, /from '\.\/zeref-brain\/git-memory\.mjs'/);
+assert.match(panelModule, /from '\.\/git-memory\.mjs'/);
+assert.match(panelModule, /from '\.\/heartbeat-observatory-core\.mjs'/);
+assert.match(dashboard, /id="recorded-runtime"/);
+assert.match(dashboard, /src="\.\/zeref-brain\/live-heartbeat-panel\.mjs"/);
+assert.match(dashboard, /actual Onyxx heartbeats/);
+
+console.log('Heartbeat observatory: bundle parsing, 54D projections, missing recurrence labeling, and live dashboard wiring passed.');
