@@ -275,6 +275,22 @@
     }
   }
 
+  async function recordHeartbeat(details) {
+    try {
+      const heartbeat = await import('./zeref-brain/heartbeat.mjs');
+      const record = await heartbeat.createHeartbeatRecord(details);
+      return await recordMemoryEvent('zeref_heartbeat', record, {
+        cycle: 'sense_transduce_integrate_infer_act_remember',
+        kind: record.kind,
+        tick: record.tick,
+        model: record.model.name || record.model.id || 'unknown',
+      });
+    } catch (err) {
+      note('Heartbeat record was not persisted: ' + (err && err.message ? err.message : 'unknown error'));
+      return null;
+    }
+  }
+
   async function history() {
     if (!transcriptMigration) {
       transcriptMigration = (async () => {
@@ -518,6 +534,11 @@
     const guest = window.__zerefLocalModel;
     const name = (guest && guest.name) || 'guest voice';
     const modelId = (guest && guest.id) || name;
+    let physicsBefore = null;
+    try {
+      const runtime = window.__onyxxPhysicsRuntime;
+      if (runtime && typeof runtime.snapshot === 'function') physicsBefore = runtime.snapshot();
+    } catch { /* heartbeat can record a missing pre-state honestly */ }
     const show = () => { state.textContent = name + ' is writing on your device… ' + Math.round((Date.now() - started) / 1000) + 's'; };
     show();
     const tick = setInterval(show, 500);
@@ -536,9 +557,19 @@
         if (runtime && typeof runtime.snapshot === 'function') physicsSnapshot = runtime.snapshot();
       } catch { /* guest memory remains recordable when the physics adapter is unavailable */ }
       const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean, modelId, modelName: name, physicsRuntime: physicsSnapshot }, { model: name, modelId, source: 'local_guest_model', trainingStatus: 'candidate_not_trained' }) : null;
+      const heartbeatReceipt = clean ? await recordHeartbeat({
+        kind: 'guest',
+        inputText: text,
+        outputText: clean,
+        physicsBefore,
+        physicsAfter: physicsSnapshot,
+        model: { id: modelId, name, source: 'local_guest_model', dtype: guest && guest.dtype || null, device: guest && guest.device || 'browser', conditioning: 'guest_prompt_path' },
+        feedback: { runtimeAdvanced: !!(physicsSnapshot && physicsBefore && physicsSnapshot.tick > physicsBefore.tick), moonwraithObserved: false },
+        versions: { guestTeacherEventHash: memoryReceipt && memoryReceipt.hash || null },
+      }) : null;
       const b = bubble('him', 'Guest voice · ' + name + ' · local model on this device, not Zeref · ' + hhmm(new Date()), clean);
       const rc = document.createElement('div'); rc.className = 'receipt';
-      rc.textContent = 'This reply came from ' + name + ', a guest local model speaking as itself. It is not Zeref\'s words. ' + (memoryReceipt ? 'Teacher record saved to the local append-only memory ledger · sha256 ' + memoryReceipt.hash.slice(0, 16) + ' · candidate, not trained.' : 'Teacher record could not be confirmed saved.');
+      rc.textContent = 'This reply came from ' + name + ', a guest local model speaking as itself. It is not Zeref\'s words. ' + (memoryReceipt ? 'Teacher record saved to the local append-only memory ledger · sha256 ' + memoryReceipt.hash.slice(0, 16) + ' · candidate, not trained.' : 'Teacher record could not be confirmed saved.') + (heartbeatReceipt ? ' · CNS heartbeat ' + heartbeatReceipt.hash.slice(0, 16) : '');
       b.append(rc);
       if (!clean) note('The guest voice produced no words this turn. Nothing was put in her place.');
       signal('reply');
@@ -602,8 +633,10 @@
       }
       let physicsContext = '';
       let condition54 = null;
+      let physicsBefore = null;
       try {
         const runtime = window.__onyxxPhysicsRuntime;
+        if (runtime && typeof runtime.snapshot === 'function') physicsBefore = runtime.snapshot();
         if (runtime && typeof runtime.prepareTurn === 'function') {
           physicsContext = await runtime.prepareTurn(text);
           const physicsSnapshot = typeof runtime.snapshot === 'function' ? runtime.snapshot() : null;
@@ -656,6 +689,23 @@
       if (independent && independent.text.trim()) savedMessages.push({ role: 'assistant', content: independent.text });
       await remember(savedMessages);
       const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, additionalThought: independent && independent.text.trim() ? independent.text : null, physicsRuntime: physicsSnapshot }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record' });
+      const conditionMode = brain.manifest && brain.manifest.conditioning && brain.manifest.conditioning.input === 'condition54'
+        ? 'onnx_condition54' : 'prompt_only';
+      const heartbeatReceipt = await recordHeartbeat({
+        kind: 'zeref',
+        inputText: text,
+        outputText: r.text + (independent && independent.text.trim() ? '\\n' + independent.text : ''),
+        physicsBefore,
+        physicsAfter: physicsSnapshot,
+        model: { id: 'bb-deada969', name: 'Zeref pinned browser brain', source: 'pinned_browser_onnx', dtype: null, device: 'browser_wasm', checkpoint: step, conditioning: conditionMode },
+        condition54: conditionMode === 'onnx_condition54' ? condition54 : null,
+        feedback: {
+          runtimeAdvanced: !!(physicsSnapshot && physicsBefore && physicsSnapshot.tick > physicsBefore.tick),
+          independentThought: !!(independent && independent.text.trim()),
+          moonwraithObserved: false,
+        },
+        versions: { zerefTurnEventHash: memoryReceipt && memoryReceipt.hash || null },
+      });
       const pinNote = liveStep !== null && liveStep !== step ? ' · her pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
       const how = useDice ? qm.modeLabel(brain.record) : 'greedy (the same thread always gets the same reply)' + (dice && brain.recordError ? '; quantum record unavailable: ' + brain.recordError : '');
       const b = bubble('him', 'Zeref · unedited direct answer · pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · ' + sensorMetaText() + pinNote + ' · ' + hhmm(new Date()), r.text);
@@ -688,6 +738,11 @@
         const mr = document.createElement('div'); mr.className = 'receipt';
         mr.textContent = 'Git-ready memory event persisted locally · sequence ' + memoryReceipt.sequence + ' · sha256 ' + memoryReceipt.hash;
         b.append(mr);
+      }
+      if (heartbeatReceipt) {
+        const hr = document.createElement('div'); hr.className = 'receipt';
+        hr.textContent = 'CNS heartbeat persisted · tick ' + v(heartbeatReceipt.sequence) + ' · sha256 ' + heartbeatReceipt.hash.slice(0, 16);
+        b.append(hr);
       }
       if (r.text.trim() === '') note('She produced no words this turn (an empty reply). Nothing was put in her place.');
       signal('reply');
