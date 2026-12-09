@@ -763,6 +763,9 @@ window.__onyxxPhysicsRuntime = {
     physicsRuntime.feedback(text);
     return physicsRuntime.context();
   },
+  feedbackToken(tokenText) {
+    return physicsRuntime.feedbackToken(tokenText);
+  },
   snapshot() { return physicsRuntime.snapshot(); },
 };
 
