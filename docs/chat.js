@@ -524,6 +524,10 @@
       const reply = await guest.generate(text, { maxNew: 160 });
       clearInterval(tick); state.textContent = '';
       const clean = String(reply || '').trim();
+      const priorMessages = await history();
+      const guestMessages = [...priorMessages, { role: 'user', content: text }];
+      if (clean) guestMessages.push({ role: 'assistant', content: clean });
+      await remember(guestMessages);
       const physicsSnapshot = (() => { try { return window.__onyxxPhysicsRuntime && window.__onyxxPhysicsRuntime.snapshot(); } catch { return null; } })();
       const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean }, { model: name, source: 'local_guest_model', trainingStatus: 'candidate_not_trained', physicsRuntime: physicsSnapshot }) : null;
       const b = bubble('him', 'Guest voice · ' + name + ' · local model on this device, not Zeref · ' + hhmm(new Date()), clean);
