@@ -36,6 +36,8 @@ jobs:
         run: node scripts/test_zeref_heartbeat.mjs
       - name: Zeref heartbeat observatory projection tests
         run: node scripts/test_heartbeat_observatory.mjs
+      - name: Cosmic Synapse universe model page tests
+        run: node scripts/test_universe_model_page.mjs
       - name: Zeref browser HER54 tensor injection tests
         run: node scripts/test_zeref_condition54.mjs
       - name: Onyxx model loading policy tests
