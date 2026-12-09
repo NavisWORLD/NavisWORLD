@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/refresh-zeref-live-pin.yml"
 
 permissions:
   contents: write
@@ -31,17 +34,21 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
         run: |
+          SOURCE_BRANCH="emeth/phase2-her54-sensorium"
+          SOURCE_SHA=$(gh api "repos/NavisWORLD/The-beast-box-/branches/$SOURCE_BRANCH" --jq '.commit.sha')
+          DISPATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          echo "Publisher source: $SOURCE_BRANCH@$SOURCE_SHA"
           gh workflow run publish-zeref-live.yml \
             --repo NavisWORLD/The-beast-box- \
-            --ref emeth/phase2-her54-sensorium
-          sleep 5
+            --ref "$SOURCE_BRANCH"
           RUN_ID=""
-          for attempt in $(seq 1 30); do
+          for attempt in $(seq 1 90); do
             RUN_ID=$(gh run list --repo NavisWORLD/The-beast-box- \
               --workflow publish-zeref-live.yml \
-              --branch emeth/phase2-her54-sensorium \
-              --limit 1 --json databaseId,status,headSha \
-              --jq '.[0] | select(.status != "completed") | .databaseId')
+              --branch "$SOURCE_BRANCH" \
+              --limit 30 --json databaseId,status,headSha,event,createdAt \
+              --jq --arg sha "$SOURCE_SHA" --arg since "$DISPATCHED_AT" \
+              '[.[] | select(.event == "workflow_dispatch" and .headSha == $sha and .createdAt >= $since)] | sort_by(.createdAt) | last | .databaseId // empty')
             if [ -n "$RUN_ID" ]; then break; fi
             sleep 2
           done
