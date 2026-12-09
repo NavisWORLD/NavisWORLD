@@ -45,3 +45,12 @@ export function modelLoadAttempts(model, profile) {
   attempts.push({ dtype: 'q8', device: 'wasm' }, { dtype: 'fp32', device: 'wasm' });
   return attempts;
 }
+
+export function selectAvailableDtype(requested, available, device) {
+  const shipped = Array.isArray(available) ? available : [];
+  const compatible = device === 'webgpu'
+    ? ['q4f16', 'q4', 'q8', 'fp16', 'fp32']
+    : ['q4', 'q8', 'int8', 'uint8', 'fp32'];
+  if (requested && shipped.includes(requested) && compatible.includes(requested)) return requested;
+  return compatible.find((dtype) => shipped.includes(dtype)) || null;
+}
