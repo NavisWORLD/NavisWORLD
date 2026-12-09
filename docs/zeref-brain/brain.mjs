@@ -145,8 +145,16 @@ export async function loadBrain(man, onProgress = () => {}) {
   const conditionSpec = man.conditioning || null;
   const expectsCondition54 = !!conditionSpec && conditionSpec.input === 'condition54';
   const hasCondition54 = Array.isArray(session.inputNames) && session.inputNames.includes('condition54');
+  const conditionWeightGate = expectsCondition54
+    && conditionSpec.weight_gate === 'passed'
+    && Number.isInteger(conditionSpec.trained_steps) && conditionSpec.trained_steps > 0
+    && Number.isFinite(conditionSpec.direct_weight_l2) && conditionSpec.direct_weight_l2 > 0
+    && Number.isFinite(conditionSpec.direct_weight_std) && conditionSpec.direct_weight_std >= 1e-4
+    && conditionSpec.direct_weight_std <= 2.0
+    && Number.isFinite(conditionSpec.direct_weight_spectral_norm) && conditionSpec.direct_weight_spectral_norm > 0
+    && Number.isFinite(conditionSpec.nonzero_input_logit_max_abs_delta) && conditionSpec.nonzero_input_logit_max_abs_delta > 0;
   if (expectsCondition54 && (!hasCondition54 || conditionSpec.path !== 'cond54_direct'
-      || !(conditionSpec.direct_weight_l2 > 0) || !(conditionSpec.nonzero_input_logit_max_abs_delta > 0))) {
+      || conditionSpec.dimensions !== 54 || conditionSpec.per_token_dynamic !== true || !conditionWeightGate)) {
     try { session.release(); } catch { /* failed capability check */ }
     throw new Error('manifest requires trained condition54 direct input, but the verified ONNX session does not provide it');
   }
@@ -173,12 +181,17 @@ export async function loadBrain(man, onProgress = () => {}) {
       turn: adaptiveStepCount,
       sha256: restored.status === 'OK' ? restored.sha256 : null,
     },
+    decodeTokenIds: (ids) => tokenizer.decode(ids),
     talk: async (history, text, opts = {}) => {
       const condition54 = expectsCondition54 ? opts.condition54 : null;
       if (expectsCondition54 && (!Array.isArray(condition54) || condition54.length !== 54))
         throw new Error('HER54 runtime did not provide the 54D condition vector required by this brain');
+      if (expectsCondition54 && typeof opts.condition54Provider !== 'function')
+        throw new Error('HER54 per-token feedback provider is unavailable; refusing static-only conditioning');
       const result = await reply(ort, session, man.dims, tokenizer, history, text,
-        { ...opts, initialFastState: adaptiveFastState, initialCondition54: condition54 });
+        { ...opts, initialFastState: adaptiveFastState, initialCondition54: condition54,
+          condition54Provider: expectsCondition54 ? opts.condition54Provider : null,
+          condition54Diagnostics: expectsCondition54 && opts.condition54Diagnostics === true });
       try {
         const nextStepCount = adaptiveStepCount + 1;
         const saved = await saveHebbianFastState({
