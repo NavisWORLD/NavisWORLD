@@ -37,6 +37,7 @@
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
+import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
 
 'use strict';
 
@@ -294,6 +295,7 @@ async function ensureRecord() {
 // turn-seed shape her own replies use (record seed, roll, prompt ids),
 // with the guest's own turn count as the roll. Recomputable, never random.
 let guestTurns = 0;
+const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
 
 // A message hashed to one bias number, bounded [-1, 1], the way the
 // Live Math space hashes each message into her Spark as bias. FNV-1a,
@@ -416,7 +418,17 @@ export async function buildGuestInjection(text, opts) {
   let rec = null;
   if (opts && opts.record) rec = opts.record;
   else { try { rec = await ensureRecord(); } catch { rec = null; } }
-  const lines = [await quantumLine(rec, hashed.hex, roll), mathLine()];
+  const observation = {
+    ledger: liveLedger(),
+    receipt: liveReceipt(),
+    card: liveCard(),
+    rho: liveRho(),
+    sparkStep: liveStep(),
+    senses: (() => { try { return window.__zerefOnyxx && window.__zerefOnyxx.summary || null; } catch { return null; } })(),
+    messageBias: hashed.bias,
+  };
+  physicsRuntime.observe(observation, text);
+  const lines = [await quantumLine(rec, hashed.hex, roll), mathLine(), physicsRuntime.context()];
   try {
     const memory = await import('./zeref-brain/git-memory.mjs');
     const memoryText = await memory.retrieveMemoryContext(text, 4);
@@ -448,7 +460,9 @@ async function generate(text, opts) {
       if (!d || d.id !== id) return;
       if (d.type === 'done') {
         worker.removeEventListener('message', onMsg);
-        resolve(d.text || '');
+        const answer = d.text || '';
+        physicsRuntime.feedback(answer);
+        resolve(answer);
       } else if (d.type === 'error') {
         worker.removeEventListener('message', onMsg);
         reject(new Error(d.message || 'generation failed'));
