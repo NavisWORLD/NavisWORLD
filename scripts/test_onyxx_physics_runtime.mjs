@@ -32,6 +32,13 @@ assert.equal(second.identity, 'bb-deada969');
 assert.ok(second.state.slice(12).some(Number.isFinite));
 assert.ok(second.state.filter(Number.isFinite).every((v) => v >= -1 && v <= 1));
 
+const tokenFeedback = runtime.feedbackToken('generated token piece');
+assert.equal(tokenFeedback.tick, second.tick + 1);
+assert.ok(tokenFeedback.state.slice(0, 12).some(Number.isFinite));
+assert.ok(tokenFeedback.state.slice(12).some(Number.isFinite));
+assert.notDeepEqual(tokenFeedback.state.slice(0, 12), second.state.slice(0, 12));
+assert.ok(tokenFeedback.state.filter(Number.isFinite).every((v) => v >= -1 && v <= 1));
+
 const other = createOnyxxRuntime({ identity: 'bb-deada969' });
 other.observe(observation, 'hello');
 assert.deepEqual(other.snapshot().state, first.state);
