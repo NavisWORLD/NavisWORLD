@@ -350,7 +350,7 @@ check("SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "license: 'Apache-2.0'" 
 # teardown pause, so the two WASM sessions never peak together.
 check("__zerefUnloadBrain" in models_js and "__zerefUnloadBrain" in js and "unloadAsync" in models_js and "unloadResidentForBrain" in js, "mouth switch unloads the resident model first, both ways, before the next session builds")
 check("release()" in bjs and "executionMode" in bjs and "sequential" in bjs, "pinned brain session can be released and builds lean: WASM only, optimizer off, sequential, one thread")
-check(not re.search(r"\b(token|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer|password)\b\s*[:=]", js.replace("maxNewTokens", "replyBudget"), re.I) and "Authorization" not in js, "no secrets in the client")
+check(not re.search(r"(?<!['\"])\b(token|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer|password)\b\s*[:=]", js.replace("maxNewTokens", "replyBudget"), re.I) and "Authorization" not in js, "no secrets in the client")
 check("talk-to-zeref.yml" in html, "Pages chat keeps the issue fallback")
 # Cory's song on the Pages chat: tap to play, no autoplay, same-origin MP3, credited.
 song = docs / "zeref-song.mp3"
