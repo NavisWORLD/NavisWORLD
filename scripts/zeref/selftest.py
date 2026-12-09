@@ -328,6 +328,9 @@ check("VALID_DTYPES" in worker_js and "unsupported dtype" in worker_js, "guest w
 check("createDeviceModelProfile" in models_js and "modelBlockReason" in models_js and "modelLoadAttempts" in models_js
       and "onyxx-model-policy.mjs" in models_js,
       "model shelf uses device-aware download limits and dtype fallback policy")
+check("ModelRegistry.get_available_dtypes" in worker_js and "selectAvailableDtype" in worker_js
+      and "availableDtypes" in worker_js and "selectAvailableDtype" in policy_js,
+      "worker discovers repository-shipped quantizations before downloading model weights")
 check("chatTemplate" in worker_js and "chat template" not in worker_js,
       "models without chat templates remain loadable through plain-prompt fallback")
 check("SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "license: 'Apache-2.0'" in models_js
