@@ -553,7 +553,7 @@
       let physicsSnapshot = null;
       try {
         const runtime = window.__onyxxPhysicsRuntime;
-        if (clean && runtime && typeof runtime.feedback === 'function') runtime.feedback(clean);
+        // The guest adapter already advances HER54 once after generation.
         if (runtime && typeof runtime.snapshot === 'function') physicsSnapshot = runtime.snapshot();
       } catch { /* guest memory remains recordable when the physics adapter is unavailable */ }
       const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean, modelId, modelName: name, physicsRuntime: physicsSnapshot }, { model: name, modelId, source: 'local_guest_model', trainingStatus: 'candidate_not_trained' }) : null;
