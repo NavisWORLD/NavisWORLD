@@ -20,6 +20,7 @@ main{max-width:1120px;margin:auto;padding:28px 16px 70px}h1{font-size:clamp(2rem
 .flowgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.flowcard{padding:12px;border-radius:12px;background:#10192a;border:1px solid #344763}.flowcard strong{display:block}.flowcard span{font-size:.85rem;color:var(--muted)}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}a.button{display:inline-block;padding:11px 15px;border-radius:11px;text-decoration:none;background:#245071;border:1px solid #5aa7d0;color:white;font-weight:650}a.button.secondary{background:#1c2940;border-color:#536987}
 .note{border-left:3px solid var(--gold);padding:8px 12px;color:#d3dced;background:#111a2a;border-radius:0 10px 10px 0}
+.heartbeat-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.heartbeat-metrics .metric{background:#10192a;border:1px solid #344763;border-radius:12px;padding:12px;min-width:0}.heartbeat-metrics .metric span{display:block;color:var(--muted);font-size:.8rem}.heartbeat-metrics .metric strong{display:block;overflow-wrap:anywhere}.heartbeat-graph{width:100%;height:220px;display:block;background:#0c1423;border:1px solid #2e405c;border-radius:12px}.good{color:var(--green)}.bad{color:#ff9d9d}
 @media(max-width:720px){main{padding:20px 12px 50px}.panel{padding:15px}.layers{grid-template-columns:1fr}.flowgrid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -150,6 +151,28 @@ main{max-width:1120px;margin:auto;padding:28px 16px 70px}h1{font-size:clamp(2rem
 })();
 </script>
 </section>
+<section class="panel" id="recorded-runtime">
+<h2>Recorded Zeref runtime · actual Onyxx heartbeats</h2>
+<p class="small">This panel reads the same-origin IndexedDB memory ledger used by Onyxx. It does not read values from the CST demonstration above, alter memory, update model weights, or synthesize missing channels.</p>
+<p class="small good" id="runtime-heartbeat-source">Connecting to the local Onyxx ledger…</p>
+<div class="heartbeat-metrics">
+<div class="metric"><span>Recorded heartbeat snapshots</span><strong id="runtime-heartbeat-count">0</strong></div>
+<div class="metric"><span>Latest runtime tick</span><strong id="runtime-heartbeat-tick">not recorded</strong></div>
+<div class="metric"><span>Kind</span><strong id="runtime-heartbeat-kind">waiting</strong></div>
+<div class="metric"><span>Model</span><strong id="runtime-heartbeat-model">not recorded</strong></div>
+<div class="metric"><span>Conditioning</span><strong id="runtime-heartbeat-conditioning">not recorded</strong></div>
+<div class="metric"><span>Observed channels</span><strong id="runtime-heartbeat-observed">not recorded</strong></div>
+<div class="metric"><span>12D core mean</span><strong id="runtime-heartbeat-core">not recorded</strong></div>
+<div class="metric"><span>42D expansion mean</span><strong id="runtime-heartbeat-expansion">not recorded</strong></div>
+<div class="metric"><span>54D RMS</span><strong id="runtime-heartbeat-rms">not recorded</strong></div>
+<div class="metric"><span>Recorded at</span><strong id="runtime-heartbeat-time">not recorded</strong></div>
+</div>
+<p class="small" id="runtime-heartbeat-chain">Checking SHA-256 chain…</p>
+<canvas id="runtime-heartbeat-graph" class="heartbeat-graph" width="900" height="220" role="img" aria-label="Time series of actual recorded Onyxx 12D core mean, 42D expansion mean and 54D RMS"></canvas>
+<p class="small" id="runtime-heartbeat-note">Waiting for recorded Onyxx heartbeat events.</p>
+<p class="note">This graph contains only 54D state snapshots written by Onyxx heartbeat records. It is not the synthetic 42D display adapter in the CST demonstration. Keep Onyxx and this page open in the same browser and site origin; the panel refreshes every three seconds.</p>
+<div class="actions"><a class="button secondary" href="heartbeat-observatory.html">Open full heartbeat observatory</a></div>
+</section>
 <script>
 (()=> {
  const canvas=document.getElementById('zeref-live-math-graph'); if(!canvas)return;
@@ -208,6 +231,7 @@ main{max-width:1120px;margin:auto;padding:28px 16px 70px}h1{font-size:clamp(2rem
 })();
 </script>
 
+<script type="module" src="./zeref-brain/live-heartbeat-panel.mjs"></script>
 </main>
 </body>
 </html>
