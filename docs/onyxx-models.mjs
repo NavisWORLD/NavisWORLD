@@ -147,22 +147,22 @@ function tryLoad(entry, attempt, n, total) {
   return new Promise((resolve) => {
     const w = worker;
     let done = false;
-    const finish = (ok, message, chatTemplate, dtype, availableDtypes) => {
+    const finish = (ok, message, chatTemplate, dtype, availableDtypes, discoveryError) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       w.removeEventListener('message', onMsg);
       w.removeEventListener('error', onWorkerError);
       w.removeEventListener('messageerror', onMessageError);
-      resolve({ ok, message: message || '', chatTemplate: chatTemplate !== false, dtype: dtype || '', availableDtypes: Array.isArray(availableDtypes) ? availableDtypes : [] });
+      resolve({ ok, message: message || '', chatTemplate: chatTemplate !== false, dtype: dtype || '', availableDtypes: Array.isArray(availableDtypes) ? availableDtypes : [], discoveryError: discoveryError || '' });
     };
     const timer = setTimeout(() => finish(false, 'timed out after 10 minutes'), LOAD_TIMEOUT_MS);
     const onMsg = (e) => {
       const d = e && e.data;
       if (!d) return;
       if (d.type === 'progress') updateProgress(d);
-      else if (d.type === 'loaded') finish(true, '', d.chatTemplate, d.dtype, d.availableDtypes);
-      else if (d.type === 'error') finish(false, (d.message || 'load failed') + (d.dtype ? ' [' + d.dtype + ', ' + (d.device || 'unknown device') + ']' : '') + (Array.isArray(d.availableDtypes) && d.availableDtypes.length ? ' [available: ' + d.availableDtypes.join(', ') + ']' : ''));
+      else if (d.type === 'loaded') finish(true, '', d.chatTemplate, d.dtype, d.availableDtypes, d.discoveryError);
+      else if (d.type === 'error') finish(false, (d.message || 'load failed') + (d.dtype ? ' [' + d.dtype + ', ' + (d.device || 'unknown device') + ']' : '') + (Array.isArray(d.availableDtypes) && d.availableDtypes.length ? ' [available: ' + d.availableDtypes.join(', ') + ']' : '') + (d.discoveryError ? ' [dtype discovery: ' + d.discoveryError + ']' : ''));
     };
     const onWorkerError = (e) => finish(false, e && e.message ? 'worker failed: ' + e.message : 'worker failed while loading model');
     const onMessageError = () => finish(false, 'worker returned an unreadable model-loader message');
@@ -224,7 +224,7 @@ async function loadModel(entry) {
     }
     const result = await tryLoad(entry, attempts[i], i + 1, attempts.length);
     if (result.ok) {
-      loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype, availableDtypes: result.availableDtypes };
+      loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype, availableDtypes: result.availableDtypes, discoveryError: result.discoveryError };
       loading = null;
       showProgress(false);
       setStatus('Loaded ' + entry.name + ' (' + (result.dtype || attempts[i].dtype) + ' / ' + attempts[i].device + '). It is the guest voice now; use the mouth switch in Talk to answer with it, or unload it here.');
