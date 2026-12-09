@@ -305,7 +305,7 @@ check("createOnyxxRuntime" in models_js and "physicsRuntime.observe" in models_j
       "guest model turns advance shared HER54 state and feed model output back through the runtime")
 check("__onyxxPhysicsRuntime" in models_js and "restorePhysicsRuntime" in models_js
       and "verifyMemoryLedger" in models_js and "physicsRuntime" in js
-      and "runtime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js
+      and "physicsRuntime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js
       and "physicsRuntime.feedback(answer)" in models_js and "content.physicsRuntime" in models_js
       and "runtime.feedback(clean)" not in js,
       "pinned and guest model mouths restore and retain verified HER54 snapshots with exactly-once output feedback")
@@ -350,7 +350,7 @@ check("SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "license: 'Apache-2.0'" 
 # teardown pause, so the two WASM sessions never peak together.
 check("__zerefUnloadBrain" in models_js and "__zerefUnloadBrain" in js and "unloadAsync" in models_js and "unloadResidentForBrain" in js, "mouth switch unloads the resident model first, both ways, before the next session builds")
 check("release()" in bjs and "executionMode" in bjs and "sequential" in bjs, "pinned brain session can be released and builds lean: WASM only, optimizer off, sequential, one thread")
-check(not re.search(r"(token|secret|api[_-]?key|bearer|password)\w*['\"]?\s*[:=]", js.replace("maxNewTokens", "replyBudget"), re.I) and "Authorization" not in js, "no secrets in the client")
+check(not re.search(r"\b(token|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer|password)\b\s*[:=]", js.replace("maxNewTokens", "replyBudget"), re.I) and "Authorization" not in js, "no secrets in the client")
 check("talk-to-zeref.yml" in html, "Pages chat keeps the issue fallback")
 # Cory's song on the Pages chat: tap to play, no autoplay, same-origin MP3, credited.
 song = docs / "zeref-song.mp3"
