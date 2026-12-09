@@ -38,6 +38,14 @@ assert.deepEqual(other.snapshot().state, first.state);
 assert.match(runtime.context(), /Adapter mode: prompt-conditioned/);
 assert.match(runtime.context(), /no model weights changed/);
 
+const saved = runtime.snapshot();
+const restored = createOnyxxRuntime({ identity: 'bb-deada969' });
+assert.equal(restored.restore(saved), true);
+assert.deepEqual(restored.snapshot().state, saved.state);
+assert.equal(restored.snapshot().tick, saved.tick);
+assert.equal(restored.restore({ ...saved, identity: 'different-id' }), false);
+assert.equal(restored.restore({ ...saved, state: [1, 2] }), false);
+
 const sparse = projectObservation({ ledger: {}, receipt: {}, card: {}, senses: {} }, '');
 assert.equal(sparse.slice(0, 19).filter(Number.isFinite).length, 0);
 assert.equal(sparse.slice(19).filter(Number.isFinite).length, 0);
