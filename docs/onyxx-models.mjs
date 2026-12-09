@@ -297,7 +297,29 @@ async function ensureRecord() {
 let guestTurns = 0;
 const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
 
-function prepareRuntimeTurn(text, messageBias) {
+let physicsRestorePromise = null;
+
+async function restorePhysicsRuntime() {
+  if (!physicsRestorePromise) {
+    physicsRestorePromise = (async () => {
+      try {
+        const memory = await import('./zeref-brain/git-memory.mjs');
+        const events = await memory.readMemoryEvents();
+        const verified = await memory.verifyMemoryLedger(events);
+        if (!verified.valid) return false;
+        for (let i = events.length - 1; i >= 0; i--) {
+          const saved = events[i] && events[i].metadata && events[i].metadata.physicsRuntime;
+          if (saved && physicsRuntime.restore(saved)) return true;
+        }
+      } catch { /* runtime starts clean when no verified ledger is available */ }
+      return false;
+    })();
+  }
+  return physicsRestorePromise;
+}
+
+async function prepareRuntimeTurn(text, messageBias) {
+  await restorePhysicsRuntime();
   const observation = {
     ledger: liveLedger(),
     receipt: liveReceipt(),
@@ -432,7 +454,7 @@ export async function buildGuestInjection(text, opts) {
   let rec = null;
   if (opts && opts.record) rec = opts.record;
   else { try { rec = await ensureRecord(); } catch { rec = null; } }
-  const runtimeContext = prepareRuntimeTurn(text, hashed.bias);
+  const runtimeContext = await prepareRuntimeTurn(text, hashed.bias);
   const lines = [await quantumLine(rec, hashed.hex, roll), mathLine(), runtimeContext];
   try {
     const memory = await import('./zeref-brain/git-memory.mjs');
