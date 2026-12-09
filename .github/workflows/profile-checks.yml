@@ -34,6 +34,8 @@ jobs:
         run: node scripts/test_onyxx_physics_runtime.mjs
       - name: Zeref CNS heartbeat contract tests
         run: node scripts/test_zeref_heartbeat.mjs
+      - name: Zeref heartbeat observatory projection tests
+        run: node scripts/test_heartbeat_observatory.mjs
       - name: Zeref browser HER54 tensor injection tests
         run: node scripts/test_zeref_condition54.mjs
       - name: Onyxx model loading policy tests
