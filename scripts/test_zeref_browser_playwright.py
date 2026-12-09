@@ -122,10 +122,41 @@ try:
             tx.onerror = () => reject(tx.error);
           });
           db.close();
+          const canonicalHeadBeforeExperiment = await memory.verifyMemoryLedger();
+          const experimental = await import('./zeref-brain/experimental-ledger.mjs');
+          const experimentalA = await experimental.appendExperimentalTurn({
+            prompt: 'What makes the ocean move?',
+            primaryReply: 'Wind and gravity move ocean water.',
+            observerReflection: 'The answer connects tides and motion.',
+            c54Hash: 'a'.repeat(64),
+          });
+          const experimentalB = await experimental.appendExperimentalTurn({
+            prompt: 'Why do stars shine?',
+            primaryReply: 'Fusion releases energy and light.',
+            observerReflection: 'The answer connects stars, energy, and light.',
+            c54Hash: 'b'.repeat(64),
+          });
+          const experimentalCheck = await experimental.verifyExperimentalLedger();
+          const experimentalRecall = await experimental.retrieveExperimentalTurns('stars energy', 'b'.repeat(64));
+          const canonicalHeadAfterExperiment = await memory.verifyMemoryLedger();
+          if (!experimentalCheck.valid || experimentalCheck.checked !== 2)
+            throw new Error('experimental ledger chain did not verify');
+          if (experimentalRecall.matches[0]?.entryHash !== experimentalB.entryHash)
+            throw new Error('experimental ledger did not retrieve by lexical overlap and c54 hash');
+          if (experimentalA.prevHash !== '0'.repeat(64) || experimentalB.prevHash !== experimentalA.entryHash)
+            throw new Error('experimental ledger is not append-only hash chained');
+          if (canonicalHeadBeforeExperiment.head !== canonicalHeadAfterExperiment.head)
+            throw new Error('experimental ledger changed canonical memory');
+          if (!Object.isFrozen(experimental.CANONICAL_MEMORY_BOUNDARY)
+            || experimental.CANONICAL_MEMORY_BOUNDARY.read !== false
+            || experimental.CANONICAL_MEMORY_BOUNDARY.write !== false)
+            throw new Error('canonical memory boundary descriptor is not frozen and read-only');
           const localStorageKeys = Object.keys(localStorage);
           if (localStorageKeys.length !== 0) throw new Error('localStorage keys were written: ' + localStorageKeys.join(','));
           return { step: manifest.provenance.training_steps, checkpointSha: manifest.provenance.checkpoint_sha256,
-            onnxSha: digest, receiptSchema: receipt.schema, inputNames, outputNames, localStorageKeys };
+            onnxSha: digest, receiptSchema: receipt.schema, inputNames, outputNames, localStorageKeys,
+            experimentalLedger: { entries: experimentalCheck.checked, retrieved: experimentalRecall.matches[0].entryHash,
+              canonicalHeadUnchanged: canonicalHeadBeforeExperiment.head === canonicalHeadAfterExperiment.head } };
         }""".replace("48304", str(EXPECTED_PIN)))
 
         page.reload(wait_until="networkidle", timeout=60000)
@@ -148,8 +179,14 @@ try:
             throw new Error('canonical Hebbian state did not survive reload');
           }
           if (!record || record.messages[0].content !== 'continuity check') throw new Error('canonical transcript did not survive reload');
+          const experimental = await import('./zeref-brain/experimental-ledger.mjs');
+          const experimentalCheck = await experimental.verifyExperimentalLedger();
+          const experimentalRecall = await experimental.retrieveExperimentalTurns('stars energy', 'b'.repeat(64));
+          if (!experimentalCheck.valid || experimentalCheck.checked !== 2 || experimentalRecall.matches.length !== 1)
+            throw new Error('separate experimental ledger did not survive reload and retrieval');
           if (Object.keys(localStorage).length !== 0) throw new Error('localStorage is not empty after reload');
-          return { state: state.status, turn: state.stepCount, transcriptIdentity: record.sessionKey };
+          return { state: state.status, turn: state.stepCount, transcriptIdentity: record.sessionKey,
+            experimentalEntries: experimentalCheck.checked };
         }""".replace("48304", str(EXPECTED_PIN)))
         if errors:
             raise AssertionError("browser console errors: " + " | ".join(errors))
