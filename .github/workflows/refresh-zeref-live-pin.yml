@@ -88,6 +88,9 @@ jobs:
           data = json.loads(p.read_text(encoding="utf-8"))
           assert data.get("schema") == "onyxx-her54-receipt/v1"
           assert data.get("run_id") == __import__("os").environ["SOURCE_RUN_ID"]
+          spark = data.get("spark_live")
+          assert isinstance(spark, dict) and spark.get("applied") is True, "refusing to publish a standalone HER54 receipt without an applied live Spark injection receipt"
+          assert isinstance(spark.get("step"), int) and spark["step"] > 0
           assert len(data.get("measurement", {}).get("polarity_snapshot_8", [])) == 8
           m = data["measurement"]
           assert m["energy_delta"] < m["energy_gate_limit"]
