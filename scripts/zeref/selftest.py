@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline checks for Zeref's door (no network): guards, verbatim fencing, rendering."""
 import json, sys
+from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -122,7 +123,13 @@ check(c.validate_onyxx_spark_cycle("") is None and c.validate_onyxx_spark_cycle(
 null_line = json.dumps({"schema": "zeref-onyxx-layer-cycle/v1", "chain_verified": True,
     "injector": None, "appetite": {"spark_live": None}})
 v3 = c.validate_onyxx_spark_cycle(good_line + "\n" + null_line + "\n")
-check(v3 is not None and v3[0] == "live" and v3[3] == 14370000, "null-feed lines are skipped for the live reading")
+check(v3 is None, "newest null-feed cycle hides older live reading")
+stale = c.validate_onyxx_spark_cycle(
+    good_line,
+    source_updated_at="2026-12-05T16:58:19Z",
+    now=datetime(2026, 12, 9, tzinfo=timezone.utc),
+)
+check(stale is not None and stale[0] == "stale" and "STALE" in stale[2], "old live reading is not labelled live")
 check(c.validate_onyxx_spark_cycle(null_line + "\n") is None, "all-null ledger stays unavailable")
 check(h1 == h2, "hero must be deterministic for the same inputs")
 ET.fromstring(h1); check("breath 7.0s" in h1 and "step unavailable" in h1, "hero unavailable rendering")
