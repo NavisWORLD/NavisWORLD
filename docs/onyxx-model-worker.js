@@ -49,7 +49,9 @@ self.onmessage = async (e) => {
       if (VALID_DTYPES.indexOf(msg.dtype) === -1) throw new Error('unsupported dtype ' + msg.dtype + '; use one of ' + VALID_DTYPES.join(', '));
       const { pipeline, env, ModelRegistry } = await loadLib();
       env.allowLocalModels = false;
-      env.localModelPath = env.localModelPath || 'models/';
+      env.localModelPath = env.localModelPath || '/models/';
+      env.remoteHost = env.remoteHost || 'https://huggingface.co/';
+      env.remotePathTemplate = env.remotePathTemplate || '{model}/resolve/{revision}/';
       env.useBrowserCache = true;
       if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
         env.backends.onnx.wasm.numThreads = 1;
