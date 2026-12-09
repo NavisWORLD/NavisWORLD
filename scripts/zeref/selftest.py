@@ -275,11 +275,10 @@ check("math-rho-settings" in html and "spark-timer-settings" in html and "math-r
 panel_js = (docs / "moonwraith" / "panel.mjs").read_text(encoding="utf-8")
 check('id="mw-wake"' in html and "mw-wake" in panel_js and "let starting" in panel_js and "started = true" in panel_js and "tap to try again" in panel_js, "wake button mounts the 3D body; a failed start stays retriable")
 check(".mw-wake" in css and ".mw.idle .portrait" in css and "mw-idle-sway" in css, "wake button and idle sway are styled; the portrait is never a still picture")
-# Guest voices: the shelf and its worker. No size gate, fresh worker per
-# attempt, lean session build, unload terminates the worker. The shelf
-# keeps the verified hub ids: Qwen3 from onnx-community, the coder voice
-# from onnx-community in instruct form.
+# Guest voices: the shelf, device policy, and worker. Size gates protect
+# constrained devices; every attempt gets a fresh worker and lean session.
 models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
+policy_js = (docs / "onyxx-model-policy.mjs").read_text(encoding="utf-8")
 worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
 check('src="onyxx-models.mjs"' in html and "onyxx-model-worker.js" in models_js, "shelf module is loaded and owns its worker")
 check(models_js.count("{ id: '") == 36, "curated shelf carries 36 named guest voices")
@@ -323,8 +322,8 @@ check("retrieveMemoryContext" in memory_js and "retrieveMemoryContext" in js and
 # Guest dtypes: Transformers.js 3.7.3 rejects 'quantized', which used to be
 # the fallback attempt and failed every voice that fell through to it on a
 # phone. Every dtype the shelf passes must be in the accepted set.
-check("dtype: 'quantized'" not in models_js and "dtype: 'q8'" in models_js and "dtype: 'fp32'" in models_js, 'guest attempts use only dtypes the library accepts; the invalid quantized dtype is gone')
-check(all(m.group(1) in ('auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'bnb4', 'q4f16') for m in re.finditer(r"dtype: '([a-z0-9]+)'", models_js)), "every dtype the shelf passes is in the accepted set")
+check("dtype: 'quantized'" not in models_js + policy_js and "dtype: 'q8'" in policy_js and "dtype: 'fp32'" in policy_js, 'guest attempts use only dtypes the library accepts; the invalid quantized dtype is gone')
+check(all(m.group(1) in ('auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'bnb4', 'q4f16') for m in re.finditer(r"dtype: '([a-z0-9]+)'", models_js + policy_js)), "every dtype the shelf passes is in the accepted set")
 check("VALID_DTYPES" in worker_js and "unsupported dtype" in worker_js, "guest worker rejects a dtype the library does not accept before it reaches the library")
 check("createDeviceModelProfile" in models_js and "modelBlockReason" in models_js and "modelLoadAttempts" in models_js
       and "onyxx-model-policy.mjs" in models_js,
