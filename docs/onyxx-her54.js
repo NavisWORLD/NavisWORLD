@@ -90,7 +90,9 @@ function sparkFeedFromReceipt(data) {
     && Number.isFinite(sourceAt) && Number.isFinite(ageAtCycle)
     && ageAtCycle >= 0 && ageAtCycle <= 90
     && /^[0-9a-f]{64}$/.test(feed.counts_sha256 || "")
-    && /^[0-9a-f]{64}$/.test(feed.routing_receipt_sha256 || "");
+    && /^[0-9a-f]{64}$/.test(feed.routing_receipt_sha256 || "")
+    && /^[0-9a-f]{40}$/.test(feed.source_commit || "")
+    && /^[0-9a-f]{64}$/.test(feed.onyxx_chain_head || "");
   if (!valid) {
     sparkFeedText = "Rigetti simulator feed: invalid or unavailable receipt.";
   } else if (!Number.isFinite(age) || age < 0 || age >= FRESH_MS) {
