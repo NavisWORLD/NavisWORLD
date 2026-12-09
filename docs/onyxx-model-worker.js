@@ -65,7 +65,7 @@ self.onmessage = async (e) => {
       // int8, uint8, q4, bnb4, q4f16. A bad dtype used to reach the library
       // and fail as "Invalid dtype: quantized"; reject it here with a plain
       // reason instead of letting the library fail the load.
-      const VALID_DTYPES = ['auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'bnb4', 'q4f16'];
+      const VALID_DTYPES = ['auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'q2', 'q1', 'bnb4', 'q4f16', 'q2f16', 'q1f16'];
       if (VALID_DTYPES.indexOf(msg.dtype) === -1) throw new Error('unsupported dtype ' + msg.dtype + '; use one of ' + VALID_DTYPES.join(', '));
       const { pipeline, env } = await loadLib();
       env.allowLocalModels = false;
