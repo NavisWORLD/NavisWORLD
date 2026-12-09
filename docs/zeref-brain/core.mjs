@@ -60,7 +60,7 @@ export function applyRules(logits, gen) {
 export function argmax(a) { let m = 0; for (let j = 1; j < a.length; j++) if (a[j] > a[m]) m = j; return m; }
 
 // session: an onnxruntime InferenceSession of the step graph; dims: manifest.dims.
-export async function generate(ort, session, dims, promptIds, { maxNewTokens = MAX_NEW_TOKENS, onPiece, pick = null, initialFastState = null } = {}) {
+export async function generate(ort, session, dims, promptIds, { maxNewTokens = MAX_NEW_TOKENS, onPiece, pick = null, initialFastState = null, initialCondition54 = null } = {}) {
   const { n_layers: L, n_heads: H, head_dim: Dh, state_width: W, hebbian_dim: n, eos_id } = dims;
   if (promptIds.length + maxNewTokens > dims.max_seq_len) throw new Error('context limit exceeded');
   const fastValues = initialFastState == null ? new Float32Array(n * n) : Float32Array.from(initialFastState);
@@ -69,9 +69,18 @@ export async function generate(ort, session, dims, promptIds, { maxNewTokens = M
   let pv = new ort.Tensor('float32', new Float32Array(0), [L, 1, H, 0, Dh]);
   let ps = new ort.Tensor('float32', new Float32Array(0), [L, 1, 0, W]);
   let fast = new ort.Tensor('float32', fastValues, [1, n, n]);
+  let conditionTensor = null;
+  if (initialCondition54 !== null && initialCondition54 !== undefined) {
+    const conditionValues = Float32Array.from(initialCondition54);
+    if (conditionValues.length !== 54 || !conditionValues.every((v) => Number.isFinite(v) && Math.abs(v) <= 1))
+      throw new Error('condition54 must contain 54 finite values in [-1,1]');
+    conditionTensor = new ort.Tensor('float32', conditionValues, [1, 54]);
+  }
   let logits = null;
   const step = async (ts) => {
-    const o = await session.run({ ids: new ort.Tensor('int64', BigInt64Array.from(ts.map(BigInt)), [1, ts.length]), pk, pv, ps, fast });
+    const inputs = { ids: new ort.Tensor('int64', BigInt64Array.from(ts.map(BigInt)), [1, ts.length]), pk, pv, ps, fast };
+    if (conditionTensor) inputs.condition54 = conditionTensor;
+    const o = await session.run(inputs);
     for (const old of [pk, pv, ps, fast]) if (old.dispose) try { old.dispose(); } catch { /* cpu tensor */ }
     pk = o.nk; pv = o.nv; ps = o.ns; fast = o.nfast; logits = o.logits.data;
   };
@@ -85,7 +94,7 @@ export async function generate(ort, session, dims, promptIds, { maxNewTokens = M
     await step([t]);
   }
   const fastState = Float32Array.from(fast.data);
-  for (const tensor of [pk, pv, ps, fast]) if (tensor && tensor.dispose) try { tensor.dispose(); } catch { /* cpu tensor */ }
+  for (const tensor of [pk, pv, ps, fast, conditionTensor]) if (tensor && tensor.dispose) try { tensor.dispose(); } catch { /* cpu tensor */ }
   return { tokenIds: gen, fastState };
 }
 
@@ -100,7 +109,10 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
   const messages = assembleMessages(history, promptText, (s) => tokenizer.encode(s, true).length, maxPromptTokens);
   const promptIds = tokenizer.encode(formatPrompt(messages), true);
   const dice = opts.makePick ? await opts.makePick(promptIds) : null; // null = greedy
-  const generated = await generate(ort, session, dims, promptIds, { ...opts, maxNewTokens, pick: dice ? dice.pick : null });
+  const generated = await generate(ort, session, dims, promptIds, {
+    ...opts, maxNewTokens, pick: dice ? dice.pick : null,
+    initialCondition54: opts.initialCondition54,
+  });
   return { text: tokenizer.decode(generated.tokenIds), messages, promptIds, tokenIds: generated.tokenIds,
     fastState: generated.fastState, receipt: dice ? dice.receipt : { mode: 'greedy' } };
 }
