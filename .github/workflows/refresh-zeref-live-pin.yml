@@ -50,9 +50,6 @@ jobs:
           echo "Onyxx source: $SOURCE_COMMIT at $SOURCE_COMMIT_AT"
 
       - name: Validate live injection and refresh only the Spark fields
-        env:
-          SOURCE_COMMIT: ${{ env.SOURCE_COMMIT }}
-          SOURCE_COMMIT_AT: ${{ env.SOURCE_COMMIT_AT }}
         run: |
           python - <<'PY'
           import json
@@ -112,7 +109,8 @@ jobs:
           if isinstance(current_step, int) and step < current_step:
               print("Incoming Spark step %d is behind published step %d; preserving the current pin." % (step, current_step))
               raise SystemExit(0)
-          if isinstance(current_step, int) and step == current_step and pin.get("spark_live", {}).get("hash") == injector.get("hash"):
+          current_spark = pin.get("spark_live") or {}
+          if isinstance(current_step, int) and step == current_step and current_spark.get("receipt_sha256") == injector.get("hash"):
               print("Spark pin already reflects this exact injection receipt.")
               raise SystemExit(0)
 
