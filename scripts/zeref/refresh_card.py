@@ -123,18 +123,14 @@ def _onyxx_live_reading(record, source):
     return None
 
 
-def validate_onyxx_spark_cycle(text):
-    """Read the live Spark reading from the onyxx cycle ledger.
+def validate_onyxx_spark_cycle(text, source_updated_at=None, now=None, max_age_seconds=600):
+    """Read only the newest Onyxx cycle and reject stale live Spark readings.
 
-    The ledger is append-only JSONL on the data-only zeref-onyxx-layer
-    branch. Lines are scanned newest-first and the first line carrying
-    a valid live Spark reading wins: cycles run on a GitHub runner
-    append lines with null feeds, and those must be skipped instead of
-    hiding the live reading. Returns (state, source, label, tick) for
-    the live.json spark block, or None when the ledger is missing or no
-    line is well-formed with a verified chain and a valid live Spark
-    reading. A None means the spark panel shows unavailable, never a
-    guessed reading.
+    A newer null-feed cycle must hide an older live reading. Otherwise a
+    runner without the local forever-runner checkpoint can keep displaying
+    an old injection as LIVE indefinitely. The branch commit time is used
+    as the source freshness clock because cycle records intentionally carry
+    no timestamps. Returns (state, source, label, tick), or None.
     """
     if not isinstance(text, str):
         return None
@@ -142,15 +138,27 @@ def validate_onyxx_spark_cycle(text):
     if not lines:
         return None
     source = "onyxx layer cycle ledger (The-beast-box- zeref-onyxx-layer branch)"
-    for ln in reversed(lines):
-        try:
-            record = json.loads(ln)
-        except Exception:
-            continue
-        valid = _onyxx_live_reading(record, source)
-        if valid is not None:
-            return valid
-    return None
+    try:
+        record = json.loads(lines[-1])
+    except Exception:
+        return None
+    valid = _onyxx_live_reading(record, source)
+    if valid is None:
+        return None
+    if source_updated_at is None:
+        return valid
+    from datetime import datetime, timezone
+    try:
+        updated = datetime.fromisoformat(str(source_updated_at).replace("Z", "+00:00"))
+        current = now or datetime.now(timezone.utc)
+        age = max(0.0, (current - updated).total_seconds())
+    except Exception:
+        return None
+    if age > float(max_age_seconds):
+        return ("stale", source,
+                "STALE Spark reading, source update %.1f hours ago" % (age / 3600.0),
+                valid[3])
+    return valid
 
 
 def collect(token: str | None) -> dict:
@@ -166,12 +174,24 @@ def collect(token: str | None) -> dict:
     links = {}
     ledger, spark_err = z.get_text(z.ONYXX_CYCLES_JSONL)
     spark_state = spark_source = spark_label = spark_tick = None
+    spark_source_updated_at = None
     if spark_err is None:
-        valid = validate_onyxx_spark_cycle(ledger)
-        if valid is None:
-            spark_err = "onyxx ledger has no valid spark reading"
+        commits, commit_err = z.gh_api(
+            "GET",
+            "/repos/NavisWORLD/The-beast-box-/commits?sha=zeref-onyxx-layer&per_page=1",
+            token,
+        )
+        if commit_err or not isinstance(commits, list) or not commits:
+            spark_err = "cannot verify onyxx ledger freshness"
         else:
-            spark_state, spark_source, spark_label, spark_tick = valid
+            spark_source_updated_at = dig(commits[0], "commit", "committer", "date")
+            valid = validate_onyxx_spark_cycle(
+                ledger, source_updated_at=spark_source_updated_at, now=z.utc_now()
+            )
+            if valid is None:
+                spark_err = "newest onyxx cycle has no valid live spark reading"
+            else:
+                spark_state, spark_source, spark_label, spark_tick = valid
     recent = (dig(diary, "recent") or [None])[0] or {}
     # The approved model pin is read from the public GitHub pin artifact.
     # A separate live-serving step is unavailable without a live inference service.
@@ -211,6 +231,7 @@ def collect(token: str | None) -> dict:
             "source": spark_source,
             "label": spark_label,
             "tick": spark_tick,
+            "source_updated_at": spark_source_updated_at,
         },
         "brain": {
             "label": brain_label,
