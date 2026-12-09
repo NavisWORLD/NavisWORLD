@@ -1,4 +1,4 @@
-import { readMemoryEvents, verifyMemoryLedger } from './zeref-brain/git-memory.mjs';
+import { readMemoryEvents, verifyMemoryLedger } from './git-memory.mjs';
 import { parseGitMemoryBundle, extractHeartbeatPoints } from './heartbeat-observatory-core.mjs';
 
 const $ = (id) => document.getElementById(id);
