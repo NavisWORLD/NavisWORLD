@@ -52,6 +52,51 @@ assert.deepEqual(result.tokenIds, [3, 2]);
 assert.equal(received.length, 2, 'prefill and next-token step must both receive HER54');
 assert.equal(received[0].length, 54);
 assert.equal(received[1].length, 54);
+
+const vectorA = Array(54).fill(0.2);
+const vectorB = Array(54).fill(-0.2);
+const dynamicInputs = [];
+const providerCalls = [];
+const dynamicSession = {
+  async run(inputs) {
+    const values = Array.from(inputs.condition54.data);
+    dynamicInputs.push(values);
+    const zero = values.every((value) => value === 0);
+    const positive = values.reduce((sum, value) => sum + value, 0) > 0;
+    const logits = zero || !positive
+      ? new Float32Array([0, 0, 5, 0])
+      : new Float32Array([0, 0, 0, 5]);
+    return {
+      logits: new TestTensor('float32', logits, [1, 4]),
+      nk: new TestTensor('float32', new Float32Array(0), [1, 1, 1, 0, 2]),
+      nv: new TestTensor('float32', new Float32Array(0), [1, 1, 1, 0, 2]),
+      ns: new TestTensor('float32', new Float32Array(0), [1, 1, 0, 54]),
+      nfast: new TestTensor('float32', new Float32Array([0.5]), [1, 1, 1]),
+    };
+  },
+};
+const dynamic = await generate(ort, dynamicSession, dims, [1], {
+  maxNewTokens: 2,
+  initialCondition54: vectorA,
+  condition54Provider: ({ stage, tokenIds }) => {
+    providerCalls.push({ stage, tokenIds: tokenIds.slice() });
+    return stage === 'prefill' ? vectorA : vectorB;
+  },
+  condition54Diagnostics: true,
+});
+assert.deepEqual(dynamic.tokenIds, [3, 2]);
+assert.deepEqual(providerCalls.map((call) => call.stage), ['prefill', 'decode_step_1']);
+assert.deepEqual(dynamicInputs[0], Array.from(Float32Array.from(vectorA)));
+assert.deepEqual(dynamicInputs[1], Array(54).fill(0));
+assert.deepEqual(dynamicInputs[2], Array.from(Float32Array.from(vectorB)));
+assert.deepEqual(dynamicInputs[3], Array(54).fill(0));
+assert.equal(dynamic.condition54Receipts.length, 2);
+assert.equal(dynamic.condition54Receipts[0].stage, 'prefill_seq_gt_1');
+assert.equal(dynamic.condition54Receipts[1].stage, 'decode_step_1');
+assert.notEqual(dynamic.condition54Receipts[0].c54_hash, dynamic.condition54Receipts[1].c54_hash);
+assert.ok(dynamic.condition54Receipts.every((receipt) => receipt.logit_shift_measured));
+assert.ok(dynamic.condition54Receipts.every((receipt) => receipt.max_logit_shift > 0));
+
 const conditionTensor = tensors.find((tensor) => tensor.dims.join(',') === '1,54');
 assert.ok(conditionTensor && conditionTensor.disposed, 'condition tensor should be released after generation');
 
