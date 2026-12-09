@@ -56,7 +56,6 @@ const SHELF = [
   { id: 'onnx-community/Qwen2.5-0.5B', name: 'Qwen2.5 0.5B', params: 500e6, paramsLabel: '0.5B', kind: 'base', sizeMB: 786, license: 'Apache-2.0', verifiedOpen: true },
   { id: 'onnx-community/Qwen2.5-1.5B-Instruct', name: 'Qwen2.5 1.5B Instruct', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', license: 'Apache-2.0', verifiedOpen: true },
   { id: 'onnx-community/Qwen3-0.6B-ONNX', name: 'Qwen3 0.6B', params: 600e6, paramsLabel: '0.6B', kind: 'chat', license: 'Apache-2.0', verifiedOpen: true }, 
-  { id: 'onnx-community/Llama-3.2-1B-Instruct-ONNX', name: 'Llama 3.2 1B Instruct', params: 1e9, paramsLabel: '1B', kind: 'chat' },
   { id: 'Xenova/Qwen1.5-1.8B-Chat', name: 'Qwen1.5 1.8B Chat', params: 1.8e9, paramsLabel: '1.8B', kind: 'chat', sizeMB: 1800 },
   { id: 'onnx-community/Qwen2.5-Coder-1.5B-Instruct', name: 'Qwen2.5 Coder 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', license: 'Apache-2.0', verifiedOpen: true }, 
   { id: 'onnx-community/Qwen3-1.7B-ONNX', name: 'Qwen3 1.7B', params: 1.7e9, paramsLabel: '1.7B', kind: 'chat', license: 'Apache-2.0', verifiedOpen: true }, 
