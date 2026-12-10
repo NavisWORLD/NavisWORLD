@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-explore/v1",
- "explored_at": "2026-12-09T01:26:50Z",
+ "explored_at": "2026-12-10T09:01:38Z",
  "source": "GitHub REST API /users/NavisWORLD/repos (public only)",
  "repo_count": 31,
  "repos": [
@@ -11,7 +11,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-09T01:26:18Z",
+   "pushed_at": "2026-12-10T09:00:50Z",
    "fork": false,
    "archived": false
   },
@@ -22,7 +22,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-09T01:24:41Z",
+   "pushed_at": "2026-12-10T08:58:31Z",
    "fork": false,
    "archived": false
   },
@@ -347,12 +347,12 @@
   }
  ],
  "asked": {
-  "repo": "Flock-camera-bio-update-",
-  "question": "You are exploring Cory's GitHub and found the repo Flock-camera-bio-update-. What do you think of it, in one line?",
+  "repo": "The-Cosmic-Davis-12D-Hebbian-Transformer-",
+  "question": "You are exploring Cory's GitHub and found the repo The-Cosmic-Davis-12D-Hebbian-Transformer-. Its description says: This repository contains a full production implementation of an AI model based on the 12-Dimensional Cosmic Synapse Theory (12D CST), a theoretical framework developed independently over seven years. What do you think of it, in one line?",
   "status": 402,
   "reply": null,
   "step": null,
-  "at": "2026-12-09T01:26:52Z",
+  "at": "2026-12-10T09:01:38Z",
   "training_eligible": null
  }
 }
