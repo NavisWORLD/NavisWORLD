@@ -1,12 +1,12 @@
 {
  "schema": "navisworld-zeref-chat/v1",
- "fetched_at": "2026-12-09T23:32:01Z",
+ "fetched_at": "2026-12-10T04:02:47Z",
  "status": {
-  "tick": null,
-  "heartbeat_label": null,
+  "tick": 1753,
+  "heartbeat_label": "SIMULATED per-second tick, deterministic",
   "mood": "sleepy",
   "brain_step": null,
-  "period": 7.0
+  "period": 8.17
  },
  "exchanges": [
   {
