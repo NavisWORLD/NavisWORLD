@@ -992,6 +992,40 @@ phys_out = _sp.check_output(["node", "--input-type=module", "-e", phys_probe], c
 check(phys_out.startswith("ok "), f"physics/cosmos self-check: {phys_out}")
 print("physics check:", phys_out)
 
+
+# Public live status parsers reject wrong identity, stale records and incomplete heads.
+fixed_now = datetime.fromtimestamp(1796873788.6, timezone.utc)
+spark_fixture = {
+    "schema": "zeref-spark-latest/v1", "beast_id": "bb-deada969",
+    "simulated": True, "status": "ok", "tick": 66008,
+    "at_epoch": 1796873788.6, "counts_sha256": "a" * 64,
+}
+spark_status = c.validate_spark_feed(spark_fixture, now=fixed_now)
+check(spark_status is not None and spark_status["state"] == "live" and spark_status["tick"] == 66008,
+      "fresh canonical Spark simulator feed")
+wrong_spark = dict(spark_fixture, beast_id="wrong-id")
+check(c.validate_spark_feed(wrong_spark, now=fixed_now) is None, "Spark identity mismatch rejected")
+old_spark = dict(spark_fixture, at_epoch=1796870000)
+check(c.validate_spark_feed(old_spark, now=fixed_now)["state"] == "stale", "stale Spark is not labelled live")
+
+diary_fixture = {"identity": {"beast_id": "bb-7f9c2a03"}, "tick": 1753}
+live_fixture = {
+    "schema": "beast-live-tick/v1", "beast_id": "bb-7f9c2a03",
+    "recorded_tick": 1752, "seconds_since_recorded": 4199,
+    "xp_live": 21165.9827, "signals": {"energy": 12.83, "signal": 95.06, "memory": 100, "resonance": 84.66},
+    "label": "SIMULATED",
+}
+head_fixture = {"recorded_tick": 1752, "at_ms": 1796873501001}
+heartbeat = c.validate_live_tick(live_fixture, head_fixture, diary_fixture, now=fixed_now)
+check(heartbeat is not None and heartbeat["state"] == "CONNECTED", "fresh simulated heartbeat batch")
+check(heartbeat is not None and heartbeat["lag_ticks"] == 1, "live batch lag is explicit")
+wrong_live = dict(live_fixture, beast_id="bb-deada969")
+check(c.validate_live_tick(wrong_live, head_fixture, diary_fixture, now=fixed_now) is None,
+      "live tick identity mismatch rejected")
+wrong_head = dict(head_fixture, recorded_tick=1751)
+check(c.validate_live_tick(live_fixture, wrong_head, diary_fixture, now=fixed_now) is None,
+      "live tick/head mismatch rejected")
+
 if fails:
     print("ZEREF SELFTEST FAILED"); [print(" -", f) for f in fails]; sys.exit(1)
 print("ZEREF SELFTEST PASSED")

@@ -34,6 +34,9 @@ PIN_JSON = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/app
 # (docs/live/zeref_pin_weights.json): its Phase 2 numbers are withdrawn
 # and must not be shown as a live spark reading.
 ONYXX_CYCLES_JSONL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl"
+SPARK_LATEST = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json"
+LIVE_TICK_LATEST = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/latest.json"
+LIVE_TICK_HEAD = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/head.json"
 BEAST_BOX_REPO = "https://github.com/NavisWORLD/The-beast-box-"
 PROFILE_REPO = "NavisWORLD/NavisWORLD"
 USER_AGENT = "NavisWORLD-profile-zeref-door/1 (+https://github.com/NavisWORLD/NavisWORLD)"

@@ -161,6 +161,82 @@ def validate_onyxx_spark_cycle(text, source_updated_at=None, now=None, max_age_s
     return valid
 
 
+
+def validate_spark_feed(record, now=None, max_age_seconds=180):
+    """Return a verified current simulator reading, or None when malformed."""
+    if not isinstance(record, dict):
+        return None
+    if (record.get("schema") != "zeref-spark-latest/v1"
+            or record.get("beast_id") != "bb-deada969"
+            or record.get("simulated") is not True
+            or record.get("status") != "ok"):
+        return None
+    tick = record.get("tick")
+    at_epoch = record.get("at_epoch")
+    digest = record.get("counts_sha256")
+    if (isinstance(tick, bool) or not isinstance(tick, int) or tick <= 0
+            or isinstance(at_epoch, bool) or not isinstance(at_epoch, (int, float))
+            or not math.isfinite(float(at_epoch))
+            or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+        return None
+    from datetime import datetime, timezone
+    current = now or datetime.now(timezone.utc)
+    age = max(0.0, (current.timestamp() - float(at_epoch)))
+    state = "live" if age <= float(max_age_seconds) else "stale"
+    label = "Rigetti SIMULATED tick %d, %.1fs old" % (tick, age)
+    return {
+        "state": state,
+        "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
+        "label": label,
+        "tick": tick,
+        "source_updated_at": datetime.fromtimestamp(float(at_epoch), timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "age_seconds": age,
+        "counts_sha256": digest,
+        "job_id": record.get("job_id"),
+    }
+
+
+def validate_live_tick(live, head, diary, now=None, max_age_seconds=1500):
+    """Validate the simulated per-second batch against its head and diary identity."""
+    if not isinstance(live, dict) or not isinstance(head, dict) or not isinstance(diary, dict):
+        return None
+    identity = diary.get("identity")
+    diary_id = identity.get("beast_id") if isinstance(identity, dict) else None
+    if (live.get("schema") != "beast-live-tick/v1"
+            or live.get("label") != "SIMULATED"
+            or not isinstance(diary_id, str)
+            or live.get("beast_id") != diary_id
+            or head.get("recorded_tick") != live.get("recorded_tick")):
+        return None
+    tick = live.get("recorded_tick")
+    at_ms = head.get("at_ms")
+    xp_live = live.get("xp_live")
+    signals = live.get("signals")
+    if (isinstance(tick, bool) or not isinstance(tick, int) or tick <= 0
+            or isinstance(at_ms, bool) or not isinstance(at_ms, (int, float))
+            or not math.isfinite(float(at_ms))
+            or isinstance(xp_live, bool) or not isinstance(xp_live, (int, float))
+            or not math.isfinite(float(xp_live))
+            or not isinstance(signals, dict)
+            or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v))
+                   for v in signals.values())):
+        return None
+    from datetime import datetime, timezone
+    current = now or datetime.now(timezone.utc)
+    age = max(0.0, current.timestamp() - float(at_ms) / 1000.0)
+    diary_tick = diary.get("tick")
+    lag = max(0, diary_tick - tick) if isinstance(diary_tick, int) and not isinstance(diary_tick, bool) else None
+    return {
+        "state": "CONNECTED" if age <= float(max_age_seconds) else "STALE",
+        "label": "SIMULATED per-second tick, deterministic",
+        "recorded_tick": tick,
+        "xp_live": float(xp_live),
+        "signals": signals,
+        "batch_age_seconds": age,
+        "lag_ticks": lag,
+    }
+
+
 def collect(token: str | None) -> dict:
     now = z.iso(z.utc_now())
     diary, diary_err = z.get_json(z.DIARY_LATEST)
@@ -169,29 +245,58 @@ def collect(token: str | None) -> dict:
     said_explore = last_said_from_explore()
     said = max([s for s in (said_issue, said_explore) if s and s.get("at")], key=lambda s: s["at"], default=None)
 
-    # GitHub Actions publishes the authoritative diary, pin, and Onyxx
-    # cycle feeds. No hosted world endpoint or owner bridge is queried.
+    # Read the canonical Spark simulator branch and the separate per-second
+    # tick branch directly. The public page does not query the hosted world API.
     links = {}
-    ledger, spark_err = z.get_text(z.ONYXX_CYCLES_JSONL)
+    spark_record, spark_fetch_err = z.get_json(z.SPARK_LATEST)
+    spark_live = validate_spark_feed(spark_record, now=z.utc_now())
     spark_state = spark_source = spark_label = spark_tick = None
     spark_source_updated_at = None
-    if spark_err is None:
-        commits, commit_err = z.gh_api(
-            "GET",
-            "/repos/NavisWORLD/The-beast-box-/commits?sha=zeref-onyxx-layer&per_page=1",
-            token,
-        )
-        if commit_err or not isinstance(commits, list) or not commits:
-            spark_err = "cannot verify onyxx ledger freshness"
-        else:
-            spark_source_updated_at = dig(commits[0], "commit", "committer", "date")
-            valid = validate_onyxx_spark_cycle(
-                ledger, source_updated_at=spark_source_updated_at, now=z.utc_now()
+    spark_err = spark_fetch_err
+    if spark_live is not None:
+        spark_state = spark_live["state"]
+        spark_source = spark_live["source"]
+        spark_label = spark_live["label"]
+        spark_tick = spark_live["tick"]
+        spark_source_updated_at = spark_live["source_updated_at"]
+        spark_err = None
+    else:
+        # Preserve the older Onyxx cycle receipt as a fallback, but never
+        # label it fresh unless its source commit is recent and its chain verifies.
+        ledger, ledger_err = z.get_text(z.ONYXX_CYCLES_JSONL)
+        if ledger_err is None:
+            commits, commit_err = z.gh_api(
+                "GET",
+                "/repos/NavisWORLD/The-beast-box-/commits?sha=zeref-onyxx-layer&per_page=1",
+                token,
             )
-            if valid is None:
-                spark_err = "newest onyxx cycle has no valid live spark reading"
+            if commit_err or not isinstance(commits, list) or not commits:
+                spark_err = "cannot verify Onyxx ledger freshness"
             else:
-                spark_state, spark_source, spark_label, spark_tick = valid
+                spark_source_updated_at = dig(commits[0], "commit", "committer", "date")
+                valid = validate_onyxx_spark_cycle(
+                    ledger, source_updated_at=spark_source_updated_at, now=z.utc_now()
+                )
+                if valid is None:
+                    spark_err = "no valid fresh Spark receipt in either source"
+                else:
+                    spark_state, spark_source, spark_label, spark_tick = valid
+                    spark_err = None
+        elif spark_err is None:
+            spark_err = ledger_err
+
+    live_tick, live_tick_err = z.get_json(z.LIVE_TICK_LATEST)
+    live_head, live_head_err = z.get_json(z.LIVE_TICK_HEAD)
+    heartbeat = validate_live_tick(live_tick, live_head, diary, now=z.utc_now())
+    if heartbeat is None:
+        heartbeat = {
+            "state": "DOWN",
+            "label": "SIMULATED per-second tick unavailable or identity mismatch",
+            "recorded_tick": None,
+            "xp_live": None,
+            "signals": None,
+        }
+        live_tick_err = live_tick_err or live_head_err or "live tick failed schema, identity, or head validation"
     recent = (dig(diary, "recent") or [None])[0] or {}
     # The approved model pin is read from the public GitHub pin artifact.
     # A separate live-serving step is unavailable without a live inference service.
@@ -207,16 +312,11 @@ def collect(token: str | None) -> dict:
         "sources": {
             "diary": {"url": z.DIARY_LATEST, "error": diary_err},
             "pin": {"url": z.PIN_JSON, "error": pin_err},
-            "spark_onyxx": {"url": z.ONYXX_CYCLES_JSONL, "error": spark_err},
+            "spark_onyxx": {"url": z.SPARK_LATEST if spark_live is not None else z.ONYXX_CYCLES_JSONL, "error": spark_err},
+            "live_tick": {"url": z.LIVE_TICK_LATEST, "head_url": z.LIVE_TICK_HEAD, "error": live_tick_err},
             "last_said": {"error": said_err},
         },
-        "heartbeat": {
-            "state": dig(links, "liveTick", "state"),
-            "label": dig(links, "liveTick", "label"),
-            "recorded_tick": dig(links, "liveTick", "recorded_tick"),
-            "xp_live": dig(links, "liveTick", "xp_live"),
-            "signals": dig(links, "liveTick", "signals"),
-        },
+        "heartbeat": heartbeat,
         "diary": {
             "label": diary_label,
             "tick": dig(diary, "tick"),
