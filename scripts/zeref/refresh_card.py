@@ -210,11 +210,17 @@ def validate_live_tick(live, head, diary, now=None, max_age_seconds=1500):
         return None
     tick = live.get("recorded_tick")
     at_ms = head.get("at_ms")
+    last_sec = head.get("last_sec")
+    seconds_since_recorded = live.get("seconds_since_recorded")
     xp_live = live.get("xp_live")
     signals = live.get("signals")
     if (isinstance(tick, bool) or not isinstance(tick, int) or tick <= 0
             or isinstance(at_ms, bool) or not isinstance(at_ms, (int, float))
             or not math.isfinite(float(at_ms))
+            or isinstance(last_sec, bool) or not isinstance(last_sec, (int, float))
+            or isinstance(seconds_since_recorded, bool) or not isinstance(seconds_since_recorded, (int, float))
+            or not math.isfinite(float(seconds_since_recorded)) or seconds_since_recorded < 0
+            or float(last_sec) != float(seconds_since_recorded)
             or isinstance(xp_live, bool) or not isinstance(xp_live, (int, float))
             or not math.isfinite(float(xp_live))
             or not isinstance(signals, dict)
@@ -223,7 +229,9 @@ def validate_live_tick(live, head, diary, now=None, max_age_seconds=1500):
         return None
     from datetime import datetime, timezone
     current = now or datetime.now(timezone.utc)
-    age = max(0.0, current.timestamp() - float(at_ms) / 1000.0)
+    head_age = max(0.0, current.timestamp() - float(at_ms) / 1000.0)
+    record_age = float(seconds_since_recorded)
+    age = max(head_age, record_age)
     diary_tick = diary.get("tick")
     lag = max(0, diary_tick - tick) if isinstance(diary_tick, int) and not isinstance(diary_tick, bool) else None
     return {
@@ -233,6 +241,8 @@ def validate_live_tick(live, head, diary, now=None, max_age_seconds=1500):
         "xp_live": float(xp_live),
         "signals": signals,
         "batch_age_seconds": age,
+        "record_age_seconds": record_age,
+        "head_age_seconds": head_age,
         "lag_ticks": lag,
     }
 

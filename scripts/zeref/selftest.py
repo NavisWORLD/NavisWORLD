@@ -1011,14 +1011,23 @@ check(c.validate_spark_feed(old_spark, now=fixed_now)["state"] == "stale", "stal
 diary_fixture = {"identity": {"beast_id": "bb-7f9c2a03"}, "tick": 1753}
 live_fixture = {
     "schema": "beast-live-tick/v1", "beast_id": "bb-7f9c2a03",
-    "recorded_tick": 1752, "seconds_since_recorded": 4199,
+    "recorded_tick": 1752, "seconds_since_recorded": 419,
     "xp_live": 21165.9827, "signals": {"energy": 12.83, "signal": 95.06, "memory": 100, "resonance": 84.66},
     "label": "SIMULATED",
 }
-head_fixture = {"recorded_tick": 1752, "at_ms": 1796873501001}
+head_fixture = {"recorded_tick": 1752, "at_ms": 1796873501001, "last_sec": 419}
 heartbeat = c.validate_live_tick(live_fixture, head_fixture, diary_fixture, now=fixed_now)
 check(heartbeat is not None and heartbeat["state"] == "CONNECTED", "fresh simulated heartbeat batch")
 check(heartbeat is not None and heartbeat["lag_ticks"] == 1, "live batch lag is explicit")
+
+old_record = dict(live_fixture, seconds_since_recorded=2000)
+old_head = dict(head_fixture, last_sec=2000)
+old_heartbeat = c.validate_live_tick(old_record, old_head, diary_fixture, now=fixed_now)
+check(old_heartbeat is not None and old_heartbeat["state"] == "STALE",
+      "record age, not just head update time, controls heartbeat freshness")
+mismatched_age_head = dict(head_fixture, last_sec=418)
+check(c.validate_live_tick(live_fixture, mismatched_age_head, diary_fixture, now=fixed_now) is None,
+      "live record age and head age must agree")
 wrong_live = dict(live_fixture, beast_id="bb-deada969")
 check(c.validate_live_tick(wrong_live, head_fixture, diary_fixture, now=fixed_now) is None,
       "live tick identity mismatch rejected")
