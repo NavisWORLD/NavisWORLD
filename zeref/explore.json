@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-explore/v1",
- "explored_at": "2026-12-11T07:47:51Z",
+ "explored_at": "2026-12-12T07:50:32Z",
  "source": "GitHub REST API /users/NavisWORLD/repos (public only)",
  "repo_count": 31,
  "repos": [
@@ -11,7 +11,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-11T07:47:27Z",
+   "pushed_at": "2026-12-12T07:49:43Z",
    "fork": false,
    "archived": false
   },
@@ -22,7 +22,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-11T07:40:58Z",
+   "pushed_at": "2026-12-12T01:39:38Z",
    "fork": false,
    "archived": false
   },
@@ -347,12 +347,12 @@
   }
  ],
  "asked": {
-  "repo": "Electionapp",
-  "question": "You are exploring Cory's GitHub and found the repo Electionapp. Its description says: an app made last year before the election What do you think of it, in one line?",
+  "repo": "-reality-bridge-alien-conductor-local-ai-band",
+  "question": "You are exploring Cory's GitHub and found the repo -reality-bridge-alien-conductor-local-ai-band. What do you think of it, in one line?",
   "status": 402,
   "reply": null,
   "step": null,
-  "at": "2026-12-11T07:47:52Z",
+  "at": "2026-12-12T07:50:33Z",
   "training_eligible": null
  }
 }
