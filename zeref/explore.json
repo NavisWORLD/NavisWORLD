@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-explore/v1",
- "explored_at": "2026-12-13T06:04:43Z",
+ "explored_at": "2026-12-14T05:53:26Z",
  "source": "GitHub REST API /users/NavisWORLD/repos (public only)",
  "repo_count": 31,
  "repos": [
@@ -11,7 +11,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-13T06:04:42Z",
+   "pushed_at": "2026-12-14T05:53:05Z",
    "fork": false,
    "archived": false
   },
@@ -22,7 +22,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-12T17:01:38Z",
+   "pushed_at": "2026-12-13T23:03:50Z",
    "fork": false,
    "archived": false
   },
@@ -347,12 +347,12 @@
   }
  ],
  "asked": {
-  "repo": "Cosmic-nova-os-GGUF-model-and-system-",
-  "question": "You are exploring Cory's GitHub and found the repo Cosmic-nova-os-GGUF-model-and-system-. What do you think of it, in one line?",
+  "repo": "audio-model-12dyn-",
+  "question": "You are exploring Cory's GitHub and found the repo audio-model-12dyn-. What do you think of it, in one line?",
   "status": 402,
   "reply": null,
   "step": null,
-  "at": "2026-12-13T06:04:43Z",
+  "at": "2026-12-14T05:53:27Z",
   "training_eligible": null
  }
 }
