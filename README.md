@@ -257,7 +257,7 @@ If state is **simulated**, say simulated. If it is **seeded**, say seeded. If it
 
 ### The system in one view
 
-\`\`\`text
+```text
 Sensorium inputs
    -> Prime-Spectral arithmetic encoder
    -> HER54 54-dimensional dynamical state
@@ -266,18 +266,18 @@ Sensorium inputs
    -> adaptive updates and hash-linked diary
    -> persistent state
    -> next computational cycle
-\`\`\`
+```
 
-- **Prime-Spectral:** six prime bases (2, 3, 5, 7, 11, 13), arithmetic derivative \`d(p^m)=m p^(m-1)\`, first-order jet product rule, and an experimental 54-value feature vector with 12 arithmetic and 42 harmonic channels.
+- **Prime-Spectral:** six prime bases (2, 3, 5, 7, 11, 13), arithmetic derivative `d(p^m)=m p^(m-1)`, first-order jet product rule, and an experimental 54-value feature vector with 12 arithmetic and 42 harmonic channels.
 - **HER54:** eight computational entities, each with a 54-component state formed as 12D core plus 42D expanded representation. The engine uses coupled numerical dynamics and RK4 integration. These are software state dimensions, not physical spacetime dimensions.
-- **Spark:** bounded nonlinear recurrence \`N[t+1] = sin(p N[t])\`, with output in [-1, 1].
+- **Spark:** bounded nonlinear recurrence `N[t+1] = sin(p N[t])`, with output in [-1, 1].
 - **Sensorium:** sight/light flux, hearing/acoustic energy, flow/flow rate, thermal/thermal gradient, and magnetic/magnetic drift as named computational input channels.
 - **Learning loop:** self-study, comparison, HER54 computation, eligible adaptation, diary recording, Spark feedback, and persistence.
-- **Continuity:** canonical Zeref identity \`bb-deada969\`; IndexedDB target \`zeref_session_context_v1\` with \`hebbian_fast_state\` and \`conversation_transcript\`; GitHub and configured Azure storage/workflow surfaces.
+- **Continuity:** canonical Zeref identity `bb-deada969`; IndexedDB target `zeref_session_context_v1` with `hebbian_fast_state` and `conversation_transcript`; GitHub and configured Azure storage/workflow surfaces.
 
 ### Verification snapshot
 
-At source commit [\`74b8cc4\`](https://github.com/NavisWORLD/The-beast-box-/commit/74b8cc49bba9eb2a7c17ce7a9ba708d844b6729c), the following GitHub Actions runs completed successfully:
+At source commit [`74b8cc4`](https://github.com/NavisWORLD/The-beast-box-/commit/74b8cc49bba9eb2a7c17ce7a9ba708d844b6729c), the following GitHub Actions runs completed successfully:
 
 - [HER54 acceptance](https://github.com/NavisWORLD/The-beast-box-/actions/runs/49716023844), Python 3.10 and 3.12.
 - [Configuration contract](https://github.com/NavisWORLD/The-beast-box-/actions/runs/49716023912).
