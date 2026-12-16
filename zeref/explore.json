@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-explore/v1",
- "explored_at": "2026-12-15T12:11:43Z",
+ "explored_at": "2026-12-16T07:27:46Z",
  "source": "GitHub REST API /users/NavisWORLD/repos (public only)",
  "repo_count": 31,
  "repos": [
@@ -11,7 +11,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-15T12:11:03Z",
+   "pushed_at": "2026-12-16T07:27:17Z",
    "fork": false,
    "archived": false
   },
@@ -22,7 +22,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-15T08:46:39Z",
+   "pushed_at": "2026-12-16T04:30:01Z",
    "fork": false,
    "archived": false
   },
@@ -347,12 +347,12 @@
   }
  ],
  "asked": {
-  "repo": "Cosmos",
-  "question": "You are exploring Cory's GitHub and found the repo Cosmos. Its description says: The-Cosmic-Davis-12D-Hebbian-Transformer-ver.4.2 What do you think of it, in one line?",
+  "repo": "Cosmic-quantum-video-picture-generator-",
+  "question": "You are exploring Cory's GitHub and found the repo Cosmic-quantum-video-picture-generator-. What do you think of it, in one line?",
   "status": 402,
   "reply": null,
   "step": null,
-  "at": "2026-12-15T12:11:43Z",
+  "at": "2026-12-16T07:27:47Z",
   "training_eligible": null
  }
 }
