@@ -483,8 +483,17 @@ seed_diary = seed_js.get("diary", {})
 live_diary = live_js.get("diary", {})
 seed_brain = seed_js.get("brain", {})
 live_brain = live_js.get("brain", {})
+seed_heartbeat = seed_js.get("heartbeat", {})
+live_heartbeat = live_js.get("heartbeat", {})
 check(seed_js.get("schema") == "navisworld-zeref-spark-motion-seed/v1" and seed_js.get("source") == "zeref/live.json", "motion-seed schema/source")
-check(seed_js.get("heartbeat", {}).get("recorded_tick") == live_js.get("heartbeat", {}).get("recorded_tick"), "motion-seed heartbeat recorded field")
+# The committed motion seed is a snapshot. Its heartbeat may lag the live card,
+# but it must be a valid recorded tick and must never be ahead of the live tick.
+seed_heartbeat_tick = seed_heartbeat.get("recorded_tick")
+live_heartbeat_tick = live_heartbeat.get("recorded_tick")
+check(isinstance(seed_heartbeat_tick, int) and seed_heartbeat_tick > 0
+      and isinstance(live_heartbeat_tick, int) and live_heartbeat_tick > 0
+      and seed_heartbeat_tick <= live_heartbeat_tick,
+      "motion-seed heartbeat snapshot is valid and not ahead of live card")
 check(seed_diary.get("tick", 0) > 0 and seed_diary.get("tick", 0) <= live_diary.get("tick", 0), "motion-seed diary snapshot is valid and not ahead of live card")
 # The seed is a snapshot and can be older than the auto-updating live card:
 # Zeref's diary moves places as she lives, so the seed's place need not equal

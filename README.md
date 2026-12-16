@@ -251,6 +251,51 @@ If state is **simulated**, say simulated. If it is **seeded**, say seeded. If it
 
 ---
 
+## 🧬 BEAST: Bounded Evolutionary Arithmetic-Spectral Technology
+
+**BEAST** is the short name for Cory's modular computational research architecture. It combines arithmetic feature encoding, a coupled nonlinear dynamical core, recurrent feedback, adaptive learning pathways, sensor-oriented inputs, and persistent provenance.
+
+### The system in one view
+
+```text
+Sensorium inputs
+   -> Prime-Spectral arithmetic encoder
+   -> HER54 54-dimensional dynamical state
+   -> Spark nonlinear recurrence and state comparison
+   -> Appetite / Onyxx learning orchestration
+   -> adaptive updates and hash-linked diary
+   -> persistent state
+   -> next computational cycle
+```
+
+- **Prime-Spectral:** six prime bases (2, 3, 5, 7, 11, 13), arithmetic derivative `d(p^m)=m p^(m-1)`, first-order jet product rule, and an experimental 54-value feature vector with 12 arithmetic and 42 harmonic channels.
+- **HER54:** eight computational entities, each with a 54-component state formed as 12D core plus 42D expanded representation. The engine uses coupled numerical dynamics and RK4 integration. These are software state dimensions, not physical spacetime dimensions.
+- **Spark:** bounded nonlinear recurrence `N[t+1] = sin(p N[t])`, with output in [-1, 1].
+- **Sensorium:** sight/light flux, hearing/acoustic energy, flow/flow rate, thermal/thermal gradient, and magnetic/magnetic drift as named computational input channels.
+- **Learning loop:** self-study, comparison, HER54 computation, eligible adaptation, diary recording, Spark feedback, and persistence.
+- **Continuity:** canonical Zeref identity `bb-deada969`; IndexedDB target `zeref_session_context_v1` with `hebbian_fast_state` and `conversation_transcript`; GitHub and configured Azure storage/workflow surfaces.
+
+### Verification snapshot
+
+At source commit [`74b8cc4`](https://github.com/NavisWORLD/The-beast-box-/commit/74b8cc49bba9eb2a7c17ce7a9ba708d844b6729c), the following GitHub Actions runs completed successfully:
+
+- [HER54 acceptance](https://github.com/NavisWORLD/The-beast-box-/actions/runs/49716023844), Python 3.10 and 3.12.
+- [Configuration contract](https://github.com/NavisWORLD/The-beast-box-/actions/runs/49716023912).
+- [Product CI](https://github.com/NavisWORLD/The-beast-box-/actions/runs/49716023865), including browser, package, and Python 3.10/3.11/3.12 quality jobs.
+- [Finisher V2 security and historical integrity](https://github.com/NavisWORLD/The-beast-box-/actions/runs/49716023834).
+
+The corresponding [PR #1142](https://github.com/NavisWORLD/The-beast-box-/pull/1142) is still a draft and unmerged. These checks establish implementation and tested integration paths at the cited source commit. They do not yet prove improved learning accuracy, faster training, general intelligence, consciousness, physical quantum execution, or new physical laws.
+
+### Research still required
+
+The central hypothesis is that prime-derived features may improve learning or state representation when coupled to HER54. This needs controlled ablation studies against HER54-only baselines, held-out tasks, fixed seeds, and measurements of accuracy, robustness, latency, throughput, and memory. Persistence recovery and dynamical stability also need independent experiments.
+
+Prime-Spectral is an experimental encoder, not a complete p-adic period-ring or Fontaine \(A_{\inf}\) implementation. QVM and other simulator receipts are simulated evidence, not physical quantum-hardware execution. Sensor names describe computational channels unless calibrated physical devices supply measurements.
+
+**[BEAST BOX source](https://github.com/NavisWORLD/The-beast-box-)** · **[Live project](https://www.beastboxcosmos.xyz)** · **[PR #1142](https://github.com/NavisWORLD/The-beast-box-/pull/1142)**
+
+---
+
 ## ⚛️ The actual research shelf
 
 ### Cosmic Synapse Theory
