@@ -244,7 +244,7 @@ def post_reply(repo: str, number: int, token: str, login: str, source_id: str,
                reply: str, step: int, checkpoint_sha: str, api_guest: dict | None = None) -> None:
     guest = api_guest or {"status": "unavailable", "reason": "not_requested"}
     if guest.get("status") == "used":
-        guest_line = (f"Random Hugging Face API guest \`{guest.get('model_id')}\` supplied an "
+        guest_line = (f"Random Hugging Face API guest model {guest.get('model_id')} supplied an "
                       "untrusted auxiliary suggestion; the pinned RAWRPHOS checkpoint generated this final reply.")
     else:
         guest_line = ("API guest unavailable; the pinned RAWRPHOS checkpoint generated this reply without an API suggestion.")
