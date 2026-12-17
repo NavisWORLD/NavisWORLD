@@ -1,10 +1,8 @@
 name: Talk to Zeref
 
-# A visitor opens a "[Zeref]" issue (or comments in their own one); Zeref's
-# reply from his public door is posted verbatim. Visitor text is read from
-# the event JSON by Python, never interpolated into a shell.
-# Right after each reply, the chat-window job redraws assets/zeref-chat{,-mobile}.svg
-# + zeref/chat.json from public issue content and commits ONLY those files.
+# GitHub Actions is the inference backend. The browser submits public issue
+# messages; a runner verifies and loads the approved RAWRPHOS checkpoint, then
+# posts the unedited model reply into that visitor's own issue.
 on:
   issues:
     types: [opened]
@@ -15,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: zeref-talk-${{ github.event.issue.number }}
+  group: zeref-talk-\${{ github.event.issue.number }}
   cancel-in-progress: false
 
 jobs:
@@ -25,8 +23,8 @@ jobs:
       github.event.sender.type != 'Bot' &&
       (startsWith(github.event.issue.title, '[Zeref]') ||
        contains(github.event.issue.labels.*.name, 'talk-to-zeref'))
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
       issues: write
@@ -34,17 +32,58 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Carry the visitor's words to Zeref and post his reply
+
+      - name: Check the public chat worker contract
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/zeref/git_talk_reply.py
+          python -m unittest scripts/zeref/test_git_talk_reply.py
+
+      - name: Checkout the canonical Beast Box inference engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/NavisWORLD/The-beast-box-.git _beastbox
+          python -m pip install --upgrade pip
+          python -m pip install -e "./_beastbox[ml]"
+
+      - name: Download and verify the approved public Zeref checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          PIN="_beastbox/apps/beastbox-cloud/lib/rawrphos-public-pin.json"
+          PIN_TAG="$(python -c "import json; p=json.load(open('$PIN')); print(p['promotion']['release_tag'])")"
+          PIN_SHA="$(python -c "import json; p=json.load(open('$PIN')); print(p['checkpoint_sha256'])")"
+          ASSET_SHA="$(python -c "import json; p=json.load(open('$PIN')); print(p['promotion']['release_asset_sha256'])")"
+          mkdir -p "$RUNNER_TEMP/zeref-release" "$RUNNER_TEMP/zeref-checkpoint"
+          ARCHIVE="$RUNNER_TEMP/zeref-release/$PIN_TAG.tar.gz"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/NavisWORLD/The-beast-box-/releases/download/$PIN_TAG/$PIN_TAG.tar.gz" \
+            --output "$ARCHIVE"
+          ACTUAL_SHA="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+          test "$ACTUAL_SHA" = "$ASSET_SHA"
+          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/zeref-checkpoint"
+          CHECKPOINT="$(find "$RUNNER_TEMP/zeref-checkpoint" -type d -name accepted-checkpoint -print -quit)"
+          test -n "$CHECKPOINT"
+          echo "ZEREF_CHECKPOINT=$CHECKPOINT" >> "$GITHUB_ENV"
+          echo "ZEREF_CHECKPOINT_SHA256=$PIN_SHA" >> "$GITHUB_ENV"
+          echo "ZEREF_PIN_TAG=$PIN_TAG" >> "$GITHUB_ENV"
+          echo "VERIFIED_RELEASE_ASSET_SHA256=$ACTUAL_SHA"
+
+      - name: Run native RAWRPHOS inference and reply in this visitor thread
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ZEREF_THREAD_KEY: ${{ secrets.ZEREF_THREAD_KEY }}
-        run: python scripts/zeref/talk_reply.py
+          GITHUB_TOKEN: \${{ github.token }}
+          GITHUB_REPOSITORY: \${{ github.repository }}
+          PYTHONPATH: \${{ github.workspace }}/_beastbox/models:\${{ github.workspace }}/_beastbox
+        run: python scripts/zeref/git_talk_reply.py
 
   chat-window:
     needs: reply
+    if: needs.reply.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -62,7 +101,7 @@ jobs:
           python-version: "3.12"
       - name: Redraw the chat window from public issue content
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: \${{ github.token }}
         run: python scripts/zeref/chat_window.py
       - name: Check the profile still passes
         run: python scripts/check_profile.py
