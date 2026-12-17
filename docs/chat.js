@@ -69,10 +69,20 @@
       // as the spark's age. The spark's own freshness lives on the spark
       // timer line below, from the HER54 receipt.
       const diaryAge = ageText(di.last_tick_at);
-      $('status').textContent = 'tick ' + v(hb.recorded_tick) + ' (' + short(hb.label) + ') · diary tick ' + v(di.tick) + (diaryAge ? ', ' + diaryAge + ' old' : '') + ' · ' + v(di.mood) + ' (' + short(di.label) + ') · spark ' + v(sp.state) + ' (' + short(sp.label) + ')';
+      const snapshotAt = Date.parse(d.fetched_at || '');
+      const snapshotElapsed = Number.isFinite(snapshotAt) ? Math.max(0, (Date.now() - snapshotAt) / 1000) : null;
+      const heartbeatAgeSeconds = typeof hb.batch_age_seconds === 'number' && snapshotElapsed !== null
+        ? Math.floor(hb.batch_age_seconds + snapshotElapsed) : null;
+      const heartbeatAge = heartbeatAgeSeconds === null ? '' : ageText(Date.now() - heartbeatAgeSeconds * 1000);
+      $('status').textContent = 'tick ' + v(hb.recorded_tick) + ' (' + short(hb.label) + ')' +
+        (heartbeatAge ? ' · heartbeat batch ' + heartbeatAge + ' old' : '') +
+        ' · diary tick ' + v(di.tick) + (diaryAge ? ', ' + diaryAge + ' old' : '') +
+        ' · ' + v(di.mood) + ' (' + short(di.label) + ') · spark ' + v(sp.state) + ' (' + short(sp.label) + ')';
       liveStep = Number.isInteger(br.pin_step) ? br.pin_step : (Number.isInteger(br.live_step) ? br.live_step : null);
       const servedStep = manifest && manifest.provenance ? manifest.provenance.training_steps : null;
-      $('growth').textContent = 'approved public pin step ' + v(br.pin_step) + ' · browser checkpoint step ' + v(servedStep) + ' · checked ' + v(d.fetched_at);
+      const snapshotAge = ageText(d.fetched_at);
+      $('growth').textContent = 'approved public pin step ' + v(br.pin_step) + ' · browser checkpoint step ' + v(servedStep) +
+        ' · source snapshot ' + (snapshotAge ? snapshotAge + ' old' : v(d.fetched_at));
       const e = ((hb.signals || {}).energy);
       if (typeof e === 'number') document.documentElement.style.setProperty('--breath', Math.min(9, Math.max(3, 9 - 0.06 * e)).toFixed(2) + 's');
     } catch (err) {
@@ -80,20 +90,14 @@
     }
   }
 
-  // Live Spark steps timer: her weights truly growing in real time. The number
-  // comes only from the HER54 receipt (spark_live_step), never counted from
-  // nothing. Between receipts it advances at the rate measured from the last
-  // two receipts and re-syncs on each new receipt. If the receipt is older
-  // than 15 minutes it stops and says it is waiting. The pin step stays in
-  // the growth line above, separate from this number.
-  const RECEIPT_URL = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json';
+  // World Spark steps come from the compact, persisted GitHub Actions cycle.
+  // No interpolation: only verified cycle steps are displayed. The pinned
+  // model step and the separate simulator tick remain distinct counters.
+  const LATEST_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-latest.json';
+  const META_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json';
   const SPARK_STALE_MS = 15 * 60 * 1000;
-  const SPARK_POLL_MS = 30 * 1000;
-  const SPARK_RATE_MAX = 100000;
-  let sparkLast = null, sparkRate = null, sparkBusy = false;
-  // Short age for a timestamp (ISO string or ms since epoch): '45s', '8m',
-  // '6h12m', '2d3h'. Empty when the timestamp is missing or unparseable,
-  // so no age is ever shown from a value we do not have.
+  const SPARK_POLL_MS = 60 * 1000;
+  let sparkLast = null, sparkBusy = false;
   function ageText(ts) {
     const ms = typeof ts === 'number' ? ts : Date.parse(ts || '');
     if (!Number.isFinite(ms)) return '';
@@ -107,72 +111,59 @@
     const node = $('spark-timer');
     const twin = $('spark-timer-settings');
     const show = (text) => { if (node) node.textContent = text; if (twin) twin.textContent = text; };
-    // Her live step, for the guest-voice system line (onyxx-models.mjs).
-    // Null until the first receipt lands, never a number we do not have.
-    try { window.__zerefSparkStep = sparkLast ? sparkLast.step : null; } catch { /* no window global */ }
+    try { window.__zerefWorldSparkStep = sparkLast ? sparkLast.step : null; } catch { /* no window global */ }
     if (!node && !twin) return;
     if (!sparkLast) {
-      show('Her live Spark steps: waiting for next update');
+      show('World Spark steps: waiting for a verified GitHub Actions cycle');
       return;
     }
     const age = Date.now() - sparkLast.at;
     const receiptAge = ageText(sparkLast.at);
-    if (age > SPARK_STALE_MS) {
-      show('Her live Spark steps: waiting for next update (last verified ' + sparkLast.step.toLocaleString('en-US') + (receiptAge ? ', receipt ' + receiptAge + ' old' : '') + ')');
+    if (age < 0 || age > SPARK_STALE_MS) {
+      show('World Spark steps: stale · last verified step ' + sparkLast.step.toLocaleString('en-US')
+        + (receiptAge ? ' · cycle ' + receiptAge + ' old' : ''));
       return;
     }
-    const shown = sparkRate ? Math.max(sparkLast.step, Math.floor(sparkLast.step + sparkRate * age / 1000)) : sparkLast.step;
-    show('Her live Spark steps: ' + shown.toLocaleString('en-US') + ' and growing' + (receiptAge ? ' · receipt ' + receiptAge + ' old' : ''));
-  }
-  // Rate from the receipt's own embedded previous step, for the first
-  // receipt of a page load. Without it the number stands frozen at the
-  // verified step until a second receipt arrives about 10 minutes later.
-  // The pair must be real (smaller step, earlier time) and the rate sane,
-  // or the result is null and the display holds honestly.
-  function sparkRateFromPrev(data) {
-    const prevStep = data && data.spark_prev_step;
-    const prevAt = Date.parse((data && data.spark_prev_step_at) || '');
-    const step = data && data.spark_live_step;
-    const at = Date.parse((data && data.spark_live_step_at) || '');
-    if (!Number.isInteger(prevStep) || prevStep < 0 || !Number.isFinite(prevAt)) return null;
-    if (!Number.isInteger(step) || step <= prevStep || !(at > prevAt)) return null;
-    const dt = (at - prevAt) / 1000;
-    const rate = dt > 0 ? (step - prevStep) / dt : 0;
-    return rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
-  }
-  function sparkFromReceipt(data) {
-    const step = data && data.spark_live_step;
-    const at = Date.parse((data && data.spark_live_step_at) || '');
-    if (!Number.isInteger(step) || step < 0 || !Number.isFinite(at)) return;
-    if (sparkLast && at === sparkLast.at && step === sparkLast.step) return;
-    if (sparkLast && step > sparkLast.step && at > sparkLast.at) {
-      const dt = (at - sparkLast.at) / 1000;
-      const rate = dt > 0 ? (step - sparkLast.step) / dt : 0;
-      sparkRate = rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
-    } else if (!sparkLast) {
-      sparkRate = sparkRateFromPrev(data);
-    } else {
-      sparkRate = null;
-    }
-    sparkLast = { step, at };
-    sparkShow();
+    show('World Spark step ' + sparkLast.step.toLocaleString('en-US')
+      + ' · gain p ' + sparkLast.gain.toFixed(6)
+      + (receiptAge ? ' · cycle ' + receiptAge + ' old' : '')
+      + ' · GitHub Actions classical simulation');
   }
   async function sparkPoll() {
     if (sparkBusy) return;
     sparkBusy = true;
     try {
-      const r = await fetch(RECEIPT_URL, { cache: 'no-store' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const data = await r.json();
-      if (data.schema !== 'onyxx-her54-receipt/v1') throw new Error('Unexpected receipt schema');
-      sparkFromReceipt(data);
-    } catch (err) {
+      const responses = await Promise.all([
+        fetch(LATEST_URL, {cache: 'no-store'}),
+        fetch(META_URL, {cache: 'no-store'})
+      ]);
+      if (!responses[0].ok || !responses[1].ok) throw new Error('latest Onyxx cycle unavailable');
+      const values = await Promise.all([responses[0].json(), responses[1].json()]);
+      const cycle = values[0], meta = values[1];
+      const info = cycle && cycle.world_spark && cycle.world_spark.info;
+      const at = Date.parse((meta && meta.generated_at_utc) || '');
+      if (!cycle || cycle.schema !== 'zeref-onyxx-layer-cycle/v1'
+          || !meta || meta.schema !== 'zeref-onyxx-live-meta/v1'
+          || meta.tick !== cycle.tick || meta.chain_seq !== cycle.chain_seq
+          || meta.chain_head !== cycle.chain_head
+          || !info || !Number.isInteger(info.steps)
+          || meta.world_spark.steps !== info.steps
+          || typeof info.p !== 'number' || !Number.isFinite(info.p)
+          || Math.abs(info.p - meta.world_spark.gain_p) > 1e-9
+          || !Number.isFinite(at)) {
+        throw new Error('latest cycle metadata mismatch');
+      }
+      sparkLast = {step: info.steps, at, gain: info.p};
+      sparkShow();
+    } catch {
       sparkShow();
     } finally {
       sparkBusy = false;
     }
   }
-
+  sparkPoll();
+  setInterval(sparkPoll, SPARK_POLL_MS);
+  setInterval(sparkShow, 1000);
 
   // Live device senses, when the visitor turned them on in Her senses
   // above: the sender (onyxx-sender.mjs) publishes each fresh MEASURED
