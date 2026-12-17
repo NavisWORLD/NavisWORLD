@@ -215,7 +215,7 @@ def prompt_for(engine, history: list[tuple[str,str]], current: str, max_new: int
         if turns:
             turns.pop(0)
             continue
-        prefix=IDENTITY+"\nuser: "
+        prefix=IDENTITY+("\n"+api_guest_context if api_guest_context else "")+"\nuser: "
         prefix_ids=engine.tokenizer.encode(prefix,add_bos=True)
         budget=max(1,engine.model.config.max_seq_len-max_new-len(prefix_ids)-2)
         current_ids=engine.tokenizer.encode(current,add_bos=False)
