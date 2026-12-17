@@ -1,24 +1,22 @@
 const RECEIPT_URL = "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json";
 const LEDGER_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl";
 const LIVE_URL = "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json";
+const META_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json";
 const POLL_MS = 30000;
 const FRESH_MS = 10 * 60 * 1000;
 let lastReceipt = null;
+let lastLiveMeta = null;
 
 const el = (id) => document.getElementById(id);
 const fmt = (v, digits = 5) => Number.isFinite(Number(v)) ? Number(v).toFixed(digits) : "Unavailable";
 const setText = (id, value) => { el(id).textContent = value; };
 const fmtInt = (v) => Number.isInteger(v) ? v.toLocaleString("en-US") : "Unavailable";
 
-// Live Spark steps: her weights truly growing in real time. The number comes
-// only from the receipt (spark_live_step), never counted from nothing.
-// Between receipts it advances at the rate measured from the last two receipts
-// and re-syncs on each new receipt. If the receipt is older than 15 minutes
-// it stops and says it is waiting. The pin step is shown separately.
+// World Spark steps are read from the latest persisted GitHub Actions cycle.
+// They are not interpolated between cycles. The external forever-runner feed
+// is a separate optional source and is never substituted for this recurrence.
 const SPARK_STALE_MS = 15 * 60 * 1000;
-const SPARK_RATE_MAX = 100000;
 let sparkLast = null;
-let sparkRate = null;
 let sparkFeedText = "";
 
 // Short age for a timestamp (ms since epoch): '45s', '8m', '6h12m'.
@@ -38,20 +36,22 @@ function sparkRender() {
   const detailEl = el("spark-steps-detail");
   if (!valueEl || !detailEl) return;
   if (!sparkLast) {
-    valueEl.textContent = "Waiting for next update";
-    detailEl.textContent = "Her live Spark steps will show here when the next receipt arrives." + (sparkFeedText ? " " + sparkFeedText : "");
+    valueEl.textContent = "Waiting for GitHub cycle";
+    detailEl.textContent = "The persistent 54D world Spark step appears after the next verified cycle." + (sparkFeedText ? " " + sparkFeedText : "");
     return;
   }
   const age = Date.now() - sparkLast.at;
   const receiptAge = ageText(sparkLast.at);
-  if (age > SPARK_STALE_MS) {
-    valueEl.textContent = fmtInt(sparkLast.step);
-    detailEl.textContent = "Waiting for next update. Last verified step " + fmtInt(sparkLast.step) + (receiptAge ? ". Receipt " + receiptAge + " old." : "") + (sparkFeedText ? " " + sparkFeedText : "");
+  valueEl.textContent = fmtInt(sparkLast.step);
+  if (age > SPARK_STALE_MS || age < 0) {
+    detailEl.textContent = "Stale cycle. Last verified world Spark step " + fmtInt(sparkLast.step)
+      + (receiptAge ? ", " + receiptAge + " old." : ".")
+      + (sparkFeedText ? " " + sparkFeedText : "");
     return;
   }
-  const shown = sparkRate ? Math.max(sparkLast.step, Math.floor(sparkLast.step + sparkRate * age / 1000)) : sparkLast.step;
-  valueEl.textContent = fmtInt(shown);
-  detailEl.textContent = "Her weights growing in real time, counted from her live Spark steps." + (receiptAge ? " Receipt " + receiptAge + " old." : "") + (sparkFeedText ? " " + sparkFeedText : "");
+  detailEl.textContent = "Persistent 54D world Spark recurrence on GitHub Actions. Gain p "
+    + fmt(sparkLast.gain, 6) + ". Cycle " + (receiptAge ? receiptAge + " old." : "timestamp unavailable.")
+    + (sparkFeedText ? " " + sparkFeedText : "");
 }
 
 // Rate from the receipt's own embedded previous step, for the first
