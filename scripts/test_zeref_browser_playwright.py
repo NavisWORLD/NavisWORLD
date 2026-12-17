@@ -55,7 +55,17 @@ try:
             "tick": 1,
             "chain_seq": 1,
             "chain_head": "a" * 64,
-            "world_spark": {"info": {"steps": 100, "p": 0.75}},
+            "world_spark": {
+                "info": {"steps": 100, "p": 0.75, "activity": 0.04, "spark_max_abs": 0.2},
+                "state_sha256": "b" * 64,
+            },
+            "her54": {
+                "output_condition54": [0.1] * 54,
+                "energy_measured": 1.2,
+                "energy_deterministic": 1.19,
+                "entropy54": 3.4,
+                "polarity_entropy8": 2.0,
+            },
             "onyxx_sensors": None,
             "sensor_simulation": {
                 "schema": "zeref-heartbeat-sensorium/v1",
@@ -72,7 +82,14 @@ try:
             "tick": 1,
             "chain_seq": 1,
             "chain_head": "a" * 64,
-            "world_spark": {"steps": 100, "gain_p": 0.75},
+            "world_spark": {"steps": 100, "gain_p": 0.75, "activity": 0.04, "max_abs": 0.2},
+            "her54": {
+                "energy_measured": 1.2,
+                "energy_deterministic": 1.19,
+                "entropy54": 3.4,
+                "polarity_entropy8": 2.0,
+                "condition54_max_abs": 0.1,
+            },
             "sensor_status": "simulated_heartbeat",
             "sensor_simulation": {
                 "schema": "zeref-heartbeat-sensorium/v1",
