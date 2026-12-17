@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import zeref_common as z
 
-MARK = "<!-- zeref-git-reply v1 "
+MARK = "<!-- zeref-reply v1 "
 TITLE_PREFIX = "[zeref]"
 LABEL = "talk-to-zeref"
 MAX_CHARS = 1000
@@ -33,7 +33,7 @@ def visitor_text(raw: str | None) -> str:
     return "" if text == "_No response_" else text
 
 def parse_meta(body: str) -> dict | None:
-    match = re.search(r"<!-- zeref-git-reply v1 (\{.*?\}) -->", body or "")
+    match = re.search(r"<!-- zeref-reply v1 (\{.*?\}) -->", body or "")
     if not match: return None
     try:
         value = json.loads(match.group(1))
