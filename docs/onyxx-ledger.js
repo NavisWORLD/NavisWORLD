@@ -116,7 +116,10 @@
         rms42d: (typeof app.rms_42d === 'number' && isFinite(app.rms_42d)) ? app.rms_42d : null,
         pinStep: (app.pin && Number.isInteger(app.pin.pin_step)) ? app.pin.pin_step : null,
         heartSeed: typeof app.heart_seed === 'string' ? app.heart_seed : null,
-        heartSeedSha: typeof app.heart_seed_sha256 === 'string' ? app.heart_seed_sha256 : null
+        heartSeedSha: typeof app.heart_seed_sha256 === 'string' ? app.heart_seed_sha256 : null,
+        mode: typeof cycle.mode === 'string' ? cycle.mode : null,
+        sensorStatus: cycle.onyxx_sensors == null ? 'off' : 'recorded',
+        externalSparkStatus: Number.isInteger(spark.step) ? 'recorded' : 'unavailable'
       };
     } catch (e) { /* no window global */ }
     var bioAge = ageText(BIO_PACKET_PUBLISHED);
