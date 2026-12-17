@@ -21,6 +21,37 @@ for s in [" Bujengi", "```\n@someone [x](javascript:alert(1)) <b>hi</b>", "`````
     opener = f.split("\n", 1)[0][:-4]
     check(opener not in s, "fence can be closed by the reply")
 
+# live-card freshness uses source changes, not a noisy timestamp-only commit
+old_card = {
+    "schema": "navisworld-zeref-live-card/v1",
+    "fetched_at": "2026-12-17T03:00:00Z",
+    "heartbeat": {"recorded_tick": 2003, "batch_age_seconds": 120},
+    "spark": {"tick": 75942, "state": "live"},
+}
+same_card = {
+    "schema": "navisworld-zeref-live-card/v1",
+    "fetched_at": "2026-12-17T03:05:00Z",
+    "heartbeat": {"recorded_tick": 2003, "batch_age_seconds": 420},
+    "spark": {"tick": 75942, "state": "live"},
+}
+preserved = c.preserve_snapshot_timestamp(old_card, same_card)
+check(preserved["fetched_at"] == old_card["fetched_at"]
+      and preserved["heartbeat"]["batch_age_seconds"] == 120,
+      "unchanged live-card sources do not create noisy commits")
+changed_card = {
+    "schema": "navisworld-zeref-live-card/v1",
+    "fetched_at": "2026-12-17T03:10:00Z",
+    "heartbeat": {"recorded_tick": 2004, "batch_age_seconds": 30},
+    "spark": {"tick": 75943, "state": "live"},
+}
+updated = c.preserve_snapshot_timestamp(old_card, changed_card)
+check(updated["fetched_at"] == changed_card["fetched_at"]
+      and updated["heartbeat"]["batch_age_seconds"] == 30,
+      "changed live-card source refreshes its snapshot timestamp")
+live_card_workflow = (root0 / ".github/workflows/zeref-live-card.yml").read_text(encoding="utf-8")
+check("cron: '*/5 * * * *'" in live_card_workflow,
+      "live card checks public sources every five minutes")
+
 # issue-form parsing keeps only the visitor's words
 check(t.visitor_text("### What do you want to say to Zeref?\n\nHello Zeref\n") == "Hello Zeref", "form parse")
 check(t.visitor_text("### What do you want to say to Zeref?\n\n_No response_") == "", "no response")
