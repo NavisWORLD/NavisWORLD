@@ -197,7 +197,7 @@ async function pollLedger() {
     if (!ledgerResponse.ok || !metaResponse.ok) throw new Error("live cycle source unavailable");
     const cycle = await ledgerResponse.json();
     const meta = await metaResponse.json();
-    if (!cycle || meta.schema !== "zeref-onyxx-live-meta/v1") throw new Error("unexpected live cycle schema");
+    if (!cycle || cycle.schema !== "zeref-onyxx-layer-cycle/v1" || cycle.chain_verified !== true || meta.schema !== "zeref-onyxx-live-meta/v1") throw new Error("unexpected or unverified live cycle");
     if (meta.tick !== cycle.tick || meta.chain_seq !== cycle.chain_seq || meta.chain_head !== cycle.chain_head) {
       throw new Error("live metadata does not match the append-only cycle ledger");
     }
