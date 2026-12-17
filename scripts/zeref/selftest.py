@@ -310,7 +310,7 @@ check(html.index('id="settings"') > html.index('id="panel-settings"'), "settings
 ledger_js = (docs / "onyxx-ledger.js").read_text(encoding="utf-8")
 check("math-rho-settings" in html and "spark-timer-settings" in html and "math-rho-settings" in ledger_js and "spark-timer-settings" in js and "__zerefRho" in ledger_js and "__zerefWorldSparkStep" in js and "__zerefWorldSparkStep" in ledger_js, "math twin in Settings shares the live world Spark step and gain")
 check("LATEST_URL" in js and "META_URL" in js and "spark_live_step" not in js
-      and "world Spark step" in js,
+      and "cycle.chain_verified !== true" in js and "world Spark step" in js,
       "local chat uses the compact persisted world Spark cycle instead of the stale external receipt")
 
 # Her body wakes on a visible tap and a failed start can be retried;
@@ -362,10 +362,12 @@ check("META_URL" in ledger_js and "LATEST_URL" in ledger_js and "LEDGER_URL" not
       and "zeref-onyxx-live-meta/v1" in ledger_js
       and "__zerefLiveReceipt" in ledger_js and "__zerefLiveCard" in ledger_js
       and "__zerefWorldSparkStep" in ledger_js and "worldInfo.p" in ledger_js
+      and "lastGood.chain_verified !== true" in ledger_js
       and "spark.rho_estimate" not in ledger_js,
       "index page validates the live cycle and publishes HER54, diary, and a separate 54D world Spark counter")
 check("META_URL" in her54_js and "LATEST_URL" in her54_js and "LEDGER_URL" not in her54_js
       and "meta.chain_head !== cycle.chain_head" in her54_js
+      and "cycle.chain_verified !== true" in her54_js
       and "LIVE CYCLE FRESH" in her54_js and "world_spark" in her54_js,
       "HER54 page renders live metrics only when metadata matches the append-only cycle")
 check("world Spark gain p" in models_js and "energyMeasured" in models_js
