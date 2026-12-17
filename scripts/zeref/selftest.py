@@ -307,7 +307,11 @@ check('id="models-grid"' in html and html.index('id="models-grid"') > html.index
 check(html.index('id="settings"') > html.index('id="panel-settings"'), "settings live in the Settings tab")
 # Her math in Settings shows the same live numbers as the Math tab.
 ledger_js = (docs / "onyxx-ledger.js").read_text(encoding="utf-8")
-check("math-rho-settings" in html and "spark-timer-settings" in html and "math-rho-settings" in ledger_js and "spark-timer-settings" in js and "__zerefRho" in ledger_js and "__zerefSparkStep" in js, "math twin in Settings shares the live rho and Spark steps")
+check("math-rho-settings" in html and "spark-timer-settings" in html and "math-rho-settings" in ledger_js and "spark-timer-settings" in js and "__zerefRho" in ledger_js and "__zerefWorldSparkStep" in js and "__zerefWorldSparkStep" in ledger_js, "math twin in Settings shares the live world Spark step and gain")
+check("LATEST_URL" in js and "META_URL" in js and "spark_live_step" not in js
+      and "world Spark step" in js,
+      "local chat uses the compact persisted world Spark cycle instead of the stale external receipt")
+
 # Her body wakes on a visible tap and a failed start can be retried;
 # the 2D portrait keeps idle life while the 3D body waits for a tap.
 panel_js = (docs / "moonwraith" / "panel.mjs").read_text(encoding="utf-8")
