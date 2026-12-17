@@ -8,6 +8,9 @@
 'use strict';
 (function () {
   var LEDGER_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl';
+  var META_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json';
+  var RECEIPT_URL = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json';
+  var LIVE_URL = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json';
   var BIO_PACKET_PUBLISHED = Date.parse('2026-11-09T20:03:55Z');
   var POLL_MS = 60 * 1000;
 
@@ -130,8 +133,91 @@
 
     var now = new Date().toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' });
     set('ledger-checked', 'Ledger checked ' + now + ' Chicago time.');
-    set('ledger-status', 'Latest cycle from the public ledger' +
-      (Number.isInteger(cycle.tick) ? ' · tick ' + cycle.tick : '') + '.');
+    set('ledger-status', 'Latest persisted GitHub Actions cycle' +
+      (Number.isInteger(cycle.tick) ? ' · tick ' + cycle.tick : '') +
+      (typeof cycle.mode === 'string' ? ' · ' + cycle.mode : '') + '.');
+    pollMeta();
+    pollLiveCard();
+  }
+
+  var lastMeta = null;
+  var lastLiveCard = null;
+
+  function pollMeta() {
+    if (!lastGood) return;
+    Promise.all([
+      fetch(META_URL, { cache: 'no-store' }),
+      fetch(RECEIPT_URL, { cache: 'no-store' })
+    ]).then(function (responses) {
+      if (!responses[0].ok || !responses[1].ok) throw new Error('live metadata unavailable');
+      return Promise.all([responses[0].json(), responses[1].json()]);
+    }).then(function (values) {
+      var meta = values[0];
+      var receipt = values[1];
+      var h = lastGood.her54 || {};
+      var w = lastGood.world_spark || {};
+      var info = w.info || {};
+      if (meta.schema !== 'zeref-onyxx-live-meta/v1'
+          || meta.tick !== lastGood.tick
+          || meta.chain_seq !== lastGood.chain_seq
+          || meta.chain_head !== lastGood.chain_head
+          || !Number.isInteger(info.steps)
+          || meta.world_spark.steps !== info.steps
+          || typeof meta.world_spark.gain_p !== 'number'
+          || typeof meta.her54.energy_measured !== 'number'
+          || typeof meta.her54.entropy54 !== 'number'
+          || typeof meta.her54.polarity_entropy8 !== 'number') {
+        throw new Error('live metadata does not match the verified cycle');
+      }
+      lastMeta = meta;
+      var measurement = receipt.measurement || {};
+      var phase = receipt.phase2 || {};
+      window.__zerefLiveReceipt = {
+        energyDelta: null,
+        energyLimit: (typeof measurement.energy_gate_limit === 'number' && isFinite(measurement.energy_gate_limit)) ? measurement.energy_gate_limit : null,
+        breathing: null,
+        h54: meta.her54.entropy54,
+        h8: meta.her54.polarity_entropy8,
+        condition54Max: meta.her54.condition54_max_abs,
+        phase2: phase.status || null,
+        sparkStep: info.steps,
+        generatedAt: meta.generated_at_utc,
+        energyMeasured: meta.her54.energy_measured,
+        energyDeterministic: (typeof meta.her54.energy_deterministic === 'number' && isFinite(meta.her54.energy_deterministic)) ? meta.her54.energy_deterministic : null,
+        worldSparkGain: meta.world_spark.gain_p,
+        worldSparkActivity: (typeof meta.world_spark.activity === 'number' && isFinite(meta.world_spark.activity)) ? meta.world_spark.activity : null,
+        worldSparkMaxAbs: (typeof meta.world_spark.max_abs === 'number' && isFinite(meta.world_spark.max_abs)) ? meta.world_spark.max_abs : null,
+        mode: meta.mode || null,
+        sensorStatus: meta.sensor_status || 'off',
+        externalSparkStatus: meta.external_spark_status || 'unavailable'
+      };
+      window.__zerefSparkGain = meta.world_spark.gain_p;
+      window.__zerefSparkStep = info.steps;
+      window.__zerefRho = null;
+    }).catch(function () {
+      if (!lastMeta) window.__zerefLiveReceipt = null;
+    });
+  }
+
+  function pollLiveCard() {
+    fetch(LIVE_URL, { cache: 'no-store' })
+      .then(function (response) { if (!response.ok) throw new Error('live card unavailable'); return response.json(); })
+      .then(function (data) {
+        var diary = data && data.diary;
+        var brain = data && data.brain;
+        lastLiveCard = {
+          diaryTick: diary && Number.isInteger(diary.tick) ? diary.tick : null,
+          mood: diary && typeof diary.mood === 'string' ? diary.mood : null,
+          stage: diary && typeof diary.stage_name === 'string' ? diary.stage_name : null,
+          place: diary && typeof diary.place === 'string' ? diary.place : null,
+          pinStep: brain && Number.isInteger(brain.pin_step) ? brain.pin_step : null,
+          pinSha: brain && typeof brain.pin_sha_prefix === 'string' ? brain.pin_sha_prefix : null
+        };
+        window.__zerefLiveCard = lastLiveCard;
+      })
+      .catch(function () {
+        if (!lastLiveCard) window.__zerefLiveCard = null;
+      });
   }
 
   var lastGood = null;
@@ -167,5 +253,7 @@
   }
 
   poll();
+  pollLiveCard();
   setInterval(poll, POLL_MS);
+  setInterval(pollLiveCard, POLL_MS);
 })();
