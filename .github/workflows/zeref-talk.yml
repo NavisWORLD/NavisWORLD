@@ -73,7 +73,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git clone --depth 1 https://github.com/NavisWORLD/The-beast-box-.git _beastbox
+          git init _beastbox
+          git -C _beastbox remote add origin https://github.com/NavisWORLD/The-beast-box-.git
+          git -C _beastbox fetch --depth 1 origin 6c428e90c40275d23eeeddae2733855b73a6cd31
+          git -C _beastbox checkout --detach FETCH_HEAD
           python -m pip install --upgrade pip
           python -m pip install -e "./_beastbox[ml]"
 
