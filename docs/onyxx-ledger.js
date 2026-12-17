@@ -161,7 +161,8 @@
       var finite = function (value) { return typeof value === 'number' && isFinite(value); };
       var conditionValid = condition.length === 54 && condition.every(finite);
       var conditionMax = conditionValid ? Math.max.apply(null, condition.map(function (v) { return Math.abs(v); })) : null;
-      if (meta.schema !== 'zeref-onyxx-live-meta/v1'
+      var updatedAt = Date.parse(meta.generated_at_utc || '');
+      if (!Number.isFinite(updatedAt) || meta.schema !== 'zeref-onyxx-live-meta/v1'
           || meta.tick !== lastGood.tick
           || meta.chain_seq !== lastGood.chain_seq
           || meta.chain_head !== lastGood.chain_head
@@ -192,8 +193,8 @@
         phase2: phase.status || null,
         sparkStep: info.steps,
         generatedAt: meta.generated_at_utc,
-        fresh: (Date.now() - Date.parse(meta.generated_at_utc)) >= 0 && (Date.now() - Date.parse(meta.generated_at_utc)) < 10 * 60 * 1000,
-        cycleAgeSeconds: Math.max(0, Math.floor((Date.now() - Date.parse(meta.generated_at_utc)) / 1000)),
+        fresh: (Date.now() - updatedAt) >= 0 && (Date.now() - updatedAt) < 10 * 60 * 1000,
+        cycleAgeSeconds: Math.max(0, Math.floor((Date.now() - updatedAt) / 1000)),
         energyMeasured: meta.her54.energy_measured,
         energyDeterministic: (typeof meta.her54.energy_deterministic === 'number' && isFinite(meta.her54.energy_deterministic)) ? meta.her54.energy_deterministic : null,
         worldSparkGain: meta.world_spark.gain_p,
@@ -207,7 +208,15 @@
       window.__zerefWorldSparkStep = info.steps;
       window.__zerefRho = null;
     }).catch(function () {
-      if (!lastMeta) window.__zerefLiveReceipt = null;
+      if (!lastMeta) {
+        window.__zerefLiveReceipt = null;
+        return;
+      }
+      if (window.__zerefLiveReceipt) {
+        var age = Date.now() - Date.parse(lastMeta.generated_at_utc || '');
+        window.__zerefLiveReceipt.fresh = Number.isFinite(age) && age >= 0 && age < 10 * 60 * 1000;
+        window.__zerefLiveReceipt.cycleAgeSeconds = Number.isFinite(age) && age >= 0 ? Math.floor(age / 1000) : null;
+      }
     });
   }
 
