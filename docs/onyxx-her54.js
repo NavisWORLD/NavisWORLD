@@ -1,24 +1,22 @@
 const RECEIPT_URL = "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json";
-const LEDGER_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl";
+const LATEST_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-latest.json";
 const LIVE_URL = "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json";
+const META_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json";
 const POLL_MS = 30000;
 const FRESH_MS = 10 * 60 * 1000;
 let lastReceipt = null;
+let lastLiveMeta = null;
 
 const el = (id) => document.getElementById(id);
 const fmt = (v, digits = 5) => Number.isFinite(Number(v)) ? Number(v).toFixed(digits) : "Unavailable";
 const setText = (id, value) => { el(id).textContent = value; };
 const fmtInt = (v) => Number.isInteger(v) ? v.toLocaleString("en-US") : "Unavailable";
 
-// Live Spark steps: her weights truly growing in real time. The number comes
-// only from the receipt (spark_live_step), never counted from nothing.
-// Between receipts it advances at the rate measured from the last two receipts
-// and re-syncs on each new receipt. If the receipt is older than 15 minutes
-// it stops and says it is waiting. The pin step is shown separately.
+// World Spark steps are read from the latest persisted GitHub Actions cycle.
+// They are not interpolated between cycles. The external forever-runner feed
+// is a separate optional source and is never substituted for this recurrence.
 const SPARK_STALE_MS = 15 * 60 * 1000;
-const SPARK_RATE_MAX = 100000;
 let sparkLast = null;
-let sparkRate = null;
 let sparkFeedText = "";
 
 // Short age for a timestamp (ms since epoch): '45s', '8m', '6h12m'.
@@ -33,95 +31,46 @@ function ageText(ms) {
   return Math.floor(s / 86400) + "d" + Math.floor((s % 86400) / 3600) + "h";
 }
 
+function updateFreshness() {
+  const updatedAt = Date.parse((lastLiveMeta && lastLiveMeta.generated_at_utc) || "");
+  const age = Date.now() - updatedAt;
+  const fresh = !!lastLiveMeta && Number.isFinite(age) && age >= 0 && age < FRESH_MS;
+  const dot = el("fresh-dot");
+  if (dot) dot.className = "dot " + (fresh ? "fresh" : "offline");
+  if (fresh) {
+    setText("fresh-label", "LIVE CYCLE FRESH · " + (ageText(updatedAt) || "just now") + " old");
+    setText("offline-note", "GitHub Actions cycle " + fmtInt(lastLiveMeta.tick)
+      + " is fresh. World Spark, HER54, and CNS are classical numerical simulations.");
+  } else if (lastLiveMeta && Number.isFinite(age) && age >= 0) {
+    setText("fresh-label", "LIVE CYCLE STALE · " + (ageText(updatedAt) || "old"));
+    setText("offline-note", "The last GitHub Actions cycle is stale. Phase 2 gate and matrix values below remain from the separately dated verified receipt.");
+  } else {
+    setText("fresh-label", "WAITING FOR LIVE CYCLE");
+    setText("offline-note", "No live Onyxx cycle metadata is available yet. The Phase 2 receipt is a separate historical verification.");
+  }
+}
+
 function sparkRender() {
   const valueEl = el("spark-steps");
   const detailEl = el("spark-steps-detail");
   if (!valueEl || !detailEl) return;
   if (!sparkLast) {
-    valueEl.textContent = "Waiting for next update";
-    detailEl.textContent = "Her live Spark steps will show here when the next receipt arrives." + (sparkFeedText ? " " + sparkFeedText : "");
+    valueEl.textContent = "Waiting for GitHub cycle";
+    detailEl.textContent = "The persistent 54D world Spark step appears after the next verified cycle." + (sparkFeedText ? " " + sparkFeedText : "");
     return;
   }
   const age = Date.now() - sparkLast.at;
   const receiptAge = ageText(sparkLast.at);
-  if (age > SPARK_STALE_MS) {
-    valueEl.textContent = fmtInt(sparkLast.step);
-    detailEl.textContent = "Waiting for next update. Last verified step " + fmtInt(sparkLast.step) + (receiptAge ? ". Receipt " + receiptAge + " old." : "") + (sparkFeedText ? " " + sparkFeedText : "");
+  valueEl.textContent = fmtInt(sparkLast.step);
+  if (age > SPARK_STALE_MS || age < 0) {
+    detailEl.textContent = "Stale cycle. Last verified world Spark step " + fmtInt(sparkLast.step)
+      + (receiptAge ? ", " + receiptAge + " old." : ".")
+      + (sparkFeedText ? " " + sparkFeedText : "");
     return;
   }
-  const shown = sparkRate ? Math.max(sparkLast.step, Math.floor(sparkLast.step + sparkRate * age / 1000)) : sparkLast.step;
-  valueEl.textContent = fmtInt(shown);
-  detailEl.textContent = "Her weights growing in real time, counted from her live Spark steps." + (receiptAge ? " Receipt " + receiptAge + " old." : "") + (sparkFeedText ? " " + sparkFeedText : "");
-}
-
-// Rate from the receipt's own embedded previous step, for the first
-// receipt of a page load. Without it the number stands frozen at the
-// verified step until a second receipt arrives about 10 minutes later.
-// The pair must be real (smaller step, earlier time) and the rate sane,
-// or the result is null and the display holds honestly.
-function sparkRateFromPrev(data) {
-  const prevStep = data.spark_prev_step;
-  const prevAt = Date.parse(data.spark_prev_step_at || "");
-  const step = data.spark_live_step;
-  const at = Date.parse(data.spark_live_step_at || "");
-  if (!Number.isInteger(prevStep) || prevStep < 0 || !Number.isFinite(prevAt)) return null;
-  if (!Number.isInteger(step) || step <= prevStep || !(at > prevAt)) return null;
-  const dt = (at - prevAt) / 1000;
-  const rate = dt > 0 ? (step - prevStep) / dt : 0;
-  return rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
-}
-
-function sparkFeedFromReceipt(data) {
-  const feed = data && data.spark_feed;
-  if (!feed || feed.schema !== "zeref-public-spark-feed/v1") {
-    sparkFeedText = "Rigetti simulator feed: no verified feed receipt yet.";
-    sparkRender();
-    return;
-  }
-  const sourceAt = Date.parse(feed.source_commit_at || "");
-  const ageAtCycle = Number(feed.age_at_cycle_seconds);
-  const observedAt = sourceAt - ageAtCycle * 1000;
-  const age = Date.now() - observedAt;
-  const valid = feed.state === "fresh" && feed.fresh === true
-    && feed.source_class === "simulator" && feed.simulated === true
-    && feed.target === "rigetti.sim.qvm" && feed.dimensions === 54
-    && Number.isInteger(feed.tick) && feed.tick > 0
-    && Number.isInteger(feed.shots) && feed.shots > 0
-    && Number.isFinite(sourceAt) && Number.isFinite(ageAtCycle)
-    && ageAtCycle >= 0 && ageAtCycle <= 90
-    && /^[0-9a-f]{64}$/.test(feed.counts_sha256 || "")
-    && /^[0-9a-f]{64}$/.test(feed.routing_receipt_sha256 || "")
-    && /^[0-9a-f]{40}$/.test(feed.source_commit || "")
-    && /^[0-9a-f]{64}$/.test(feed.onyxx_chain_head || "");
-  if (!valid) {
-    sparkFeedText = "Rigetti simulator feed: invalid or unavailable receipt.";
-  } else if (!Number.isFinite(age) || age < 0 || age >= FRESH_MS) {
-    sparkFeedText = "Rigetti simulator feed: STALE tick " + fmtInt(feed.tick)
-      + ", " + ageText(observedAt) + " old. SIMULATED, not a QPU.";
-  } else {
-    sparkFeedText = "Rigetti simulator feed: FRESH tick " + fmtInt(feed.tick)
-      + " (" + fmtInt(feed.shots) + " shots, 54D route), "
-      + ageText(observedAt) + " old. SIMULATED, not a QPU.";
-  }
-  sparkRender();
-}
-
-function sparkFromReceipt(data) {
-  const step = data.spark_live_step;
-  const at = Date.parse(data.spark_live_step_at || "");
-  if (!Number.isInteger(step) || step < 0 || !Number.isFinite(at)) return;
-  if (sparkLast && at === sparkLast.at && step === sparkLast.step) return;
-  if (sparkLast && step > sparkLast.step && at > sparkLast.at) {
-    const dt = (at - sparkLast.at) / 1000;
-    const rate = dt > 0 ? (step - sparkLast.step) / dt : 0;
-    sparkRate = rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
-  } else if (!sparkLast) {
-    sparkRate = sparkRateFromPrev(data);
-  } else {
-    sparkRate = null;
-  }
-  sparkLast = { step, at };
-  sparkRender();
+  detailEl.textContent = "Persistent 54D world Spark recurrence on GitHub Actions. Gain p "
+    + fmt(sparkLast.gain, 6) + ". Cycle " + (receiptAge ? receiptAge + " old." : "timestamp unavailable.")
+    + (sparkFeedText ? " " + sparkFeedText : "");
 }
 
 function drawBars(values) {
@@ -156,16 +105,20 @@ function drawBars(values) {
   });
 }
 
-function render(data, networkFailure = false) {
+function render(data) {
   const m = data.measurement || {};
   const phase = data.phase2 || {};
   drawBars(m.polarity_snapshot_8);
-  setText("energy", fmt(m.energy_delta));
-  setText("energy-detail", "Last mean " + fmt(m.energy_last_500_mean) + " | limit " + fmt(m.energy_gate_limit, 2));
-  setText("breathing", fmt(m.breathing_last_1000_mean));
-  setText("h54", fmt(m.H54_final));
-  setText("h8", fmt(m.H8_final));
-  setText("condition", fmt(m.condition54_max_abs));
+  setText("polarity-age", data.generated_at_utc || "date unavailable");
+  if (!lastLiveMeta) {
+    setText("energy", "Unavailable");
+    setText("energy-detail", "Waiting for the latest GitHub Actions cycle");
+    setText("breathing", "Not emitted");
+    setText("breathing-detail", "The live cycle does not emit a 1,000-sample breathing mean.");
+    setText("h54", "Unavailable");
+    setText("h8", "Unavailable");
+    setText("condition", "Unavailable");
+  }
   setText("gates", phase.status === "PASS" ? "6 / 6 PASS" : "Not verified");
 
   const matrix = phase.python_matrix;
@@ -188,31 +141,21 @@ function render(data, networkFailure = false) {
   setText("commit", data.commit || "Unavailable");
   setText("timestamp", data.generated_at_utc || "Unavailable");
   setText("source", data.source || "Unavailable");
-  setText("receipt-status", data.title || "HER54 receipt loaded");
-  sparkFromReceipt(data);
-  sparkFeedFromReceipt(data);
-  // Her live receipt math, for the guest-voice prompt (onyxx-models.mjs).
-  // Same receipt as the card above, no second fetch. Null until a real
-  // receipt lands, never a number we do not have.
-  try {
-    window.__zerefLiveReceipt = {
-      energyDelta: (typeof m.energy_delta === 'number' && isFinite(m.energy_delta)) ? m.energy_delta : null,
-      energyLimit: (typeof m.energy_gate_limit === 'number' && isFinite(m.energy_gate_limit)) ? m.energy_gate_limit : null,
-      breathing: (typeof m.breathing_last_1000_mean === 'number' && isFinite(m.breathing_last_1000_mean)) ? m.breathing_last_1000_mean : null,
-      h54: (typeof m.H54_final === 'number' && isFinite(m.H54_final)) ? m.H54_final : null,
-      h8: (typeof m.H8_final === 'number' && isFinite(m.H8_final)) ? m.H8_final : null,
-      condition54Max: (typeof m.condition54_max_abs === 'number' && isFinite(m.condition54_max_abs)) ? m.condition54_max_abs : null,
-      phase2: phase.status || null,
-      sparkStep: Number.isInteger(data.spark_live_step) ? data.spark_live_step : null,
-      generatedAt: data.generated_at_utc || null
-    };
-  } catch { /* no window global */ }
+  setText("receipt-status", (data.title || "HER54 receipt loaded") + " · historical Phase 2 verification");
 
-  const age = Date.now() - Date.parse(data.generated_at_utc || "");
-  const fresh = !networkFailure && Number.isFinite(age) && age >= 0 && age < FRESH_MS;
-  el("fresh-dot").className = "dot " + (fresh ? "fresh" : "offline");
-  setText("fresh-label", fresh ? "RECEIPT FRESH · " + Math.floor(age / 1000) + "s old" : "OFFLINE - last known receipt");
-  setText("offline-note", fresh ? "Receipt timestamp is within the 10 minute freshness window. Values are static measurements, not animated." : "OFFLINE - last known receipt. Timestamp is outside the freshness window. No simulated motion or fabricated values are shown.");
+  if (!lastLiveMeta) {
+    try {
+      window.__zerefLiveReceipt = {
+        energyDelta: null,
+        energyLimit: (typeof m.energy_gate_limit === "number" && isFinite(m.energy_gate_limit)) ? m.energy_gate_limit : null,
+        breathing: null, h54: null, h8: null, condition54Max: null,
+        phase2: phase.status || null, sparkStep: null, generatedAt: null,
+        energyMeasured: null, energyDeterministic: null, worldSparkGain: null,
+        mode: null, sensorStatus: null
+      };
+    } catch { /* no window global */ }
+  }
+  updateFreshness();
 }
 
 async function poll() {
@@ -247,16 +190,112 @@ function lastCycle(text) {
 
 async function pollLedger() {
   try {
-    const response = await fetch(LEDGER_URL, {cache: "no-store"});
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    const cycle = lastCycle(await response.text());
-    const rho = cycle && cycle.appetite && cycle.appetite.spark_live && cycle.appetite.spark_live.rho_estimate;
-    setText("rho", Number.isFinite(Number(rho)) ? Number(rho).toFixed(10) : "Unavailable");
-    setText("rho-detail", Number.isFinite(Number(rho))
-      ? "Live, from the onyxx ledger · tick " + (cycle.tick != null ? cycle.tick : "?") + " · rho(P) = 1 is the boundary"
-      : "Live, from the onyxx ledger · rho(P) = 1 is the boundary");
+    const [ledgerResponse, metaResponse] = await Promise.all([
+      fetch(LATEST_URL, {cache: "no-store"}),
+      fetch(META_URL, {cache: "no-store"})
+    ]);
+    if (!ledgerResponse.ok || !metaResponse.ok) throw new Error("live cycle source unavailable");
+    const cycle = await ledgerResponse.json();
+    const meta = await metaResponse.json();
+    if (!cycle || cycle.schema !== "zeref-onyxx-layer-cycle/v1" || cycle.chain_verified !== true || meta.schema !== "zeref-onyxx-live-meta/v1") throw new Error("unexpected or unverified live cycle");
+    if (meta.tick !== cycle.tick || meta.chain_seq !== cycle.chain_seq || meta.chain_head !== cycle.chain_head) {
+      throw new Error("live metadata does not match the append-only cycle ledger");
+    }
+    const her54 = cycle.her54 || {};
+    const worldSpark = cycle.world_spark || {};
+    const info = worldSpark.info || {};
+    const output = her54.output_condition54;
+    const updatedAt = Date.parse(meta.generated_at_utc || "");
+    const finite = value => typeof value === "number" && Number.isFinite(value);
+    if (!Number.isFinite(updatedAt) || !Number.isInteger(info.steps)
+        || !finite(info.p) || !finite(her54.energy_measured)
+        || !finite(her54.entropy54) || !finite(her54.polarity_entropy8)
+        || !Array.isArray(output) || output.length !== 54
+        || output.some(value => !finite(value))) {
+      throw new Error("live cycle metrics failed numeric validation");
+    }
+    const conditionMax = Math.max(...output.map(value => Math.abs(value)));
+    if (meta.world_spark.steps !== info.steps
+        || !finite(meta.world_spark.gain_p)
+        || !finite(meta.her54.energy_measured)
+        || !finite(meta.her54.entropy54)
+        || !finite(meta.her54.polarity_entropy8)
+        || !finite(meta.her54.condition54_max_abs)
+        || Math.abs(conditionMax - meta.her54.condition54_max_abs) > 1e-9
+        || Math.abs(info.p - meta.world_spark.gain_p) > 1e-9
+        || Math.abs(her54.energy_measured - meta.her54.energy_measured) > 1e-9
+        || Math.abs(her54.entropy54 - meta.her54.entropy54) > 1e-9
+        || Math.abs(her54.polarity_entropy8 - meta.her54.polarity_entropy8) > 1e-9) {
+      throw new Error("live metadata metrics do not match the cycle");
+    }
+
+    lastLiveMeta = meta;
+    setText("energy", fmt(her54.energy_measured));
+    setText("energy-detail", "Cycle " + fmtInt(cycle.tick) + " · deterministic " + fmt(her54.energy_deterministic) + " · classical simulation");
+    setText("breathing", "Not emitted");
+    setText("breathing-detail", "The current cycle does not emit a 1,000-sample breathing mean.");
+    setText("h54", fmt(her54.entropy54));
+    setText("h8", fmt(her54.polarity_entropy8));
+    setText("condition", fmt(conditionMax));
+    setText("gates", lastReceipt && lastReceipt.phase2 && lastReceipt.phase2.status === "PASS" ? "6 / 6 PASS" : "Not verified");
+    setText("rho", fmt(info.p, 6));
+    setText("rho-detail", "World Spark gain p · theoretical rho(P) = 1 boundary · GitHub Actions simulation");
+    setText("live-cycle", "tick " + fmtInt(cycle.tick) + " · " + String(cycle.mode || "unknown"));
+    setText("live-chain", "seq " + fmtInt(cycle.chain_seq) + " · " + String(cycle.chain_head || "").slice(0, 12));
+    setText("live-updated", meta.generated_at_utc);
+    if (meta.workflow_run_url) {
+      const link = document.createElement("a");
+      link.href = meta.workflow_run_url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = meta.workflow_run_id || "Open workflow run";
+      el("live-run").replaceChildren(link);
+    } else {
+      setText("live-run", "Unavailable");
+    }
+
+    sparkLast = {step: info.steps, at: updatedAt, gain: Number(info.p)};
+    sparkFeedText = "GitHub Actions 54D recurrence · classical simulation · external Spark "
+      + String(meta.external_spark_status || "unavailable")
+      + " · browser sensors " + String(meta.sensor_status || "off");
+    sparkRender();
+
+    try {
+      window.__zerefLiveReceipt = {
+        energyDelta: null,
+        energyLimit: lastReceipt && lastReceipt.measurement ? lastReceipt.measurement.energy_gate_limit : null,
+        breathing: null,
+        h54: Number(her54.entropy54),
+        h8: Number(her54.polarity_entropy8),
+        condition54Max: conditionMax,
+        phase2: lastReceipt && lastReceipt.phase2 ? lastReceipt.phase2.status : null,
+        sparkStep: info.steps,
+        generatedAt: meta.generated_at_utc,
+        fresh: (Date.now() - updatedAt) >= 0 && (Date.now() - updatedAt) < FRESH_MS,
+        energyMeasured: Number(her54.energy_measured),
+        energyDeterministic: finite(her54.energy_deterministic) ? her54.energy_deterministic : null,
+        worldSparkGain: info.p,
+        worldSparkActivity: finite(info.activity) ? info.activity : null,
+        worldSparkMaxAbs: finite(info.spark_max_abs) ? info.spark_max_abs : null,
+        mode: cycle.mode || null,
+        sensorStatus: meta.sensor_status || "off",
+        externalSparkStatus: meta.external_spark_status || "unavailable"
+      };
+    } catch { /* no window global */ }
+    updateFreshness();
   } catch {
-    setText("rho", "Unavailable");
+    updateFreshness();
+    if (!lastLiveMeta) {
+      setText("energy", "Unavailable");
+      setText("h54", "Unavailable");
+      setText("h8", "Unavailable");
+      setText("condition", "Unavailable");
+      setText("rho", "Unavailable");
+      setText("live-cycle", "Unavailable");
+      setText("live-chain", "Unavailable");
+      setText("live-updated", "Unavailable");
+      setText("live-run", "Unavailable");
+    }
   }
 }
 
@@ -267,7 +306,7 @@ async function pollPin() {
     const data = await response.json();
     const pin = data && data.brain && data.brain.pin_step;
     if (Number.isInteger(pin)) {
-      setText("pin-line", "Pin " + pin.toLocaleString("en-US") + " (approved public pin) · receipt publisher refreshes every 5 minutes · this receipt shows its own age above.");
+      setText("pin-line", "Pin " + pin.toLocaleString("en-US") + " (approved public pin) · separate live status feed · Onyxx cycle refreshes every 5 minutes.");
     }
     // Her live card, for the guest-voice prompt (onyxx-models.mjs): diary
     // tick, mood, stage, place, pin. Same file as the pin line above.
@@ -275,13 +314,28 @@ async function pollPin() {
     try {
       const diary = data && data.diary;
       const brain = data && data.brain;
+      const snapshotAt = Date.parse((data && data.fetched_at) || "");
+      const snapshotElapsed = Number.isFinite(snapshotAt) ? Math.max(0, (Date.now() - snapshotAt) / 1000) : null;
+      const batchAge = data && data.heartbeat && typeof data.heartbeat.batch_age_seconds === "number" && snapshotElapsed !== null
+        ? data.heartbeat.batch_age_seconds + snapshotElapsed : null;
       window.__zerefLiveCard = {
         diaryTick: diary && Number.isInteger(diary.tick) ? diary.tick : null,
         mood: diary && typeof diary.mood === 'string' ? diary.mood : null,
         stage: diary && typeof diary.stage_name === 'string' ? diary.stage_name : null,
         place: diary && typeof diary.place === 'string' ? diary.place : null,
         pinStep: brain && Number.isInteger(brain.pin_step) ? brain.pin_step : null,
-        pinSha: brain && typeof brain.pin_sha_prefix === 'string' ? brain.pin_sha_prefix : null
+        pinSha: brain && typeof brain.pin_sha_prefix === 'string' ? brain.pin_sha_prefix : null,
+        liveStep: brain && Number.isInteger(brain.live_step) ? brain.live_step : null,
+        heartbeatState: data && data.heartbeat ? data.heartbeat.state : null,
+        heartbeatLabel: data && data.heartbeat ? data.heartbeat.label : null,
+        heartbeatBatchAgeSeconds: batchAge,
+        sparkTick: data && data.spark && Number.isInteger(data.spark.tick) ? data.spark.tick : null,
+        sparkState: data && data.spark ? data.spark.state : null,
+        sparkSource: data && data.spark ? data.spark.source : null,
+        sparkLabel: data && data.spark ? data.spark.label : null,
+        sparkSourceUpdatedAt: data && data.spark ? data.spark.source_updated_at : null,
+        fetchedAt: data && typeof data.fetched_at === 'string' ? data.fetched_at : null,
+        diaryUpdatedAt: diary && typeof diary.last_tick_at === 'string' ? diary.last_tick_at : null
       };
     } catch { /* no window global */ }
   } catch { /* footer keeps its honest fallback text */ }

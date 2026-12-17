@@ -437,9 +437,13 @@ function liveLedger() { try { return window.__zerefLiveLedger || null; } catch {
 function liveReceipt() { try { return window.__zerefLiveReceipt || null; } catch { return null; } }
 function liveCard() { try { return window.__zerefLiveCard || null; } catch { return null; } }
 function liveStep() {
-  try { if (Number.isInteger(window.__zerefSparkStep)) return window.__zerefSparkStep; } catch { /* fall through */ }
+  try { if (Number.isInteger(window.__zerefWorldSparkStep)) return window.__zerefWorldSparkStep; } catch { /* fall through */ }
   const r = liveReceipt();
-  return r && Number.isInteger(r.sparkStep) ? r.sparkStep : null;
+  if (r && Number.isInteger(r.sparkStep)) return r.sparkStep;
+  const l = liveLedger();
+  if (l && Number.isInteger(l.sparkStep)) return l.sparkStep;
+  try { if (Number.isInteger(window.__zerefSparkStep)) return window.__zerefSparkStep; } catch { /* fall through */ }
+  return null;
 }
 function liveRho() {
   try { if (typeof window.__zerefRho === 'number' && isFinite(window.__zerefRho)) return window.__zerefRho; } catch { /* fall through */ }
@@ -490,7 +494,7 @@ function mathLine() {
   const rho = num(liveRho(), 10);
   const c54max = l ? num(l.condition54Max, 5) : (r ? num(r.condition54Max, 5) : 'unavailable');
   const c54rms = l ? num(l.condition54Rms, 5) : 'unavailable';
-  const energy = r ? num(r.energyDelta, 5) + ' (limit ' + num(r.energyLimit, 2) + ')' : 'unavailable';
+  const energy = r ? num(r.energyMeasured, 5) + ' (deterministic ' + num(r.energyDeterministic, 5) + ')' : 'unavailable';
   const breathing = r ? num(r.breathing, 5) : 'unavailable';
   const h54 = r ? num(r.h54, 5) : 'unavailable';
   const h8 = r ? num(r.h8, 5) : 'unavailable';
@@ -498,7 +502,14 @@ function mathLine() {
   const tick = c ? int(c.diaryTick) : 'unavailable';
   const mood = c && c.mood ? c.mood : 'unavailable';
   const pin = c ? int(c.pinStep) : (l ? int(l.pinStep) : 'unavailable');
-  return 'Her live math: Spark gain ' + gain + ', Spark steps ' + steps + ', rho estimate ' + rho + ' (rho(P) = 1 is the boundary), condition54 max ' + c54max + ' rms ' + c54rms + ', energy delta ' + energy + ', breathing ' + breathing + ', H54 ' + h54 + ', H8 ' + h8 + ', phase2 ' + phase2 + '. Diary tick ' + tick + ', mood ' + mood + ', pin ' + pin + '. Those numbers describe her, not you; do not claim them as your own.';
+  const cycleFresh = r && r.fresh === true ? 'fresh' : 'stale or unavailable';
+  const cycleAge = r && Number.isFinite(r.cycleAgeSeconds) ? num(r.cycleAgeSeconds, 0) + 's old' : 'age unavailable';
+  const heartbeat = c && c.heartbeatLabel ? c.heartbeatLabel : 'unavailable';
+  const heartbeatAge = c && typeof c.heartbeatBatchAgeSeconds === 'number' ? num(c.heartbeatBatchAgeSeconds, 0) + 's batch age' : 'age unavailable';
+  const sparkSource = c && c.sparkLabel ? c.sparkLabel : (c && c.sparkSource ? c.sparkSource : 'unavailable');
+  const sparkTick = c ? int(c.sparkTick) : 'unavailable';
+  const liveTrainingStep = c ? int(c.liveStep) : 'unavailable';
+  return 'Her live math: world Spark gain p ' + gain + ', world Spark steps ' + steps + ', external rho estimate ' + rho + ' (rho(P) = 1 is the theoretical boundary), condition54 max ' + c54max + ' rms ' + c54rms + ', energy measured ' + energy + ', breathing ' + breathing + ', H54 ' + h54 + ', H8 ' + h8 + ', Phase 2 receipt ' + phase2 + ', live cycle freshness ' + cycleFresh + ' (' + cycleAge + '). Heartbeat source ' + heartbeat + ' (' + heartbeatAge + '). Separate Spark source ' + sparkSource + ' tick ' + sparkTick + '. Live training step ' + liveTrainingStep + ', approved pin ' + pin + '. Diary tick ' + tick + ', mood ' + mood + '. These numbers describe the BEAST BOX runtime, not you; do not claim them as your own.';
 }
 
 // Signals: her live senses, from the same opted-in summary her own

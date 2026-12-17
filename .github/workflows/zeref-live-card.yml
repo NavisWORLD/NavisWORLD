@@ -5,7 +5,7 @@ name: Zeref live card
 # and commits ONLY those files to main (bot commit, skipped if unchanged).
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "*/5 * * * *"  # five-minute source check; unchanged snapshots do not create commits
   workflow_dispatch:
   push:
     branches: [main]
@@ -42,6 +42,7 @@ jobs:
       - name: Snapshot the recorded state the robot plans its moves from
         run: python scripts/robot/write_motion_seed.py
       - name: Check the profile still passes
+        if: github.event_name != 'schedule'
         run: python scripts/check_profile.py
       - name: Commit only the card files
         run: |

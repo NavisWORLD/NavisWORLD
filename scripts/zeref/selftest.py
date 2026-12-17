@@ -10,6 +10,7 @@ import talk_reply as t
 import refresh_card as c
 
 fails = []
+root0 = Path(__file__).resolve().parents[2]
 def check(cond, msg):
     if not cond: fails.append(msg)
 
@@ -20,6 +21,37 @@ for s in [" Bujengi", "```\n@someone [x](javascript:alert(1)) <b>hi</b>", "`````
     check(inner == s, f"fence changed text: {s!r}")
     opener = f.split("\n", 1)[0][:-4]
     check(opener not in s, "fence can be closed by the reply")
+
+# live-card freshness uses source changes, not a noisy timestamp-only commit
+old_card = {
+    "schema": "navisworld-zeref-live-card/v1",
+    "fetched_at": "2026-12-17T03:00:00Z",
+    "heartbeat": {"recorded_tick": 2003, "batch_age_seconds": 120},
+    "spark": {"tick": 75942, "state": "live"},
+}
+same_card = {
+    "schema": "navisworld-zeref-live-card/v1",
+    "fetched_at": "2026-12-17T03:05:00Z",
+    "heartbeat": {"recorded_tick": 2003, "batch_age_seconds": 420},
+    "spark": {"tick": 75942, "state": "live"},
+}
+preserved = c.preserve_snapshot_timestamp(old_card, same_card)
+check(preserved["fetched_at"] == old_card["fetched_at"]
+      and preserved["heartbeat"]["batch_age_seconds"] == 120,
+      "unchanged live-card sources do not create noisy commits")
+changed_card = {
+    "schema": "navisworld-zeref-live-card/v1",
+    "fetched_at": "2026-12-17T03:10:00Z",
+    "heartbeat": {"recorded_tick": 2004, "batch_age_seconds": 30},
+    "spark": {"tick": 75943, "state": "live"},
+}
+updated = c.preserve_snapshot_timestamp(old_card, changed_card)
+check(updated["fetched_at"] == changed_card["fetched_at"]
+      and updated["heartbeat"]["batch_age_seconds"] == 30,
+      "changed live-card source refreshes its snapshot timestamp")
+live_card_workflow = (root0 / ".github/workflows/zeref-live-card.yml").read_text(encoding="utf-8")
+check('cron: "*/5 * * * *"' in live_card_workflow,
+      "live card checks public sources every five minutes")
 
 # issue-form parsing keeps only the visitor's words
 check(t.visitor_text("### What do you want to say to Zeref?\n\nHello Zeref\n") == "Hello Zeref", "form parse")
@@ -214,8 +246,8 @@ bman = json.loads((brain_dir / "manifest.json").read_text(encoding="utf-8"))
 # The chat fetches exactly three named endpoints: live.json status, feed counts, and the
 # HER54 receipt (timer fix, 2026-12-04). Anything else, including the old door, fails here.
 _chat_fetches = set(re.findall(r"fetch\((\w+)", js))
-check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"FEED", "LIVE", "RECEIPT_URL"}
-      and "import('./zeref-brain/brain.mjs')" in js, "Pages chat runs his brain in the browser; only live.json status + feed counts + the HER54 receipt are fetched; never the old door")
+check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"FEED", "LIVE", "LATEST_URL", "META_URL"}
+      and "import('./zeref-brain/brain.mjs')" in js, "Pages chat runs his brain in the browser; only live.json, feed counts, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
 check("failed its sha256 check" in bjs and "(await sha256Hex(buf)) !== man.onnx.sha256" in bjs and "tokenizer failed its sha256 check" in bjs
       and "new URL(ch.file, BASE)" in bjs and "new URL(man.tokenizer.file, BASE)" in bjs
       and "RELEASE_BASE" not in bjs,
@@ -276,7 +308,11 @@ check('id="models-grid"' in html and html.index('id="models-grid"') > html.index
 check(html.index('id="settings"') > html.index('id="panel-settings"'), "settings live in the Settings tab")
 # Her math in Settings shows the same live numbers as the Math tab.
 ledger_js = (docs / "onyxx-ledger.js").read_text(encoding="utf-8")
-check("math-rho-settings" in html and "spark-timer-settings" in html and "math-rho-settings" in ledger_js and "spark-timer-settings" in js and "__zerefRho" in ledger_js and "__zerefSparkStep" in js, "math twin in Settings shares the live rho and Spark steps")
+check("math-rho-settings" in html and "spark-timer-settings" in html and "math-rho-settings" in ledger_js and "spark-timer-settings" in js and "__zerefRho" in ledger_js and "__zerefWorldSparkStep" in js and "__zerefWorldSparkStep" in ledger_js, "math twin in Settings shares the live world Spark step and gain")
+check("LATEST_URL" in js and "META_URL" in js and "spark_live_step" not in js
+      and "cycle.chain_verified !== true" in js and "World Spark step" in js,
+      "local chat uses the compact persisted world Spark cycle instead of the stale external receipt")
+
 # Her body wakes on a visible tap and a failed start can be retried;
 # the 2D portrait keeps idle life while the 3D body waits for a tap.
 panel_js = (docs / "moonwraith" / "panel.mjs").read_text(encoding="utf-8")
@@ -322,6 +358,21 @@ check("initialCondition54" in cjs and "conditionTensor" in cjs and "session.inpu
       "verified HER54 54D runtime state is passed as a real condition54 tensor to the pinned ONNX brain")
 check("__zerefLiveLedger" in ledger_js and "diceBit" in ledger_js and "diceTableSha" in ledger_js and "condition54Max" in ledger_js,
       "ledger publishes its live snapshot for the guest prompt")
+check("META_URL" in ledger_js and "LATEST_URL" in ledger_js and "LEDGER_URL" not in ledger_js
+      and "zeref-onyxx-live-meta/v1" in ledger_js
+      and "__zerefLiveReceipt" in ledger_js and "__zerefLiveCard" in ledger_js
+      and "__zerefWorldSparkStep" in ledger_js and "worldInfo.p" in ledger_js
+      and "lastGood.chain_verified !== true" in ledger_js
+      and "spark.rho_estimate" not in ledger_js,
+      "index page validates the live cycle and publishes HER54, diary, and a separate 54D world Spark counter")
+check("META_URL" in her54_js and "LATEST_URL" in her54_js and "LEDGER_URL" not in her54_js
+      and "meta.chain_head !== cycle.chain_head" in her54_js
+      and "cycle.chain_verified !== true" in her54_js
+      and "LIVE CYCLE FRESH" in her54_js and "world_spark" in her54_js,
+      "HER54 page renders live metrics only when metadata matches the append-only cycle")
+check("world Spark gain p" in models_js and "energyMeasured" in models_js
+      and "external rho estimate" in models_js,
+      "guest model prompts use live cycle energy and gain without inventing an external rho estimate")
 check("__zerefLiveReceipt" in her54_js and "__zerefLiveCard" in her54_js,
       "receipt and live card publish their live math for the guest prompt")
 check("carries no quantum-record dice receipt" not in js and "carries no quantum-record dice receipt" not in html
@@ -368,7 +419,7 @@ check('preload="none"' in html and "playsinline" in html and 'type="audio/mpeg"'
 check("loop" in html and not re.search(r"<audio[^>]*\bautoplay\b", html), "song loops; no autoplay")
 check("Music by Cory (NavisWORLD)" in html, "song is credited to Cory")
 check("media-src 'self'" in html, "CSP allows same-origin audio")
-check("audio.play(" in js and "play-song" in js and _chat_fetches == {"FEED", "LIVE", "RECEIPT_URL"}, "play starts from a tap; no extra fetch")
+check("audio.play(" in js and "play-song" in js and _chat_fetches == {"FEED", "LIVE", "LATEST_URL", "META_URL"}, "play starts from a tap; no extra fetch")
 check("https://navisworld.github.io/NavisWORLD/#music" in (root / "README.md").read_text(encoding="utf-8") and "Listen to Zeref's song" in (root / "README.md").read_text(encoding="utf-8"), "profile Listen link points at the player")
 check("prefers-reduced-motion" in css and "font:17px" in css, "reduced motion + 17px text (no iOS zoom)")
 for p in (root / "assets").glob("zeref-*.svg"):
@@ -587,7 +638,7 @@ check("AnalyserNode" in dan or "createAnalyser" in dan, "dance uses a Web Audio 
 check("createMediaElementSource" in dan and "attachDance" in dan, "dance routes the same-origin audio element")
 check("webkitAudioContext" in dan, "dance handles the iOS AudioContext prefix")
 check("zeref-song-tap" in js and "detail: { audio" in js, "play tap resumes the dance AudioContext in the same gesture")
-check(_chat_fetches == {"FEED", "LIVE", "RECEIPT_URL"}, "dance adds no extra fetch")
+check(_chat_fetches == {"FEED", "LIVE", "LATEST_URL", "META_URL"}, "dance adds no extra fetch")
 check("DANCE_CAPTION" in dan and "dancing to Cory's song" in dan and "driven by the live audio signal" in dan, "dance honesty label")
 check("30" in dan and "140" in dan and "250" in dan and "3500" in dan, "dance documents bass/mid/high band edges")
 check("normalizePeak" in dan and "detectOnset" in dan and "getByteFrequencyData" in dan, "adaptive peaks and real analyser bins")
@@ -617,8 +668,8 @@ check("uMoonDir" in cos and "uFurFollow" in cos and "setFurFollow" in cos, "fur 
 check("irisDeep" in cos and "pupilCol" in cos and "glint" in cos, "eye shader keeps iris color, a readable pupil and a glint")
 check("260.0" in cos and "glint * 0.18" in cos, "eye glint is a single small highlight, not a wash")
 check("Richer fur" in credits and "recorded state" in credits, "credits describe the fur and eye enrichment")
-check(_chat_fetches == {"FEED", "LIVE", "RECEIPT_URL"}, "fur adds no chat.js fetch")
-check(_chat_fetches == {"FEED", "LIVE", "RECEIPT_URL"}, "world adds no chat.js fetch")
+check(_chat_fetches == {"FEED", "LIVE", "LATEST_URL", "META_URL"}, "fur adds no chat.js fetch")
+check(_chat_fetches == {"FEED", "LIVE", "LATEST_URL", "META_URL"}, "world adds no chat.js fetch")
 check("ensureSignalReadout" in (mw / "panel.mjs").read_text(encoding="utf-8"), "panel mounts the signal readout for 2D and 3D")
 check("spectralCentroid" in dan and "detectDrop" in dan and "detectSuddenQuiet" in dan, "melody centroid and realistic drop/quiet detectors")
 dance_probe = r"""
@@ -776,7 +827,7 @@ check("setLive" in s3m, "3D viewer can refresh expression from a new liveness pa
 check("applyEyes" in s3m and "ensureExpressionLegend" in s3m, "3D viewer tints eyes and paints the expression legend")
 check("applyExpressionCSS" in (mw / "panel.mjs").read_text(encoding="utf-8") and "--mw-iris" in css and ".mw-expr" in css, "2D fallback gets the iris tint and a visible legend")
 check("expression mapped from Zeref's recorded state" in credits, "credits document the recorded-state mapping")
-check(_chat_fetches == {"FEED", "LIVE", "RECEIPT_URL"}, "expression mapping adds no chat.js fetch")
+check(_chat_fetches == {"FEED", "LIVE", "LATEST_URL", "META_URL"}, "expression mapping adds no chat.js fetch")
 # No page script calls the offline beastboxcosmos.xyz door / liveness / spark (Vercel 402 since 2026-11-20).
 _code = [f for f in docs.rglob("*") if f.suffix in (".js", ".mjs", ".html") and "zeref-brain/ort" not in f.as_posix()]
 _hits = [f.relative_to(docs).as_posix() for f in _code if re.search(r"https?://(www\.)?beastboxcosmos\.xyz", f.read_text(encoding="utf-8", errors="replace"))]
