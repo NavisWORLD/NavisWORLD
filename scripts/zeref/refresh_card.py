@@ -7,7 +7,8 @@ dry run). Every value comes from a fetch made in this run; a failed fetch
 shows "unavailable". No randomness, no invented numbers.
 
 Sources:
-  - the onyxx layer's public cycle ledger (live Spark reading)
+  - the separate zeref-spark simulator feed and optional external Spark injector
+    (not the persistent 54D world Spark recurrence shown on the Onyxx cycle page)
   - The-beast-box- zeref-diary branch zeref/latest.json (diary tick, mood)
   - The-beast-box- main rawrphos-public-pin.json      (pinned step)
   - Zeref's last reply: newest of his talk-door comments on this repo's
