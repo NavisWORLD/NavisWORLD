@@ -289,7 +289,5 @@
   }
 
   poll();
-  pollLiveCard();
   setInterval(poll, POLL_MS);
-  setInterval(pollLiveCard, POLL_MS);
 })();
