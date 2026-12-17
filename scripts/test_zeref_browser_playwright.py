@@ -46,6 +46,29 @@ try:
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"fetched_at": "test", "heartbeat": {}, "diary": {}, "spark": {}, "brain": {}})))
         page.route("https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"approved": 0, "pending": 0})))
+        # The live Onyxx cycle is published by the separate Beast Box workflow.
+        # Keep this browser contract deterministic and offline by serving a
+        # matched, hash-chain-verified latest/meta pair to all three page modules.
+        cycle_fixture = {
+            "schema": "zeref-onyxx-layer-cycle/v1",
+            "chain_verified": True,
+            "tick": 1,
+            "chain_seq": 1,
+            "chain_head": "a" * 64,
+            "world_spark": {"info": {"steps": 100, "p": 0.75}},
+        }
+        meta_fixture = {
+            "schema": "zeref-onyxx-live-meta/v1",
+            "generated_at_utc": "2026-12-17T00:00:00Z",
+            "tick": 1,
+            "chain_seq": 1,
+            "chain_head": "a" * 64,
+            "world_spark": {"steps": 100, "gain_p": 0.75},
+        }
+        page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-latest.json",
+                   lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(cycle_fixture)))
+        page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json",
+                   lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(meta_fixture)))
         page.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="networkidle", timeout=60000)
 
         result = page.evaluate("""async () => {
