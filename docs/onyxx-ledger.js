@@ -163,7 +163,7 @@
       var conditionValid = condition.length === 54 && condition.every(finite);
       var conditionMax = conditionValid ? Math.max.apply(null, condition.map(function (v) { return Math.abs(v); })) : null;
       var updatedAt = Date.parse(meta.generated_at_utc || '');
-      if (!Number.isFinite(updatedAt) || meta.schema !== 'zeref-onyxx-live-meta/v1'
+      if (!Number.isFinite(updatedAt) || lastGood.chain_verified !== true || meta.schema !== 'zeref-onyxx-live-meta/v1'
           || meta.tick !== lastGood.tick
           || meta.chain_seq !== lastGood.chain_seq
           || meta.chain_head !== lastGood.chain_head
@@ -262,7 +262,7 @@
     fetch(LATEST_URL, { cache: 'no-store' })
       .then(function (response) { if (!response.ok) throw new Error('latest cycle unavailable'); return response.json(); })
       .then(function (cycle) {
-        if (!cycle || cycle.schema !== 'zeref-onyxx-layer-cycle/v1') throw new Error('unexpected latest cycle schema');
+        if (!cycle || cycle.schema !== 'zeref-onyxx-layer-cycle/v1' || cycle.chain_verified !== true) throw new Error('unexpected or unverified latest cycle schema');
         lastGood = cycle;
         render(cycle);
       })
