@@ -10,6 +10,7 @@ on:
       - '.github/workflows/zeref-talk.yml'
       - 'scripts/zeref/git_talk_reply.py'
       - 'scripts/zeref/test_git_talk_reply.py'
+      - '.github/ISSUE_TEMPLATE/talk-to-zeref.yml'
       - 'docs/index.html'
   issues:
     types: [opened]
