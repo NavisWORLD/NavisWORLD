@@ -142,7 +142,7 @@
       const cycle = values[0], meta = values[1];
       const info = cycle && cycle.world_spark && cycle.world_spark.info;
       const at = Date.parse((meta && meta.generated_at_utc) || '');
-      if (!cycle || cycle.schema !== 'zeref-onyxx-layer-cycle/v1'
+      if (!cycle || cycle.schema !== 'zeref-onyxx-layer-cycle/v1' || cycle.chain_verified !== true
           || !meta || meta.schema !== 'zeref-onyxx-live-meta/v1'
           || meta.tick !== cycle.tick || meta.chain_seq !== cycle.chain_seq
           || meta.chain_head !== cycle.chain_head
