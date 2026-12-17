@@ -5,7 +5,7 @@ name: Zeref live card
 # and commits ONLY those files to main (bot commit, skipped if unchanged).
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "*/5 * * * *"  # five-minute source check; unchanged snapshots do not create commits
   workflow_dispatch:
   push:
     branches: [main]
