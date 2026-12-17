@@ -220,6 +220,7 @@ async function pollLedger() {
         || !finite(meta.her54.energy_measured)
         || !finite(meta.her54.entropy54)
         || !finite(meta.her54.polarity_entropy8)
+        || !finite(meta.her54.condition54_max_abs)
         || Math.abs(conditionMax - meta.her54.condition54_max_abs) > 1e-9
         || Math.abs(info.p - meta.world_spark.gain_p) > 1e-9
         || Math.abs(her54.energy_measured - meta.her54.energy_measured) > 1e-9
