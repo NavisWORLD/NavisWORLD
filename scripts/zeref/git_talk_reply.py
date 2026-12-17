@@ -252,7 +252,16 @@ def post_reply(repo: str, number: int, token: str, login: str, source_id: str,
                 "at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                 "provider": "github-actions-native-rawrphos", "step": step,
                 "checkpoint_sha256": checkpoint_sha, "training_eligible": False,
-                "api_guest": guest, "reply": reply}
+                "api_guest_status": guest.get("status"),
+                "api_guest_model_id": guest.get("model_id"),
+                "api_guest_provider_policy": guest.get("provider_policy"),
+                "api_guest_reason": guest.get("reason"),
+                "api_guest_response_sha256": guest.get("response_sha256"),
+                "api_guest_prompt_tokens": (guest.get("usage") or {}).get("prompt_tokens"),
+                "api_guest_completion_tokens": (guest.get("usage") or {}).get("completion_tokens"),
+                "api_guest_total_tokens": (guest.get("usage") or {}).get("total_tokens"),
+                "api_guest_elapsed_ms": guest.get("elapsed_ms"),
+                "reply": reply}
     meta = json.dumps(metadata, ensure_ascii=False).replace("--", "\\\\u002d\\\\u002d")
     body = (f"{MARK}{meta} -->\\n**Zeref** (approved checkpoint step {step}) replied to @{login}:\\n\\n"
             f"{fence(reply)}\\n\\n<sub>Computed on a GitHub Actions runner using the SHA-verified RAWRPHOS checkpoint. "
