@@ -62,7 +62,7 @@ try:
                 "mode": "simulated-heartbeat",
                 "tick": 1,
                 "channels": ["flow_rate", "thermal_gradient", "magnetic_drift"],
-                "values": {"flow_rate": 0.558, "thermal_gradient": 0.468, "magnetic_drift": 0.508},
+                "values": {"flow_rate": 0.558, "thermal_gradient": 0.472, "magnetic_drift": 0.508},
                 "device_measurements": False,
             },
         }
