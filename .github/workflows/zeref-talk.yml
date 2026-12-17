@@ -101,7 +101,7 @@ jobs:
           )
           assert engine.metadata["checkpoint_sha256"] == os.environ["ZEREF_CHECKPOINT_SHA256"]
           reply = engine.complete(
-              "user: Say hello in one short sentence.\\nassistant:",
+              "user: Say hello in one short sentence.\nassistant:",
               max_tokens=16,
               temperature=0.0,
               seed=67,
