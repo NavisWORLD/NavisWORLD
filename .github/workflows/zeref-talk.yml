@@ -178,7 +178,7 @@ jobs:
       - name: Run random API guest plus pinned RAWRPHOS inference
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_TOKEN: ${{ secrets.HFtoken }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PYTHONPATH: ${{ github.workspace }}/_beastbox/models:${{ github.workspace }}/_beastbox
         run: python scripts/zeref/git_talk_reply.py
