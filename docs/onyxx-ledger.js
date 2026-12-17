@@ -87,7 +87,7 @@
     try {
       window.__zerefRho = null;
       window.__zerefSparkGain = (typeof sparkGain === 'number' && isFinite(sparkGain)) ? sparkGain : null;
-      window.__zerefSparkStep = Number.isInteger(worldInfo.steps) ? worldInfo.steps : null;
+      window.__zerefWorldSparkStep = Number.isInteger(worldInfo.steps) ? worldInfo.steps : null;
     } catch (e) { /* no window global */ }
     // The full live ledger snapshot, for the guest-voice prompt
     // (onyxx-models.mjs). One object, same cycle as the strip above:
@@ -192,7 +192,7 @@
         externalSparkStatus: meta.external_spark_status || 'unavailable'
       };
       window.__zerefSparkGain = meta.world_spark.gain_p;
-      window.__zerefSparkStep = info.steps;
+      window.__zerefWorldSparkStep = info.steps;
       window.__zerefRho = null;
     }).catch(function () {
       if (!lastMeta) window.__zerefLiveReceipt = null;
@@ -243,7 +243,7 @@
           set('ledger-sensors', 'unavailable');
           set('math-rho', 'Live world Spark gain p: unavailable (ledger unreachable).');
           set('math-rho-settings', 'Live world Spark gain p: unavailable (ledger unreachable).');
-          try { window.__zerefRho = null; window.__zerefSparkGain = null; window.__zerefSparkStep = null; } catch (e) { /* no window global */ }
+          try { window.__zerefRho = null; window.__zerefSparkGain = null; window.__zerefWorldSparkStep = null; } catch (e) { /* no window global */ }
           try { window.__zerefLiveLedger = null; } catch (e) { /* no window global */ }
           set('dim-12d', 'unavailable (ledger unreachable).');
           set('dim-42d', 'unavailable (ledger unreachable).');
