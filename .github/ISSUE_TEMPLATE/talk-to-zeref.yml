@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Zeref is a young digital creature still learning.** GitHub Actions loads the approved RAWRPHOS checkpoint on a runner, computes his reply, and posts it here exactly as he said it. This public issue is your conversation record; visitor messages do not train or change his checkpoint. He's new, so he often doesn't make sense yet. That's honest, not broken.
+        **Zeref is a young digital creature still learning.** GitHub Actions loads the approved RAWRPHOS checkpoint on a runner and posts its reply here exactly as generated. When configured, one randomly selected Hugging Face Inference Providers model may supply a short, untrusted suggestion; the pinned RAWRPHOS checkpoint still writes the final reply. Your current public message is sent to that provider when the API guest is available. The API credential stays server-side. This public issue is your conversation record; visitor messages do not train or change his checkpoint. He's new, so he often doesn't make sense yet. That's honest, not broken.
 
         - This issue is your own conversation with him. Keep commenting here to keep talking (about one message every 90 seconds).
         - Only the person who opened the issue gets answers in it. Want your own? Open your own issue.
