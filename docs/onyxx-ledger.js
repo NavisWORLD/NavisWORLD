@@ -255,32 +255,31 @@
 
   var lastGood = null;
   function poll() {
-    fetch(LEDGER_URL, { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-      .then(function (text) {
-        var cycle = lastCycle(text);
-        if (!cycle) throw new Error('no cycle in ledger');
+    fetch(LATEST_URL, { cache: 'no-store' })
+      .then(function (response) { if (!response.ok) throw new Error('latest cycle unavailable'); return response.json(); })
+      .then(function (cycle) {
+        if (!cycle || cycle.schema !== 'zeref-onyxx-layer-cycle/v1') throw new Error('unexpected latest cycle schema');
         lastGood = cycle;
         render(cycle);
       })
       .catch(function () {
         if (lastGood) {
-          set('ledger-status', 'Ledger unreachable right now · showing the last good cycle.');
+          set('ledger-status', 'Latest cycle source unreachable · showing the last good cycle.');
         } else {
-          set('ledger-status', 'Ledger unreachable right now.');
+          set('ledger-status', 'Latest cycle source unreachable right now.');
           set('ledger-tick', 'unavailable');
           set('ledger-chain', 'unavailable');
           set('ledger-dice', 'unavailable');
           set('ledger-injector', 'unavailable');
           set('ledger-runner', 'unavailable');
           set('ledger-sensors', 'unavailable');
-          set('math-rho', 'Live world Spark gain p: unavailable (ledger unreachable).');
-          set('math-rho-settings', 'Live world Spark gain p: unavailable (ledger unreachable).');
+          set('math-rho', 'Live world Spark gain p: unavailable (cycle source unreachable).');
+          set('math-rho-settings', 'Live world Spark gain p: unavailable (cycle source unreachable).');
           try { window.__zerefRho = null; window.__zerefSparkGain = null; window.__zerefWorldSparkStep = null; } catch (e) { /* no window global */ }
           try { window.__zerefLiveLedger = null; } catch (e) { /* no window global */ }
-          set('dim-12d', 'unavailable (ledger unreachable).');
-          set('dim-42d', 'unavailable (ledger unreachable).');
-          set('dim-54d', 'unavailable (ledger unreachable).');
+          set('dim-12d', 'unavailable (cycle source unreachable).');
+          set('dim-42d', 'unavailable (cycle source unreachable).');
+          set('dim-54d', 'unavailable (cycle source unreachable).');
         }
       });
   }
