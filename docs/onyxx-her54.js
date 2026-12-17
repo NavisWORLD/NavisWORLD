@@ -110,13 +110,15 @@ function render(data) {
   const phase = data.phase2 || {};
   drawBars(m.polarity_snapshot_8);
   setText("polarity-age", data.generated_at_utc || "date unavailable");
-  setText("energy", "Unavailable");
-  setText("energy-detail", "Waiting for the latest GitHub Actions cycle");
-  setText("breathing", "Not emitted");
-  setText("breathing-detail", "The live cycle does not emit a 1,000-sample breathing mean.");
-  setText("h54", "Unavailable");
-  setText("h8", "Unavailable");
-  setText("condition", "Unavailable");
+  if (!lastLiveMeta) {
+    setText("energy", "Unavailable");
+    setText("energy-detail", "Waiting for the latest GitHub Actions cycle");
+    setText("breathing", "Not emitted");
+    setText("breathing-detail", "The live cycle does not emit a 1,000-sample breathing mean.");
+    setText("h54", "Unavailable");
+    setText("h8", "Unavailable");
+    setText("condition", "Unavailable");
+  }
   setText("gates", phase.status === "PASS" ? "6 / 6 PASS" : "Not verified");
 
   const matrix = phase.python_matrix;
@@ -141,24 +143,18 @@ function render(data) {
   setText("source", data.source || "Unavailable");
   setText("receipt-status", (data.title || "HER54 receipt loaded") + " · historical Phase 2 verification");
 
-  try {
-    window.__zerefLiveReceipt = {
-      energyDelta: null,
-      energyLimit: (typeof m.energy_gate_limit === "number" && isFinite(m.energy_gate_limit)) ? m.energy_gate_limit : null,
-      breathing: null,
-      h54: null,
-      h8: null,
-      condition54Max: null,
-      phase2: phase.status || null,
-      sparkStep: null,
-      generatedAt: null,
-      energyMeasured: null,
-      energyDeterministic: null,
-      worldSparkGain: null,
-      mode: null,
-      sensorStatus: null
-    };
-  } catch { /* no window global */ }
+  if (!lastLiveMeta) {
+    try {
+      window.__zerefLiveReceipt = {
+        energyDelta: null,
+        energyLimit: (typeof m.energy_gate_limit === "number" && isFinite(m.energy_gate_limit)) ? m.energy_gate_limit : null,
+        breathing: null, h54: null, h8: null, condition54Max: null,
+        phase2: phase.status || null, sparkStep: null, generatedAt: null,
+        energyMeasured: null, energyDeterministic: null, worldSparkGain: null,
+        mode: null, sensorStatus: null
+      };
+    } catch { /* no window global */ }
+  }
   updateFreshness();
 }
 
@@ -194,16 +190,103 @@ function lastCycle(text) {
 
 async function pollLedger() {
   try {
-    const response = await fetch(LEDGER_URL, {cache: "no-store"});
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    const cycle = lastCycle(await response.text());
-    const rho = cycle && cycle.appetite && cycle.appetite.spark_live && cycle.appetite.spark_live.rho_estimate;
-    setText("rho", Number.isFinite(Number(rho)) ? Number(rho).toFixed(10) : "Unavailable");
-    setText("rho-detail", Number.isFinite(Number(rho))
-      ? "Live, from the onyxx ledger · tick " + (cycle.tick != null ? cycle.tick : "?") + " · rho(P) = 1 is the boundary"
-      : "Live, from the onyxx ledger · rho(P) = 1 is the boundary");
+    const [ledgerResponse, metaResponse] = await Promise.all([
+      fetch(LEDGER_URL, {cache: "no-store"}),
+      fetch(META_URL, {cache: "no-store"})
+    ]);
+    if (!ledgerResponse.ok || !metaResponse.ok) throw new Error("live cycle source unavailable");
+    const cycle = lastCycle(await ledgerResponse.text());
+    const meta = await metaResponse.json();
+    if (!cycle || meta.schema !== "zeref-onyxx-live-meta/v1") throw new Error("unexpected live cycle schema");
+    if (meta.tick !== cycle.tick || meta.chain_seq !== cycle.chain_seq || meta.chain_head !== cycle.chain_head) {
+      throw new Error("live metadata does not match the append-only cycle ledger");
+    }
+    const her54 = cycle.her54 || {};
+    const worldSpark = cycle.world_spark || {};
+    const info = worldSpark.info || {};
+    const output = her54.output_condition54;
+    const updatedAt = Date.parse(meta.generated_at_utc || "");
+    if (!Number.isFinite(updatedAt) || !Number.isInteger(info.steps)
+        || !Number.isFinite(Number(info.p))
+        || !Number.isFinite(Number(her54.energy_measured))
+        || !Number.isFinite(Number(her54.entropy54))
+        || !Number.isFinite(Number(her54.polarity_entropy8))
+        || !Array.isArray(output) || output.length !== 54
+        || output.some(value => !Number.isFinite(Number(value)))) {
+      throw new Error("live cycle metrics failed numeric validation");
+    }
+    const conditionMax = Math.max(...output.map(value => Math.abs(Number(value))));
+    if (Math.abs(conditionMax - Number(meta.her54.condition54_max_abs)) > 1e-9
+        || Math.abs(Number(info.p) - Number(meta.world_spark.gain_p)) > 1e-9) {
+      throw new Error("live metadata metrics do not match the cycle");
+    }
+
+    lastLiveMeta = meta;
+    setText("energy", fmt(her54.energy_measured));
+    setText("energy-detail", "Cycle " + fmtInt(cycle.tick) + " · deterministic " + fmt(her54.energy_deterministic) + " · classical simulation");
+    setText("breathing", "Not emitted");
+    setText("breathing-detail", "The current cycle does not emit a 1,000-sample breathing mean.");
+    setText("h54", fmt(her54.entropy54));
+    setText("h8", fmt(her54.polarity_entropy8));
+    setText("condition", fmt(conditionMax));
+    setText("gates", lastReceipt && lastReceipt.phase2 && lastReceipt.phase2.status === "PASS" ? "6 / 6 PASS" : "Not verified");
+    setText("rho", fmt(info.p, 6));
+    setText("rho-detail", "World Spark gain p · theoretical rho(P) = 1 boundary · GitHub Actions simulation");
+    setText("live-cycle", "tick " + fmtInt(cycle.tick) + " · " + String(cycle.mode || "unknown"));
+    setText("live-chain", "seq " + fmtInt(cycle.chain_seq) + " · " + String(cycle.chain_head || "").slice(0, 12));
+    setText("live-updated", meta.generated_at_utc);
+    if (meta.workflow_run_url) {
+      const link = document.createElement("a");
+      link.href = meta.workflow_run_url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = meta.workflow_run_id || "Open workflow run";
+      el("live-run").replaceChildren(link);
+    } else {
+      setText("live-run", "Unavailable");
+    }
+
+    sparkLast = {step: info.steps, at: updatedAt, gain: Number(info.p)};
+    sparkFeedText = "GitHub Actions 54D recurrence · classical simulation · external Spark "
+      + String(meta.external_spark_status || "unavailable")
+      + " · browser sensors " + String(meta.sensor_status || "off");
+    sparkRender();
+
+    try {
+      window.__zerefLiveReceipt = {
+        energyDelta: null,
+        energyLimit: lastReceipt && lastReceipt.measurement ? lastReceipt.measurement.energy_gate_limit : null,
+        breathing: null,
+        h54: Number(her54.entropy54),
+        h8: Number(her54.polarity_entropy8),
+        condition54Max: conditionMax,
+        phase2: lastReceipt && lastReceipt.phase2 ? lastReceipt.phase2.status : null,
+        sparkStep: info.steps,
+        generatedAt: meta.generated_at_utc,
+        energyMeasured: Number(her54.energy_measured),
+        energyDeterministic: Number(her54.energy_deterministic),
+        worldSparkGain: Number(info.p),
+        worldSparkActivity: Number(info.activity),
+        worldSparkMaxAbs: Number(info.spark_max_abs),
+        mode: cycle.mode || null,
+        sensorStatus: meta.sensor_status || "off",
+        externalSparkStatus: meta.external_spark_status || "unavailable"
+      };
+    } catch { /* no window global */ }
+    updateFreshness();
   } catch {
-    setText("rho", "Unavailable");
+    updateFreshness();
+    if (!lastLiveMeta) {
+      setText("energy", "Unavailable");
+      setText("h54", "Unavailable");
+      setText("h8", "Unavailable");
+      setText("condition", "Unavailable");
+      setText("rho", "Unavailable");
+      setText("live-cycle", "Unavailable");
+      setText("live-chain", "Unavailable");
+      setText("live-updated", "Unavailable");
+      setText("live-run", "Unavailable");
+    }
   }
 }
 
