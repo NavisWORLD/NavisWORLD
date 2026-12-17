@@ -206,18 +206,25 @@ async function pollLedger() {
     const info = worldSpark.info || {};
     const output = her54.output_condition54;
     const updatedAt = Date.parse(meta.generated_at_utc || "");
+    const finite = value => typeof value === "number" && Number.isFinite(value);
     if (!Number.isFinite(updatedAt) || !Number.isInteger(info.steps)
-        || !Number.isFinite(Number(info.p))
-        || !Number.isFinite(Number(her54.energy_measured))
-        || !Number.isFinite(Number(her54.entropy54))
-        || !Number.isFinite(Number(her54.polarity_entropy8))
+        || !finite(info.p) || !finite(her54.energy_measured)
+        || !finite(her54.entropy54) || !finite(her54.polarity_entropy8)
         || !Array.isArray(output) || output.length !== 54
-        || output.some(value => !Number.isFinite(Number(value)))) {
+        || output.some(value => !finite(value))) {
       throw new Error("live cycle metrics failed numeric validation");
     }
-    const conditionMax = Math.max(...output.map(value => Math.abs(Number(value))));
-    if (Math.abs(conditionMax - Number(meta.her54.condition54_max_abs)) > 1e-9
-        || Math.abs(Number(info.p) - Number(meta.world_spark.gain_p)) > 1e-9) {
+    const conditionMax = Math.max(...output.map(value => Math.abs(value)));
+    if (meta.world_spark.steps !== info.steps
+        || !finite(meta.world_spark.gain_p)
+        || !finite(meta.her54.energy_measured)
+        || !finite(meta.her54.entropy54)
+        || !finite(meta.her54.polarity_entropy8)
+        || Math.abs(conditionMax - meta.her54.condition54_max_abs) > 1e-9
+        || Math.abs(info.p - meta.world_spark.gain_p) > 1e-9
+        || Math.abs(her54.energy_measured - meta.her54.energy_measured) > 1e-9
+        || Math.abs(her54.entropy54 - meta.her54.entropy54) > 1e-9
+        || Math.abs(her54.polarity_entropy8 - meta.her54.polarity_entropy8) > 1e-9) {
       throw new Error("live metadata metrics do not match the cycle");
     }
 
@@ -264,10 +271,10 @@ async function pollLedger() {
         sparkStep: info.steps,
         generatedAt: meta.generated_at_utc,
         energyMeasured: Number(her54.energy_measured),
-        energyDeterministic: Number(her54.energy_deterministic),
-        worldSparkGain: Number(info.p),
-        worldSparkActivity: Number(info.activity),
-        worldSparkMaxAbs: Number(info.spark_max_abs),
+        energyDeterministic: finite(her54.energy_deterministic) ? her54.energy_deterministic : null,
+        worldSparkGain: info.p,
+        worldSparkActivity: finite(info.activity) ? info.activity : null,
+        worldSparkMaxAbs: finite(info.spark_max_abs) ? info.spark_max_abs : null,
         mode: cycle.mode || null,
         sensorStatus: meta.sensor_status || "off",
         externalSparkStatus: meta.external_spark_status || "unavailable"
@@ -297,7 +304,7 @@ async function pollPin() {
     const data = await response.json();
     const pin = data && data.brain && data.brain.pin_step;
     if (Number.isInteger(pin)) {
-      setText("pin-line", "Pin " + pin.toLocaleString("en-US") + " (approved public pin) · receipt publisher refreshes every 5 minutes · this receipt shows its own age above.");
+      setText("pin-line", "Pin " + pin.toLocaleString("en-US") + " (approved public pin) · separate live status feed · Onyxx cycle refreshes every 5 minutes.");
     }
     // Her live card, for the guest-voice prompt (onyxx-models.mjs): diary
     // tick, mood, stage, place, pin. Same file as the pin line above.
