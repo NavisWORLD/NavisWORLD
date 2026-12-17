@@ -437,9 +437,13 @@ function liveLedger() { try { return window.__zerefLiveLedger || null; } catch {
 function liveReceipt() { try { return window.__zerefLiveReceipt || null; } catch { return null; } }
 function liveCard() { try { return window.__zerefLiveCard || null; } catch { return null; } }
 function liveStep() {
-  try { if (Number.isInteger(window.__zerefSparkStep)) return window.__zerefSparkStep; } catch { /* fall through */ }
+  try { if (Number.isInteger(window.__zerefWorldSparkStep)) return window.__zerefWorldSparkStep; } catch { /* fall through */ }
   const r = liveReceipt();
-  return r && Number.isInteger(r.sparkStep) ? r.sparkStep : null;
+  if (r && Number.isInteger(r.sparkStep)) return r.sparkStep;
+  const l = liveLedger();
+  if (l && Number.isInteger(l.sparkStep)) return l.sparkStep;
+  try { if (Number.isInteger(window.__zerefSparkStep)) return window.__zerefSparkStep; } catch { /* fall through */ }
+  return null;
 }
 function liveRho() {
   try { if (typeof window.__zerefRho === 'number' && isFinite(window.__zerefRho)) return window.__zerefRho; } catch { /* fall through */ }
