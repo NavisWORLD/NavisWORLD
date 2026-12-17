@@ -49,7 +49,7 @@ check(updated["fetched_at"] == changed_card["fetched_at"]
       and updated["heartbeat"]["batch_age_seconds"] == 30,
       "changed live-card source refreshes its snapshot timestamp")
 live_card_workflow = (root0 / ".github/workflows/zeref-live-card.yml").read_text(encoding="utf-8")
-check("cron: '*/5 * * * *'" in live_card_workflow,
+check('cron: "*/5 * * * *"' in live_card_workflow,
       "live card checks public sources every five minutes")
 
 # issue-form parsing keeps only the visitor's words
