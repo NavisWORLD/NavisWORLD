@@ -1,5 +1,5 @@
 const RECEIPT_URL = "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json";
-const LEDGER_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl";
+const LATEST_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-latest.json";
 const LIVE_URL = "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json";
 const META_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json";
 const POLL_MS = 30000;
@@ -191,11 +191,11 @@ function lastCycle(text) {
 async function pollLedger() {
   try {
     const [ledgerResponse, metaResponse] = await Promise.all([
-      fetch(LEDGER_URL, {cache: "no-store"}),
+      fetch(LATEST_URL, {cache: "no-store"}),
       fetch(META_URL, {cache: "no-store"})
     ]);
     if (!ledgerResponse.ok || !metaResponse.ok) throw new Error("live cycle source unavailable");
-    const cycle = lastCycle(await ledgerResponse.text());
+    const cycle = await ledgerResponse.json();
     const meta = await metaResponse.json();
     if (!cycle || meta.schema !== "zeref-onyxx-live-meta/v1") throw new Error("unexpected live cycle schema");
     if (meta.tick !== cycle.tick || meta.chain_seq !== cycle.chain_seq || meta.chain_head !== cycle.chain_head) {
