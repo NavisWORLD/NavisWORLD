@@ -111,8 +111,11 @@ def test_public_publisher_and_panel_keep_qvm_feed_separate_from_local_pin():
     assert 'live.get("source") == "caller"' in workflow
     assert 'pin["spark_feed"] = feed' in workflow
     assert "spark_live_step" in workflow
-    assert "sparkFeedFromReceipt(data)" in panel
-    assert "SIMULATED, not a QPU." in panel
+    assert "world Spark recurrence" in panel
+    assert "sparkSourceUpdatedAt" in panel
+    assert "sparkLabel" in panel
+    assert "pinStep" in panel
+    assert "classical simulation" in panel
 
 
 def test_publisher_fetches_the_ledger_at_the_exact_source_commit():
