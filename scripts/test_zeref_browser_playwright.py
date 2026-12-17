@@ -89,6 +89,11 @@ try:
         sensorium_line = page.locator("#ledger-sensors").inner_text()
         if "simulated from heartbeat" not in sensorium_line or "flow_rate" not in sensorium_line:
             raise AssertionError("Onyxx page did not display the simulated heartbeat sensorium: " + sensorium_line)
+        cycle_fixture["onyxx_sensors"] = {"sight": {"brightness": 0.75}, "sound": None}
+        page.reload(wait_until="networkidle", timeout=60000)
+        hybrid_line = page.locator("#ledger-sensors").inner_text()
+        if "hybrid" not in hybrid_line or "flow_rate" not in hybrid_line:
+            raise AssertionError("Onyxx page did not distinguish measured and simulated channels: " + hybrid_line)
 
         result = page.evaluate("""async () => {
           const manifestResponse = await fetch('./zeref-brain/manifest.json', { cache: 'no-store' });
