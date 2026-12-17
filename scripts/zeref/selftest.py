@@ -10,6 +10,7 @@ import talk_reply as t
 import refresh_card as c
 
 fails = []
+root0 = Path(__file__).resolve().parents[2]
 def check(cond, msg):
     if not cond: fails.append(msg)
 
