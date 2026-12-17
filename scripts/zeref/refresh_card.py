@@ -16,6 +16,7 @@ Sources:
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import math
 import os
@@ -350,14 +351,45 @@ def render_svg(d: dict) -> str:
     return art.card(d)
 
 
+def preserve_snapshot_timestamp(existing: dict | None, current: dict) -> dict:
+    """Keep fetched_at stable when source data is unchanged.
+
+    batch_age_seconds is a clock-derived display field. The browser adds
+    elapsed time since fetched_at, so rewriting the snapshot every poll is
+    unnecessary and would create noisy commits.
+    """
+    if not isinstance(existing, dict) or not isinstance(current, dict):
+        return current
+    old = copy.deepcopy(existing)
+    new = copy.deepcopy(current)
+    old.pop("fetched_at", None)
+    new.pop("fetched_at", None)
+    if isinstance(old.get("heartbeat"), dict):
+        old["heartbeat"].pop("batch_age_seconds", None)
+    if isinstance(new.get("heartbeat"), dict):
+        new["heartbeat"].pop("batch_age_seconds", None)
+    if old == new and isinstance(existing.get("fetched_at"), str):
+        current["fetched_at"] = existing["fetched_at"]
+        if isinstance(existing.get("heartbeat"), dict) and isinstance(current.get("heartbeat"), dict):
+            current["heartbeat"]["batch_age_seconds"] = existing["heartbeat"].get("batch_age_seconds")
+    return current
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", help="write into this directory instead of the repo (dry run)")
     args = ap.parse_args()
     token = os.environ.get("GITHUB_TOKEN")
-    d = collect(token)
-    svg = render_svg(d)
     base = Path(args.out) if args.out else ROOT
+    live_path = base / "zeref" / "live.json"
+    previous = None
+    if live_path.exists():
+        try:
+            previous = json.loads(live_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            previous = None
+    d = preserve_snapshot_timestamp(previous, collect(token))
+    svg = render_svg(d)
     (base / "zeref").mkdir(parents=True, exist_ok=True)
     (base / "assets").mkdir(parents=True, exist_ok=True)
     (base / "zeref" / "live.json").write_text(json.dumps(d, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
