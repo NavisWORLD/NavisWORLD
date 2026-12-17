@@ -157,16 +157,26 @@
       var h = lastGood.her54 || {};
       var w = lastGood.world_spark || {};
       var info = w.info || {};
+      var condition = Array.isArray(h.output_condition54) ? h.output_condition54 : [];
+      var finite = function (value) { return typeof value === 'number' && isFinite(value); };
+      var conditionValid = condition.length === 54 && condition.every(finite);
+      var conditionMax = conditionValid ? Math.max.apply(null, condition.map(function (v) { return Math.abs(v); })) : null;
       if (meta.schema !== 'zeref-onyxx-live-meta/v1'
           || meta.tick !== lastGood.tick
           || meta.chain_seq !== lastGood.chain_seq
           || meta.chain_head !== lastGood.chain_head
           || !Number.isInteger(info.steps)
           || meta.world_spark.steps !== info.steps
-          || typeof meta.world_spark.gain_p !== 'number'
-          || typeof meta.her54.energy_measured !== 'number'
-          || typeof meta.her54.entropy54 !== 'number'
-          || typeof meta.her54.polarity_entropy8 !== 'number') {
+          || !finite(info.p) || !finite(meta.world_spark.gain_p)
+          || !finite(h.energy_measured) || !finite(meta.her54.energy_measured)
+          || !finite(h.entropy54) || !finite(meta.her54.entropy54)
+          || !finite(h.polarity_entropy8) || !finite(meta.her54.polarity_entropy8)
+          || !conditionValid || !finite(meta.her54.condition54_max_abs)
+          || Math.abs(info.p - meta.world_spark.gain_p) > 1e-9
+          || Math.abs(h.energy_measured - meta.her54.energy_measured) > 1e-9
+          || Math.abs(h.entropy54 - meta.her54.entropy54) > 1e-9
+          || Math.abs(h.polarity_entropy8 - meta.her54.polarity_entropy8) > 1e-9
+          || Math.abs(conditionMax - meta.her54.condition54_max_abs) > 1e-9) {
         throw new Error('live metadata does not match the verified cycle');
       }
       lastMeta = meta;
@@ -183,6 +193,7 @@
         sparkStep: info.steps,
         generatedAt: meta.generated_at_utc,
         fresh: (Date.now() - Date.parse(meta.generated_at_utc)) >= 0 && (Date.now() - Date.parse(meta.generated_at_utc)) < 10 * 60 * 1000,
+        cycleAgeSeconds: Math.max(0, Math.floor((Date.now() - Date.parse(meta.generated_at_utc)) / 1000)),
         energyMeasured: meta.her54.energy_measured,
         energyDeterministic: (typeof meta.her54.energy_deterministic === 'number' && isFinite(meta.her54.energy_deterministic)) ? meta.her54.energy_deterministic : null,
         worldSparkGain: meta.world_spark.gain_p,
