@@ -271,6 +271,7 @@ async function pollLedger() {
         phase2: lastReceipt && lastReceipt.phase2 ? lastReceipt.phase2.status : null,
         sparkStep: info.steps,
         generatedAt: meta.generated_at_utc,
+        fresh: (Date.now() - updatedAt) >= 0 && (Date.now() - updatedAt) < FRESH_MS,
         energyMeasured: Number(her54.energy_measured),
         energyDeterministic: finite(her54.energy_deterministic) ? her54.energy_deterministic : null,
         worldSparkGain: info.p,
