@@ -88,8 +88,8 @@ try:
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(meta_fixture)))
         page.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="networkidle", timeout=60000)
         sensorium_line = page.locator("#ledger-sensors").inner_text()
-        if "simulated from heartbeat" not in sensorium_line or "flow_rate" not in sensorium_line:
-            raise AssertionError("Onyxx page did not display the simulated heartbeat sensorium: " + sensorium_line)
+        if "simulated from heartbeat" not in sensorium_line or "flow_rate 0.558" not in sensorium_line:
+            raise AssertionError("Onyxx page did not display the simulated heartbeat sensorium values: " + sensorium_line)
         cycle_fixture["onyxx_sensors"] = {"sight": {"brightness": 0.75}, "sound": None}
         page.reload(wait_until="networkidle", timeout=60000)
         hybrid_line = page.locator("#ledger-sensors").inner_text()
