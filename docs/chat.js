@@ -170,27 +170,40 @@
   // above: the sender (onyxx-sender.mjs) publishes each fresh MEASURED
   // summary on window.__zerefOnyxx. Off means off: no numbers, and this
   // reads exactly as the text-only line it replaces.
+  function simulatedSensorChannelsText() {
+    try {
+      const live = window.__zerefLiveLedger || window.__zerefLiveReceipt;
+      const channels = live && Array.isArray(live.simulatedSensorChannels)
+        ? live.simulatedSensorChannels : [];
+      return channels.length ? channels.join(', ') : '';
+    } catch { return ''; }
+  }
   function sensorStatusText() {
     try {
       const s = window.__zerefOnyxx && window.__zerefOnyxx.summary;
-      if (!s) return 'text-only session; no live device sensors supplied';
+      const simulated = simulatedSensorChannelsText();
+      const simulatedText = simulated
+        ? '; backend heartbeat sensorium SIMULATED channels: ' + simulated
+        : '';
+      if (!s) return 'text-only session; no live device sensors supplied' + simulatedText;
       const parts = [];
-      if (s.sight) parts.push('sight MEASURED brightness ' + s.sight.brightness + ', hue ' + s.sight.hue + ', motion ' + s.sight.motion + ', gaze ' + s.sight.gazeX + ', ' + s.sight.gazeY);
+      if (s.sight) parts.push('sight MEASURED brightness ' + s.sight.brightness + ', hue ' + s.sight.hue + ', motion ' + s.sight.motion + ', gaze ' + s.gazeX + ', ' + s.gazeY);
       if (s.sound) parts.push('sound MEASURED loudness ' + s.sound.loudness + ', pitch ' + s.sound.pitchHz + ' Hz');
-      if (!parts.length) return 'text-only session; no live device sensors supplied';
+      if (!parts.length) return 'text-only session; no live device sensors supplied' + simulatedText;
       const n = window.__zerefOnyxx.notice;
-      return 'live device senses on: ' + parts.join('; ') + (n ? '. Latest notice: ' + n : '');
+      return 'live device senses on: ' + parts.join('; ') + simulatedText + (n ? '. Latest notice: ' + n : '');
     } catch { return 'text-only session; no live device sensors supplied'; }
   }
   function sensorMetaText() {
     try {
       const s = window.__zerefOnyxx && window.__zerefOnyxx.summary;
-      if (!s) return 'no live sensor data supplied';
+      const simulated = simulatedSensorChannelsText();
       const on = [];
-      if (s.sight) on.push('sight');
-      if (s.sound) on.push('sound');
-      return on.length ? 'live senses: ' + on.join(' and ') + ' on (MEASURED)' : 'no live sensor data supplied';
-    } catch { return 'no live sensor data supplied'; }
+      if (s && s.sight) on.push('sight');
+      if (s && s.sound) on.push('sound');
+      const measuredText = on.length ? 'live senses: ' + on.join(' and ') + ' on (MEASURED)' : 'no live device measurements';
+      return measuredText + (simulated ? '; heartbeat simulation (SIMULATED): ' + simulated : '');
+    } catch { return 'no live measured or simulated sensor data supplied'; }
   }
 
   // Tell the 3D Moonwraith a real chat event happened (listen / think / reply / error).
