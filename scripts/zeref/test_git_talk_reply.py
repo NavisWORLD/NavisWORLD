@@ -167,7 +167,7 @@ class GitTalkReplyTests(unittest.TestCase):
     def test_workflow_reads_hugging_face_token_only_in_reply_step(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github" / "workflows" / "zeref-talk.yml").read_text(encoding="utf-8")
-        self.assertIn("HF_TOKEN: " + chr(36) + "{{ secrets.HF_TOKEN }}", workflow)
+        self.assertIn("HF_TOKEN: " + chr(36) + "{{ secrets.HFTOKEN }}", workflow)
         self.assertIn("Run random API guest plus pinned RAWRPHOS inference", workflow)
 
 if __name__ == "__main__":
