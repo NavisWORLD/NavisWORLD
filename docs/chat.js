@@ -149,6 +149,7 @@
           || !info || !Number.isInteger(info.steps)
           || meta.world_spark.steps !== info.steps
           || typeof info.p !== 'number' || !Number.isFinite(info.p)
+          || typeof meta.world_spark.gain_p !== 'number' || !Number.isFinite(meta.world_spark.gain_p)
           || Math.abs(info.p - meta.world_spark.gain_p) > 1e-9
           || !Number.isFinite(at)) {
         throw new Error('latest cycle metadata mismatch');
