@@ -172,9 +172,13 @@
   // presented as a camera, microphone, or physical sensor measurement.
   function simulatedSensorChannelsText() {
     try {
-      const live = window.__zerefLiveLedger || window.__zerefLiveReceipt;
-      const channels = live && Array.isArray(live.simulatedSensorChannels)
-        ? live.simulatedSensorChannels : [];
+      const ledger = window.__zerefLiveLedger;
+      const receipt = window.__zerefLiveReceipt;
+      const ledgerChannels = ledger && Array.isArray(ledger.simulatedSensorChannels)
+        ? ledger.simulatedSensorChannels : [];
+      const receiptChannels = receipt && Array.isArray(receipt.simulatedSensorChannels)
+        ? receipt.simulatedSensorChannels : [];
+      const channels = ledgerChannels.length ? ledgerChannels : receiptChannels;
       return channels.length ? channels.join(', ') : '';
     } catch { return ''; }
   }
