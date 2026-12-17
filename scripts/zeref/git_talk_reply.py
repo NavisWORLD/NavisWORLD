@@ -84,12 +84,12 @@ def prompt_for(engine, history: list[tuple[str,str]], current: str, max_new: int
         if turns:
             turns.pop(0)
             continue
-        encoded=engine.tokenizer.encode(IDENTITY+"\nuser: "+current,add_bos=True)
-        budget=max(8,engine.model.config.max_seq_len-max_new-8)
-        if len(encoded)>budget:
-            current=current[-max(1,budget*3):]
-            continue
-        return IDENTITY+"\nuser: "+current+"\nassistant:"
+        prefix=IDENTITY+"\nuser: "
+        prefix_ids=engine.tokenizer.encode(prefix,add_bos=True)
+        budget=max(1,engine.model.config.max_seq_len-max_new-len(prefix_ids)-2)
+        current_ids=engine.tokenizer.encode(current,add_bos=False)
+        current=engine.tokenizer.decode(current_ids[-budget:])
+        return prefix+current+"\nassistant:"
 
 def history_from_comments(issue: dict, comments: list[dict], login: str, source_id: str) -> list[tuple[str,str]]:
     history=[]
