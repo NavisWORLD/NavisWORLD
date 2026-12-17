@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GitHub Actions hosted Zeref chat. No external inference service or browser model."""
+"""GitHub Actions Zeref chat. A random API guest may supply untrusted context; the pinned checkpoint writes the final reply."""
 from __future__ import annotations
 import hashlib, json, os, re, secrets, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
@@ -115,7 +115,7 @@ def _hf_model_ids(catalog: dict) -> list[str]:
 
 
 def _hf_guest_context(model_id: str, response: str) -> str:
-    clean = "".join(ch for ch in str(response or "").strip() if ch >= " " or ch in "\\n\\t")[:250]
+    clean = "".join(ch for ch in str(response or "").strip() if ch >= " ")[:250]
     if not clean:
         return ""
     prefix = (
