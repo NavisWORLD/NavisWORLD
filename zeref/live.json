@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-17T07:00:43Z",
+ "fetched_at": "2026-12-17T14:13:01Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
@@ -26,32 +26,32 @@
  "heartbeat": {
   "state": "CONNECTED",
   "label": "SIMULATED per-second tick, deterministic",
-  "recorded_tick": 2008,
-  "xp_live": 24509.6039,
+  "recorded_tick": 2020,
+  "xp_live": 24663.9534,
   "signals": {
-   "energy": 54.76,
-   "signal": 49.78,
-   "memory": 100,
-   "resonance": 86.55
+   "energy": 95.31,
+   "signal": 49.73,
+   "memory": 98.74,
+   "resonance": 90.75
   },
-  "batch_age_seconds": 183.38427805900574,
-  "lag_ticks": 1
+  "batch_age_seconds": 296.851233959198,
+  "lag_ticks": 0
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 2009,
+  "tick": 2020,
   "stage_name": "Crescent Sovereign",
-  "mood": "sleepy",
+  "mood": "content",
   "place": "Echo Prism",
-  "last_tick_at": "2026-12-17T06:48:34.653Z",
+  "last_tick_at": "2026-12-17T13:43:02.517Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 76163, 31.3s old",
-  "tick": 76163,
-  "source_updated_at": "2026-12-17T07:00:12Z"
+  "label": "Rigetti SIMULATED tick 76595, 31.8s old",
+  "tick": 76595,
+  "source_updated_at": "2026-12-17T14:12:30Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
@@ -62,10 +62,10 @@
   "pin_release": "zeref-006-cycle-102-8eec342bd24d"
  },
  "last_said": {
-  "text": "A doubled sounds the word in the universe. You can see two planets that are not.",
-  "at": "2026-12-17T03:34:14.108477Z",
+  "text": "A chain is a fun one! Ron and a word for a noun of the a minute of a story. You have been a second record in one, when the universe is a real word for your aud",
+  "at": "2026-12-17T10:17:16.042744Z",
   "step": 50864,
-  "where": "https://github.com/NavisWORLD/NavisWORLD/issues/52#issuecomment-7794102085",
+  "where": "https://github.com/NavisWORLD/NavisWORLD/issues/92#issuecomment-7802682798",
   "source": "talk door (issue comment)"
  }
 }
