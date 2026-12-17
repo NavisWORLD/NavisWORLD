@@ -1,13 +1,14 @@
 // Onyxx ledger strip, math card rho, and dimension rows on the index page.
-// Everything here comes from one public file: the onyxx cycle ledger
-// (The-beast-box-, zeref-onyxx-layer branch), read as JSONL, last line wins.
+// The page polls a compact latest-cycle snapshot and metadata pointer.
+// The append-only JSONL ledger remains public for audit but is not downloaded
+// on every browser refresh, so the page stays lightweight.
 // No number is invented: a missing field shows as unavailable, and the
 // sensors line shows off when the ledger says null, never a 0 placeholder.
 // The bio packet age uses its published commit date, 2026-11-09T20:03:55Z,
 // because the packet itself carries no timestamp inside it.
 'use strict';
 (function () {
-  var LEDGER_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl';
+  var LATEST_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-latest.json';
   var META_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json';
   var RECEIPT_URL = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json';
   var LIVE_URL = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json';
