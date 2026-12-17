@@ -48,6 +48,16 @@
     var app = (cycle && cycle.appetite) || {};
     var inj = (cycle && cycle.injector) || {};
     var spark = app.spark_live || {};
+    var sensorSimulation = (cycle && cycle.sensor_simulation) || {};
+    var allowedSensorChannels = ['light_flux', 'acoustic_energy', 'flow_rate', 'thermal_gradient', 'magnetic_drift'];
+    var simulatedChannels = Array.isArray(sensorSimulation.channels)
+      ? sensorSimulation.channels.filter(function (name) { return allowedSensorChannels.indexOf(name) !== -1; })
+      : [];
+    var measuredSensors = cycle && cycle.onyxx_sensors;
+    var hasMeasuredSensors = !!(measuredSensors && (measuredSensors.sight || measuredSensors.sound));
+    var sensorStatus = simulatedChannels.length && hasMeasuredSensors ? 'hybrid'
+      : simulatedChannels.length ? 'simulated_heartbeat'
+      : hasMeasuredSensors ? 'recorded' : 'off';
     var worldSpark = (cycle && cycle.world_spark) || {};
     var worldInfo = worldSpark.info || {};
     var her54 = (cycle && cycle.her54) || {};
@@ -71,10 +81,14 @@
       ? 'seq ' + inj.seq + ' · branch ' + fmtFixed(inj.branch_value, 8) + ' · step ' + fmtInt(inj.live_step)
       : 'unavailable · no verified external injector receipt');
     set('ledger-runner', 'world Spark step ' + fmtInt(worldInfo.steps) + ' · gain p ' + fmtFixed(worldInfo.p, 6));
-    if (cycle.onyxx_sensors == null) {
-      set('ledger-sensors', 'off · no opted-in browser sensor summary submitted to the backend');
+    if (sensorStatus === 'simulated_heartbeat') {
+      set('ledger-sensors', 'simulated from heartbeat · ' + simulatedChannels.join(', ') + ' · no device access');
+    } else if (sensorStatus === 'hybrid') {
+      set('ledger-sensors', 'hybrid · measured browser inputs plus heartbeat simulation: ' + simulatedChannels.join(', '));
+    } else if (sensorStatus === 'recorded') {
+      set('ledger-sensors', 'on · opted-in browser sensor summary recorded in the ledger');
     } else {
-      set('ledger-sensors', 'on · latest sensor summary recorded in the ledger');
+      set('ledger-sensors', 'off · no measured or simulated sensor receipt in this cycle');
     }
 
     var sparkGain = worldInfo.p;
@@ -122,7 +136,10 @@
         heartSeed: typeof app.heart_seed === 'string' ? app.heart_seed : null,
         heartSeedSha: typeof app.heart_seed_sha256 === 'string' ? app.heart_seed_sha256 : null,
         mode: typeof cycle.mode === 'string' ? cycle.mode : null,
-        sensorStatus: cycle.onyxx_sensors == null ? 'off' : 'recorded',
+        sensorStatus: sensorStatus,
+        sensorSimulationMode: sensorSimulation.mode || null,
+        simulatedSensorChannels: simulatedChannels,
+        sensorDeviceMeasurements: sensorSimulation.device_measurements === true,
         externalSparkStatus: Number.isInteger(spark.step) ? 'recorded' : 'unavailable'
       };
     } catch (e) { /* no window global */ }
@@ -203,6 +220,10 @@
         worldSparkMaxAbs: (typeof meta.world_spark.max_abs === 'number' && isFinite(meta.world_spark.max_abs)) ? meta.world_spark.max_abs : null,
         mode: meta.mode || null,
         sensorStatus: meta.sensor_status || 'off',
+        sensorSimulationMode: (meta.sensor_simulation && meta.sensor_simulation.mode) || null,
+        simulatedSensorChannels: (meta.sensor_simulation && Array.isArray(meta.sensor_simulation.channels))
+          ? meta.sensor_simulation.channels.filter(function (name) { return allowedSensorChannels.indexOf(name) !== -1; }) : [],
+        sensorDeviceMeasurements: !!(meta.sensor_simulation && meta.sensor_simulation.device_measurements === true),
         externalSparkStatus: meta.external_spark_status || 'unavailable'
       };
       window.__zerefSparkGain = meta.world_spark.gain_p;
