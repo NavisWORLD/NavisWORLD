@@ -227,6 +227,10 @@
       .then(function (data) {
         var diary = data && data.diary;
         var brain = data && data.brain;
+        var snapshotAt = Date.parse((data && data.fetched_at) || '');
+        var snapshotElapsed = Number.isFinite(snapshotAt) ? Math.max(0, (Date.now() - snapshotAt) / 1000) : null;
+        var batchAge = data && data.heartbeat && typeof data.heartbeat.batch_age_seconds === 'number' && snapshotElapsed !== null
+          ? data.heartbeat.batch_age_seconds + snapshotElapsed : null;
         lastLiveCard = {
           diaryTick: diary && Number.isInteger(diary.tick) ? diary.tick : null,
           mood: diary && typeof diary.mood === 'string' ? diary.mood : null,
@@ -237,7 +241,7 @@
           liveStep: brain && Number.isInteger(brain.live_step) ? brain.live_step : null,
           heartbeatState: data && data.heartbeat ? data.heartbeat.state : null,
           heartbeatLabel: data && data.heartbeat ? data.heartbeat.label : null,
-          heartbeatBatchAgeSeconds: data && data.heartbeat && typeof data.heartbeat.batch_age_seconds === 'number' ? data.heartbeat.batch_age_seconds : null,
+          heartbeatBatchAgeSeconds: batchAge,
           sparkTick: data && data.spark && Number.isInteger(data.spark.tick) ? data.spark.tick : null,
           sparkState: data && data.spark ? data.spark.state : null,
           sparkSource: data && data.spark ? data.spark.source : null,
