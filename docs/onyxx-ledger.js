@@ -2,8 +2,8 @@
 // The page polls a compact latest-cycle snapshot and metadata pointer.
 // The append-only JSONL ledger remains public for audit but is not downloaded
 // on every browser refresh, so the page stays lightweight.
-// No number is invented: a missing field shows as unavailable, and the
-// sensors line shows off when the ledger says null, never a 0 placeholder.
+// No number is invented: a missing field shows as unavailable. The
+// sensorium line separates heartbeat simulation from measured browser input.
 // The bio packet age uses its published commit date, 2026-11-09T20:03:55Z,
 // because the packet itself carries no timestamp inside it.
 'use strict';
