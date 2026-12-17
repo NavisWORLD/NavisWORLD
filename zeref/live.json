@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-17T03:20:12Z",
+ "fetched_at": "2026-12-17T07:00:43Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
@@ -26,32 +26,32 @@
  "heartbeat": {
   "state": "CONNECTED",
   "label": "SIMULATED per-second tick, deterministic",
-  "recorded_tick": 2003,
-  "xp_live": 24441.0063,
+  "recorded_tick": 2008,
+  "xp_live": 24509.6039,
   "signals": {
-   "energy": 14.32,
-   "signal": 49.25,
+   "energy": 54.76,
+   "signal": 49.78,
    "memory": 100,
-   "resonance": 92.41
+   "resonance": 86.55
   },
-  "batch_age_seconds": 154.86439085006714,
-  "lag_ticks": 0
+  "batch_age_seconds": 183.38427805900574,
+  "lag_ticks": 1
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 2003,
+  "tick": 2009,
   "stage_name": "Crescent Sovereign",
   "mood": "sleepy",
-  "place": "Lattice Arch",
-  "last_tick_at": "2026-12-17T02:47:12.338Z",
+  "place": "Echo Prism",
+  "last_tick_at": "2026-12-17T06:48:34.653Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 75942, 59.9s old",
-  "tick": 75942,
-  "source_updated_at": "2026-12-17T03:19:12Z"
+  "label": "Rigetti SIMULATED tick 76163, 31.3s old",
+  "tick": 76163,
+  "source_updated_at": "2026-12-17T07:00:12Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
@@ -62,10 +62,10 @@
   "pin_release": "zeref-006-cycle-102-8eec342bd24d"
  },
  "last_said": {
-  "text": " Earry: Like, Howood, Turnare and Jurhy is special.",
-  "at": "2026-11-12T04:02:34Z",
-  "step": 39024,
-  "where": "https://github.com/NavisWORLD/NavisWORLD/issues/15#issuecomment-6814106493",
+  "text": "A doubled sounds the word in the universe. You can see two planets that are not.",
+  "at": "2026-12-17T03:34:14.108477Z",
+  "step": 50864,
+  "where": "https://github.com/NavisWORLD/NavisWORLD/issues/52#issuecomment-7794102085",
   "source": "talk door (issue comment)"
  }
 }
