@@ -490,7 +490,7 @@ function mathLine() {
   const rho = num(liveRho(), 10);
   const c54max = l ? num(l.condition54Max, 5) : (r ? num(r.condition54Max, 5) : 'unavailable');
   const c54rms = l ? num(l.condition54Rms, 5) : 'unavailable';
-  const energy = r ? num(r.energyDelta, 5) + ' (limit ' + num(r.energyLimit, 2) + ')' : 'unavailable';
+  const energy = r ? num(r.energyMeasured, 5) + ' (deterministic ' + num(r.energyDeterministic, 5) + ')' : 'unavailable';
   const breathing = r ? num(r.breathing, 5) : 'unavailable';
   const h54 = r ? num(r.h54, 5) : 'unavailable';
   const h8 = r ? num(r.h8, 5) : 'unavailable';
@@ -498,7 +498,7 @@ function mathLine() {
   const tick = c ? int(c.diaryTick) : 'unavailable';
   const mood = c && c.mood ? c.mood : 'unavailable';
   const pin = c ? int(c.pinStep) : (l ? int(l.pinStep) : 'unavailable');
-  return 'Her live math: Spark gain ' + gain + ', Spark steps ' + steps + ', rho estimate ' + rho + ' (rho(P) = 1 is the boundary), condition54 max ' + c54max + ' rms ' + c54rms + ', energy delta ' + energy + ', breathing ' + breathing + ', H54 ' + h54 + ', H8 ' + h8 + ', phase2 ' + phase2 + '. Diary tick ' + tick + ', mood ' + mood + ', pin ' + pin + '. Those numbers describe her, not you; do not claim them as your own.';
+  return 'Her live math: world Spark gain p ' + gain + ', world Spark steps ' + steps + ', external rho estimate ' + rho + ' (rho(P) = 1 is the theoretical boundary), condition54 max ' + c54max + ' rms ' + c54rms + ', energy measured ' + energy + ', breathing ' + breathing + ', H54 ' + h54 + ', H8 ' + h8 + ', phase2 ' + phase2 + '. Diary tick ' + tick + ', mood ' + mood + ', pin ' + pin + '. Those numbers describe her, not you; do not claim them as your own.';
 }
 
 // Signals: her live senses, from the same opted-in summary her own
