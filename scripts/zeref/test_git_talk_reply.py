@@ -149,7 +149,8 @@ class GitTalkReplyTests(unittest.TestCase):
                             50864, "b" * 64, api_guest=guest)
         body = calls[0][-1]["body"]
         metadata = chat.parse_meta(body)
-        self.assertEqual(metadata["api_guest"]["model_id"], "org/model-b")
+        self.assertEqual(metadata["api_guest_model_id"], "org/model-b")
+        self.assertEqual(metadata["api_guest_status"], "used")
         self.assertIn("Random Hugging Face API guest", body)
         self.assertIn("pinned RAWRPHOS checkpoint generated this final reply", body)
         self.assertNotIn("raw external suggestion text", body)
