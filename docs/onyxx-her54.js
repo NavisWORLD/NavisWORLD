@@ -31,6 +31,25 @@ function ageText(ms) {
   return Math.floor(s / 86400) + "d" + Math.floor((s % 86400) / 3600) + "h";
 }
 
+function updateFreshness() {
+  const updatedAt = Date.parse((lastLiveMeta && lastLiveMeta.generated_at_utc) || "");
+  const age = Date.now() - updatedAt;
+  const fresh = !!lastLiveMeta && Number.isFinite(age) && age >= 0 && age < FRESH_MS;
+  const dot = el("fresh-dot");
+  if (dot) dot.className = "dot " + (fresh ? "fresh" : "offline");
+  if (fresh) {
+    setText("fresh-label", "LIVE CYCLE FRESH · " + (ageText(updatedAt) || "just now") + " old");
+    setText("offline-note", "GitHub Actions cycle " + fmtInt(lastLiveMeta.tick)
+      + " is fresh. World Spark, HER54, and CNS are classical numerical simulations.");
+  } else if (lastLiveMeta && Number.isFinite(age) && age >= 0) {
+    setText("fresh-label", "LIVE CYCLE STALE · " + (ageText(updatedAt) || "old"));
+    setText("offline-note", "The last GitHub Actions cycle is stale. Phase 2 gate and matrix values below remain from the separately dated verified receipt.");
+  } else {
+    setText("fresh-label", "WAITING FOR LIVE CYCLE");
+    setText("offline-note", "No live Onyxx cycle metadata is available yet. The Phase 2 receipt is a separate historical verification.");
+  }
+}
+
 function sparkRender() {
   const valueEl = el("spark-steps");
   const detailEl = el("spark-steps-detail");
@@ -52,76 +71,6 @@ function sparkRender() {
   detailEl.textContent = "Persistent 54D world Spark recurrence on GitHub Actions. Gain p "
     + fmt(sparkLast.gain, 6) + ". Cycle " + (receiptAge ? receiptAge + " old." : "timestamp unavailable.")
     + (sparkFeedText ? " " + sparkFeedText : "");
-}
-
-// Rate from the receipt's own embedded previous step, for the first
-// receipt of a page load. Without it the number stands frozen at the
-// verified step until a second receipt arrives about 10 minutes later.
-// The pair must be real (smaller step, earlier time) and the rate sane,
-// or the result is null and the display holds honestly.
-function sparkRateFromPrev(data) {
-  const prevStep = data.spark_prev_step;
-  const prevAt = Date.parse(data.spark_prev_step_at || "");
-  const step = data.spark_live_step;
-  const at = Date.parse(data.spark_live_step_at || "");
-  if (!Number.isInteger(prevStep) || prevStep < 0 || !Number.isFinite(prevAt)) return null;
-  if (!Number.isInteger(step) || step <= prevStep || !(at > prevAt)) return null;
-  const dt = (at - prevAt) / 1000;
-  const rate = dt > 0 ? (step - prevStep) / dt : 0;
-  return rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
-}
-
-function sparkFeedFromReceipt(data) {
-  const feed = data && data.spark_feed;
-  if (!feed || feed.schema !== "zeref-public-spark-feed/v1") {
-    sparkFeedText = "Rigetti simulator feed: no verified feed receipt yet.";
-    sparkRender();
-    return;
-  }
-  const sourceAt = Date.parse(feed.source_commit_at || "");
-  const ageAtCycle = Number(feed.age_at_cycle_seconds);
-  const observedAt = sourceAt - ageAtCycle * 1000;
-  const age = Date.now() - observedAt;
-  const valid = feed.state === "fresh" && feed.fresh === true
-    && feed.source_class === "simulator" && feed.simulated === true
-    && feed.target === "rigetti.sim.qvm" && feed.dimensions === 54
-    && Number.isInteger(feed.tick) && feed.tick > 0
-    && Number.isInteger(feed.shots) && feed.shots > 0
-    && Number.isFinite(sourceAt) && Number.isFinite(ageAtCycle)
-    && ageAtCycle >= 0 && ageAtCycle <= 90
-    && /^[0-9a-f]{64}$/.test(feed.counts_sha256 || "")
-    && /^[0-9a-f]{64}$/.test(feed.routing_receipt_sha256 || "")
-    && /^[0-9a-f]{40}$/.test(feed.source_commit || "")
-    && /^[0-9a-f]{64}$/.test(feed.onyxx_chain_head || "");
-  if (!valid) {
-    sparkFeedText = "Rigetti simulator feed: invalid or unavailable receipt.";
-  } else if (!Number.isFinite(age) || age < 0 || age >= FRESH_MS) {
-    sparkFeedText = "Rigetti simulator feed: STALE tick " + fmtInt(feed.tick)
-      + ", " + ageText(observedAt) + " old. SIMULATED, not a QPU.";
-  } else {
-    sparkFeedText = "Rigetti simulator feed: FRESH tick " + fmtInt(feed.tick)
-      + " (" + fmtInt(feed.shots) + " shots, 54D route), "
-      + ageText(observedAt) + " old. SIMULATED, not a QPU.";
-  }
-  sparkRender();
-}
-
-function sparkFromReceipt(data) {
-  const step = data.spark_live_step;
-  const at = Date.parse(data.spark_live_step_at || "");
-  if (!Number.isInteger(step) || step < 0 || !Number.isFinite(at)) return;
-  if (sparkLast && at === sparkLast.at && step === sparkLast.step) return;
-  if (sparkLast && step > sparkLast.step && at > sparkLast.at) {
-    const dt = (at - sparkLast.at) / 1000;
-    const rate = dt > 0 ? (step - sparkLast.step) / dt : 0;
-    sparkRate = rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
-  } else if (!sparkLast) {
-    sparkRate = sparkRateFromPrev(data);
-  } else {
-    sparkRate = null;
-  }
-  sparkLast = { step, at };
-  sparkRender();
 }
 
 function drawBars(values) {
