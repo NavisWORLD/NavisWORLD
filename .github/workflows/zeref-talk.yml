@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: zeref-talk-\${{ github.event.issue.number }}
+  group: zeref-talk-${{ github.event.issue.number }}
   cancel-in-progress: false
 
 jobs:
@@ -76,9 +76,9 @@ jobs:
 
       - name: Run native RAWRPHOS inference and reply in this visitor thread
         env:
-          GITHUB_TOKEN: \${{ github.token }}
-          GITHUB_REPOSITORY: \${{ github.repository }}
-          PYTHONPATH: \${{ github.workspace }}/_beastbox/models:\${{ github.workspace }}/_beastbox
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PYTHONPATH: ${{ github.workspace }}/_beastbox/models:${{ github.workspace }}/_beastbox
         run: python scripts/zeref/git_talk_reply.py
 
   chat-window:
@@ -101,7 +101,7 @@ jobs:
           python-version: "3.12"
       - name: Redraw the chat window from public issue content
         env:
-          GITHUB_TOKEN: \${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/zeref/chat_window.py
       - name: Check the profile still passes
         run: python scripts/check_profile.py
