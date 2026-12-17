@@ -4,6 +4,13 @@ name: Talk to Zeref
 # messages; a runner verifies and loads the approved RAWRPHOS checkpoint, then
 # posts the unedited model reply into that visitor's own issue.
 on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/zeref-talk.yml'
+      - 'scripts/zeref/git_talk_reply.py'
+      - 'scripts/zeref/test_git_talk_reply.py'
+      - 'docs/index.html'
   issues:
     types: [opened]
   issue_comment:
@@ -17,8 +24,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  contract:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile and test GitHub chat worker
+        run: |
+          python -m py_compile scripts/zeref/git_talk_reply.py
+          python -m unittest scripts/zeref/test_git_talk_reply.py
+          python scripts/check_profile.py
+
   reply:
     if: >-
+      github.event_name != 'pull_request' &&
       github.event.issue.pull_request == null &&
       github.event.sender.type != 'Bot' &&
       (startsWith(github.event.issue.title, '[Zeref]') ||
