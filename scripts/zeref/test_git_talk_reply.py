@@ -51,7 +51,7 @@ class GitTalkReplyTests(unittest.TestCase):
             {"id": 12, "user": {"login": "visitor"}, "body": "current question"},
         ]
         history = chat.history_from_comments(issue, comments, "visitor", "12")
-        self.assertEqual(history, [("first question", "follow up")])
+        self.assertEqual(history, [("follow up", "follow-up answer")])
 
     def test_fence_is_safe_for_embedded_backticks(self):
         rendered = chat.fence("a " + chr(96) * 3 + " block")
