@@ -322,6 +322,17 @@ check("initialCondition54" in cjs and "conditionTensor" in cjs and "session.inpu
       "verified HER54 54D runtime state is passed as a real condition54 tensor to the pinned ONNX brain")
 check("__zerefLiveLedger" in ledger_js and "diceBit" in ledger_js and "diceTableSha" in ledger_js and "condition54Max" in ledger_js,
       "ledger publishes its live snapshot for the guest prompt")
+check("META_URL" in ledger_js and "zeref-onyxx-live-meta/v1" in ledger_js
+      and "__zerefLiveReceipt" in ledger_js and "__zerefLiveCard" in ledger_js
+      and "__zerefWorldSparkStep" in ledger_js and "worldInfo.p" in ledger_js
+      and "spark.rho_estimate" not in ledger_js,
+      "index page validates the live cycle and publishes HER54, diary, and a separate 54D world Spark counter")
+check("META_URL" in her54_js and "meta.chain_head !== cycle.chain_head" in her54_js
+      and "LIVE CYCLE FRESH" in her54_js and "world_spark" in her54_js,
+      "HER54 page renders live metrics only when metadata matches the append-only cycle")
+check("world Spark gain p" in models_js and "energyMeasured" in models_js
+      and "external rho estimate" in models_js,
+      "guest model prompts use live cycle energy and gain without inventing an external rho estimate")
 check("__zerefLiveReceipt" in her54_js and "__zerefLiveCard" in her54_js,
       "receipt and live card publish their live math for the guest prompt")
 check("carries no quantum-record dice receipt" not in js and "carries no quantum-record dice receipt" not in html
