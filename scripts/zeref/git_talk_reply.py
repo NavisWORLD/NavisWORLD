@@ -91,11 +91,13 @@ def prompt_for(engine, history: list[tuple[str,str]], current: str, max_new: int
             continue
         return IDENTITY+"\nuser: "+current+"\nassistant:"
 
-def history_from_comments(issue: dict, comments: list[dict], login: str) -> list[tuple[str,str]]:
+def history_from_comments(issue: dict, comments: list[dict], login: str, source_id: str) -> list[tuple[str,str]]:
     history=[]
     initial=visitor_text(issue.get("body"))
     if initial: history.append((initial,""))
     for comment in comments:
+        if str(comment.get("id")) == str(source_id):
+            continue
         author=(comment.get("user") or {}).get("login")
         body=comment.get("body") or ""
         meta=parse_meta(body)
@@ -137,8 +139,7 @@ def handle_event(event: dict,event_name: str,repo: str,token: str,engine) -> str
     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]",message): return "skip: control characters"
     source_id=(event.get("comment") or {}).get("id") if event_name=="issue_comment" else issue.get("id")
     comments=issue_comments(repo,int(issue["number"]),token)
-    marker=f"<!-- zeref-git-source {source_id} -->"
-    if any(marker in (comment.get("body") or "") for comment in comments): return "skip: this event already received a reply"
+    if any((meta:=parse_meta(comment.get("body") or "")) and str(meta.get("source_id"))==str(source_id) for comment in comments): return "skip: this event already received a reply"
     recent=recent_door_comments(repo,token)
     replies=[meta for comment in recent if (meta:=parse_meta(comment.get("body") or "")) and meta.get("kind")=="reply"]
     if len(replies)>=HOURLY_CAP: return "skip: hourly public chat cap reached"
@@ -149,7 +150,7 @@ def handle_event(event: dict,event_name: str,repo: str,token: str,engine) -> str
                 at=datetime.fromisoformat(str(meta.get("at")).replace("Z","+00:00"))
                 if at>=cutoff: return "skip: visitor cooldown"
             except (ValueError,TypeError): pass
-    history=history_from_comments(issue,comments,login)
+    history=history_from_comments(issue,comments,login,str(source_id))
     prompt=prompt_for(engine,history,message)
     seed=int.from_bytes(hashlib.sha256(str(source_id).encode()).digest()[:8],"big")%(2**63)
     reply=engine.complete(prompt,max_tokens=48,temperature=0.65,seed=seed).strip()
@@ -159,8 +160,6 @@ def handle_event(event: dict,event_name: str,repo: str,token: str,engine) -> str
     if not reply: raise RuntimeError("native inference returned no usable reply")
     post_reply(repo,int(issue["number"]),token,login,source_id,reply,
                int(engine.metadata["training_steps"]),str(engine.metadata["checkpoint_sha256"]))
-    api("POST",f"/repos/{repo}/issues/{issue['number']}/comments",token,
-        {"body":marker+"\n<sub>GitHub runner event receipt. No training write.</sub>"})
     return "posted one native Zeref reply"
 
 def main() -> None:
