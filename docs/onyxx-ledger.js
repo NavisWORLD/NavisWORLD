@@ -44,6 +44,13 @@
     var app = (cycle && cycle.appetite) || {};
     var inj = (cycle && cycle.injector) || {};
     var spark = app.spark_live || {};
+    var worldSpark = (cycle && cycle.world_spark) || {};
+    var worldInfo = worldSpark.info || {};
+    var her54 = (cycle && cycle.her54) || {};
+    var condition = Array.isArray(her54.output_condition54) ? her54.output_condition54 : [];
+    var conditionValid = condition.length === 54 && condition.every(function (v) { return typeof v === 'number' && isFinite(v); });
+    var conditionMax = conditionValid ? Math.max.apply(null, condition.map(function (v) { return Math.abs(v); })) : null;
+    var conditionRms = conditionValid ? Math.sqrt(condition.reduce(function (sum, v) { return sum + v * v; }, 0) / 54) : null;
     var drawn = app.spark || {};
 
     set('ledger-tick', Number.isInteger(cycle.tick) ? 'tick ' + cycle.tick : 'unavailable');
@@ -56,25 +63,29 @@
     } else {
       set('ledger-dice', 'no verified dice table on this tick');
     }
-    set('ledger-injector', (Number.isInteger(inj.seq) ? 'seq ' + inj.seq + ' · ' : '') +
-      'branch ' + fmtFixed(inj.branch_value, 8) +
-      ' · live step ' + fmtInt(inj.live_step));
-    set('ledger-runner', 'step ' + fmtInt(spark.step));
+    set('ledger-injector', inj && Number.isInteger(inj.seq)
+      ? 'seq ' + inj.seq + ' · branch ' + fmtFixed(inj.branch_value, 8) + ' · step ' + fmtInt(inj.live_step)
+      : 'unavailable · no verified external injector receipt');
+    set('ledger-runner', 'world Spark step ' + fmtInt(worldInfo.steps) + ' · gain p ' + fmtFixed(worldInfo.p, 6));
     if (cycle.onyxx_sensors == null) {
-      set('ledger-sensors', 'off · no sensor summaries yet (sight and sound switches land with the sender)');
+      set('ledger-sensors', 'off · no opted-in browser sensor summary submitted to the backend');
     } else {
       set('ledger-sensors', 'on · latest sensor summary recorded in the ledger');
     }
 
-    var rho = spark.rho_estimate;
-    var rhoText = 'Live rho estimate from the ledger: ' + fmtFixed(rho, 10) +
-      ' (rho(P) = 1 is the boundary).';
+    var sparkGain = worldInfo.p;
+    var rhoText = 'Live world Spark gain p from the ledger: ' + fmtFixed(sparkGain, 6) +
+      ' (theoretical spectral boundary rho(P) = 1).';
     set('math-rho', rhoText);
     // The Settings tab shows the same live number as the Math tab.
     set('math-rho-settings', rhoText);
     // Her live rho, for the guest-voice system line (onyxx-models.mjs).
     // Null until a real ledger cycle lands, never a number we do not have.
-    try { window.__zerefRho = (typeof rho === 'number' && isFinite(rho)) ? rho : null; } catch (e) { /* no window global */ }
+    try {
+      window.__zerefRho = null;
+      window.__zerefSparkGain = (typeof sparkGain === 'number' && isFinite(sparkGain)) ? sparkGain : null;
+      window.__zerefSparkStep = Number.isInteger(worldInfo.steps) ? worldInfo.steps : null;
+    } catch (e) { /* no window global */ }
     // The full live ledger snapshot, for the guest-voice prompt
     // (onyxx-models.mjs). One object, same cycle as the strip above:
     // dice draw, gain, condition54, pin, rms values, heart seed.
@@ -85,15 +96,20 @@
         chainVerified: cycle.chain_verified === true,
         chainSeq: Number.isInteger(cycle.chain_seq) ? cycle.chain_seq : null,
         genesis: typeof cycle.genesis === 'string' ? cycle.genesis : null,
-        rho: (typeof rho === 'number' && isFinite(rho)) ? rho : null,
-        sparkStep: Number.isInteger(spark.step) ? spark.step : null,
+        rho: null,
+        sparkGain: (typeof sparkGain === 'number' && isFinite(sparkGain)) ? sparkGain : null,
+        sparkStep: Number.isInteger(worldInfo.steps) ? worldInfo.steps : null,
+        sparkActivity: (typeof worldInfo.activity === 'number' && isFinite(worldInfo.activity)) ? worldInfo.activity : null,
+        sparkMaxAbs: (typeof worldInfo.spark_max_abs === 'number' && isFinite(worldInfo.spark_max_abs)) ? worldInfo.spark_max_abs : null,
+        sparkStateSha: typeof worldSpark.state_sha256 === 'string' ? worldSpark.state_sha256 : null,
         diceDrawn: drawn.drawn === true,
         diceBit: (drawn.drawn === true && (drawn.bit === 0 || drawn.bit === 1)) ? drawn.bit : null,
         dicePosition: Number.isInteger(drawn.position) ? drawn.position : null,
         diceTableSha: typeof drawn.table_sha256 === 'string' ? drawn.table_sha256 : null,
-        gain: (typeof inj.gain === 'number' && isFinite(inj.gain)) ? inj.gain : null,
-        condition54Max: (typeof inj.condition54_max_abs === 'number' && isFinite(inj.condition54_max_abs)) ? inj.condition54_max_abs : null,
-        condition54Rms: (typeof inj.condition54_rms === 'number' && isFinite(inj.condition54_rms)) ? inj.condition54_rms : null,
+        gain: (typeof sparkGain === 'number' && isFinite(sparkGain)) ? sparkGain : null,
+        injectorGain: (typeof inj.gain === 'number' && isFinite(inj.gain)) ? inj.gain : null,
+        condition54Max: conditionMax,
+        condition54Rms: conditionRms,
         injectorSeq: Number.isInteger(inj.seq) ? inj.seq : null,
         injectorFresh: inj.fresh === true,
         rms12d: (typeof app.rms_12d === 'number' && isFinite(app.rms_12d)) ? app.rms_12d : null,
@@ -107,7 +123,7 @@
     set('dim-12d', 'rms ' + fmtFixed(app.rms_12d, 4) + ' (live, from the ledger) · bio packet: 12 recorded numbers, pulse 100.5 BPM, recorded 2026-11-09' +
       (bioAge ? ', ' + bioAge + ' old' : '') + '.');
     set('dim-42d', 'rms ' + fmtFixed(app.rms_42d, 4) + ' (live, from the ledger).');
-    set('dim-54d', 'runner step ' + fmtInt(spark.step) + ' · rho estimate ' + fmtFixed(rho, 10) + '.');
+    set('dim-54d', 'world Spark step ' + fmtInt(worldInfo.steps) + ' · gain p ' + fmtFixed(worldInfo.p, 6) + '.');
 
     var now = new Date().toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' });
     set('ledger-checked', 'Ledger checked ' + now + ' Chicago time.');
@@ -136,9 +152,9 @@
           set('ledger-injector', 'unavailable');
           set('ledger-runner', 'unavailable');
           set('ledger-sensors', 'unavailable');
-          set('math-rho', 'Live rho estimate: unavailable (ledger unreachable).');
-          set('math-rho-settings', 'Live rho estimate: unavailable (ledger unreachable).');
-          try { window.__zerefRho = null; } catch (e) { /* no window global */ }
+          set('math-rho', 'Live world Spark gain p: unavailable (ledger unreachable).');
+          set('math-rho-settings', 'Live world Spark gain p: unavailable (ledger unreachable).');
+          try { window.__zerefRho = null; window.__zerefSparkGain = null; window.__zerefSparkStep = null; } catch (e) { /* no window global */ }
           try { window.__zerefLiveLedger = null; } catch (e) { /* no window global */ }
           set('dim-12d', 'unavailable (ledger unreachable).');
           set('dim-42d', 'unavailable (ledger unreachable).');
