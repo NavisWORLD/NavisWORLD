@@ -167,9 +167,9 @@
   setInterval(sparkShow, 1000);
 
   // Live device senses, when the visitor turned them on in Her senses
-  // above: the sender (onyxx-sender.mjs) publishes each fresh MEASURED
-  // summary on window.__zerefOnyxx. Off means off: no numbers, and this
-  // reads exactly as the text-only line it replaces.
+  // Local browser summaries on window.__zerefOnyxx are permissioned MEASURED
+  // inputs. Backend heartbeat simulation is labelled separately and never
+  // presented as a camera, microphone, or physical sensor measurement.
   function simulatedSensorChannelsText() {
     try {
       const live = window.__zerefLiveLedger || window.__zerefLiveReceipt;
