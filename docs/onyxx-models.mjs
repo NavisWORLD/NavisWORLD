@@ -502,7 +502,13 @@ function mathLine() {
   const tick = c ? int(c.diaryTick) : 'unavailable';
   const mood = c && c.mood ? c.mood : 'unavailable';
   const pin = c ? int(c.pinStep) : (l ? int(l.pinStep) : 'unavailable');
-  return 'Her live math: world Spark gain p ' + gain + ', world Spark steps ' + steps + ', external rho estimate ' + rho + ' (rho(P) = 1 is the theoretical boundary), condition54 max ' + c54max + ' rms ' + c54rms + ', energy measured ' + energy + ', breathing ' + breathing + ', H54 ' + h54 + ', H8 ' + h8 + ', phase2 ' + phase2 + '. Diary tick ' + tick + ', mood ' + mood + ', pin ' + pin + '. Those numbers describe her, not you; do not claim them as your own.';
+  const cycleFresh = r && r.fresh === true ? 'fresh' : 'stale or unavailable';
+  const heartbeat = c && c.heartbeatLabel ? c.heartbeatLabel : 'unavailable';
+  const heartbeatAge = c && typeof c.heartbeatBatchAgeSeconds === 'number' ? num(c.heartbeatBatchAgeSeconds, 0) + 's batch age' : 'age unavailable';
+  const sparkSource = c && c.sparkLabel ? c.sparkLabel : (c && c.sparkSource ? c.sparkSource : 'unavailable');
+  const sparkTick = c ? int(c.sparkTick) : 'unavailable';
+  const liveTrainingStep = c ? int(c.liveStep) : 'unavailable';
+  return 'Her live math: world Spark gain p ' + gain + ', world Spark steps ' + steps + ', external rho estimate ' + rho + ' (rho(P) = 1 is the theoretical boundary), condition54 max ' + c54max + ' rms ' + c54rms + ', energy measured ' + energy + ', breathing ' + breathing + ', H54 ' + h54 + ', H8 ' + h8 + ', Phase 2 receipt ' + phase2 + ', live cycle freshness ' + cycleFresh + '. Heartbeat source ' + heartbeat + ' (' + heartbeatAge + '). Separate Spark source ' + sparkSource + ' tick ' + sparkTick + '. Live training step ' + liveTrainingStep + ', approved pin ' + pin + '. Diary tick ' + tick + ', mood ' + mood + '. These numbers describe the BEAST BOX runtime, not you; do not claim them as your own.';
 }
 
 // Signals: her live senses, from the same opted-in summary her own
