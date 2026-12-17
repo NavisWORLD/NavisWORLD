@@ -54,6 +54,17 @@
     var simulatedChannels = Array.isArray(sensorSimulation.channels)
       ? sensorSimulation.channels.filter(function (name) { return allowedSensorChannels.indexOf(name) !== -1; })
       : [];
+    var simulatedSensorValues = {};
+    simulatedChannels.forEach(function (name) {
+      var value = sensorSimulation.values && sensorSimulation.values[name];
+      if (typeof value === 'number' && isFinite(value) && value >= 0 && value <= 1) {
+        simulatedSensorValues[name] = value;
+      }
+    });
+    var simulatedReadings = simulatedChannels.map(function (name) {
+      return name + (Object.prototype.hasOwnProperty.call(simulatedSensorValues, name)
+        ? ' ' + simulatedSensorValues[name].toFixed(3) : '');
+    });
     var measuredSensors = cycle && cycle.onyxx_sensors;
     var hasMeasuredSensors = !!(measuredSensors && (measuredSensors.sight || measuredSensors.sound));
     var sensorStatus = simulatedChannels.length && hasMeasuredSensors ? 'hybrid'
@@ -83,9 +94,9 @@
       : 'unavailable · no verified external injector receipt');
     set('ledger-runner', 'world Spark step ' + fmtInt(worldInfo.steps) + ' · gain p ' + fmtFixed(worldInfo.p, 6));
     if (sensorStatus === 'simulated_heartbeat') {
-      set('ledger-sensors', 'simulated from heartbeat · ' + simulatedChannels.join(', ') + ' · no device access');
+      set('ledger-sensors', 'simulated from heartbeat · ' + simulatedReadings.join(', ') + ' · no device access');
     } else if (sensorStatus === 'hybrid') {
-      set('ledger-sensors', 'hybrid · measured browser inputs plus heartbeat simulation: ' + simulatedChannels.join(', '));
+      set('ledger-sensors', 'hybrid · measured browser inputs plus heartbeat simulation: ' + simulatedReadings.join(', '));
     } else if (sensorStatus === 'recorded') {
       set('ledger-sensors', 'on · opted-in browser sensor summary recorded in the ledger');
     } else {
@@ -140,6 +151,7 @@
         sensorStatus: sensorStatus,
         sensorSimulationMode: sensorSimulation.mode || null,
         simulatedSensorChannels: simulatedChannels,
+        simulatedSensorValues: simulatedSensorValues,
         sensorDeviceMeasurements: sensorSimulation.device_measurements === true,
         externalSparkStatus: Number.isInteger(spark.step) ? 'recorded' : 'unavailable'
       };
