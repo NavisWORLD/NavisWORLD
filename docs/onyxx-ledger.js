@@ -182,6 +182,7 @@
         phase2: phase.status || null,
         sparkStep: info.steps,
         generatedAt: meta.generated_at_utc,
+        fresh: (Date.now() - Date.parse(meta.generated_at_utc)) >= 0 && (Date.now() - Date.parse(meta.generated_at_utc)) < 10 * 60 * 1000,
         energyMeasured: meta.her54.energy_measured,
         energyDeterministic: (typeof meta.her54.energy_deterministic === 'number' && isFinite(meta.her54.energy_deterministic)) ? meta.her54.energy_deterministic : null,
         worldSparkGain: meta.world_spark.gain_p,
