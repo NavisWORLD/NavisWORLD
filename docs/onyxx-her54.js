@@ -319,7 +319,16 @@ async function pollPin() {
         stage: diary && typeof diary.stage_name === 'string' ? diary.stage_name : null,
         place: diary && typeof diary.place === 'string' ? diary.place : null,
         pinStep: brain && Number.isInteger(brain.pin_step) ? brain.pin_step : null,
-        pinSha: brain && typeof brain.pin_sha_prefix === 'string' ? brain.pin_sha_prefix : null
+        pinSha: brain && typeof brain.pin_sha_prefix === 'string' ? brain.pin_sha_prefix : null,
+        liveStep: brain && Number.isInteger(brain.live_step) ? brain.live_step : null,
+        heartbeatState: data && data.heartbeat ? data.heartbeat.state : null,
+        heartbeatBatchAgeSeconds: data && data.heartbeat && typeof data.heartbeat.batch_age_seconds === 'number' ? data.heartbeat.batch_age_seconds : null,
+        sparkTick: data && data.spark && Number.isInteger(data.spark.tick) ? data.spark.tick : null,
+        sparkState: data && data.spark ? data.spark.state : null,
+        sparkSource: data && data.spark ? data.spark.source : null,
+        sparkSourceUpdatedAt: data && data.spark ? data.spark.source_updated_at : null,
+        fetchedAt: data && typeof data.fetched_at === 'string' ? data.fetched_at : null,
+        diaryUpdatedAt: diary && typeof diary.last_tick_at === 'string' ? diary.last_tick_at : null
       };
     } catch { /* no window global */ }
   } catch { /* footer keeps its honest fallback text */ }
