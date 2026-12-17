@@ -14,6 +14,7 @@
   var LIVE_URL = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json';
   var BIO_PACKET_PUBLISHED = Date.parse('2026-11-09T20:03:55Z');
   var POLL_MS = 60 * 1000;
+  var allowedSensorChannels = ['light_flux', 'acoustic_energy', 'flow_rate', 'thermal_gradient', 'magnetic_drift'];
 
   function $(id) { return document.getElementById(id); }
   function set(id, text) { var n = $(id); if (n) n.textContent = text; }
