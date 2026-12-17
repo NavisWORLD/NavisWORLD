@@ -255,9 +255,14 @@ async function pollLedger() {
     }
 
     sparkLast = {step: info.steps, at: updatedAt, gain: Number(info.p)};
+    const sensorSimulation = meta.sensor_simulation || {};
+    const allowedSensorChannels = ["light_flux", "acoustic_energy", "flow_rate", "thermal_gradient", "magnetic_drift"];
+    const simulatedChannels = Array.isArray(sensorSimulation.channels)
+      ? sensorSimulation.channels.filter(name => allowedSensorChannels.includes(name)) : [];
     sparkFeedText = "GitHub Actions 54D recurrence · classical simulation · external Spark "
       + String(meta.external_spark_status || "unavailable")
-      + " · browser sensors " + String(meta.sensor_status || "off");
+      + " · sensorium " + String(meta.sensor_status || "off")
+      + (simulatedChannels.length ? " · heartbeat channels " + simulatedChannels.join(", ") : "");
     sparkRender();
 
     try {
@@ -279,6 +284,9 @@ async function pollLedger() {
         worldSparkMaxAbs: finite(info.spark_max_abs) ? info.spark_max_abs : null,
         mode: cycle.mode || null,
         sensorStatus: meta.sensor_status || "off",
+        sensorSimulationMode: sensorSimulation.mode || null,
+        simulatedSensorChannels: simulatedChannels,
+        sensorDeviceMeasurements: sensorSimulation.device_measurements === true,
         externalSparkStatus: meta.external_spark_status || "unavailable"
       };
     } catch { /* no window global */ }

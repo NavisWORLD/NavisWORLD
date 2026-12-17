@@ -342,7 +342,7 @@ function init() {
   if (!supported) {
     eye.disabled = true;
     const el = $('senses-status');
-    if (el) el.textContent = 'Camera and microphone are not available in this browser, so her senses stay off here.';
+    if (el) el.textContent = 'Camera and microphone are unavailable here, so no local device readings are sent. The backend heartbeat sensorium continues its simulated channels.';
     return;
   }
   // The feeds never start on load. The stored choice only decides what the

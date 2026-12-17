@@ -55,7 +55,26 @@ try:
             "tick": 1,
             "chain_seq": 1,
             "chain_head": "a" * 64,
-            "world_spark": {"info": {"steps": 100, "p": 0.75}},
+            "world_spark": {
+                "info": {"steps": 100, "p": 0.75, "activity": 0.04, "spark_max_abs": 0.2},
+                "state_sha256": "b" * 64,
+            },
+            "her54": {
+                "output_condition54": [0.1] * 54,
+                "energy_measured": 1.2,
+                "energy_deterministic": 1.19,
+                "entropy54": 3.4,
+                "polarity_entropy8": 2.0,
+            },
+            "onyxx_sensors": None,
+            "sensor_simulation": {
+                "schema": "zeref-heartbeat-sensorium/v1",
+                "mode": "simulated-heartbeat",
+                "tick": 1,
+                "channels": ["flow_rate", "thermal_gradient", "magnetic_drift"],
+                "values": {"flow_rate": 0.558, "thermal_gradient": 0.472, "magnetic_drift": 0.508},
+                "device_measurements": False,
+            },
         }
         meta_fixture = {
             "schema": "zeref-onyxx-live-meta/v1",
@@ -63,13 +82,36 @@ try:
             "tick": 1,
             "chain_seq": 1,
             "chain_head": "a" * 64,
-            "world_spark": {"steps": 100, "gain_p": 0.75},
+            "world_spark": {"steps": 100, "gain_p": 0.75, "activity": 0.04, "max_abs": 0.2},
+            "her54": {
+                "energy_measured": 1.2,
+                "energy_deterministic": 1.19,
+                "entropy54": 3.4,
+                "polarity_entropy8": 2.0,
+                "condition54_max_abs": 0.1,
+            },
+            "sensor_status": "simulated_heartbeat",
+            "sensor_simulation": {
+                "schema": "zeref-heartbeat-sensorium/v1",
+                "mode": "simulated-heartbeat",
+                "tick": 1,
+                "channels": ["flow_rate", "thermal_gradient", "magnetic_drift"],
+                "device_measurements": False,
+            },
         }
         page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-latest.json",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(cycle_fixture)))
         page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(meta_fixture)))
         page.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="networkidle", timeout=60000)
+        sensorium_line = page.locator("#ledger-sensors").inner_text()
+        if "simulated from heartbeat" not in sensorium_line or "flow_rate 0.558" not in sensorium_line:
+            raise AssertionError("Onyxx page did not display the simulated heartbeat sensorium values: " + sensorium_line)
+        cycle_fixture["onyxx_sensors"] = {"sight": {"brightness": 0.75}, "sound": None}
+        page.reload(wait_until="networkidle", timeout=60000)
+        hybrid_line = page.locator("#ledger-sensors").inner_text()
+        if "hybrid" not in hybrid_line or "flow_rate" not in hybrid_line:
+            raise AssertionError("Onyxx page did not distinguish measured and simulated channels: " + hybrid_line)
 
         result = page.evaluate("""async () => {
           const manifestResponse = await fetch('./zeref-brain/manifest.json', { cache: 'no-store' });
