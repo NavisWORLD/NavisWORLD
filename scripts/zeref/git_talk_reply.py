@@ -101,7 +101,7 @@ def history_from_comments(issue: dict, comments: list[dict], login: str, source_
         author=(comment.get("user") or {}).get("login")
         body=comment.get("body") or ""
         meta=parse_meta(body)
-        if meta and meta.get("kind")=="reply" and meta.get("for")==login:
+        if author.endswith("[bot]") and meta and meta.get("kind")=="reply" and meta.get("for")==login:
             if history and not history[-1][1]: history[-1]=(history[-1][0],str(meta.get("reply") or ""))
             continue
         if author==login and MARK not in body:
@@ -139,7 +139,9 @@ def handle_event(event: dict,event_name: str,repo: str,token: str,engine) -> str
     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]",message): return "skip: control characters"
     source_id=(event.get("comment") or {}).get("id") if event_name=="issue_comment" else issue.get("id")
     comments=issue_comments(repo,int(issue["number"]),token)
-    if any((meta:=parse_meta(comment.get("body") or "")) and str(meta.get("source_id"))==str(source_id) for comment in comments): return "skip: this event already received a reply"
+    if any((comment.get("user") or {}).get("login","").endswith("[bot]") and
+           (meta:=parse_meta(comment.get("body") or "")) and str(meta.get("source_id"))==str(source_id)
+           for comment in comments): return "skip: this event already received a reply"
     recent=recent_door_comments(repo,token)
     replies=[meta for comment in recent if (meta:=parse_meta(comment.get("body") or "")) and meta.get("kind")=="reply"]
     if len(replies)>=HOURLY_CAP: return "skip: hourly public chat cap reached"
