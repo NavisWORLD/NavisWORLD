@@ -401,9 +401,12 @@
       send.disabled = false;
       return b;
     }).catch((err) => {
-      loading = null; bBar.hidden = true; bGo.hidden = false; bGo.textContent = 'Try loading her brain again';
+      bBar.hidden = true; bGo.hidden = false; bGo.textContent = 'Try loading her brain again';
       bLine.textContent = 'her brain could not start in this browser: ' + (err && err.message ? err.message : 'unknown error') + '. Nothing was made up in her place.';
       throw err;
+    }).finally(() => {
+      // A completed load must not be reused after a guest unloads the resident brain.
+      loading = null;
     });
     return loading;
   }
