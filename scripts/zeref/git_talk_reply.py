@@ -130,6 +130,7 @@ def _hf_guest_context(model_id: str, response: str) -> str:
     return prefix + clean.encode("utf-8")[:budget].decode("utf-8", "ignore")
 
 
+
 def random_api_guest(message: str, token: str | None = None, opener=None, chooser=None) -> tuple[str, dict]:
     """Use one random live Inference Providers model as bounded, untrusted context."""
     started = time.monotonic()
@@ -248,6 +249,7 @@ def post_reply(repo: str, number: int, token: str, login: str, source_id: str,
                       "untrusted auxiliary suggestion; the pinned RAWRPHOS checkpoint generated this final reply.")
     else:
         guest_line = ("API guest unavailable; the pinned RAWRPHOS checkpoint generated this reply without an API suggestion.")
+    usage = guest.get("usage") or {}
     metadata = {"kind": "reply", "for": login, "source_id": str(source_id),
                 "at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                 "provider": "github-actions-native-rawrphos", "step": step,
@@ -257,9 +259,9 @@ def post_reply(repo: str, number: int, token: str, login: str, source_id: str,
                 "api_guest_provider_policy": guest.get("provider_policy"),
                 "api_guest_reason": guest.get("reason"),
                 "api_guest_response_sha256": guest.get("response_sha256"),
-                "api_guest_prompt_tokens": (guest.get("usage") or {}).get("prompt_tokens"),
-                "api_guest_completion_tokens": (guest.get("usage") or {}).get("completion_tokens"),
-                "api_guest_total_tokens": (guest.get("usage") or {}).get("total_tokens"),
+                "api_guest_prompt_tokens": usage.get("prompt_tokens"),
+                "api_guest_completion_tokens": usage.get("completion_tokens"),
+                "api_guest_total_tokens": usage.get("total_tokens"),
                 "api_guest_elapsed_ms": guest.get("elapsed_ms"),
                 "reply": reply}
     meta = json.dumps(metadata, ensure_ascii=False).replace("--", "\\\\u002d\\\\u002d")
@@ -268,6 +270,8 @@ def post_reply(repo: str, number: int, token: str, login: str, source_id: str,
             f"{guest_line} This public conversation is saved in this issue, is not training eligible, and does not "
             "modify his checkpoint. Replies are unedited. Not a claim of awareness.</sub>")
     api("POST", f"/repos/{repo}/issues/{number}/comments", token, {"body": body})
+
+
 
 def handle_event(event: dict,event_name: str,repo: str,token: str,engine) -> str:
     issue=event.get("issue") or {}
