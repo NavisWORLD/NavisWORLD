@@ -1,14 +1,14 @@
 {
  "schema": "onyxx-her54-receipt/v1",
  "title": "HER54 Phase 2 verified receipt",
- "generated_at_utc": "2026-12-17T21:20:30Z",
- "run_id": "box-her54-live-20261217T211801Z",
- "run_url": "https://github.com/NavisWORLD/The-beast-box-/commit/6ea8e6427a9acceccb48b6a9364934212dd1114e",
- "dedicated_her54_run_id": "box-her54-live-20261217T211801Z",
- "dedicated_her54_run_url": "https://github.com/NavisWORLD/The-beast-box-/commit/6ea8e6427a9acceccb48b6a9364934212dd1114e",
- "commit": "6ea8e6427a9acceccb48b6a9364934212dd1114e",
- "tested_commit": "6ea8e6427a9acceccb48b6a9364934212dd1114e",
- "source": "Live connected HER54 measurement (Spark-coupled oscillator, seed 7) on The-beast-box- main 6ea8e6427a9a; box-local refresh, reproducible classical simulation",
+ "generated_at_utc": "2026-12-17T21:30:01Z",
+ "run_id": "box-her54-live-20261217T212811Z",
+ "run_url": "https://github.com/NavisWORLD/The-beast-box-/commit/b2b4771c68f95a207d491a8491d455426a548255",
+ "dedicated_her54_run_id": "box-her54-live-20261217T212811Z",
+ "dedicated_her54_run_url": "https://github.com/NavisWORLD/The-beast-box-/commit/b2b4771c68f95a207d491a8491d455426a548255",
+ "commit": "b2b4771c68f95a207d491a8491d455426a548255",
+ "tested_commit": "b2b4771c68f95a207d491a8491d455426a548255",
+ "source": "Live connected HER54 measurement (Spark-coupled oscillator, seed 7) on The-beast-box- main b2b4771c68f9; box-local refresh, reproducible classical simulation",
  "phase1": {
   "status": "PASS",
   "pr": 1059,
@@ -79,16 +79,16 @@
  },
  "publisher_artifact": {
   "publisher": "her54-live-refresh (box)",
-  "run_id": "box-her54-live-20261217T211801Z",
-  "commit": "6ea8e6427a9acceccb48b6a9364934212dd1114e",
-  "receipt_sha256": "9a3b09462919b958649221cb60a121096dfb4d918c5dee119e35042155936be8",
+  "run_id": "box-her54-live-20261217T212811Z",
+  "commit": "b2b4771c68f95a207d491a8491d455426a548255",
+  "receipt_sha256": "0944c56659de3577460bc1a63a2187f023d3c6b03e83f5d5a9da75c8ba6a7d9e",
   "receipt_sha256_scope": "sha256 of the receipt document with publisher_artifact removed, serialized as json.dumps(indent=1), utf-8"
  },
  "phase1_physics_unchanged": true,
  "phase1_test_frozen": true,
  "governance": "Pin 50,544 live. HER54 receipt refreshes every 10 minutes from the live loop on current main.",
- "spark_live_step": 639180000,
- "spark_live_step_at": "2026-12-17T21:20:30Z",
- "spark_prev_step": 638630000,
- "spark_prev_step_at": "2026-12-17T21:08:39Z"
+ "spark_live_step": 639520000,
+ "spark_live_step_at": "2026-12-17T21:30:01Z",
+ "spark_prev_step": 639180000,
+ "spark_prev_step_at": "2026-12-17T21:20:30Z"
 }
