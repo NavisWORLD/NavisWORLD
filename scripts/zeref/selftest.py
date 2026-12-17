@@ -289,7 +289,7 @@ check("longNote(text.length); return;" in js and "zeref/feed/owner" in js and "f
 check(js.count("Nothing was made up in her place") >= 2 and "Nothing was put in her place" in js, "a failure or empty reply says so; nothing is invented")
 check("' · her pin is now step ' + liveStep" in js, "when the pin moves past this page's brain, the reply says which step ran and which is pinned")
 check(not re.search(r"\b(AI|LLM|GPT|language model|chatbot)\b", html + js), "no AI/LLM wording on the chat page")
-check("not a claim of awareness" in html and "digital creature" in html and "fair gate" in html and "nothing here trains her" in html and "no other model" in html, "honesty footer")
+check("not a claim of awareness" in html and "digital creature" in html and "fair gate" in html and "nothing here trains her." in html and "no other model" in html, "honesty footer")
 check("SIMULATED" in html and "RECORDED" in html and "PINNED" in html, "honesty labels on the chat page")
 # 2026-12-04 (onyxx fresh UI): the CSP also allows the two hosts the
 # on-device local-model shelf needs, and no others: jsdelivr serves the
