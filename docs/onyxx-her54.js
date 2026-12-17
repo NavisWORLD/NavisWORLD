@@ -105,16 +105,18 @@ function drawBars(values) {
   });
 }
 
-function render(data, networkFailure = false) {
+function render(data) {
   const m = data.measurement || {};
   const phase = data.phase2 || {};
   drawBars(m.polarity_snapshot_8);
-  setText("energy", fmt(m.energy_delta));
-  setText("energy-detail", "Last mean " + fmt(m.energy_last_500_mean) + " | limit " + fmt(m.energy_gate_limit, 2));
-  setText("breathing", fmt(m.breathing_last_1000_mean));
-  setText("h54", fmt(m.H54_final));
-  setText("h8", fmt(m.H8_final));
-  setText("condition", fmt(m.condition54_max_abs));
+  setText("polarity-age", data.generated_at_utc || "date unavailable");
+  setText("energy", "Unavailable");
+  setText("energy-detail", "Waiting for the latest GitHub Actions cycle");
+  setText("breathing", "Not emitted");
+  setText("breathing-detail", "The live cycle does not emit a 1,000-sample breathing mean.");
+  setText("h54", "Unavailable");
+  setText("h8", "Unavailable");
+  setText("condition", "Unavailable");
   setText("gates", phase.status === "PASS" ? "6 / 6 PASS" : "Not verified");
 
   const matrix = phase.python_matrix;
@@ -137,31 +139,27 @@ function render(data, networkFailure = false) {
   setText("commit", data.commit || "Unavailable");
   setText("timestamp", data.generated_at_utc || "Unavailable");
   setText("source", data.source || "Unavailable");
-  setText("receipt-status", data.title || "HER54 receipt loaded");
-  sparkFromReceipt(data);
-  sparkFeedFromReceipt(data);
-  // Her live receipt math, for the guest-voice prompt (onyxx-models.mjs).
-  // Same receipt as the card above, no second fetch. Null until a real
-  // receipt lands, never a number we do not have.
+  setText("receipt-status", (data.title || "HER54 receipt loaded") + " · historical Phase 2 verification");
+
   try {
     window.__zerefLiveReceipt = {
-      energyDelta: (typeof m.energy_delta === 'number' && isFinite(m.energy_delta)) ? m.energy_delta : null,
-      energyLimit: (typeof m.energy_gate_limit === 'number' && isFinite(m.energy_gate_limit)) ? m.energy_gate_limit : null,
-      breathing: (typeof m.breathing_last_1000_mean === 'number' && isFinite(m.breathing_last_1000_mean)) ? m.breathing_last_1000_mean : null,
-      h54: (typeof m.H54_final === 'number' && isFinite(m.H54_final)) ? m.H54_final : null,
-      h8: (typeof m.H8_final === 'number' && isFinite(m.H8_final)) ? m.H8_final : null,
-      condition54Max: (typeof m.condition54_max_abs === 'number' && isFinite(m.condition54_max_abs)) ? m.condition54_max_abs : null,
+      energyDelta: null,
+      energyLimit: (typeof m.energy_gate_limit === "number" && isFinite(m.energy_gate_limit)) ? m.energy_gate_limit : null,
+      breathing: null,
+      h54: null,
+      h8: null,
+      condition54Max: null,
       phase2: phase.status || null,
-      sparkStep: Number.isInteger(data.spark_live_step) ? data.spark_live_step : null,
-      generatedAt: data.generated_at_utc || null
+      sparkStep: null,
+      generatedAt: null,
+      energyMeasured: null,
+      energyDeterministic: null,
+      worldSparkGain: null,
+      mode: null,
+      sensorStatus: null
     };
   } catch { /* no window global */ }
-
-  const age = Date.now() - Date.parse(data.generated_at_utc || "");
-  const fresh = !networkFailure && Number.isFinite(age) && age >= 0 && age < FRESH_MS;
-  el("fresh-dot").className = "dot " + (fresh ? "fresh" : "offline");
-  setText("fresh-label", fresh ? "RECEIPT FRESH · " + Math.floor(age / 1000) + "s old" : "OFFLINE - last known receipt");
-  setText("offline-note", fresh ? "Receipt timestamp is within the 10 minute freshness window. Values are static measurements, not animated." : "OFFLINE - last known receipt. Timestamp is outside the freshness window. No simulated motion or fabricated values are shown.");
+  updateFreshness();
 }
 
 async function poll() {
