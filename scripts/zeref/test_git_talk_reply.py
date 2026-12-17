@@ -46,9 +46,11 @@ class GitTalkReplyTests(unittest.TestCase):
         issue = {"body": "### Your message\n\nfirst question"}
         comments = [
             {"id": 10, "user": {"login": "visitor"}, "body": "follow up"},
-            {"id": 11, "user": {"login": "visitor"}, "body": "current question"},
+            {"id": 11, "user": {"login": "github-actions[bot]"},
+             "body": chat.MARK + '{"kind":"reply","for":"visitor","reply":"follow-up answer"} -->'},
+            {"id": 12, "user": {"login": "visitor"}, "body": "current question"},
         ]
-        history = chat.history_from_comments(issue, comments, "visitor", "11")
+        history = chat.history_from_comments(issue, comments, "visitor", "12")
         self.assertEqual(history, [("first question", "follow up")])
 
     def test_fence_is_safe_for_embedded_backticks(self):
