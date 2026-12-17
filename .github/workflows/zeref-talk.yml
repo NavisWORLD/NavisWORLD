@@ -42,6 +42,77 @@ jobs:
           python -m unittest scripts/zeref/test_git_talk_reply.py
           python scripts/check_profile.py
 
+  model-smoke:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Checkout the pinned Beast Box inference runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init _beastbox
+          git -C _beastbox remote add origin https://github.com/NavisWORLD/The-beast-box-.git
+          git -C _beastbox fetch --depth 1 origin 6c428e90c40275d23eeeddae2733855b73a6cd31
+          git -C _beastbox checkout --detach FETCH_HEAD
+          python -m pip install --upgrade pip
+          python -m pip install -e "./_beastbox[ml]"
+      - name: Download and verify the approved checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          PIN="_beastbox/apps/beastbox-cloud/lib/rawrphos-public-pin.json"
+          PIN_TAG="$(python -c "import json; p=json.load(open('$PIN')); print(p['promotion']['release_tag'])")"
+          PIN_SHA="$(python -c "import json; p=json.load(open('$PIN')); print(p['checkpoint_sha256'])")"
+          ASSET_SHA="$(python -c "import json; p=json.load(open('$PIN')); print(p['promotion']['release_asset_sha256'])")"
+          mkdir -p "$RUNNER_TEMP/zeref-release" "$RUNNER_TEMP/zeref-checkpoint"
+          ARCHIVE="$RUNNER_TEMP/zeref-release/$PIN_TAG.tar.gz"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/NavisWORLD/The-beast-box-/releases/download/$PIN_TAG/$PIN_TAG.tar.gz" \
+            --output "$ARCHIVE"
+          ACTUAL_SHA="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+          test "$ACTUAL_SHA" = "$ASSET_SHA"
+          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/zeref-checkpoint"
+          CHECKPOINT="$(find "$RUNNER_TEMP/zeref-checkpoint" -type d -name accepted-checkpoint -print -quit)"
+          test -n "$CHECKPOINT"
+          echo "ZEREF_CHECKPOINT=$CHECKPOINT" >> "$GITHUB_ENV"
+          echo "ZEREF_CHECKPOINT_SHA256=$PIN_SHA" >> "$GITHUB_ENV"
+          echo "VERIFIED_RELEASE_ASSET_SHA256=$ACTUAL_SHA"
+      - name: Load the exact pinned model and complete a real inference
+        env:
+          PYTHONPATH: ${{ github.workspace }}/_beastbox/models:${{ github.workspace }}/_beastbox
+        run: |
+          python - <<'PY'
+          import os
+          from rawrphos.inference.engine import Engine
+          engine = Engine(
+              os.environ["ZEREF_CHECKPOINT"],
+              max_new_tokens=32,
+              threads=2,
+              expected_sha256=os.environ["ZEREF_CHECKPOINT_SHA256"],
+          )
+          assert engine.metadata["checkpoint_sha256"] == os.environ["ZEREF_CHECKPOINT_SHA256"]
+          reply = engine.complete(
+              "user: Say hello in one short sentence.\\nassistant:",
+              max_tokens=16,
+              temperature=0.0,
+              seed=67,
+          ).strip()
+          assert reply, "the pinned model returned an empty inference"
+          print("PINNED_MODEL_LOAD=PASS")
+          print("CHECKPOINT_SHA256=" + engine.metadata["checkpoint_sha256"])
+          print("TRAINING_STEPS=" + str(engine.metadata["training_steps"]))
+          print("INFERENCE_REPLY=" + reply)
+          PY
+
   reply:
     if: >-
       github.event_name != 'pull_request' &&
