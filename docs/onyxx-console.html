@@ -59,20 +59,31 @@
     </section>
     <div class="notice" id="learning-notice" role="status">Learning history is loading. A teacher response, an admitted lesson, a consumed event and a parameter update are separate events.</div>
 
-    <section class="section-head"><div><p class="eyebrow">03 / SENSORS AND CONTROL</p><h2>Sensorium</h2></div><span class="source-tag" id="sensor-mode">Waiting for sensor receipt</span></section>
+    <section class="section-head"><div><p class="eyebrow">03 / DEVELOPMENT METRICS</p><h2>Zeref Growth Observatory</h2></div><span class="source-tag" id="growth-status">Awaiting measured feed</span></section>
+    <section class="metric-grid" aria-label="Measured Zeref development">
+      <article class="metric-card"><small>NATIVE ZEREF ATTEMPTS</small><strong id="growth-attempts">--</strong><p>Verbatim pinned-mouth attempts, including rejected attempts.</p></article>
+      <article class="metric-card"><small>TEACHER REVIEWS</small><strong id="growth-reviews">--</strong><p>Explicit SmolLM2 review decisions, not ground truth.</p></article>
+      <article class="metric-card"><small>TEACHER REVIEW PASS RATE</small><strong id="growth-review-rate">--</strong><p>Teacher-model judgment across reviewed attempts.</p></article>
+      <article class="metric-card"><small>REVISITED TOPICS</small><strong id="growth-trajectories">--</strong><p>Comparable same-topic, same-source and same-checkpoint trajectories.</p></article>
+      <article class="metric-card"><small>REVISIT SOURCE COVERAGE</small><strong id="growth-source-coverage">--</strong><p>Source-term overlap on revisits. The source is supplied again, so this is not blind recall.</p></article>
+      <article class="metric-card"><small>LEXICAL DIVERSITY</small><strong id="growth-diversity">--</strong><p>Unique-word ratio in the latest native answer.</p></article>
+    </section>
+    <div class="notice" id="growth-note" role="status">No growth score is invented. Zeref's raw answers remain in his diary, and improvement is measured only across comparable revisits.</div>
+
+    <section class="section-head"><div><p class="eyebrow">04 / SENSORS AND CONTROL</p><h2>Sensorium</h2></div><span class="source-tag" id="sensor-mode">Waiting for sensor receipt</span></section>
     <section class="sensor-panel">
       <div><strong id="sensor-title">No sensor receipt yet</strong><p id="sensor-detail">Device measurements and heartbeat simulations are reported separately.</p></div>
       <div class="sensor-chips" id="sensor-chips"><span>Waiting for channels</span></div>
     </section>
 
-    <section class="section-head"><div><p class="eyebrow">04 / TEACHER CONNECTION</p><h2>Teacher routing</h2></div><span class="source-tag">Separate from Zeref's pinned brain</span></section>
+    <section class="section-head"><div><p class="eyebrow">05 / TEACHER CONNECTION</p><h2>Teacher routing</h2></div><span class="source-tag">Separate from Zeref's pinned brain</span></section>
     <section class="teacher-panel">
       <div class="teacher-orb">S</div>
       <div class="teacher-copy"><small>SMOLLM2 360M / LEARNING ROUTE</small><strong id="teacher-status">Checking PR #1202</strong><p id="teacher-detail">Teacher routing does not replace Zeref. Runtime model availability and a successful teacher response must be verified separately.</p></div>
       <a id="teacher-pr" href="https://github.com/NavisWORLD/The-beast-box-/pull/1202" target="_blank" rel="noopener noreferrer">Open routing PR ↗</a>
     </section>
 
-    <section class="section-head"><div><p class="eyebrow">05 / PROVENANCE</p><h2>Latest verified chain</h2></div><a class="text-link" href="onyxx-her54.html">Open full HER54 receipt ↗</a></section>
+    <section class="section-head"><div><p class="eyebrow">06 / PROVENANCE</p><h2>Latest verified chain</h2></div><a class="text-link" href="onyxx-her54.html">Open full HER54 receipt ↗</a></section>
     <section class="provenance">
       <div><small>Cycle workflow</small><b id="workflow">--</b></div>
       <div><small>Source commit</small><b id="source-commit">--</b></div>

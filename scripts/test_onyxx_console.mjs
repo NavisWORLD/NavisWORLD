@@ -20,7 +20,7 @@ assert.match(chatCss, /\.command-link/);
 for (const id of [
   'connection-label','identity','pin','tick','chain','spark-steps','spark-gain',
   'energy','entropy','condition','physics-mode','study-count','appetite-count',
-  'updates-count','learning-notice','sensor-mode','sensor-title','sensor-detail',
+  'updates-count','learning-notice','growth-status','growth-attempts','growth-reviews','growth-review-rate','growth-trajectories','growth-source-coverage','growth-diversity','growth-note','sensor-mode','sensor-title','sensor-detail',
   'sensor-chips','teacher-status','teacher-detail','workflow','source-commit',
   'chain-head','weights-hash','generated','external-spark','updated'
 ]) assert.ok(html.includes('id="' + id + '"'), 'missing dashboard element: ' + id);

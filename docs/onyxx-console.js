@@ -5,6 +5,7 @@
     meta: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json',
     appetite: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-appetite-loop/zeref/appetite-state.json',
     study: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-self-study/zeref/self-study-rows.jsonl',
+    growth: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-self-study/zeref/self-study-growth.json',
     teacherPR: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/pulls/1202'
   };
   const $ = id => document.getElementById(id);
@@ -27,6 +28,7 @@
     return response.text();
   }
   async function json(url) { return JSON.parse(await read(url)); }
+  async function jsonOptional(url) { try { return await json(url); } catch { return null; } }
   function parseRows(text) {
     return String(text || '').split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
   }
@@ -79,7 +81,38 @@
     messages.push('A TAUGHT row is not proof of consumption. A study cycle is not proof of a new parameter update. Each stage is shown separately.');
     put('learning-notice', messages.join(' '));
   }
-  function render(latest, meta, appetite, studyText) {
+
+  function renderGrowth(growth) {
+    if (!growth || growth.schema !== 'zeref-growth-metrics/v1') {
+      ['growth-attempts','growth-reviews','growth-review-rate','growth-trajectories','growth-source-coverage','growth-diversity'].forEach(id => put(id, 'Not published'));
+      put('growth-status', 'WAITING FOR MEASURED FEED');
+      put('growth-note', 'The backend growth summary is not published yet. No synthetic score is shown. Raw Zeref attempts remain preserved in the self-study diary.');
+      return;
+    }
+    if (growth.ledger_chain_verified !== true) {
+      ['growth-attempts','growth-reviews','growth-review-rate','growth-trajectories','growth-source-coverage','growth-diversity'].forEach(id => put(id, 'Unverified'));
+      put('growth-status', 'DIARY CHAIN UNVERIFIED');
+      put('growth-note', 'The growth summary did not confirm the source diary hash chain. Metrics are withheld until the append-only ledger verifies.');
+      return;
+    }
+    const counts = growth.counts || {};
+    const attempts = Array.isArray(growth.latest_attempts) ? growth.latest_attempts : [];
+    const trajectories = Array.isArray(growth.trajectories) ? growth.trajectories : [];
+    const latest = attempts.length ? attempts[attempts.length - 1] : null;
+    const revisitCoverage = trajectories.map(item => item.revisit_source_term_coverage).filter(value => typeof value === 'number' && Number.isFinite(value));
+    const averageRevisitCoverage = revisitCoverage.length ? revisitCoverage.reduce((sum, value) => sum + value, 0) / revisitCoverage.length : null;
+    const rate = typeof counts.teacher_review_pass_rate === 'number' ? counts.teacher_review_pass_rate * 100 : null;
+    const diversity = latest && typeof latest.lexical_diversity === 'number' ? latest.lexical_diversity * 100 : null;
+    put('growth-attempts', counts.native_attempts ?? 0);
+    put('growth-reviews', counts.teacher_reviews ?? 0);
+    put('growth-review-rate', rate == null ? 'No reviews' : rate.toFixed(1) + '%');
+    put('growth-trajectories', counts.comparable_topic_trajectories ?? 0);
+    put('growth-source-coverage', averageRevisitCoverage == null ? 'Baseline needed' : (averageRevisitCoverage * 100).toFixed(1) + '%');
+    put('growth-diversity', diversity == null ? 'Unavailable' : diversity.toFixed(1) + '%');
+    put('growth-status', trajectories.length ? 'COMPARABLE REVISITS FOUND' : 'BASELINE / EARLY DATA');
+    put('growth-note', 'Revisit coverage is lexical overlap with the first source excerpt. The source is supplied again during each lesson, so this is not blind retention. Teacher review is a small-model judgment, not independent fact verification. Novelty, unusual wording and imperfect expression are preserved as observations, not treated as failures by themselves.');
+  }
+  function render(latest, meta, appetite, studyText, growth) {
     if (latest.schema !== 'zeref-onyxx-layer-cycle/v1' || meta.schema !== 'zeref-onyxx-live-meta/v1') throw new Error('Unexpected Onyxx feed schema');
     const consistent = latest.chain_verified === true && meta.ledger && meta.ledger.verified === true
       && latest.tick === meta.tick && latest.chain_seq === meta.chain_seq && latest.chain_head === meta.chain_head;
@@ -101,6 +134,7 @@
     put('physics-mode', latest.her54 && latest.her54.execution_mode || 'Unavailable');
     put('hardware-mode', latest.her54 && latest.her54.simulated === true ? 'Classical numerical simulation · no physical jobs' : 'Check execution provenance');
     renderLearning(appetite, parseRows(studyText), latest);
+    renderGrowth(growth);
     renderSensors(latest, meta);
     put('workflow', meta.workflow_run_id || 'Unavailable');
     put('source-commit', meta.source_commit || 'Unavailable');
@@ -130,10 +164,10 @@
     button.disabled = true;
     setState('connection-label', 'FETCHING PUBLIC RECEIPTS', 'warn');
     try {
-      const [latest, meta, appetite, studyText] = await Promise.all([
-        json(SOURCES.latest), json(SOURCES.meta), json(SOURCES.appetite), read(SOURCES.study)
+      const [latest, meta, appetite, studyText, growth] = await Promise.all([
+        json(SOURCES.latest), json(SOURCES.meta), json(SOURCES.appetite), read(SOURCES.study), jsonOptional(SOURCES.growth)
       ]);
-      render(latest, meta, appetite, studyText);
+      render(latest, meta, appetite, studyText, growth);
     } catch (error) {
       $('connection').dataset.state = 'error';
       put('connection-label', 'FEED ERROR · ' + (error && error.message ? error.message : 'unknown'));
