@@ -93,18 +93,18 @@
     const attempts = Array.isArray(growth.latest_attempts) ? growth.latest_attempts : [];
     const trajectories = Array.isArray(growth.trajectories) ? growth.trajectories : [];
     const latest = attempts.length ? attempts[attempts.length - 1] : null;
-    const retention = trajectories.map(item => item.retention_proxy_first_source).filter(value => typeof value === 'number' && Number.isFinite(value));
-    const averageRetention = retention.length ? retention.reduce((sum, value) => sum + value, 0) / retention.length : null;
+    const revisitCoverage = trajectories.map(item => item.revisit_source_term_coverage).filter(value => typeof value === 'number' && Number.isFinite(value));
+    const averageRevisitCoverage = revisitCoverage.length ? revisitCoverage.reduce((sum, value) => sum + value, 0) / revisitCoverage.length : null;
     const rate = typeof counts.teacher_review_pass_rate === 'number' ? counts.teacher_review_pass_rate * 100 : null;
     const diversity = latest && typeof latest.lexical_diversity === 'number' ? latest.lexical_diversity * 100 : null;
     put('growth-attempts', counts.native_attempts ?? 0);
     put('growth-reviews', counts.teacher_reviews ?? 0);
     put('growth-review-rate', rate == null ? 'No reviews' : rate.toFixed(1) + '%');
     put('growth-trajectories', counts.comparable_topic_trajectories ?? 0);
-    put('growth-retention', averageRetention == null ? 'Baseline needed' : (averageRetention * 100).toFixed(1) + '%');
+    put('growth-retention', averageRevisitCoverage == null ? 'Baseline needed' : (averageRevisitCoverage * 100).toFixed(1) + '%');
     put('growth-diversity', diversity == null ? 'Unavailable' : diversity.toFixed(1) + '%');
     put('growth-status', trajectories.length ? 'COMPARABLE REVISITS FOUND' : 'BASELINE / EARLY DATA');
-    put('growth-note', 'Retention is a lexical proxy against the first source excerpt. Teacher review is a small-model judgment, not independent fact verification. Novelty, unusual wording and imperfect expression are preserved as observations, not treated as failures by themselves.');
+    put('growth-note', 'Revisit coverage is lexical overlap with the first source excerpt. The source is supplied again during each lesson, so this is not blind retention. Teacher review is a small-model judgment, not independent fact verification. Novelty, unusual wording and imperfect expression are preserved as observations, not treated as failures by themselves.');
   }
   function render(latest, meta, appetite, studyText, growth) {
     if (latest.schema !== 'zeref-onyxx-layer-cycle/v1' || meta.schema !== 'zeref-onyxx-live-meta/v1') throw new Error('Unexpected Onyxx feed schema');
