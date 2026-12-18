@@ -182,6 +182,7 @@ export async function loadBrain(man, onProgress = () => {}) {
       sha256: restored.status === 'OK' ? restored.sha256 : null,
     },
     decodeTokenIds: (ids) => tokenizer.decode(ids),
+    countTokens: (text) => tokenizer.encode(String(text), true).length,
     talk: async (history, text, opts = {}) => {
       const condition54 = expectsCondition54 ? opts.condition54 : null;
       if (expectsCondition54 && (!Array.isArray(condition54) || condition54.length !== 54))
