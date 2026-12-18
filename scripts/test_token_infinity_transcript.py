@@ -14,6 +14,20 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 
 def main():
+    chat_source = (ROOT / "docs" / "chat.js").read_text(encoding="utf-8")
+    brain_source = (ROOT / "docs" / "zeref-brain" / "brain.mjs").read_text(encoding="utf-8")
+    adaptive_source = (ROOT / "docs" / "zeref-brain" / "adaptive-state.mjs").read_text(encoding="utf-8")
+    memory_source = (ROOT / "docs" / "zeref-brain" / "git-memory.mjs").read_text(encoding="utf-8")
+    assert "token-infinity.mjs" in chat_source
+    assert "verifyTranscript" in chat_source and "readRecentMessages" in chat_source
+    assert "appendTurn" in chat_source and "savedCondition54" in chat_source
+    assert "KEEP_TURNS" not in chat_source
+    assert "await writeTranscript(" not in chat_source
+    assert "countTokens: (text) => tokenizer.encode(String(text), true).length" in brain_source
+    assert "const DB_VERSION = 4;" in chat_source
+    assert "const VERSION = 4;" in adaptive_source
+    assert "const DB_VERSION = 4;" in memory_source
+
     handler = partial(QuietHandler, directory=str(ROOT))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = Thread(target=server.serve_forever, daemon=True)
