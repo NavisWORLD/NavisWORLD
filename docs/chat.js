@@ -16,6 +16,7 @@
   const TRANSCRIPT_STORE = 'conversation_transcript';
   const IDENTITY_KEY = 'bb-deada969';
   let transcriptMigration = null;
+  let transcriptVerifiedRoot = null, transcriptVerifiedPages = 0;
   const MAX = 1000;
   const $ = (id) => document.getElementById(id);
   const log = $('log'), msg = $('msg'), send = $('send'), state = $('state'), bar = $('bar');
@@ -302,8 +303,8 @@
     if (!transcriptMigration) {
       transcriptMigration = (async () => {
         const tokenInfinity = await import('./zeref-brain/token-infinity.mjs');
-        let verification = await tokenInfinity.verifyTranscript({ sessionKey: IDENTITY_KEY });
-        if (!verification.rootHash) {
+        let head = await tokenInfinity.readTranscriptHead({ sessionKey: IDENTITY_KEY });
+        if (!head) {
           const existing = await readTranscript();
           let legacy = existing;
           if (!legacy.length) {
@@ -314,15 +315,21 @@
           } else {
             await tokenInfinity.resetTranscript({ sessionKey: IDENTITY_KEY });
           }
-          verification = await tokenInfinity.verifyTranscript({ sessionKey: IDENTITY_KEY });
+          head = await tokenInfinity.readTranscriptHead({ sessionKey: IDENTITY_KEY });
         }
-        if (!verification.valid) throw new Error('Token Infinity archive verification failed: ' + (verification.reason || 'unknown integrity error'));
+        if (!head) throw new Error('Token Infinity archive head is unavailable');
+        if (transcriptVerifiedRoot !== head.rootHash) {
+          const verification = await tokenInfinity.verifyTranscript({ sessionKey: IDENTITY_KEY });
+          if (!verification.valid) throw new Error('Token Infinity archive verification failed: ' + (verification.reason || 'unknown integrity error'));
+          transcriptVerifiedRoot = head.rootHash;
+          transcriptVerifiedPages = verification.checkedPages;
+        }
         const recent = await tokenInfinity.readRecentMessages({
           countTokens: (value) => brain.countTokens(value),
           maxTokens: manifest.dims.max_seq_len - 64,
           sessionKey: IDENTITY_KEY,
         });
-        window.__zerefTranscriptStats = { ...recent.stats, verifiedPages: verification.checkedPages };
+        window.__zerefTranscriptStats = { ...recent.stats, verifiedPages: transcriptVerifiedPages };
         return { messages: recent.messages, turnCount: recent.stats.turnCount, rootHash: recent.stats.rootHash, stats: recent.stats };
       })();
     }
@@ -338,6 +345,8 @@
       sessionKey: IDENTITY_KEY,
     });
     transcriptMigration = null;
+    transcriptVerifiedRoot = receipt.rootHash;
+    transcriptVerifiedPages = receipt.pageCount;
     window.__zerefTranscriptStats = receipt;
     await recordMemoryEvent('token_infinity_page', receipt, { rootHash: receipt.rootHash, pageDigest: receipt.pageDigest, pageCount: receipt.pageCount });
     return receipt;
@@ -944,6 +953,8 @@
       const tokenInfinity = await import('./zeref-brain/token-infinity.mjs');
       const receipt = await tokenInfinity.resetTranscript({ sessionKey: IDENTITY_KEY });
       transcriptMigration = Promise.resolve({ messages: [], turnCount: 0, rootHash: receipt.rootHash, stats: receipt });
+      transcriptVerifiedRoot = receipt.rootHash;
+      transcriptVerifiedPages = 0;
       window.__zerefTranscriptStats = receipt;
       note('Started a new conversation. Earlier immutable archive pages remain stored but are not included in this thread.');
     } catch (err) { note('Could not start a fresh conversation: ' + (err && err.message ? err.message : 'storage unavailable')); }
