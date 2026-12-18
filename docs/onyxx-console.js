@@ -89,6 +89,12 @@
       put('growth-note', 'The backend growth summary is not published yet. No synthetic score is shown. Raw Zeref attempts remain preserved in the self-study diary.');
       return;
     }
+    if (growth.ledger_chain_verified !== true) {
+      ['growth-attempts','growth-reviews','growth-review-rate','growth-trajectories','growth-source-coverage','growth-diversity'].forEach(id => put(id, 'Unverified'));
+      put('growth-status', 'DIARY CHAIN UNVERIFIED');
+      put('growth-note', 'The growth summary did not confirm the source diary hash chain. Metrics are withheld until the append-only ledger verifies.');
+      return;
+    }
     const counts = growth.counts || {};
     const attempts = Array.isArray(growth.latest_attempts) ? growth.latest_attempts : [];
     const trajectories = Array.isArray(growth.trajectories) ? growth.trajectories : [];
