@@ -847,7 +847,11 @@
       }
       const savedCondition54 = physicsSnapshot && Array.isArray(physicsSnapshot.state) && physicsSnapshot.state.length === 54
         ? physicsSnapshot.state : condition54;
-      await rememberTurn([{ role: 'user', content: text }, { role: 'assistant', content: r.text }], savedCondition54);
+      try {
+        await rememberTurn([{ role: 'user', content: text }, { role: 'assistant', content: r.text }], savedCondition54);
+      } catch (err) {
+        note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
+      }
       const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record' });
       const conditionMode = brain.manifest && brain.manifest.conditioning && brain.manifest.conditioning.input === 'condition54'
         ? 'onnx_condition54' : 'prompt_only';
