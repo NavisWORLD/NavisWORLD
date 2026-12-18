@@ -72,6 +72,9 @@ def main():
               };
             }""")
             assert first["migration"]["status"] == "migrated", first
+            assert first["migration"]["droppedMessages"] == 0, first
+            assert first["migration"]["pageCount"] == 200, first
+            assert first["migration"]["messageCount"] == 400, first
             assert first["verification"]["valid"] is True, first
             assert first["messageCount"] == 400, first
             assert first["pageCount"] == 200, first
