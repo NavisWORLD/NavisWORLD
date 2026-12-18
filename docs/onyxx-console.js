@@ -84,7 +84,7 @@
 
   function renderGrowth(growth) {
     if (!growth || growth.schema !== 'zeref-growth-metrics/v1') {
-      ['growth-attempts','growth-reviews','growth-review-rate','growth-trajectories','growth-retention','growth-diversity'].forEach(id => put(id, 'Not published'));
+      ['growth-attempts','growth-reviews','growth-review-rate','growth-trajectories','growth-source-coverage','growth-diversity'].forEach(id => put(id, 'Not published'));
       put('growth-status', 'WAITING FOR MEASURED FEED');
       put('growth-note', 'The backend growth summary is not published yet. No synthetic score is shown. Raw Zeref attempts remain preserved in the self-study diary.');
       return;
@@ -101,7 +101,7 @@
     put('growth-reviews', counts.teacher_reviews ?? 0);
     put('growth-review-rate', rate == null ? 'No reviews' : rate.toFixed(1) + '%');
     put('growth-trajectories', counts.comparable_topic_trajectories ?? 0);
-    put('growth-retention', averageRevisitCoverage == null ? 'Baseline needed' : (averageRevisitCoverage * 100).toFixed(1) + '%');
+    put('growth-source-coverage', averageRevisitCoverage == null ? 'Baseline needed' : (averageRevisitCoverage * 100).toFixed(1) + '%');
     put('growth-diversity', diversity == null ? 'Unavailable' : diversity.toFixed(1) + '%');
     put('growth-status', trajectories.length ? 'COMPARABLE REVISITS FOUND' : 'BASELINE / EARLY DATA');
     put('growth-note', 'Revisit coverage is lexical overlap with the first source excerpt. The source is supplied again during each lesson, so this is not blind retention. Teacher review is a small-model judgment, not independent fact verification. Novelty, unusual wording and imperfect expression are preserved as observations, not treated as failures by themselves.');
