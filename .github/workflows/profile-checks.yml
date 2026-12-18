@@ -21,6 +21,8 @@ jobs:
           python-version: "3.12"
       - name: Validate profile assets, links and boundaries
         run: python scripts/check_profile.py
+      - name: Onyxx Command dashboard contract
+        run: node scripts/test_onyxx_console.mjs
       - name: Verify workshop artwork is reproducible
         run: python scripts/build_workshop.py --check
       - name: Zeref door offline self-test
