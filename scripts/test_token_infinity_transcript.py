@@ -63,7 +63,7 @@ def main():
               const afterAppend = await store.verifyTranscript({ sessionKey });
               window.__tokenInfinityTest = { sessionKey, rootHash: afterAppend.rootHash };
               return {
-                migration, verification, messageCount: all.messages.length, pageCount: all.pages.length,
+                sessionKey, migration, verification, messageCount: all.messages.length, pageCount: all.pages.length,
                 chainOk, pageBoundsOk, recentTokens: recent.stats.promptTokens,
                 recentLimit: recent.stats.maxPromptTokens, recentDropped: recent.stats.droppedMessages,
                 append: appended, afterAppend, randomTokenRatio,
