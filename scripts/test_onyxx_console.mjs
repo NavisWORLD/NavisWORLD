@@ -15,7 +15,7 @@ assert.match(html, /onyxx-console\.js/);
 assert.match(html, /id="refresh"/);
 assert.match(html, /href="index\.html"/);
 assert.match(index, /href="onyxx-console\.html"/);
-assert.match(chatCss, /\.tabs \.tab-link/);
+assert.match(chatCss, /\.command-link/);
 
 for (const id of [
   'connection-label','identity','pin','tick','chain','spark-steps','spark-gain',
