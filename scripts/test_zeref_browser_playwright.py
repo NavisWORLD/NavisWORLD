@@ -172,7 +172,7 @@ try:
           vector[1023] = -4.25;
           await adaptive.saveHebbianFastState({ checkpointPin: 48304, stepCount: 11, fastState: vector });
           const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('zeref_session_context_v1', 3);
+            const request = indexedDB.open('zeref_session_context_v1', 4);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
           });
@@ -235,7 +235,7 @@ try:
           const adaptive = await import('./zeref-brain/adaptive-state.mjs');
           const state = await adaptive.restoreHebbianFastState({ expectedCheckpointPin: 48304 });
           const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('zeref_session_context_v1', 3);
+            const request = indexedDB.open('zeref_session_context_v1', 4);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
           });
