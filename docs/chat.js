@@ -1,7 +1,7 @@
 // Zeref's chat page. Her pinned brain runs IN THIS BROWSER (zeref-brain/): the page downloads the
 // exported checkpoint from this site, checks its sha256, and runs it with ONNX Runtime Web.
-// No server; guest local models speak as themselves, never as her; no secrets. The only thing kept is this conversation, in this
-// browser (localStorage), so it continues; "start a fresh conversation" forgets it.
+// No server; guest local models speak as themselves, never as her; no secrets. Conversation pages
+// are stored locally in a content-addressed IndexedDB archive. The neural tokenizer remains separate.
 // Replies are shown verbatim (textContent, whitespace kept). Nothing is invented:
 // no simulated typing, no unseeded randomness; a failure says so. Since Cory's 2026-11-21 7:00 PM CT decision each
 // word piece is chosen with quantum-record dice (zeref-brain/qrec.mjs: sha256 over RECORDED IBM shot records,
@@ -12,16 +12,11 @@
   const FEED = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json';
   const KEY = 'zeref-browser-thread-v1';
   const DB_NAME = 'zeref_session_context_v1';
-  const DB_VERSION = 3;
+  const DB_VERSION = 4;
   const TRANSCRIPT_STORE = 'conversation_transcript';
   const IDENTITY_KEY = 'bb-deada969';
   let transcriptMigration = null;
-  // The thread kept on this device is her archive behind the live window. The assembly is
-  // token-budgeted now (core.mjs), so the turn count is no longer the limit: 400 turns is about
-  // 800 messages, well inside localStorage, and the token budget still trims the assembly to
-  // what fits. Was 40, the bridge's live window; the page keeps more because it has no server
-  // archive to fall back on.
-  const KEEP_TURNS = 400;
+  let transcriptVerifiedRoot = null, transcriptVerifiedPages = 0;
   const MAX = 1000;
   const $ = (id) => document.getElementById(id);
   const log = $('log'), msg = $('msg'), send = $('send'), state = $('state'), bar = $('bar');
@@ -230,6 +225,9 @@
         }
         if (!req.result.objectStoreNames.contains('memory_events')) req.result.createObjectStore('memory_events', { keyPath: 'hash' });
         if (!req.result.objectStoreNames.contains('memory_meta')) req.result.createObjectStore('memory_meta', { keyPath: 'key' });
+        if (!req.result.objectStoreNames.contains('transcript_nodes')) req.result.createObjectStore('transcript_nodes', { keyPath: 'id' });
+        if (!req.result.objectStoreNames.contains('transcript_roots')) req.result.createObjectStore('transcript_roots', { keyPath: 'rootHash' });
+        if (!req.result.objectStoreNames.contains('transcript_heads')) req.result.createObjectStore('transcript_heads', { keyPath: 'sessionKey' });
       };
       req.onsuccess = () => { req.result.onversionchange = () => req.result.close(); resolve(req.result); };
       req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
@@ -245,7 +243,7 @@
   }
   function cleanHistory(value) {
     return Array.isArray(value)
-      ? value.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-KEEP_TURNS * 2)
+      ? value.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
       : [];
   }
   async function readTranscript() {
@@ -304,21 +302,61 @@
   async function history() {
     if (!transcriptMigration) {
       transcriptMigration = (async () => {
-        const existing = await readTranscript();
-        if (existing.length) return existing;
-        let legacy = [];
-        try { legacy = cleanHistory(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { /* legacy archive unavailable */ }
-        if (legacy.length) await writeTranscript(legacy);
-        try { localStorage.removeItem(KEY); } catch { /* legacy key already unavailable */ }
-        return legacy;
+        const tokenInfinity = await import('./zeref-brain/token-infinity.mjs');
+        let head = await tokenInfinity.readTranscriptHead({ sessionKey: IDENTITY_KEY });
+        if (!head) {
+          const existing = await readTranscript();
+          let legacy = existing;
+          if (!legacy.length) {
+            try { legacy = cleanHistory(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { /* legacy archive unavailable */ }
+          }
+          if (legacy.length) {
+            const migrationReceipt = await tokenInfinity.migrateMessages(legacy, { countTokens: (value) => brain.countTokens(value), sessionKey: IDENTITY_KEY });
+            await recordMemoryEvent('token_infinity_migration', migrationReceipt, {
+              rootHash: migrationReceipt.rootHash,
+              pageCount: migrationReceipt.pageCount,
+              messageCount: migrationReceipt.messageCount,
+              droppedMessages: migrationReceipt.droppedMessages,
+            });
+          } else {
+            const resetReceipt = await tokenInfinity.resetTranscript({ sessionKey: IDENTITY_KEY });
+            await recordMemoryEvent('token_infinity_reset', resetReceipt, { rootHash: resetReceipt.rootHash, pageCount: 0 });
+          }
+          head = await tokenInfinity.readTranscriptHead({ sessionKey: IDENTITY_KEY });
+        }
+        if (!head) throw new Error('Token Infinity archive head is unavailable');
+        if (transcriptVerifiedRoot !== head.rootHash) {
+          const verification = await tokenInfinity.verifyTranscript({ sessionKey: IDENTITY_KEY });
+          if (!verification.valid) throw new Error('Token Infinity archive verification failed: ' + (verification.reason || 'unknown integrity error'));
+          transcriptVerifiedRoot = head.rootHash;
+          transcriptVerifiedPages = verification.checkedPages;
+        }
+        const recent = await tokenInfinity.readRecentMessages({
+          countTokens: (value) => brain.countTokens(value),
+          maxTokens: manifest.dims.max_seq_len - 64,
+          sessionKey: IDENTITY_KEY,
+        });
+        window.__zerefTranscriptStats = { ...recent.stats, verifiedPages: transcriptVerifiedPages };
+        return { messages: recent.messages, turnCount: recent.stats.turnCount, rootHash: recent.stats.rootHash, stats: recent.stats };
       })();
     }
     return transcriptMigration;
   }
-  async function remember(messages) {
+  async function rememberTurn(messages, condition54) {
+    const tokenInfinity = await import('./zeref-brain/token-infinity.mjs');
     const clean = cleanHistory(messages);
-    await writeTranscript(clean);
-    transcriptMigration = Promise.resolve(clean);
+    const receipt = await tokenInfinity.appendTurn({
+      messages: clean,
+      condition54,
+      tokenCount: brain.countTokens(tokenInfinity.formatPromptMessages(clean)),
+      sessionKey: IDENTITY_KEY,
+    });
+    transcriptMigration = null;
+    transcriptVerifiedRoot = receipt.rootHash;
+    transcriptVerifiedPages = receipt.pageCount;
+    window.__zerefTranscriptStats = receipt;
+    await recordMemoryEvent('token_infinity_page', receipt, { rootHash: receipt.rootHash, pageDigest: receipt.pageDigest, pageCount: receipt.pageCount });
+    return receipt;
   }
 
   // ---- her brain, in this browser ----
@@ -635,9 +673,10 @@
       return;
     }
     try {
-      const h = await history();
+      const archive = await history();
+      const h = archive.messages;
       const useDice = dice && !!brain.record;
-      const roll = h.filter((m) => m.role === 'assistant').length; // recomputable from this thread
+      const roll = archive.turnCount; // stable across prompt-page reads and reloads
       const qm = useDice ? await import('./zeref-brain/qrec.mjs') : null;
       let contextInfo = { text: '', sources: [], error: null };
       try {
@@ -822,8 +861,13 @@
           contextInfo.error = [contextInfo.error, 'experimental memory append unavailable'].filter(Boolean).join('; ');
         }
       }
-      const savedMessages = [...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }];
-      await remember(savedMessages);
+      const savedCondition54 = physicsSnapshot && Array.isArray(physicsSnapshot.state) && physicsSnapshot.state.length === 54
+        ? physicsSnapshot.state : condition54;
+      try {
+        await rememberTurn([{ role: 'user', content: text }, { role: 'assistant', content: r.text }], savedCondition54);
+      } catch (err) {
+        note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
+      }
       const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record' });
       const conditionMode = brain.manifest && brain.manifest.conditioning && brain.manifest.conditioning.input === 'condition54'
         ? 'onnx_condition54' : 'prompt_only';
@@ -913,20 +957,17 @@
   diceBtn.addEventListener('click', () => { dice = !dice; diceText(); note(dice ? 'Quantum-record dice on: each word piece is chosen with dice from RECORDED IBM shot records (every reply shows its receipt).' : 'Greedy on: she picks her single most likely word piece each time; the same thread gets the same reply.'); });
   $('fresh').addEventListener('click', async () => {
     try {
-      const db = await openTranscriptDB();
-      try {
-        const tx = db.transaction(TRANSCRIPT_STORE, 'readwrite');
-        const done = transactionDone(tx);
-        tx.objectStore(TRANSCRIPT_STORE).delete(IDENTITY_KEY);
-        await done;
-      } finally { db.close(); }
-      try { localStorage.removeItem(KEY); } catch { /* legacy key already unavailable */ }
-      transcriptMigration = Promise.resolve([]);
-      note('Started fresh: earlier messages are forgotten from Zeref\'s browser archive.');
-    } catch (err) { note('Could not clear the IndexedDB transcript: ' + (err && err.message ? err.message : 'storage unavailable')); }
+      const tokenInfinity = await import('./zeref-brain/token-infinity.mjs');
+      const receipt = await tokenInfinity.resetTranscript({ sessionKey: IDENTITY_KEY });
+      transcriptMigration = Promise.resolve({ messages: [], turnCount: 0, rootHash: receipt.rootHash, stats: receipt });
+      transcriptVerifiedRoot = receipt.rootHash;
+      transcriptVerifiedPages = 0;
+      window.__zerefTranscriptStats = receipt;
+      note('Started a new conversation. Earlier immutable archive pages remain stored but are not included in this thread.');
+    } catch (err) { note('Could not start a fresh conversation: ' + (err && err.message ? err.message : 'storage unavailable')); }
   });
   status();
-  history().catch((err) => note('Zeref\'s IndexedDB archive could not be opened: ' + (err && err.message ? err.message : 'storage unavailable')));
+  // The archive is migrated and verified after the pinned tokenizer is ready, before the first reply.
   send.disabled = true;
   brainSetup();
 

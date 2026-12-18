@@ -77,5 +77,7 @@ jobs:
           assert hashlib.sha256(tok).hexdigest() == manifest["tokenizer"]["sha256"], "tokenizer SHA mismatch"
           print(f"Verified release {tag}, ONNX SHA {manifest['onnx']['sha256']}, parity 9/9 reference")
           PY
+      - name: Verify Token Infinity IndexedDB transcript
+        run: python scripts/test_token_infinity_transcript.py
       - name: Verify Zeref browser brain, canonical continuity and receipts
         run: python scripts/test_zeref_browser_playwright.py

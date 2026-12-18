@@ -3,7 +3,7 @@
 'use strict';
 
 const DB_NAME = 'zeref_session_context_v1';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const IDENTITY = 'bb-deada969';
 const EVENTS = 'memory_events';
 const META = 'memory_meta';
@@ -24,6 +24,9 @@ function openDB() {
       }
       if (!db.objectStoreNames.contains(EVENTS)) db.createObjectStore(EVENTS, { keyPath: 'hash' });
       if (!db.objectStoreNames.contains(META)) db.createObjectStore(META, { keyPath: 'key' });
+      if (!db.objectStoreNames.contains('transcript_nodes')) db.createObjectStore('transcript_nodes', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('transcript_roots')) db.createObjectStore('transcript_roots', { keyPath: 'rootHash' });
+      if (!db.objectStoreNames.contains('transcript_heads')) db.createObjectStore('transcript_heads', { keyPath: 'sessionKey' });
     };
     req.onsuccess = () => {
       req.result.onversionchange = () => req.result.close();
