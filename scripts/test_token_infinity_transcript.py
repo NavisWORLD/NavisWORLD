@@ -88,21 +88,12 @@ def main():
             assert first["randomTokenRatio"] == 1.0, first
 
             page.reload()
-            second = page.evaluate("""async () => {
+            second = page.evaluate("""async sessionKey => {
               const store = await import('/docs/zeref-brain/token-infinity.mjs');
-              const sessionKey = window.__tokenInfinityTest && window.__tokenInfinityTest.sessionKey;
               const verification = await store.verifyTranscript({ sessionKey });
               const all = await store.readAllMessages({ sessionKey });
               return { verification, rootHash: verification.rootHash, messageCount: all.messages.length, pageCount: all.pages.length };
-            }""")
-            # The reload creates a new JS realm, so pass the isolated test key explicitly below.
-            if not second.get("verification", {}).get("rootHash"):
-                second = page.evaluate("""async sessionKey => {
-                  const store = await import('/docs/zeref-brain/token-infinity.mjs');
-                  const verification = await store.verifyTranscript({ sessionKey });
-                  const all = await store.readAllMessages({ sessionKey });
-                  return { verification, rootHash: verification.rootHash, messageCount: all.messages.length, pageCount: all.pages.length };
-                }""", first["migration"].get("sessionKey"))
+            }""", first["sessionKey"])
             assert second["verification"]["valid"] is True, second
             assert second["rootHash"] == first["afterAppend"]["rootHash"], second
             assert second["messageCount"] == 402, second
