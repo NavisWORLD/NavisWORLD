@@ -57,6 +57,20 @@
       <div class="flow-arrow" aria-hidden="true">›</div>
       <article class="stage"><span class="stage-no">C</span><div><small>HEBBIAN UPDATES</small><strong id="updates-count">--</strong><p id="updates-detail">Loading update receipts.</p></div><span class="stage-state" id="updates-state">Checking</span></article>
     </section>
+    <section class="run-grid" aria-label="Teacher and training workflow runs">
+      <article class="run-card">
+        <div class="run-card-head"><small>TEACHER GENERATION</small><span class="run-pill" id="teacher-run-state">Checking</span></div>
+        <strong id="teacher-run-title">Idle teacher workflow</strong>
+        <p id="teacher-run-detail">Checking the latest scheduled teacher run.</p>
+        <a id="teacher-run-link" href="https://github.com/NavisWORLD/The-beast-box-/actions/workflows/zeref-idle-teachers.yml" target="_blank" rel="noopener noreferrer">Open teacher workflow ↗</a>
+      </article>
+      <article class="run-card">
+        <div class="run-card-head"><small>RAWRPHØS 006 TRAINING</small><span class="run-pill" id="training-run-state">Checking</span></div>
+        <strong id="training-run-title">Continuous learning workflow</strong>
+        <p id="training-run-detail">Checking the latest training run and its teacher-distillation stage.</p>
+        <a id="training-run-link" href="https://github.com/NavisWORLD/The-beast-box-/actions/workflows/zeref-continuous-learning-006.yml" target="_blank" rel="noopener noreferrer">Open 006 training workflow ↗</a>
+      </article>
+    </section>
     <div class="notice" id="learning-notice" role="status">Learning history is loading. A teacher response, an admitted lesson, a consumed event and a parameter update are separate events.</div>
 
     <section class="section-head"><div><p class="eyebrow">03 / SENSORS AND CONTROL</p><h2>Sensorium</h2></div><span class="source-tag" id="sensor-mode">Waiting for sensor receipt</span></section>
