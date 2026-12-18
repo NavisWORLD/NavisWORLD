@@ -28,7 +28,7 @@ for (const id of [
 assert.match(js, /zeref-onyxx-layer-cycle\/v1/);
 assert.match(js, /zeref-onyxx-live-meta\/v1/);
 assert.match(js, /latest\.chain_verified === true/);
-assert.match(js, /meta\.ledger\.verified === true/);
+assert.match(js, /meta\.ledger && meta\.ledger\.verified === true/);
 assert.match(js, /latest\.chain_head === meta\.chain_head/);
 assert.match(js, /cache: 'no-store'/);
 assert.match(js, /hebbian\.applied === true/);
