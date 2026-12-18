@@ -100,6 +100,13 @@ async function readHead(db, sessionKey) {
   return result;
 }
 
+export async function readTranscriptHead({ sessionKey = IDENTITY } = {}) {
+  const key = identityKey(sessionKey);
+  const db = await openDB();
+  try { return await readHead(db, key); }
+  finally { db.close(); }
+}
+
 async function readNode(db, id) {
   const tx = db.transaction(NODES, 'readonly');
   const done = transactionDone(tx);
@@ -385,6 +392,7 @@ if (typeof window !== 'undefined') {
     appendTurn,
     migrateMessages,
     readRecentMessages,
+    readTranscriptHead,
     readAllMessages,
     readPage,
     verifyTranscript,
