@@ -186,5 +186,5 @@
   }
   $('refresh').addEventListener('click', refresh);
   refresh();
-  window.setInterval(refresh, 60000);
+  window.setInterval(refresh, 300000);
 })();
