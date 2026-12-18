@@ -311,9 +311,16 @@
             try { legacy = cleanHistory(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { /* legacy archive unavailable */ }
           }
           if (legacy.length) {
-            await tokenInfinity.migrateMessages(legacy, { countTokens: (value) => brain.countTokens(value), sessionKey: IDENTITY_KEY });
+            const migrationReceipt = await tokenInfinity.migrateMessages(legacy, { countTokens: (value) => brain.countTokens(value), sessionKey: IDENTITY_KEY });
+            await recordMemoryEvent('token_infinity_migration', migrationReceipt, {
+              rootHash: migrationReceipt.rootHash,
+              pageCount: migrationReceipt.pageCount,
+              messageCount: migrationReceipt.messageCount,
+              droppedMessages: migrationReceipt.droppedMessages,
+            });
           } else {
-            await tokenInfinity.resetTranscript({ sessionKey: IDENTITY_KEY });
+            const resetReceipt = await tokenInfinity.resetTranscript({ sessionKey: IDENTITY_KEY });
+            await recordMemoryEvent('token_infinity_reset', resetReceipt, { rootHash: resetReceipt.rootHash, pageCount: 0 });
           }
           head = await tokenInfinity.readTranscriptHead({ sessionKey: IDENTITY_KEY });
         }
