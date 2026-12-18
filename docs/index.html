@@ -47,10 +47,10 @@
       </section>
     </main>
 
-    <form class="bar" id="bar" autocomplete="off">
+    <div class="bar" id="bar" role="form" aria-label="Message to Zeref">
       <label class="sr" for="msg">Your message</label>
       <textarea id="msg" rows="1" placeholder="Say something to Zeref…" enterkeyhint="send"></textarea>
-      <button id="send" type="submit" aria-label="Send">➤</button>
+      <button id="send" type="button" aria-label="Send">➤</button>
     </form>
     <p class="state" id="state" role="status"></p>
     <p class="small backend-chat"><a href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=talk-to-zeref.yml" target="_blank" rel="noopener noreferrer">Talk to Zeref using GitHub's backend with a random API guest</a> · One randomly selected Hugging Face model may supply untrusted auxiliary context; the pinned RAWRPHOS checkpoint writes the final reply in your public conversation thread.</p>
