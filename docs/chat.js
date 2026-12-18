@@ -893,8 +893,7 @@
     }
   }
 
-  bar.addEventListener('submit', (e) => {
-    e.preventDefault();
+  function submitMessage() {
     if (busy) return;
     const text = msg.value.trim();
     if (!text) return;
@@ -903,8 +902,9 @@
     if (!brain && !guestMouth()) { note(loading ? 'Her brain is still loading. Your message is still in the box; send it once she\'s ready.' : 'Load her brain first (the button above). Your message is still in the box.'); return; }
     msg.value = ''; msg.style.height = '';
     talk(text);
-  });
-  msg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); bar.requestSubmit(); } });
+  }
+  send.addEventListener('click', submitMessage);
+  msg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submitMessage(); } });
   msg.addEventListener('input', () => { msg.style.height = 'auto'; msg.style.height = Math.min(140, msg.scrollHeight) + 'px'; });
   const diceBtn = document.createElement('button');
   diceBtn.type = 'button'; diceBtn.id = 'dice'; diceBtn.className = $('fresh').className;
