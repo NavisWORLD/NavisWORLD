@@ -206,9 +206,12 @@ export async function migrateMessages(value, { countTokens, sessionKey = IDENTIT
     }
     let root = null;
     const roots = [];
+    let accumulatedMessages = 0;
+    let accumulatedTurns = 0;
     for (const page of pages) {
-      root = await makeRoot(key, 0, page.id, page.sequence, pages.slice(0, page.sequence).reduce((n, item) => n + item.messages.length, 0),
-        pages.slice(0, page.sequence).filter(item => item.messages.some(message => message.role === 'assistant')).length);
+      accumulatedMessages += page.messages.length;
+      if (page.messages.some(message => message.role === 'assistant')) accumulatedTurns++;
+      root = await makeRoot(key, 0, page.id, page.sequence, accumulatedMessages, accumulatedTurns);
       roots.push(root);
     }
     const finalRoot = root || await makeRoot(key, 0, null, 0, 0, 0);
@@ -320,28 +323,39 @@ export async function verifyTranscript({ sessionKey = IDENTITY } = {}) {
     const root = await requestValue(rootTx.objectStore(ROOTS).get(head.rootHash), 'root record read');
     await rootDone;
     if (!root || root.rootHash !== head.rootHash || root.identity !== key) return { valid: false, checkedPages: 0, reason: 'root record mismatch' };
-    if (await sha256(rootBody(key, head.epoch, head.headNodeId, head.pageCount, head.messageCount, head.turnCount)) !== head.rootHash) {
+    const storedRootBody = rootBody(root.identity, root.epoch, root.headNodeId, root.pageCount, root.messageCount, root.turnCount);
+    const headRootBody = rootBody(key, head.epoch, head.headNodeId, head.pageCount, head.messageCount, head.turnCount);
+    if (stableJson(storedRootBody) !== stableJson(headRootBody)
+        || await sha256(storedRootBody) !== head.rootHash) {
       return { valid: false, checkedPages: 0, reason: 'root hash mismatch' };
     }
     let cursor = head.headNodeId;
     let expectedSequence = head.pageCount;
     let messages = 0;
+    let turns = 0;
     let checkedPages = 0;
     while (cursor && cursor !== GENESIS) {
       const page = await readNode(db, cursor);
       if (!page) return { valid: false, checkedPages, reason: 'page missing' };
       const { id, digest, ...body } = page;
-      if (id !== cursor || digest !== cursor || page.sequence !== expectedSequence || await sha256(body) !== digest) {
-        return { valid: false, checkedPages, reason: 'page digest or sequence mismatch' };
+      const validCondition = page.condition54 === null
+        || (Array.isArray(page.condition54) && page.condition54.length === 54
+          && page.condition54.every(value => Number.isFinite(value) && Math.abs(value) <= 1));
+      if (id !== cursor || digest !== cursor || page.sequence !== expectedSequence
+          || !Number.isInteger(page.tokenCount) || page.tokenCount < 1 || page.tokenCount > MAX_PAGE_TOKENS
+          || !Array.isArray(page.messages) || !validCondition || await sha256(body) !== digest) {
+        return { valid: false, checkedPages, reason: 'page digest, token bound, or sequence mismatch' };
       }
       messages += page.messages.length;
+      if (page.messages.some(message => message.role === 'assistant')) turns++;
       checkedPages++;
       expectedSequence--;
       cursor = page.previousDigest;
     }
-    const valid = expectedSequence === 0 && checkedPages === head.pageCount && messages === head.messageCount;
-    return { valid, checkedPages, pageCount: head.pageCount, messageCount: messages, rootHash: head.rootHash,
-      droppedMessages: 0, reason: valid ? null : 'page or message count mismatch' };
+    const valid = expectedSequence === 0 && checkedPages === head.pageCount
+      && messages === head.messageCount && turns === head.turnCount;
+    return { valid, checkedPages, pageCount: head.pageCount, messageCount: messages, turnCount: turns,
+      rootHash: head.rootHash, droppedMessages: 0, reason: valid ? null : 'page, message, or turn count mismatch' };
   } finally { db.close(); }
 }
 
