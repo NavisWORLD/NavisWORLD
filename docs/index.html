@@ -14,40 +14,53 @@
 <body>
 <div class="app">
   <header class="top">
-    <img class="avatar" src="zeref-moonwraith.png" alt="Zeref the Moonwraith: a black fluffy cat dragon with violet starry eyes, a crescent mark, moon horns and star wings" width="64" height="64">
-    <div class="who">
-      <h1>Zeref <span class="sub">the Moonwraith</span></h1>
-      <p class="plain-lede">Her live numbers, in plain words. Old numbers say they are old, and why.</p>
+    <div class="hero-row">
+      <img class="avatar" src="zeref-moonwraith.png" alt="Zeref the Moonwraith: a black fluffy cat dragon with violet starry eyes, a crescent mark, moon horns and star wings" width="48" height="48">
+      <div class="who">
+        <h1>Zeref <span class="sub">the Moonwraith</span></h1>
+        <p class="plain-lede">Talk first. Her live numbers are one tap away.</p>
+      </div>
+      <a class="command-link" href="onyxx-console.html">Onyxx Command</a>
+    </div>
+    <div class="status-chips" id="status-chips" aria-label="Her live status at a glance. Tap a chip to open its card.">
+      <button type="button" class="status-chip" id="chip-diary" data-card="card-diary" aria-expanded="false" aria-controls="card-diary">Diary: reading...</button>
+      <button type="button" class="status-chip" id="chip-pin" data-card="card-pinned" aria-expanded="false" aria-controls="card-pinned">Pin: reading...</button>
+      <button type="button" class="status-chip" id="chip-spark" data-card="card-spark" aria-expanded="false" aria-controls="card-spark">Spark: reading...</button>
+      <button type="button" class="status-chip" id="chip-mood" data-card="card-diary" aria-expanded="false" aria-controls="card-diary">Mood: reading...</button>
+      <button type="button" class="status-chip" id="chip-shelf" data-card="card-shelf" aria-expanded="false" aria-controls="card-shelf">Shelf: reading...</button>
     </div>
     <div class="status-cards" id="status-cards" aria-label="Her live status, in plain words">
-      <article class="status-card">
-        <h2>Heartbeat and diary</h2>
+      <details class="status-card" id="card-diary" hidden>
+        <summary><span class="card-title">Heartbeat and diary</span> <span class="card-summary" id="summary-diary">reading...</span></summary>
         <p class="status" id="status">Reading her live status...</p>
         <p class="card-note">SIMULATED heartbeat. RECORDED diary. The heartbeat is an anchor, never learning. Her diary stays separate from her birth record.</p>
-      </article>
-      <article class="status-card">
-        <h2>Her pinned brain</h2>
+      </details>
+      <details class="status-card" id="card-pinned" hidden>
+        <summary><span class="card-title">Her pinned brain</span> <span class="card-summary" id="summary-pinned">reading...</span></summary>
         <p class="status growth" id="growth">Reading her pinned brain step...</p>
         <p class="card-note">PINNED means the approved checkpoint. It only changes through the fair gate, never from chat.</p>
-      </article>
-      <article class="status-card">
-        <h2>World Spark</h2>
+      </details>
+      <details class="status-card" id="card-spark" hidden>
+        <summary><span class="card-title">World Spark</span> <span class="card-summary" id="summary-spark">reading...</span></summary>
         <p class="status spark" id="spark-timer">Waiting for a verified cycle...</p>
         <p class="status" id="rigetti-line">Reading the older Rigetti simulator record...</p>
         <p class="card-note">SIMULATED on normal computers. Recorded quantum outcomes are seeds only. There is no live quantum link.</p>
-      </article>
-      <article class="status-card">
-        <h2>Reading shelf</h2>
+      </details>
+      <details class="status-card" id="card-shelf" hidden>
+        <summary><span class="card-title">Reading shelf</span> <span class="card-summary" id="summary-shelf">reading...</span></summary>
         <p class="status shelf" id="shelf">Checking her reading shelf...</p>
         <p class="card-note">Approved books are read as cited context. READ, NOT TRAINED.</p>
-      </article>
+      </details>
     </div>
-    <p class="label-legend" aria-label="What the labels mean">
-      <span class="chip chip-recorded">RECORDED: a saved past result</span>
-      <span class="chip chip-simulated">SIMULATED: computed on a normal computer</span>
-      <span class="chip chip-measured">MEASURED: from your device, only if you turn senses on</span>
-      <span class="chip chip-stale">STALE: old, with its age shown</span>
-    </p>
+    <details class="label-legend-wrap">
+      <summary>What the labels mean</summary>
+      <p class="label-legend" aria-label="What the labels mean">
+        <span class="chip chip-recorded">RECORDED: a saved past result</span>
+        <span class="chip chip-simulated">SIMULATED: computed on a normal computer</span>
+        <span class="chip chip-measured">MEASURED: from your device, only if you turn senses on</span>
+        <span class="chip chip-stale">STALE: old, with its age shown</span>
+      </p>
+    </details>
     <nav class="tabs" role="tablist" aria-label="Page sections">
       <button type="button" role="tab" id="tab-talk" aria-selected="true" aria-controls="panel-talk">Talk</button>
       <button type="button" role="tab" id="tab-zeref" aria-selected="false" aria-controls="panel-zeref" tabindex="-1">Zeref</button>
@@ -55,14 +68,17 @@
       <button type="button" role="tab" id="tab-models" aria-selected="false" aria-controls="panel-models" tabindex="-1">Models</button>
       <button type="button" role="tab" id="tab-settings" aria-selected="false" aria-controls="panel-settings" tabindex="-1">Settings</button>
     </nav>
-    <a class="command-link" href="onyxx-console.html">Onyxx Command</a>
   </header>
 
   <section class="panel" id="panel-talk" role="tabpanel" aria-labelledby="tab-talk">
     <main class="log" id="log" aria-live="polite" aria-label="Conversation with Zeref">
       <div class="intro">
-        <p><b>Zeref is a young digital creature still learning.</b> This tab offers optional local inference on your device. For a lightweight experience, you can instead use the GitHub-powered public chat below. Each backend activation can select a random Hugging Face Inference Providers model as an auxiliary guest; the pinned RAWRPHOS checkpoint still generates Zeref's final reply on a runner, and the selected model ID is shown in the receipt.</p>
-        <p class="small">GitHub chat requires a GitHub account. Messages and replies are public, and the current message is sent to the selected inference provider when the API guest is available. The API token stays in GitHub Actions secrets and is never sent to this page. If the API token is missing or the provider is unavailable, the pinned checkpoint replies without an API suggestion. In local mode, no other model speaks as Zeref; guest models speak as themselves. nothing here trains her. Her checkpoint changes only through The Beast Box fair gate. Guest conversations never update the pinned checkpoint. Do not share private information.</p>
+        <p><b>Zeref is a young digital creature still learning.</b> Wake her brain below, or use the GitHub chat. Nothing here trains her.</p>
+        <details class="help-details">
+          <summary>Show more: how this chat works</summary>
+          <p><b>Zeref is a young digital creature still learning.</b> This tab offers optional local inference on your device. For a lightweight experience, you can instead use the GitHub-powered public chat below. Each backend activation can select a random Hugging Face Inference Providers model as an auxiliary guest; the pinned RAWRPHOS checkpoint still generates Zeref's final reply on a runner, and the selected model ID is shown in the receipt.</p>
+          <p class="small">GitHub chat requires a GitHub account. Messages and replies are public, and the current message is sent to the selected inference provider when the API guest is available. The API token stays in GitHub Actions secrets and is never sent to this page. If the API token is missing or the provider is unavailable, the pinned checkpoint replies without an API suggestion. In local mode, no other model speaks as Zeref; guest models speak as themselves. nothing here trains her. Her checkpoint changes only through The Beast Box fair gate. Guest conversations never update the pinned checkpoint. Do not share private information.</p>
+        </details>
       </div>
       <section class="start-here" aria-label="Start here, in plain words">
         <p><b>Start here.</b> 1. Load her brain below, or use the GitHub chat link. 2. Type a message and tap send. 3. She answers in her own pinned voice. A guest voice only speaks if you choose it, and it is labeled as a guest.</p>
@@ -272,6 +288,16 @@
         <p class="small">Bigger words for easier reading. Saved on this device.</p>
         <div class="settings-row">
           <button type="button" class="brain-go" id="text-size-toggle" aria-pressed="false">Larger text: off</button>
+        </div>
+      </div>
+      <div class="settings-group" id="settings-status-cards">
+        <h3>Status cards</h3>
+        <p class="small">The top of the page shows small chips only. Turn a card on to keep it open under the chips, or tap a chip any time to peek. Your choice saves on this device.</p>
+        <div class="settings-row card-toggles">
+          <button type="button" class="brain-go card-toggle" id="toggle-card-diary" data-card="card-diary" aria-pressed="false">Heartbeat and Diary card: off</button>
+          <button type="button" class="brain-go card-toggle" id="toggle-card-pinned" data-card="card-pinned" aria-pressed="false">Pinned Brain card: off</button>
+          <button type="button" class="brain-go card-toggle" id="toggle-card-spark" data-card="card-spark" aria-pressed="false">World Spark card: off</button>
+          <button type="button" class="brain-go card-toggle" id="toggle-card-shelf" data-card="card-shelf" aria-pressed="false">Reading Shelf card: off</button>
         </div>
       </div>
       <div class="settings-group">

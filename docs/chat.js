@@ -9,6 +9,12 @@
 'use strict';
 (function () {
   const LIVE = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json';
+  // Fresher direct sources: the live.json snapshot job is scheduled every
+  // five minutes but GitHub often fires it hours apart, so the diary tick
+  // and pin are also read straight from their own branches. live.json
+  // stays the fallback and still carries heartbeat batch and spark record.
+  const DIARY_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json';
+  const PIN_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json';
   const FEED = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json';
   const KEY = 'zeref-browser-thread-v1';
   const DB_NAME = 'zeref_session_context_v1';
@@ -48,6 +54,17 @@
     return plainAge(Date.now() - Math.max(0, seconds) * 1000);
   }
 
+  function setChip(id, text) { const n = $(id); if (n) n.textContent = text; }
+  function shortAge(ts) {
+    const ms = typeof ts === 'number' ? ts : Date.parse(ts || '');
+    if (!Number.isFinite(ms)) return '';
+    const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (s < 90) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + 'm ago';
+    if (s < 86400) return Math.floor(s / 3600) + 'h' + Math.floor((s % 3600) / 60) + 'm ago';
+    return Math.floor(s / 86400) + 'd ago';
+  }
+
   function bubble(cls, meta, text) {
     const d = document.createElement('div');
     d.className = 'msg ' + cls;
@@ -66,6 +83,8 @@
       const r = await fetch(FEED, { cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const f = await r.json();
+      setChip('chip-shelf', 'Shelf: ' + v(f.approved) + ' approved');
+      setChip('summary-shelf', v(f.approved) + ' approved, ' + v(f.pending) + ' waiting');
       $('shelf').textContent = v(f.approved) + ' approved book' + (f.approved === 1 ? '' : 's') + ' she may read, ' + v(f.pending) + ' waiting for Cory to approve. Waiting books stay unreadable. Approved books are read as cited context, READ, NOT TRAINED.';
     } catch (err) {
       $('shelf').textContent = 'Shelf counts are unavailable right now. That is a feed problem, not an empty shelf.';
@@ -75,10 +94,27 @@
 
   async function status() {
     try {
-      const r = await fetch(LIVE, { cache: 'no-store' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const d = await r.json();
-      const hb = d.heartbeat || {}, di = d.diary || {}, sp = d.spark || {}, br = d.brain || {};
+      const settled = await Promise.allSettled([
+        fetch(LIVE, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+        fetch(DIARY_URL, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+        fetch(PIN_URL, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      ]);
+      const d = settled[0].status === 'fulfilled' ? settled[0].value : {};
+      const diaryDirect = settled[1].status === 'fulfilled' ? settled[1].value : null;
+      const pinDirect = settled[2].status === 'fulfilled' ? settled[2].value : null;
+      if (!settled[0].status || (settled[0].status !== 'fulfilled' && !diaryDirect)) {
+        throw new Error(settled[0].reason && settled[0].reason.message ? settled[0].reason.message : 'fetch failed');
+      }
+      const hb = d.heartbeat || {}, sp = d.spark || {}, br = d.brain || {};
+      const di = Object.assign({}, d.diary || {});
+      if (diaryDirect && Number.isInteger(diaryDirect.tick)) {
+        di.tick = diaryDirect.tick;
+        di.last_tick_at = diaryDirect.last_tick_at || di.last_tick_at;
+        const recent = Array.isArray(diaryDirect.recent) && diaryDirect.recent[0] ? diaryDirect.recent[0] : {};
+        di.mood = recent.mood || diaryDirect.mood || di.mood;
+        di.place = recent.place || (diaryDirect.learning && diaryDirect.learning.favorite_spot) || di.place;
+      }
+      if (pinDirect && Number.isInteger(pinDirect.training_steps)) br.pin_step = pinDirect.training_steps;
       // Each item carries its own age, next to itself: the diary tick shows
       // the diary's age from last_tick_at, so the diary's age can never read
       // as the spark's age. The spark's own freshness lives on the spark
@@ -97,6 +133,10 @@
         + ' Diary tick ' + v(di.tick) + ' (RECORDED)'
         + (diaryAge ? ', ' + diaryAge : '')
         + '. Mood: ' + v(di.mood) + (di.place ? '. Place: ' + v(di.place) : '') + '.';
+      const diaryStale = diaryAge && Date.parse(di.last_tick_at || '') < Date.now() - 900000;
+      setChip('chip-diary', 'Diary tick ' + v(di.tick) + (shortAge(di.last_tick_at) ? ' \u00b7 ' + shortAge(di.last_tick_at) : '') + (diaryStale ? ' STALE' : ''));
+      setChip('chip-mood', 'Mood: ' + v(di.mood) + (di.place ? ' \u00b7 ' + di.place : ''));
+      setChip('summary-diary', 'tick ' + v(di.tick) + (shortAge(di.last_tick_at) ? ', ' + shortAge(di.last_tick_at) : '') + (diaryStale ? ', STALE' : ''));
       liveStep = Number.isInteger(br.pin_step) ? br.pin_step : (Number.isInteger(br.live_step) ? br.live_step : null);
       const servedStep = manifest && manifest.provenance ? manifest.provenance.training_steps : null;
       const snapshotAge = plainAge(d.fetched_at);
@@ -106,6 +146,8 @@
           : 'Browser brain checkpoint step ' + servedStep.toLocaleString('en-US') + ' is the copy this page can wake.')
         + (snapshotAge ? ' This status snapshot was ' + snapshotAge + '.' : '')
         + (snapshotElapsed !== null && snapshotElapsed > 900 ? ' STALE snapshot: the refresh job has not published a newer one yet.' : '');
+      setChip('chip-pin', 'Pin ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)));
+      setChip('summary-pinned', 'step ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)) + (snapshotElapsed !== null && snapshotElapsed > 900 ? ', snapshot STALE' : ''));
       const rigetti = $('rigetti-line');
       if (rigetti) {
         const sparkAge = plainAge(sp.source_updated_at);
@@ -145,17 +187,23 @@
     try { window.__zerefWorldSparkStep = sparkLast ? sparkLast.step : null; } catch { /* no window global */ }
     if (!node && !twin) return;
     if (!sparkLast) {
+      setChip('chip-spark', 'Spark: waiting');
+      setChip('summary-spark', 'waiting for a verified cycle');
       show('Waiting for a verified World Spark cycle. No step is shown until the cycle checks pass.');
       return;
     }
     const age = Date.now() - sparkLast.at;
     const receiptAge = plainAge(sparkLast.at);
     if (age < 0 || age > SPARK_STALE_MS) {
+      setChip('chip-spark', 'Spark step ' + sparkLast.step.toLocaleString('en-US') + ' STALE');
+      setChip('summary-spark', 'step ' + sparkLast.step.toLocaleString('en-US') + ', STALE');
       show('Last verified step ' + sparkLast.step.toLocaleString('en-US')
         + (receiptAge ? ', cycle ' + receiptAge : '')
         + '. STALE: the cycle job has not published a newer verified cycle yet. The last verified step stays shown, labeled old.');
       return;
     }
+    setChip('chip-spark', 'Spark step ' + sparkLast.step.toLocaleString('en-US'));
+    setChip('summary-spark', 'step ' + sparkLast.step.toLocaleString('en-US') + ', gain p ' + sparkLast.gain.toFixed(3));
     show('Step ' + sparkLast.step.toLocaleString('en-US')
       + ', gain p ' + sparkLast.gain.toFixed(6)
       + (receiptAge ? ', cycle ' + receiptAge : '')
@@ -1003,6 +1051,44 @@
       note('Started a new conversation. Earlier immutable archive pages remain stored but are not included in this thread.');
     } catch (err) { note('Could not start a fresh conversation: ' + (err && err.message ? err.message : 'storage unavailable')); }
   });
+  // Status cards are their own setting: chips only by default, each card
+  // (Heartbeat and Diary, Pinned Brain, World Spark, Reading Shelf) can be
+  // turned on or off in Settings, persisted on this device. Tapping a chip
+  // peeks at its card and saves the same choice.
+  (function statusCards() {
+    var KEY = 'zeref-status-cards-v1';
+    var cards = ['card-diary', 'card-pinned', 'card-spark', 'card-shelf'];
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+    function apply(id, on, save) {
+      var card = $(id);
+      if (!card) return;
+      card.hidden = !on;
+      if (on) card.open = true;
+      document.querySelectorAll('[data-card="' + id + '"]').forEach(function (n) {
+        if (n.classList.contains('status-chip')) n.setAttribute('aria-expanded', on ? 'true' : 'false');
+        if (n.classList.contains('card-toggle')) {
+          n.setAttribute('aria-pressed', on ? 'true' : 'false');
+          n.textContent = n.textContent.replace(/: (on|off)$/, ': ' + (on ? 'on' : 'off'));
+        }
+      });
+      if (save) {
+        saved[id] = !!on;
+        try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* choice stays for this visit */ }
+      }
+    }
+    cards.forEach(function (id) { apply(id, saved[id] === true, false); });
+    document.querySelectorAll('.status-chip[data-card], .card-toggle[data-card]').forEach(function (n) {
+      n.addEventListener('click', function () {
+        var card = $(n.getAttribute('data-card'));
+        if (!card) return;
+        var on = card.hidden;
+        apply(card.id, on, true);
+        if (on && n.classList.contains('status-chip')) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    });
+  })();
+
   status();
   // The archive is migrated and verified after the pinned tokenizer is ready, before the first reply.
   send.disabled = true;
