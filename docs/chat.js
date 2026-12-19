@@ -16,6 +16,11 @@
   const DIARY_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json';
   const PIN_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json';
   const FEED = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json';
+  // Latest clean landed talk lesson on Beast main. This is the reviewed
+  // landing file, not the raw talk branch, so rejected or poison rows that
+  // never landed cannot appear here. No timestamp rides the row, so the
+  // page shows topic and teacher provenance and invents no age.
+  const LESSON_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-talk-lessons/dialogue.jsonl';
   const KEY = 'zeref-browser-thread-v1';
   const DB_NAME = 'zeref_session_context_v1';
   const DB_VERSION = 4;
@@ -31,6 +36,19 @@
   let dice = new URLSearchParams(location.search).get('greedy') !== '1'; // quantum-record dice by default
   let knowledgeModule = null;
   let pendingTeacherContext = null;
+  // Pending turn checkpoint: the draft and the sent-but-unanswered turn
+  // are kept on this device, so a tab the phone reclaims under memory
+  // pressure never eats her visitor's words. Restored into the box on
+  // the next visit, cleared only when a reply lands. No reload is ever
+  // triggered by this page; this is recovery if the browser kills it.
+  const PENDING_KEY = 'zeref-pending-turn-v1';
+  function savePending(text, sent) {
+    try {
+      if (text) localStorage.setItem(PENDING_KEY, JSON.stringify({ text, sent: !!sent, at: new Date().toISOString() }));
+      else localStorage.removeItem(PENDING_KEY);
+    } catch { /* checkpoint is best effort */ }
+  }
+  function clearPending() { savePending('', false); }
 
   const v = (x) => (x === null || x === undefined || x === '' ? 'unavailable' : String(x));
   const short = (l) => v(l).split(' (')[0];
@@ -87,7 +105,28 @@
       setChip('summary-shelf', v(f.approved) + ' approved, ' + v(f.pending) + ' waiting');
       $('shelf').textContent = v(f.approved) + ' approved book' + (f.approved === 1 ? '' : 's') + ' she may read, ' + v(f.pending) + ' waiting for Cory to approve. Waiting books stay unreadable. Approved books are read as cited context, READ, NOT TRAINED.';
     } catch (err) {
+      setChip('chip-shelf', 'Shelf: Unavailable');
+      setChip('summary-shelf', 'Unavailable, feed could not be read');
       $('shelf').textContent = 'Shelf counts are unavailable right now. That is a feed problem, not an empty shelf.';
+    }
+  }
+  async function learning() {
+    try {
+      const r = await fetch(LESSON_URL, { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const lines = (await r.text()).split('\n').map((x) => x.trim()).filter(Boolean);
+      if (!lines.length) throw new Error('no landed lesson rows');
+      const row = JSON.parse(lines[lines.length - 1]);
+      const topic = typeof row.topic === 'string' && row.topic ? row.topic : 'a landed lesson';
+      const teacher = row.provenance && row.provenance.teacher_model ? row.provenance.teacher_model : 'teacher unavailable';
+      const passed = row.provenance && row.provenance.teacher_review_passed === true ? 'review PASS' : 'review state unavailable';
+      setChip('chip-learning', 'Learning: ' + topic);
+      setChip('summary-learning', topic + ', ' + passed);
+      $('learning-latest').textContent = 'Latest clean landed lesson topic: ' + topic + '. Teacher: ' + teacher + ', ' + passed + '. Lesson words: ' + v(row.assistant) + ' This row landed on main as training material. It is not her pinned voice and it has not changed her brain by itself.';
+    } catch (err) {
+      setChip('chip-learning', 'Learning: Unavailable');
+      setChip('summary-learning', 'Unavailable, source could not be read');
+      $('learning-latest').textContent = 'Latest landed lesson is Unavailable right now (' + (err && err.message ? err.message : 'fetch failed') + '). No lesson is guessed. Tap Try again above, or open Onyxx Command for teacher receipts.';
     }
   }
   function hhmm(d) { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
@@ -156,10 +195,14 @@
           + (sparkAge ? ', ' + sparkAge : '')
           + (sparkStale ? '. STALE: that simulator feed stopped sending newer records, so it is kept as history only.' : '.');
       }
+      const chips = $('status-chips'); if (chips) { chips.classList.remove('is-loading'); chips.setAttribute('aria-busy', 'false'); }
+      const retry = $('status-retry'); if (retry) retry.hidden = true;
       const e = ((hb.signals || {}).energy);
       if (typeof e === 'number') document.documentElement.style.setProperty('--breath', Math.min(9, Math.max(3, 9 - 0.06 * e)).toFixed(2) + 's');
     } catch (err) {
       $('status').textContent = 'Live status is unavailable right now (' + (err && err.message ? err.message : 'fetch failed') + '). The cards keep their last honest labels; nothing is invented to fill the gap.';
+      const chips = $('status-chips'); if (chips) { chips.classList.remove('is-loading'); chips.setAttribute('aria-busy', 'false'); }
+      const retry = $('status-retry'); if (retry) retry.hidden = false;
     }
   }
 
@@ -537,7 +580,8 @@
     try {
       manifest = await (await import('./zeref-brain/brain.mjs')).readManifest();
     } catch (err) {
-      bLine.textContent = 'her brain files could not be read (' + (err && err.message ? err.message : 'fetch failed') + ').';
+      bLine.classList.remove('is-loading'); bLine.setAttribute('aria-busy', 'false');
+      bLine.textContent = 'Her brain files could not be read (' + (err && err.message ? err.message : 'fetch failed') + '). Use the GitHub chat below, or reload this page to try again.';
       return;
     }
     const size = manifest.onnx.bytes;
@@ -555,6 +599,7 @@
     bWarn.textContent = (cell ? 'You seem to be on cellular data. ' : '') + (cached ? '' : 'On cellular data the first download uses about ' + mb(size) + ' of your plan. Wi-Fi is best.');
     bWarn.hidden = !cell && cached;
     bGo.textContent = cached ? 'Wake Zeref\'s brain (saved on this device, ' + mb(size) + ')' : 'Download and wake Zeref\'s brain (' + mb(size) + ' once)';
+    bLine.classList.remove('is-loading'); bLine.setAttribute('aria-busy', 'false');
     bGo.hidden = false;
   }
   const exportMemoryButton = $('export-git-memory');
@@ -1018,7 +1063,7 @@
       note('Her brain hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Nothing was made up in her place.');
       signal('error');
     } finally {
-      clearInterval(tick); state.textContent = ''; busy = false; send.disabled = !(brain || guestMouth()); msg.focus();
+      clearInterval(tick); state.textContent = ''; busy = false; clearPending(); send.disabled = !(brain || guestMouth()); msg.focus();
     }
   }
 
@@ -1029,12 +1074,25 @@
     if (text.length > MAX) { longNote(text.length); return; }
     if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) { note('That message has control characters she can\'t take.'); return; }
     if (!brain && !guestMouth()) { note(loading ? 'Her brain is still loading. Your message is still in the box; send it once she\'s ready.' : 'Load her brain first (the button above). Your message is still in the box.'); return; }
+    savePending(text, true);
     msg.value = ''; msg.style.height = '';
     talk(text);
   }
   send.addEventListener('click', submitMessage);
   msg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submitMessage(); } });
-  msg.addEventListener('input', () => { msg.style.height = 'auto'; msg.style.height = Math.min(140, msg.scrollHeight) + 'px'; });
+  msg.addEventListener('input', () => { msg.style.height = 'auto'; msg.style.height = Math.min(140, msg.scrollHeight) + 'px'; savePending(msg.value, false); });
+  (function restorePending() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
+      if (saved && typeof saved.text === 'string' && saved.text) {
+        msg.value = saved.text;
+        msg.dispatchEvent(new Event('input', { bubbles: true }));
+        note(saved.sent
+          ? 'Your last message was restored into the box. The page did not finish that reply, so nothing was invented. Tap send when she is ready.'
+          : 'Your draft was restored into the box.');
+      }
+    } catch { /* no pending turn to restore */ }
+  })();
   const diceBtn = document.createElement('button');
   diceBtn.type = 'button'; diceBtn.id = 'dice'; diceBtn.className = $('fresh').className;
   const diceText = () => { diceBtn.textContent = dice ? 'Replies: quantum-record dice (tap for greedy)' : 'Replies: greedy (tap for quantum-record dice)'; diceBtn.setAttribute('aria-pressed', String(dice)); };
@@ -1057,7 +1115,7 @@
   // peeks at its card and saves the same choice.
   (function statusCards() {
     var KEY = 'zeref-status-cards-v1';
-    var cards = ['card-diary', 'card-pinned', 'card-spark', 'card-shelf'];
+    var cards = ['card-diary', 'card-pinned', 'card-spark', 'card-shelf', 'card-learning'];
     var saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
     function apply(id, on, save) {
@@ -1197,11 +1255,22 @@
   });
 
   shelf();
+  learning();
   sparkPoll();
+  const retryButton = $('status-retry-button');
+  if (retryButton) retryButton.addEventListener('click', () => { status(); shelf(); learning(); sparkPoll(); });
+  document.querySelectorAll('[data-focus-msg]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const talkTab = $('tab-talk');
+      if (talkTab) talkTab.click();
+      msg.focus();
+      msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  });
   setInterval(() => { if (!document.hidden) status(); }, 60 * 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    status(); shelf(); sparkPoll();
+    status(); shelf(); learning(); sparkPoll();
   });
 
   // Plain language revamp: starter prompts fill the composer, they never

@@ -246,8 +246,8 @@ bman = json.loads((brain_dir / "manifest.json").read_text(encoding="utf-8"))
 # The chat fetches exactly three named endpoints: live.json status, feed counts, and the
 # HER54 receipt (timer fix, 2026-12-04). Anything else, including the old door, fails here.
 _chat_fetches = set(re.findall(r"fetch\((\w+)", js))
-check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL"}
-      and "import('./zeref-brain/brain.mjs')" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
+check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL", "LESSON_URL"}
+      and "import('./zeref-brain/brain.mjs')" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
 check("failed its sha256 check" in bjs and "(await sha256Hex(buf)) !== man.onnx.sha256" in bjs and "tokenizer failed its sha256 check" in bjs
       and "new URL(ch.file, BASE)" in bjs and "new URL(man.tokenizer.file, BASE)" in bjs
       and "RELEASE_BASE" not in bjs,
@@ -306,15 +306,22 @@ check("Content-Security-Policy" in html and "script-src 'self' 'wasm-unsafe-eval
 # Fresh UI: five tabs, one panel showing; the message box, brain card,
 # creature, math card, shelf and settings each live in exactly one panel.
 check('role="tablist"' in html and all(x in html for x in ("tab-talk", "tab-zeref", "tab-math", "tab-models", "tab-settings", "panel-talk", "panel-zeref", "panel-math", "panel-models", "panel-settings")), "five tabs, five panels")
-check(all(x in html for x in ('id="status-chips"', 'id="chip-diary"', 'id="chip-pin"', 'id="chip-spark"', 'id="chip-mood"',
-      'id="card-diary"', 'id="card-pinned"', 'id="card-spark"', 'id="card-shelf"',
-      'id="toggle-card-diary"', 'id="toggle-card-pinned"', 'id="toggle-card-spark"',
-      'Heartbeat and Diary card', 'Pinned Brain card', 'World Spark card'))
-      and html.count('class="status-card" id="card-') == 4 and 'hidden>' in html
+check(all(x in html for x in ('id="status-chips"', 'id="chip-diary"', 'id="chip-pin"', 'id="chip-spark"', 'id="chip-mood"', 'id="chip-learning"',
+      'id="card-diary"', 'id="card-pinned"', 'id="card-spark"', 'id="card-shelf"', 'id="card-learning"',
+      'id="toggle-card-diary"', 'id="toggle-card-pinned"', 'id="toggle-card-spark"', 'id="toggle-card-learning"',
+      'Heartbeat and Diary card', 'Pinned Brain card', 'World Spark card', 'Latest Lesson card'))
+      and html.count('class="status-card" id="card-') == 5 and 'hidden>' in html
       and "zeref-status-cards-v1" in js and "DIARY_URL" in js and "PIN_URL" in js
       and ".top{position:static" in css and ".tabs{position:sticky" in css
       and html.index('id="status-chips"') < html.index('id="panel-talk"'),
       "compact cosmic header: chips by default, diary/pinned/spark cards are collapsed details with their own Settings toggles persisted on device, header never sticky over Talk, diary and pin read direct fresher sources")
+check(all(x in html for x in ('class="skip-link"', 'class="avatar-ring"', 'data-focus-msg', 'id="chat-empty"',
+      'class="wake-steps"', 'class="mode-legend"', 'id="status-retry"', 'id="settings-help"'))
+      and "LESSON_URL" in js and "evidence/zeref-talk-lessons/dialogue.jsonl" in js
+      and "Learning: Unavailable" in js and "status-retry-button" in js
+      and ".hero-row{" in css and ".chat-empty" in css and "skeleton-sheen" in css
+      and "prefers-reduced-motion" in css and "body.larger-text" in css,
+      "website revamp 2: glass cosmic hero, Talk focus action, empty state, wake steps, model mode legend, skeleton loading, plain retry, latest clean landed lesson or Unavailable, never an invented age")
 check("zeref-active-tab" not in js, "tabs write nothing to localStorage (the browser test fails the page on any stored key)")
 check(html.index('id="msg"') > html.index('id="panel-talk"') and html.index('id="msg"') < html.index('id="panel-zeref"'), "message box lives in the Talk tab")
 check(html.index('id="moonwraith"') > html.index('id="panel-zeref"') and html.index('id="moonwraith"') < html.index('id="panel-math"'), "creature stage lives in the Zeref tab")
@@ -351,6 +358,12 @@ _shelf_ids = re.findall(r"\\{ id: '([^']+)'", models_js)
 check(len(_shelf_ids) == len(set(_shelf_ids)), "guest shelf contains no duplicate model IDs")
 check("transformers@4.3.2" in worker_js and "graphOptimizationLevel" in worker_js and "session_options" in worker_js and "sleep(TEARDOWN_MS)" in models_js and "terminate()" in models_js, "worker loads lean: fresh worker per attempt, teardown pause, optimizer off, unload terminates")
 check("Math.random(" not in models_js and "Math.random(" not in worker_js and "innerHTML" not in models_js and "fetch(" in models_js and "huggingface.co/api/models" in models_js, "model shelf discovers public Hub models without randomness or HTML injection")
+_no_reload_sources = html + js + models_js + worker_js + (docs / "onyxx-providers.mjs").read_text(encoding="utf-8")
+check(not re.search(r"location\.(reload|assign|replace)\s*\(", _no_reload_sources)
+      and "<form" not in html and "serviceWorker" not in _no_reload_sources
+      and "zeref-pending-turn-v1" in js and "restorePending" in js
+      and "foldContextLines" in models_js and "model-loading" in css,
+      "no auto reload anywhere: no location reload or assign, no form element to submit, no service worker; pending turn checkpoint restores words if the phone reclaims the tab, folded context bounds resident tokens")
 check("__zerefLocalModel" in js and "zeref-mouth-changed" in js and "talkGuest" in js and "mouth-line" in html and "mouth-switch" in html, "guest voice answers only as the chosen mouth, labeled as itself")
 her54_js = (docs / "onyxx-her54.js").read_text(encoding="utf-8")
 check("loadRecord" in models_js and "turnSeed" in models_js and "buildGuestInjection" in models_js and "hashBias" in models_js
@@ -439,7 +452,7 @@ check('preload="none"' in html and "playsinline" in html and 'type="audio/mpeg"'
 check("loop" in html and not re.search(r"<audio[^>]*\bautoplay\b", html), "song loops; no autoplay")
 check("Music by Cory (NavisWORLD)" in html, "song is credited to Cory")
 check("media-src 'self'" in html, "CSP allows same-origin audio")
-check("audio.play(" in js and "play-song" in js and _chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL"}, "play starts from a tap; no extra fetch")
+check("audio.play(" in js and "play-song" in js and _chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL", "LESSON_URL"}, "play starts from a tap; no extra fetch")
 check("https://navisworld.github.io/NavisWORLD/#music" in (root / "README.md").read_text(encoding="utf-8") and "Listen to Zeref's song" in (root / "README.md").read_text(encoding="utf-8"), "profile Listen link points at the player")
 check("prefers-reduced-motion" in css and "font:17px" in css, "reduced motion + 17px text (no iOS zoom)")
 for p in (root / "assets").glob("zeref-*.svg"):
@@ -658,7 +671,7 @@ check("AnalyserNode" in dan or "createAnalyser" in dan, "dance uses a Web Audio 
 check("createMediaElementSource" in dan and "attachDance" in dan, "dance routes the same-origin audio element")
 check("webkitAudioContext" in dan, "dance handles the iOS AudioContext prefix")
 check("zeref-song-tap" in js and "detail: { audio" in js, "play tap resumes the dance AudioContext in the same gesture")
-check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL"}, "dance adds no extra fetch")
+check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL", "LESSON_URL"}, "dance adds no extra fetch")
 check("DANCE_CAPTION" in dan and "dancing to Cory's song" in dan and "driven by the live audio signal" in dan, "dance honesty label")
 check("30" in dan and "140" in dan and "250" in dan and "3500" in dan, "dance documents bass/mid/high band edges")
 check("normalizePeak" in dan and "detectOnset" in dan and "getByteFrequencyData" in dan, "adaptive peaks and real analyser bins")
@@ -688,8 +701,8 @@ check("uMoonDir" in cos and "uFurFollow" in cos and "setFurFollow" in cos, "fur 
 check("irisDeep" in cos and "pupilCol" in cos and "glint" in cos, "eye shader keeps iris color, a readable pupil and a glint")
 check("260.0" in cos and "glint * 0.18" in cos, "eye glint is a single small highlight, not a wash")
 check("Richer fur" in credits and "recorded state" in credits, "credits describe the fur and eye enrichment")
-check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL"}, "fur adds no chat.js fetch")
-check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL"}, "world adds no chat.js fetch")
+check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL", "LESSON_URL"}, "fur adds no chat.js fetch")
+check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL", "LESSON_URL"}, "world adds no chat.js fetch")
 check("ensureSignalReadout" in (mw / "panel.mjs").read_text(encoding="utf-8"), "panel mounts the signal readout for 2D and 3D")
 check("spectralCentroid" in dan and "detectDrop" in dan and "detectSuddenQuiet" in dan, "melody centroid and realistic drop/quiet detectors")
 dance_probe = r"""
@@ -847,7 +860,7 @@ check("setLive" in s3m, "3D viewer can refresh expression from a new liveness pa
 check("applyEyes" in s3m and "ensureExpressionLegend" in s3m, "3D viewer tints eyes and paints the expression legend")
 check("applyExpressionCSS" in (mw / "panel.mjs").read_text(encoding="utf-8") and "--mw-iris" in css and ".mw-expr" in css, "2D fallback gets the iris tint and a visible legend")
 check("expression mapped from Zeref's recorded state" in credits, "credits document the recorded-state mapping")
-check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL"}, "expression mapping adds no chat.js fetch")
+check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL", "LESSON_URL"}, "expression mapping adds no chat.js fetch")
 # No page script calls the offline beastboxcosmos.xyz door / liveness / spark (Vercel 402 since 2026-11-20).
 _code = [f for f in docs.rglob("*") if f.suffix in (".js", ".mjs", ".html") and "zeref-brain/ort" not in f.as_posix()]
 _hits = [f.relative_to(docs).as_posix() for f in _code if re.search(r"https?://(www\.)?beastboxcosmos\.xyz", f.read_text(encoding="utf-8", errors="replace"))]

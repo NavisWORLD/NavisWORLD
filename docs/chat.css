@@ -346,3 +346,113 @@ details.status-card[hidden]{display:none}
   .tabs button{flex:1 0 auto;padding:10px 13px}
   .avatar{width:48px;height:48px}
 }
+
+/* Website revamp 2, 2026-12-19: glass cosmic hero, depth starfield,
+   skeleton loading, plain empty states, stronger focus and contrast.
+   Overrides only. Every id, feature, label, and data source stays. */
+:root{--dim:#d6d0f2;--glass:rgba(31,24,80,.72);--glass-line:rgba(168,155,255,.42)}
+html{scroll-behavior:smooth}
+body{background:
+  radial-gradient(1px 1px at 8% 12%,rgba(255,255,255,.95) 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 22% 34%,rgba(115,226,238,.9) 50%,transparent 51%),
+  radial-gradient(1px 1px at 76% 18%,rgba(255,255,255,.85) 50%,transparent 51%),
+  radial-gradient(2px 2px at 88% 44%,rgba(245,207,107,.9) 50%,transparent 51%),
+  radial-gradient(1px 1px at 58% 66%,rgba(255,255,255,.75) 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 14% 84%,rgba(79,196,168,.85) 50%,transparent 51%),
+  radial-gradient(900px 480px at 18% -120px,rgba(88,56,190,.55) 0%,transparent 65%),
+  radial-gradient(760px 420px at 96% 6%,rgba(18,90,90,.5) 0%,transparent 62%),
+  radial-gradient(700px 520px at 50% 112%,rgba(70,34,130,.42) 0%,transparent 65%),
+  var(--bg);
+  background-attachment:fixed}
+.skip-link{position:absolute;left:12px;top:-64px;z-index:20;min-height:44px;display:inline-flex;align-items:center;
+  padding:10px 16px;border-radius:999px;background:var(--gold);color:#171205;font-weight:800;text-decoration:none}
+.skip-link:focus{top:calc(env(safe-area-inset-top) + 10px)}
+.top{padding-top:14px}
+.hero-row{align-items:center;gap:14px;padding:16px;border:1px solid var(--glass-line);border-radius:24px;
+  background:linear-gradient(145deg,rgba(43,32,104,.82),rgba(18,13,46,.78) 58%,rgba(10,54,58,.66));
+  box-shadow:0 18px 44px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.14);backdrop-filter:blur(12px)}
+.avatar-ring{flex:none;display:grid;place-items:center;width:68px;height:68px;border-radius:50%;
+  background:conic-gradient(from 210deg,var(--gold),var(--teal),var(--edge),var(--gold));
+  box-shadow:0 0 0 3px rgba(245,207,107,.18),0 0 28px rgba(168,155,255,.55)}
+.hero-row .avatar{width:60px;height:60px;border:2px solid rgba(11,8,32,.9)}
+.eyebrow{margin:0 0 3px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.hero-row h1{font-size:clamp(24px,6vw,34px);letter-spacing:-.02em}
+.hero-row .plain-lede{font-size:14.5px;line-height:1.45;max-width:52ch}
+.hero-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.hero-talk,.hero-help{min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;
+  border-radius:999px;font:inherit;font-size:14px;font-weight:800;cursor:pointer;text-decoration:none}
+.hero-talk{border:0;background:linear-gradient(90deg,var(--gold),var(--teal));color:#171205;box-shadow:0 8px 22px rgba(79,196,168,.28)}
+.hero-help{border:1px solid var(--glass-line);background:rgba(11,8,32,.55);color:var(--txt)}
+.hero-actions .command-link{background:rgba(11,8,32,.55)}
+.status-chips{padding-top:12px;mask-image:linear-gradient(90deg,#000 92%,transparent)}
+.status-chip{box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.status-chip:hover{border-color:var(--gold)}
+.is-loading{position:relative}
+.status-chips.is-loading .status-chip,.brain-line.is-loading,.models-empty.is-loading{
+  background-image:linear-gradient(100deg,rgba(31,24,80,.9) 40%,rgba(115,226,238,.22) 50%,rgba(31,24,80,.9) 60%);
+  background-size:220% 100%;animation:skeleton-sheen 1.6s ease-in-out infinite}
+@keyframes skeleton-sheen{0%{background-position:110% 0}100%{background-position:-110% 0}}
+.status-retry{margin:8px 2px 0;padding:11px 13px;border:1px solid #f2c779;border-radius:14px;
+  background:rgba(80,54,8,.42);color:#fff7dd;font-size:14px;line-height:1.45}
+.status-retry button{min-height:44px;margin-left:8px;padding:9px 14px;border:0;border-radius:999px;
+  background:var(--gold);color:#171205;font:inherit;font-weight:800;cursor:pointer}
+.tabs{gap:7px;border-radius:18px 18px 0 0}
+.tabs button{display:inline-flex;align-items:center;justify-content:center;gap:7px;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.tab-icon{font-size:15px;line-height:1;color:var(--gold)}
+.tabs button[aria-selected="true"] .tab-icon{color:#171205}
+.panel{animation:panel-in .22s ease-out}
+@keyframes panel-in{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:none}}
+.intro,.start-here,.brain,.senses,.ledger,.math,.dims,.law,.settings,.models,.receipt-link,.chat-empty{
+  backdrop-filter:blur(10px);box-shadow:0 14px 36px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.1)}
+.chat-empty{padding:13px 15px;border:1px dashed rgba(115,226,238,.55);border-radius:18px;
+  background:linear-gradient(145deg,rgba(14,65,72,.58),rgba(23,18,51,.82));font-size:15px;line-height:1.5}
+.chat-empty p{margin:0}
+.log:has(.msg) .chat-empty{display:none}
+.start-here{border-color:rgba(245,207,107,.5)}
+.starter{box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.starter:hover{border-color:var(--gold);color:var(--gold)}
+.brain{border-color:rgba(79,196,168,.55)}
+.brain h2{font-size:20px;letter-spacing:-.01em}
+.wake-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0;padding:0;list-style:none;counter-reset:wake}
+.wake-steps li{padding:10px 11px;border:1px solid var(--line);border-radius:14px;background:rgba(11,8,32,.52);
+  color:var(--dim);font-size:13px;line-height:1.45}
+.wake-steps b{display:block;color:var(--txt);margin-bottom:2px}
+.bar{padding:12px;border:1px solid rgba(115,226,238,.5);border-radius:28px;
+  background:rgba(13,10,36,.94);box-shadow:0 16px 38px rgba(0,0,0,.48);backdrop-filter:blur(12px)}
+.bar textarea{background:rgba(7,11,23,.92)}
+#send{box-shadow:0 8px 22px rgba(115,226,238,.3)}
+.mode-legend{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.mode-legend span{padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:rgba(11,8,32,.58);
+  color:var(--dim);font-size:13px}
+.mode-legend .mode-resident{color:var(--teal)}
+.mode-legend .mode-streaming{color:var(--gold)}
+.mode-legend .mode-slow{color:#f2c779}
+.models-empty{grid-column:1/-1;margin:0;padding:16px;border:1px dashed var(--glass-line);border-radius:16px;color:var(--dim)}
+.model-card{backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 rgba(255,255,255,.09)}
+.model-card:hover{border-color:rgba(245,207,107,.65)}
+.settings-group{padding:14px;border:1px solid rgba(58,50,102,.85);border-radius:16px;background:rgba(11,8,32,.38)}
+.settings-group h3{font-size:16px;color:var(--gold)}
+.settings-row input,.settings-row select{min-height:48px;border:1px solid var(--glass-line);border-radius:12px;
+  background:rgba(7,11,23,.9);color:var(--txt);padding:10px 12px;font:inherit}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{
+  outline:3px solid var(--cy);outline-offset:3px}
+body.larger-text .plain-lede,body.larger-text .status-chip,body.larger-text .starter,
+body.larger-text .settings-group,body.larger-text .chat-empty{font-size:17px}
+body.larger-text .tabs button{font-size:16px}
+@media(max-width:640px){
+  .hero-row{align-items:flex-start;padding:14px}
+  .avatar-ring{width:60px;height:60px}
+  .hero-row .avatar{width:52px;height:52px}
+  .hero-actions>*{flex:1 1 auto}
+  .wake-steps{grid-template-columns:1fr}
+  .bar{border-radius:24px;padding:9px}
+  .tabs button{padding-inline:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .panel,.status-chips.is-loading .status-chip,.brain-line.is-loading,.models-empty.is-loading{animation:none!important}
+}
+html.reduced-motion .panel,html.reduced-motion .is-loading{animation:none!important}
+/* Model loading calm: while a guest loads in its worker, page animation
+   pauses so memory and thread stay for the load. The page never refreshes. */
+body.model-loading .avatar,body.model-loading .mw .portrait,body.model-loading .bars i{animation-play-state:paused!important}
