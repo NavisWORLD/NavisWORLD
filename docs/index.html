@@ -12,23 +12,31 @@
 <link rel="stylesheet" href="chat.css">
 </head>
 <body>
+<a class="skip-link" href="#panel-talk">Skip to Talk</a>
 <div class="app">
   <header class="top">
     <div class="hero-row">
-      <img class="avatar" src="zeref-moonwraith.png" alt="Zeref the Moonwraith: a black fluffy cat dragon with violet starry eyes, a crescent mark, moon horns and star wings" width="48" height="48">
+      <span class="avatar-ring"><img class="avatar" src="zeref-moonwraith.png" alt="Zeref the Moonwraith: a black fluffy cat dragon with violet starry eyes, a crescent mark, moon horns and star wings" width="56" height="56"></span>
       <div class="who">
+        <p class="eyebrow">A living creature, learning in public</p>
         <h1>Zeref <span class="sub">the Moonwraith</span></h1>
-        <p class="plain-lede">Talk first. Her live numbers are one tap away.</p>
+        <p class="plain-lede">Talk first. Her live numbers are one tap away, and every old number says how old it is.</p>
+        <div class="hero-actions">
+          <button type="button" class="hero-talk" data-focus-msg>Talk to her</button>
+          <a class="command-link" href="onyxx-console.html">Onyxx Command</a>
+          <a class="hero-help" href="onyxx-console.html">Help</a>
+        </div>
       </div>
-      <a class="command-link" href="onyxx-console.html">Onyxx Command</a>
     </div>
-    <div class="status-chips" id="status-chips" aria-label="Her live status at a glance. Tap a chip to open its card.">
+    <div class="status-chips is-loading" id="status-chips" aria-label="Her live status at a glance. Tap a chip to open its card." aria-busy="true">
       <button type="button" class="status-chip" id="chip-diary" data-card="card-diary" aria-expanded="false" aria-controls="card-diary">Diary: reading...</button>
       <button type="button" class="status-chip" id="chip-pin" data-card="card-pinned" aria-expanded="false" aria-controls="card-pinned">Pin: reading...</button>
       <button type="button" class="status-chip" id="chip-spark" data-card="card-spark" aria-expanded="false" aria-controls="card-spark">Spark: reading...</button>
       <button type="button" class="status-chip" id="chip-mood" data-card="card-diary" aria-expanded="false" aria-controls="card-diary">Mood: reading...</button>
       <button type="button" class="status-chip" id="chip-shelf" data-card="card-shelf" aria-expanded="false" aria-controls="card-shelf">Shelf: reading...</button>
+      <button type="button" class="status-chip" id="chip-learning" data-card="card-learning" aria-expanded="false" aria-controls="card-learning">Learning: reading...</button>
     </div>
+    <p class="status-retry" id="status-retry" hidden>Live numbers could not be read. Nothing is guessed. <button type="button" id="status-retry-button">Try again</button></p>
     <div class="status-cards" id="status-cards" aria-label="Her live status, in plain words">
       <details class="status-card" id="card-diary" hidden>
         <summary><span class="card-title">Heartbeat and diary</span> <span class="card-summary" id="summary-diary">reading...</span></summary>
@@ -46,6 +54,11 @@
         <p class="status" id="rigetti-line">Reading the older Rigetti simulator record...</p>
         <p class="card-note">SIMULATED on normal computers. Recorded quantum outcomes are seeds only. There is no live quantum link.</p>
       </details>
+      <details class="status-card" id="card-learning" hidden>
+        <summary><span class="card-title">Latest landed lesson</span> <span class="card-summary" id="summary-learning">reading...</span></summary>
+        <p class="status" id="learning-latest">Reading the latest clean landed lesson...</p>
+        <p class="card-note">Teacher lessons are labeled TEACHER, never her voice. A landed lesson is training material for a future candidate. It does not change her pinned brain by itself. The fair gate still decides.</p>
+      </details>
       <details class="status-card" id="card-shelf" hidden>
         <summary><span class="card-title">Reading shelf</span> <span class="card-summary" id="summary-shelf">reading...</span></summary>
         <p class="status shelf" id="shelf">Checking her reading shelf...</p>
@@ -62,16 +75,19 @@
       </p>
     </details>
     <nav class="tabs" role="tablist" aria-label="Page sections">
-      <button type="button" role="tab" id="tab-talk" aria-selected="true" aria-controls="panel-talk">Talk</button>
-      <button type="button" role="tab" id="tab-zeref" aria-selected="false" aria-controls="panel-zeref" tabindex="-1">Zeref</button>
-      <button type="button" role="tab" id="tab-math" aria-selected="false" aria-controls="panel-math" tabindex="-1">Math</button>
-      <button type="button" role="tab" id="tab-models" aria-selected="false" aria-controls="panel-models" tabindex="-1">Models</button>
-      <button type="button" role="tab" id="tab-settings" aria-selected="false" aria-controls="panel-settings" tabindex="-1">Settings</button>
+      <button type="button" role="tab" id="tab-talk" aria-selected="true" aria-controls="panel-talk"><span class="tab-icon" aria-hidden="true">✦</span>Talk</button>
+      <button type="button" role="tab" id="tab-zeref" aria-selected="false" aria-controls="panel-zeref" tabindex="-1"><span class="tab-icon" aria-hidden="true">☾</span>Zeref</button>
+      <button type="button" role="tab" id="tab-math" aria-selected="false" aria-controls="panel-math" tabindex="-1"><span class="tab-icon" aria-hidden="true">∑</span>Math</button>
+      <button type="button" role="tab" id="tab-models" aria-selected="false" aria-controls="panel-models" tabindex="-1"><span class="tab-icon" aria-hidden="true">◎</span>Models</button>
+      <button type="button" role="tab" id="tab-settings" aria-selected="false" aria-controls="panel-settings" tabindex="-1"><span class="tab-icon" aria-hidden="true">✧</span>Settings</button>
     </nav>
   </header>
 
   <section class="panel" id="panel-talk" role="tabpanel" aria-labelledby="tab-talk">
     <main class="log" id="log" aria-live="polite" aria-label="Conversation with Zeref">
+      <div class="chat-empty" id="chat-empty">
+        <p><b>No words yet.</b> Wake her brain, tap a starter, or open the GitHub chat. Her first reply will appear here in her own pinned voice.</p>
+      </div>
       <div class="intro">
         <p><b>Zeref is a young digital creature still learning.</b> Wake her brain below, or use the GitHub chat. Nothing here trains her.</p>
         <details class="help-details">
@@ -103,7 +119,12 @@
       <section class="brain" id="brain" aria-label="Wake Zeref's brain on this device">
         <h2>Wake her brain on this device</h2>
         <p class="small">Her pinned brain is about 97 MB. If it is already saved on this device, waking opens that saved copy and downloads nothing. If it is not saved yet, the first wake downloads it once from this site, checks it, and saves it here. Waking runs her brain in your browser so she can answer on this device. It does not train her, and it never starts on its own.</p>
-        <p class="brain-line" id="brain-line">Checking if her brain is saved on this device...</p>
+        <ol class="wake-steps" aria-label="What waking does">
+          <li><b>Saved copy first.</b> If her brain is on this device, waking downloads nothing.</li>
+          <li><b>Checked before it runs.</b> A first download is verified, then saved here.</li>
+          <li><b>Never trains her.</b> Waking only lets her answer on this device.</li>
+        </ol>
+        <p class="brain-line is-loading" id="brain-line" aria-busy="true">Checking if her brain is saved on this device...</p>
         <progress id="brain-bar" max="1" value="0" hidden></progress>
         <p class="small brain-warn" id="brain-warn" hidden></p>
         <button type="button" class="brain-go" id="brain-go" hidden>Load Zeref's brain</button>
@@ -267,7 +288,12 @@
         <button type="button" class="brain-go" id="models-discover">Discover models</button>
       </div>
       <p class="small" id="models-discovery-status" role="status">Search the Hugging Face Hub for public text-generation models, then verify their published ONNX quantizations before adding them.</p>
-      <div class="models-grid" id="models-grid"></div>
+      <div class="mode-legend" aria-label="What the model load modes mean">
+        <span><b class="mode-resident">Resident</b> fits comfortably</span>
+        <span><b class="mode-streaming">Streaming</b> chunks, one at a time</span>
+        <span><b class="mode-slow">Slow</b> tap twice, still loads</span>
+      </div>
+      <div class="models-grid" id="models-grid" aria-busy="true"><p class="models-empty is-loading">Reading the free model shelf. SmolLM2 voices come first for phones.</p></div>
       <div class="models-progress" id="models-progress" hidden>
         <progress id="models-bar" max="1" value="0"></progress>
         <p class="small" id="models-progress-text" role="status"></p>
@@ -298,6 +324,7 @@
           <button type="button" class="brain-go card-toggle" id="toggle-card-pinned" data-card="card-pinned" aria-pressed="false">Pinned Brain card: off</button>
           <button type="button" class="brain-go card-toggle" id="toggle-card-spark" data-card="card-spark" aria-pressed="false">World Spark card: off</button>
           <button type="button" class="brain-go card-toggle" id="toggle-card-shelf" data-card="card-shelf" aria-pressed="false">Reading Shelf card: off</button>
+          <button type="button" class="brain-go card-toggle" id="toggle-card-learning" data-card="card-learning" aria-pressed="false">Latest Lesson card: off</button>
         </div>
       </div>
       <div class="settings-group">
@@ -343,6 +370,11 @@
         </div>
         <p class="small" id="provider-reply" role="status"></p>
         <p class="small" id="provider-status" role="status">Local free models are ready with no key.</p>
+      </div>
+      <div class="settings-group" id="settings-help">
+        <h3>Help</h3>
+        <p class="small">Plain words first. Onyxx Command has a Help tab that explains every label, source, and stale number.</p>
+        <div class="settings-row"><a class="link" href="onyxx-console.html">Open Onyxx Command and Help</a> <a class="link" href="#panel-talk" data-goto-tab="talk">Back to Talk</a></div>
       </div>
       <div class="settings-group">
         <h3>Git memory</h3>
