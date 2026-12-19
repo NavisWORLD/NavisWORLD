@@ -89,5 +89,53 @@ assert.match(index, /New here\? How talking, memory and labels work/);
 assert.match(chatJs, /data-starter/);
 assert.match(chatJs, /zeref-larger-text/);
 assert.match(chatCss, /\.start-here/); assert.match(chatCss, /body\.larger-text/);
-assert.doesNotMatch(index + chatJs + chatCss, /—/);
+assert.doesNotMatch(index + chatJs + chatCss, /\u2014/);
 console.log('Pages plain language revamp contract: PASS');
+
+// Whole page revamp contract 2026-12-19: plain status cards, Live Math
+// look, wake brain explainer, no model size block, cancel and resume.
+const [modelsJs, policyJs, workerJs] = await Promise.all([
+  readFile(new URL('../docs/onyxx-models.mjs', import.meta.url), 'utf8'),
+  readFile(new URL('../docs/onyxx-model-policy.mjs', import.meta.url), 'utf8'),
+  readFile(new URL('../docs/onyxx-model-worker.js', import.meta.url), 'utf8')
+]);
+for (const id of ['status-cards','rigetti-line','models-cancel'])
+  assert.ok(index.includes('id="' + id + '"'), 'missing whole page element: ' + id);
+for (const id of ['status','growth','spark-timer','shelf','brain','brain-line','brain-go','tab-talk','tab-zeref','tab-math','tab-models','tab-settings','panel-talk','panel-zeref','panel-math','panel-models','panel-settings','models-grid','models-progress','models-bar','models-status'])
+  assert.ok(index.includes('id="' + id + '"'), 'kept element missing: ' + id);
+assert.match(index, /Heartbeat and diary/);
+assert.match(index, /Her pinned brain/);
+assert.match(index, /World Spark/);
+assert.match(index, /Reading shelf/);
+assert.match(index, /RECORDED: a saved past result/);
+assert.match(index, /SIMULATED: computed on a normal computer/);
+assert.match(index, /MEASURED: from your device/);
+assert.match(index, /STALE: old, with its age shown/);
+assert.match(index, /Wake her brain on this device/);
+assert.match(index, /about 97 MB/);
+assert.match(index, /No model is blocked for size/);
+assert.match(index, /Cancel this load/);
+assert.doesNotMatch(index, /Over device budget|conservative model-size budget/);
+assert.match(chatJs, /plainAge/);
+assert.match(chatJs, /updated .* minutes/);
+assert.match(chatJs, /STALE: the heartbeat feed/);
+assert.match(chatJs, /STALE: that simulator feed/);
+assert.match(chatJs, /document\.hidden/);
+assert.match(chatJs, /visibilitychange/);
+assert.match(chatCss, /--gold:#f5cf6b/);
+assert.match(chatCss, /--teal:#4fc4a8/);
+assert.match(chatCss, /\.status-cards/);
+assert.match(chatCss, /min-height:44px/);
+assert.match(chatCss, /safe-area-inset-bottom/);
+assert.match(modelsJs, /modelShelfOrder/);
+assert.match(modelsJs, /cancelLoad/);
+assert.match(modelsJs, /CHECKPOINT_KEY/);
+assert.match(modelsJs, /generationQueue/);
+assert.match(modelsJs, /Load anyway, slow streaming/);
+assert.match(modelsJs, /Resume load/);
+assert.doesNotMatch(modelsJs, /Over device budget|modelBlockReason\(/);
+assert.match(policyJs, /No hard block on size/);
+assert.match(policyJs, /estimatePeakMB/);
+assert.match(workerJs, /generationQueue/);
+assert.doesNotMatch(index + chatJs + chatCss + modelsJs + policyJs + workerJs, /\u2014/);
+console.log('Whole page revamp contract: PASS');
