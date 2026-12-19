@@ -778,6 +778,7 @@ function renderShelf() {
   const grid = $('models-grid');
   if (!grid) return;
   grid.replaceChildren();
+  grid.setAttribute('aria-busy', 'false');
   const checkpoint = readCheckpoint();
   modelShelfOrder(SHELF, DEVICE_PROFILE).forEach((m) => {
     const card = document.createElement('article');
