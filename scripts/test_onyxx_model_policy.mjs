@@ -12,7 +12,7 @@ const smol360 = { params: 360e6, sizeMB: 369 };
 assert.match(modelBlockReason(smol360, iphone), /above this device's 300 MB safe model budget/);
 assert.equal(modelBlockReason(smol360, createDeviceModelProfile({ hasWebGPU: true, deviceMemory: 16 })), '');
 assert.equal(modelBlockReason({ params: 500e6, sizeMB: 786 }), '');
-assert.match(modelLoadWarning({ params: 500e6, sizeMB: 786 }, iphone), /may run out of memory/);
+assert.match(modelLoadWarning({ params: 500e6, sizeMB: 786 }, iphone), /blocked here to avoid browser memory pressure/);
 assert.deepEqual(modelLoadAttempts(small, iphone), [
   { dtype: 'q4', device: 'wasm' },
   { dtype: 'q2', device: 'wasm' },
