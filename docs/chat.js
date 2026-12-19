@@ -1078,4 +1078,33 @@
   setInterval(status, 60 * 1000);
   setInterval(sparkPoll, SPARK_POLL_MS);
   setInterval(sparkShow, 1000);
+
+  // Plain language revamp: starter prompts fill the composer, they never
+  // send on their own. Larger text persists on this device only.
+  document.querySelectorAll('[data-starter]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      msg.value = button.getAttribute('data-starter') || '';
+      msg.dispatchEvent(new Event('input', { bubbles: true }));
+      msg.focus();
+    });
+  });
+  (function largerText() {
+    var KEY = 'zeref-larger-text';
+    var button = $('text-size-toggle');
+    var on = false;
+    try { on = localStorage.getItem(KEY) === '1'; } catch (e) { on = false; }
+    function paint() {
+      document.body.classList.toggle('larger-text', on);
+      if (button) {
+        button.setAttribute('aria-pressed', on ? 'true' : 'false');
+        button.textContent = 'Larger text: ' + (on ? 'on' : 'off');
+      }
+    }
+    if (button) button.addEventListener('click', function () {
+      on = !on;
+      try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* choice stays for this visit */ }
+      paint();
+    });
+    paint();
+  })();
 })();
