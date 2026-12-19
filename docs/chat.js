@@ -66,7 +66,7 @@
       const r = await fetch(FEED, { cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const f = await r.json();
-      $('shelf').textContent = v(f.approved) + ' approved book' + (f.approved === 1 ? '' : 's') + ' she may read, ' + v(f.pending) + ' waiting for Cory to approve. Waiting books stay unreadable.';
+      $('shelf').textContent = v(f.approved) + ' approved book' + (f.approved === 1 ? '' : 's') + ' she may read, ' + v(f.pending) + ' waiting for Cory to approve. Waiting books stay unreadable. Approved books are read as cited context, READ, NOT TRAINED.';
     } catch (err) {
       $('shelf').textContent = 'Shelf counts are unavailable right now. That is a feed problem, not an empty shelf.';
     }
