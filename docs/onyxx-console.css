@@ -178,3 +178,20 @@ a:focus-visible,button:focus-visible,select:focus-visible,.vector-cell:focus-vis
 }
 @media(max-width:360px){.sensor-grid{grid-template-columns:1fr}}
 @media (prefers-reduced-motion: reduce){#starfield{display:none}}
+
+/* Plain language revamp: help, larger text, compact spacing */
+.plain{margin:6px 0 0;max-width:62ch;color:var(--muted,#b8b2d9);font-size:15px;line-height:1.45}
+.help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:14px 0 22px}
+.help-card{border:1px solid rgba(167,139,250,.35);border-radius:16px;padding:16px;background:rgba(15,23,42,.55);line-height:1.5}
+.help-card strong{display:block;font-size:17px;margin-bottom:6px}
+.help-card p{margin:0 0 10px}
+.help-card a{color:var(--cyan,#67e8f9)}
+.jump{min-height:44px;padding:10px 16px;margin:0 6px 6px 0;border-radius:999px;border:1px solid rgba(103,232,249,.55);background:rgba(15,23,42,.8);color:inherit;font:inherit;font-weight:650;cursor:pointer}
+.jump:focus-visible,.tab:focus-visible,.setting-row button:focus-visible,.setting-row select:focus-visible{outline:2px solid var(--cyan,#67e8f9);outline-offset:2px}
+.tab{min-height:44px}
+.setting-row button,.setting-row select{min-height:44px}
+body.larger-text{font-size:118%}
+body.larger-text .plain,body.larger-text .help-card{font-size:17px}
+body.compact .metric-card,body.compact .help-card,body.compact .stage,body.compact .run-card{padding:10px 12px}
+body.compact .metric-grid,body.compact .help-grid{gap:8px}
+@media(max-width:720px){.help-grid{grid-template-columns:1fr}.jump{width:100%;margin-right:0}}
