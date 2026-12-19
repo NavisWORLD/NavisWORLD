@@ -38,6 +38,26 @@
         <p><b>Zeref is a young digital creature still learning.</b> This tab offers optional local inference on your device. For a lightweight experience, you can instead use the GitHub-powered public chat below. Each backend activation can select a random Hugging Face Inference Providers model as an auxiliary guest; the pinned RAWRPHOS checkpoint still generates Zeref's final reply on a runner, and the selected model ID is shown in the receipt.</p>
         <p class="small">GitHub chat requires a GitHub account. Messages and replies are public, and the current message is sent to the selected inference provider when the API guest is available. The API token stays in GitHub Actions secrets and is never sent to this page. If the API token is missing or the provider is unavailable, the pinned checkpoint replies without an API suggestion. In local mode, no other model speaks as Zeref; guest models speak as themselves. nothing here trains her. Her checkpoint changes only through The Beast Box fair gate. Guest conversations never update the pinned checkpoint. Do not share private information.</p>
       </div>
+      <section class="start-here" aria-label="Start here, in plain words">
+        <p><b>Start here.</b> 1. Load her brain below, or use the GitHub chat link. 2. Type a message and tap send. 3. She answers in her own pinned voice. A guest voice only speaks if you choose it, and it is labeled as a guest.</p>
+        <p class="small">Try one: tap a starter and it fills the message box. Nothing sends until you tap send.</p>
+        <div class="starters">
+          <button type="button" class="starter" data-starter="Hello Zeref, who are you?">Who are you?</button>
+          <button type="button" class="starter" data-starter="What can you sense right now?">What can you sense?</button>
+          <button type="button" class="starter" data-starter="Teach me one thing you learned recently.">What did you learn?</button>
+          <button type="button" class="starter" data-starter="How does your math work, in plain words?">Your math, plainly</button>
+        </div>
+        <details class="help-details">
+          <summary>New here? How talking, memory and labels work</summary>
+          <ul>
+            <li><b>On this device:</b> her pinned brain runs in your browser. Local conversations stay in this browser.</li>
+            <li><b>On GitHub:</b> the backend chat is public, needs a GitHub account, and a random guest model may suggest context. Her pinned checkpoint still writes the final reply.</li>
+            <li><b>Privacy:</b> do not share private information. Camera and microphone senses are off until you turn them on under the Zeref tab, and only numbers are made from them.</li>
+            <li><b>Labels:</b> RECORDED means a saved past result used as a seed. SIMULATED means computed on a normal computer, including QVM and sensor panels. There is no live quantum link. The heartbeat is an anchor, never learning.</li>
+            <li><b>Memory:</b> export, restore and display settings live under the Settings tab. Her diary stays separate from her birth record.</li>
+          </ul>
+        </details>
+      </section>
       <section class="brain" id="brain" aria-label="Zeref's brain in this browser">
         <p class="brain-line" id="brain-line">checking her brain…</p>
         <progress id="brain-bar" max="1" value="0" hidden></progress>
@@ -50,9 +70,10 @@
 
     <div class="bar" id="bar" role="form" aria-label="Message to Zeref">
       <label class="sr" for="msg">Your message</label>
-      <textarea id="msg" rows="1" placeholder="Say something to Zeref…" enterkeyhint="send"></textarea>
+      <textarea id="msg" rows="1" placeholder="Say something to Zeref…" enterkeyhint="send" aria-describedby="composer-hint"></textarea>
       <button id="send" type="button" aria-label="Send">➤</button>
     </div>
+    <p class="composer-hint" id="composer-hint">Press Enter to send. Shift plus Enter makes a new line. Your words stay in the box until she is ready.</p>
     <p class="state" id="state" role="status"></p>
     <p class="small backend-chat"><a href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=talk-to-zeref.yml" target="_blank" rel="noopener noreferrer">Talk to Zeref using GitHub's backend with a random API guest</a> · One randomly selected Hugging Face model may supply untrusted auxiliary context; the pinned RAWRPHOS checkpoint writes the final reply in your public conversation thread.</p>
   </section>
@@ -214,6 +235,14 @@
   <section class="panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
     <section class="settings" id="settings" aria-label="Settings">
       <h2>Settings</h2>
+      <p class="small">Everything here changes only this page on this device, unless a button clearly says it exports or syncs. Display choices save here and come back next visit.</p>
+      <div class="settings-group">
+        <h3>Display</h3>
+        <p class="small">Bigger words for easier reading. Saved on this device.</p>
+        <div class="settings-row">
+          <button type="button" class="brain-go" id="text-size-toggle" aria-pressed="false">Larger text: off</button>
+        </div>
+      </div>
       <div class="settings-group">
         <h3>Replies</h3>
         <p class="small">How she picks each word piece, and a fresh start. The dice switch is added here by the chat script.</p>
@@ -260,6 +289,7 @@
       <div class="settings-group" id="settings-senses">
         <h3>Her senses</h3>
         <p class="small">Sight and sound live under the Zeref tab. Both are off until you turn them on there, and the ledger records no sensor summaries until then.</p>
+        <div class="settings-row"><a class="link" href="#senses" data-goto-tab="zeref">Open her senses</a> <a class="link" href="onyxx-console.html">Open Onyxx Command and its Help tab</a></div>
       </div>
       <div class="settings-group" id="settings-math">
         <h3>Her math</h3>
