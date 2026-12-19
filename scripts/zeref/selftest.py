@@ -324,8 +324,9 @@ check("LATEST_URL" in js and "META_URL" in js and "spark_live_step" not in js
 panel_js = (docs / "moonwraith" / "panel.mjs").read_text(encoding="utf-8")
 check('id="mw-wake"' in html and "mw-wake" in panel_js and "let starting" in panel_js and "started = true" in panel_js and "tap to try again" in panel_js, "wake button mounts the 3D body; a failed start stays retriable")
 check(".mw-wake" in css and ".mw.idle .portrait" in css and "mw-idle-sway" in css, "wake button and idle sway are styled; the portrait is never a still picture")
-# Guest voices: the shelf, device policy, and worker. Size gates protect
-# constrained devices; every attempt gets a fresh worker and lean session.
+# Guest voices: the shelf, device policy, and worker. No size block:
+# resident, streaming, and slow modes with governor, checkpoint, cancel;
+# every attempt gets a fresh worker and lean session.
 models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
 policy_js = (docs / "onyxx-model-policy.mjs").read_text(encoding="utf-8")
 worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
@@ -400,9 +401,11 @@ _valid_dtypes = set(re.findall(r"'([a-z0-9]+)'", _valid_dtype_block.group(1))) i
 _policy_dtypes = set(re.findall(r"add\('([a-z0-9]+)'", policy_js))
 check(bool(_valid_dtypes) and _policy_dtypes.issubset(_valid_dtypes), "every model-specific quantization candidate is in the Transformers.js worker allowlist")
 check("VALID_DTYPES" in worker_js and "unsupported dtype" in worker_js, "guest worker rejects a dtype the library does not accept before it reaches the library")
-check("createDeviceModelProfile" in models_js and "modelBlockReason" in models_js and "modelLoadAttempts" in models_js
+check("createDeviceModelProfile" in models_js and "modelMode" in models_js and "modelLoadAttempts" in models_js
+      and "modelShelfOrder" in models_js and "cancelLoad" in models_js and "CHECKPOINT_KEY" in models_js
+      and "Over device budget" not in models_js and "No hard block on size" in policy_js
       and "onyxx-model-policy.mjs" in models_js,
-      "model shelf uses device-aware memory warnings and per-model dtype discovery")
+      "model shelf has no size block: modes, governor order, cancel, checkpoint, per-model dtype discovery")
 check("VALID_DTYPES" in worker_js and "dtype: selectedDtype" in worker_js
       and "modelLoadAttempts" in policy_js and "attemptsFor(entry, probe.dtypes)" in models_js and "get_available_dtypes" in worker_js,
       "worker probes published quantization variants and attempts only Hub-verified dtypes")
