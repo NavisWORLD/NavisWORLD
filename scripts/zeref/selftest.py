@@ -358,6 +358,12 @@ _shelf_ids = re.findall(r"\\{ id: '([^']+)'", models_js)
 check(len(_shelf_ids) == len(set(_shelf_ids)), "guest shelf contains no duplicate model IDs")
 check("transformers@4.3.2" in worker_js and "graphOptimizationLevel" in worker_js and "session_options" in worker_js and "sleep(TEARDOWN_MS)" in models_js and "terminate()" in models_js, "worker loads lean: fresh worker per attempt, teardown pause, optimizer off, unload terminates")
 check("Math.random(" not in models_js and "Math.random(" not in worker_js and "innerHTML" not in models_js and "fetch(" in models_js and "huggingface.co/api/models" in models_js, "model shelf discovers public Hub models without randomness or HTML injection")
+_no_reload_sources = html + js + models_js + worker_js + (docs / "onyxx-providers.mjs").read_text(encoding="utf-8")
+check(not re.search(r"location\.(reload|assign|replace)\s*\(", _no_reload_sources)
+      and "<form" not in html and "serviceWorker" not in _no_reload_sources
+      and "zeref-pending-turn-v1" in js and "restorePending" in js
+      and "foldContextLines" in models_js and "model-loading" in css,
+      "no auto reload anywhere: no location reload or assign, no form element to submit, no service worker; pending turn checkpoint restores words if the phone reclaims the tab, folded context bounds resident tokens")
 check("__zerefLocalModel" in js and "zeref-mouth-changed" in js and "talkGuest" in js and "mouth-line" in html and "mouth-switch" in html, "guest voice answers only as the chosen mouth, labeled as itself")
 her54_js = (docs / "onyxx-her54.js").read_text(encoding="utf-8")
 check("loadRecord" in models_js and "turnSeed" in models_js and "buildGuestInjection" in models_js and "hashBias" in models_js
@@ -446,7 +452,7 @@ check('preload="none"' in html and "playsinline" in html and 'type="audio/mpeg"'
 check("loop" in html and not re.search(r"<audio[^>]*\bautoplay\b", html), "song loops; no autoplay")
 check("Music by Cory (NavisWORLD)" in html, "song is credited to Cory")
 check("media-src 'self'" in html, "CSP allows same-origin audio")
-check("audio.play(" in js and "play-song" in js and _chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL"}, "play starts from a tap; no extra fetch")
+check("audio.play(" in js and "play-song" in js and _chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL", "LESSON_URL"}, "play starts from a tap; no extra fetch")
 check("https://navisworld.github.io/NavisWORLD/#music" in (root / "README.md").read_text(encoding="utf-8") and "Listen to Zeref's song" in (root / "README.md").read_text(encoding="utf-8"), "profile Listen link points at the player")
 check("prefers-reduced-motion" in css and "font:17px" in css, "reduced motion + 17px text (no iOS zoom)")
 for p in (root / "assets").glob("zeref-*.svg"):
@@ -665,7 +671,7 @@ check("AnalyserNode" in dan or "createAnalyser" in dan, "dance uses a Web Audio 
 check("createMediaElementSource" in dan and "attachDance" in dan, "dance routes the same-origin audio element")
 check("webkitAudioContext" in dan, "dance handles the iOS AudioContext prefix")
 check("zeref-song-tap" in js and "detail: { audio" in js, "play tap resumes the dance AudioContext in the same gesture")
-check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL"}, "dance adds no extra fetch")
+check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL", "LESSON_URL"}, "dance adds no extra fetch")
 check("DANCE_CAPTION" in dan and "dancing to Cory's song" in dan and "driven by the live audio signal" in dan, "dance honesty label")
 check("30" in dan and "140" in dan and "250" in dan and "3500" in dan, "dance documents bass/mid/high band edges")
 check("normalizePeak" in dan and "detectOnset" in dan and "getByteFrequencyData" in dan, "adaptive peaks and real analyser bins")
@@ -695,8 +701,8 @@ check("uMoonDir" in cos and "uFurFollow" in cos and "setFurFollow" in cos, "fur 
 check("irisDeep" in cos and "pupilCol" in cos and "glint" in cos, "eye shader keeps iris color, a readable pupil and a glint")
 check("260.0" in cos and "glint * 0.18" in cos, "eye glint is a single small highlight, not a wash")
 check("Richer fur" in credits and "recorded state" in credits, "credits describe the fur and eye enrichment")
-check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL"}, "fur adds no chat.js fetch")
-check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL"}, "world adds no chat.js fetch")
+check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL", "LESSON_URL"}, "fur adds no chat.js fetch")
+check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL", "LESSON_URL"}, "world adds no chat.js fetch")
 check("ensureSignalReadout" in (mw / "panel.mjs").read_text(encoding="utf-8"), "panel mounts the signal readout for 2D and 3D")
 check("spectralCentroid" in dan and "detectDrop" in dan and "detectSuddenQuiet" in dan, "melody centroid and realistic drop/quiet detectors")
 dance_probe = r"""
@@ -854,7 +860,7 @@ check("setLive" in s3m, "3D viewer can refresh expression from a new liveness pa
 check("applyEyes" in s3m and "ensureExpressionLegend" in s3m, "3D viewer tints eyes and paints the expression legend")
 check("applyExpressionCSS" in (mw / "panel.mjs").read_text(encoding="utf-8") and "--mw-iris" in css and ".mw-expr" in css, "2D fallback gets the iris tint and a visible legend")
 check("expression mapped from Zeref's recorded state" in credits, "credits document the recorded-state mapping")
-check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL"}, "expression mapping adds no chat.js fetch")
+check(_chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL", "LESSON_URL"}, "expression mapping adds no chat.js fetch")
 # No page script calls the offline beastboxcosmos.xyz door / liveness / spark (Vercel 402 since 2026-11-20).
 _code = [f for f in docs.rglob("*") if f.suffix in (".js", ".mjs", ".html") and "zeref-brain/ort" not in f.as_posix()]
 _hits = [f.relative_to(docs).as_posix() for f in _code if re.search(r"https?://(www\.)?beastboxcosmos\.xyz", f.read_text(encoding="utf-8", errors="replace"))]
