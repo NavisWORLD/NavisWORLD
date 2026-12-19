@@ -46,19 +46,68 @@
   function renderSensors(latest, meta) {
     const sensor = latest.sensor_simulation || latest.onyxx_sensors || meta.sensor_simulation || {};
     const simulated = sensor.mode === 'simulated-heartbeat' || sensor.device_measurements === false;
-    const channels = Array.isArray(sensor.channels) ? sensor.channels : [];
+    const raw = Array.isArray(sensor.channels) ? sensor.channels : [];
+    const aliases = {
+      light_flux: 'sight', acoustic_energy: 'hearing', flow_rate: 'flow',
+      thermal_gradient: 'thermal', magnetic_drift: 'magnetic'
+    };
+    const channels = new Set(raw.map(value => aliases[value]).filter(Boolean));
     put('sensor-mode', simulated ? 'SIMULATED HEARTBEAT' : sensor.device_measurements ? 'DEVICE MEASUREMENTS' : 'SENSOR STATUS');
-    put('sensor-title', simulated ? 'Heartbeat-derived sensor simulation' : sensor.device_measurements ? 'Device measurements reported' : 'Sensor source not identified');
+    put('sensor-title', simulated ? 'Five channels derived from the heartbeat simulation' : sensor.device_measurements ? 'Device measurements reported' : 'Sensor source not identified');
     put('sensor-detail', simulated
-      ? 'These values are generated from the heartbeat seed and recurrence. No camera, microphone or physical sensor measurements were supplied.'
+      ? 'Sight, hearing, flow, thermal and magnetic channels are represented in the published sensor simulation. No camera, microphone or physical sensor measurements were supplied.'
       : sensor.device_measurements ? 'The source reports device measurements. Review permissions and source provenance before interpreting them.' : 'No verified device measurement source is currently available.');
     const root = $('sensor-chips');
     root.replaceChildren();
-    (channels.length ? channels : ['No channels']).forEach(channel => {
+    (raw.length ? raw : ['No channels']).forEach(channel => {
       const chip = document.createElement('span');
       chip.textContent = channel.replaceAll('_', ' ');
       root.append(chip);
     });
+    const cards = $('sensor-grid');
+    if (cards) cards.querySelectorAll('[data-channel]').forEach(card => {
+      const present = channels.has(card.dataset.channel);
+      const state = card.querySelector('.sensor-state');
+      const detail = card.querySelector('p');
+      if (state) state.textContent = present ? (simulated ? 'SIMULATED' : 'REPORTED') : 'NO RECEIPT';
+      if (detail) detail.textContent = present
+        ? (simulated ? 'Heartbeat-derived input · not physical' : 'Source reports a measurement')
+        : 'No published channel value';
+      card.dataset.state = present ? (simulated ? 'simulated' : 'reported') : 'missing';
+    });
+  }
+  function renderVectors(latest) {
+    const values = latest.her54 && latest.her54.output_condition54;
+    const spark = latest.world_spark && latest.world_spark.info || {};
+    put('math-steps', spark.steps);
+    put('math-gain', number(spark.p, 6));
+    put('math-activity', number(latest.world_spark && latest.world_spark.activity, 6));
+    put('math-energy', number(latest.her54 && latest.her54.energy_measured, 6));
+    const valid = Array.isArray(values) && values.length === 54 && values.every(value => typeof value === 'number' && Number.isFinite(value));
+    put('vector-meta', valid ? '54 / 54 VALUES VERIFIED IN FEED' : '54D VECTOR UNAVAILABLE');
+    const draw = (id, slice, offset) => {
+      const root = $(id);
+      if (!root) return;
+      root.replaceChildren();
+      if (!valid) { root.textContent = 'Waiting for a valid 54-value output vector.'; return; }
+      slice.forEach((value, index) => {
+        const cell = document.createElement('span');
+        cell.className = 'vector-cell ' + (value < 0 ? 'negative' : 'positive');
+        cell.style.setProperty('--level', String(Math.min(1, Math.abs(value))));
+        cell.title = 'D' + (offset + index + 1) + ': ' + value.toFixed(6);
+        cell.setAttribute('aria-label', 'Dimension ' + (offset + index + 1) + ', ' + value.toFixed(6));
+        root.append(cell);
+      });
+    };
+    if (valid) {
+      draw('core-vector', values.slice(0, 12), 0);
+      draw('body-vector', values.slice(12), 12);
+      put('vector-caption', 'All 54 bars are drawn from the latest published output_condition54 array. Hover or focus a bar to inspect its exact value. HER54 execution mode: ' + (latest.her54.execution_mode || 'unspecified') + '.');
+    } else {
+      draw('core-vector', [], 0);
+      draw('body-vector', [], 12);
+      put('vector-caption', 'The published feed does not contain a valid 54-number output vector. No values are synthesized.');
+    }
   }
   function renderLearning(appetite, studyRows, latest) {
     const taught = studyRows.filter(row => row && row.label === 'TAUGHT' && row.mode === 'chat' && row.source === 'zeref-self-study-taught');
@@ -141,6 +190,7 @@
     renderLearning(appetite, parseRows(studyText), latest);
     renderGrowth(growth);
     renderSensors(latest, meta);
+    renderVectors(latest);
     put('workflow', meta.workflow_run_id || 'Unavailable');
     put('source-commit', meta.source_commit || 'Unavailable');
     put('chain-head', shortHash(meta.chain_head));
