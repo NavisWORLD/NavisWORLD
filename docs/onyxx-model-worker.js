@@ -10,6 +10,7 @@
 let libPromise = null;
 let generator = null;
 let loadedId = null;
+let generationQueue = Promise.resolve(); // serialized generation in worker
 
 const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
@@ -78,6 +79,11 @@ self.onmessage = async (e) => {
       // execution, one thread, no memory arena or pattern while the
       // session builds. A big model still takes a while; it just does not
       // spike the shared phone memory budget the way the defaults do.
+      // Bounded resident session in every mode: sequential execution, one
+      // thread, no memory arena or pattern. Streaming and slow modes use
+      // the smallest published quantization (chosen by the page governor)
+      // and chunked download with progress; the session itself still holds
+      // that chosen quantization while it runs, which the card states.
       const sessionOptions = {
         graphOptimizationLevel: 'disabled',
         executionMode: 'sequential',
@@ -86,6 +92,7 @@ self.onmessage = async (e) => {
         enableCpuMemArena: false,
         enableMemPattern: false,
       };
+      self.postMessage({ type: 'progress', status: 'starting', file: 'smallest published version, ' + (msg.mode || 'resident') + ' mode', progress: 0 });
       generator = await pipeline('text-generation', msg.modelId, {
         dtype: selectedDtype,
         device: msg.device,
@@ -133,6 +140,13 @@ self.onmessage = async (e) => {
   }
 
   if (msg.type === 'generate') {
+    // Queue behind any reply already running; never two at once.
+    generationQueue = generationQueue.then(() => handleGenerate(msg), () => handleGenerate(msg));
+    return;
+  }
+};
+
+async function handleGenerate(msg) {
     if (!generator) {
       self.postMessage({ type: 'error', id: msg.id, message: 'no model is loaded in this worker' });
       return;
@@ -150,6 +164,4 @@ self.onmessage = async (e) => {
     } catch (err) {
       self.postMessage({ type: 'error', id: msg.id, message: err && err.message ? err.message : 'generation failed' });
     }
-    return;
-  }
-};
+}
