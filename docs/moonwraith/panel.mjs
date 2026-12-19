@@ -2,7 +2,6 @@
 // and the device can run it; otherwise the canonical 2D portrait stays.
 // The play-button tap is forwarded here synchronously so iPhone Safari will
 // resume the AudioContext that drives his dance.
-import { canRun3D } from './moonwraith3d.mjs';
 import { attachDance, tickDance, applyDanceCSS, DANCE_CAPTION } from './dance.mjs';
 import { ensureSignalReadout } from './particles.mjs';
 import { mapExpression, applyExpressionCSS, ensureExpressionLegend } from './expression.mjs';
@@ -19,6 +18,9 @@ ensureWorldBackdrop(el, 'zeref');
 let started = false;
 let starting = false;
 let view = null;
+let moonwraith3D = null;
+let stageVisible = false;
+let raf2d = 0;
 
 // The wake button is the visible way to wake her body on a tap-to-wake
 // device. The crash fix keeps the 3D scene from mounting on its own on
@@ -131,7 +133,8 @@ async function start() {
   if (started || starting) return;
   starting = true;
   if (wakeBtn) wakeBtn.disabled = true;
-  const c = canRun3D();
+  const three = await (moonwraith3D || (moonwraith3D = import('./moonwraith3d.mjs')));
+  const c = three.canRun3D();
   if (!c.ok) {
     starting = false;
     if (wakeBtn) wakeBtn.disabled = false;
@@ -150,8 +153,7 @@ async function start() {
   try { storedCalm = localStorage.getItem('zeref-calm-motion') === '1'; } catch { storedCalm = false; }
   const reduced = storedCalm || matchMedia('(prefers-reduced-motion: reduce)').matches;
   try {
-    const { mount } = await import('./moonwraith3d.mjs');
-    view = await mount(el, { onStatus: setStatus, reducedMotion: reduced });
+    view = await three.mount(el, { onStatus: setStatus, reducedMotion: reduced });
     if (pendingView && typeof view.setView === 'function') { const pv = pendingView; pendingView = null; view.setView(pv); }
     el.querySelector('.portrait')?.remove();
     el.querySelector('.mw-world')?.setAttribute('hidden', '');
@@ -179,13 +181,23 @@ window.addEventListener('zeref-chat', (e) => {
   if (view && phase) view.setPhase(phase);
 });
 
-new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { if (needsTapFor3D()) armTapFor3D(); else start(); } }).observe(el);
+new IntersectionObserver((es) => {
+  stageVisible = es.some((e) => e.isIntersecting);
+  if (stageVisible) {
+    if (needsTapFor3D()) armTapFor3D();
+    else start();
+    if (!view && !raf2d) raf2d = requestAnimationFrame(loop2d);
+  } else if (raf2d) {
+    cancelAnimationFrame(raf2d);
+    raf2d = 0;
+  }
+}).observe(el);
 
 // 2D fallback: still pulse the portrait from the live bands while the song plays,
 // and give her idle life (a slow recorded-energy sway) when it does not.
-(function loop2d() {
-  requestAnimationFrame(loop2d);
-  if (view) return;
+function loop2d() {
+  raf2d = 0;
+  if (!stageVisible || view) return;
   const sig = tickDance();
   applyDanceCSS(el, sig);
   el.classList.toggle('idle', !(sig && sig.active));
@@ -193,4 +205,5 @@ new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { if (n
     st.textContent = withWorldCaption(DANCE_CAPTION);
     st.title = withWorldCaption(DANCE_CAPTION);
   }
-})();
+  raf2d = requestAnimationFrame(loop2d);
+}
