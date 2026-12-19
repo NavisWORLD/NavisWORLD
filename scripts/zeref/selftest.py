@@ -275,11 +275,11 @@ check(_qrec["schema"] == "zeref-quantum-record-v1" and all(x["source_class"] == 
 check("live quantum" not in _qrec["label"].replace("not live quantum", "") and "Math.random" not in _qjs + js and "crypto.subtle.digest('SHA-256'" in _qjs
       and "not live quantum" in _qjs and "live_quantum: false" in _qjs, "dice are sha256 over the record, labelled not live quantum, no unseeded randomness")
 check("get('greedy') !== '1'" in js and "qm.modeLabel(brain.record)" in js and "receipt: " in js and "replayable, not live quantum" in js
-      and "greedy (the same thread always gets the same reply)" in js and "pick ? await pick(applyRules(logits, gen), i)" in cjs,
+      and "greedy (the same thread always gets the same reply)" in js and "firstTokenGuard(lg, eos_id)" in cjs and "pick ? await pick(lg, i)" in cjs,
       "dice are the default; ?greedy=1 and the toggle give greedy; every reply shows its mode and receipt")
 _qv = _sp.run(["node", "scripts/zeref/qrec_vectors.mjs"], cwd=root, text=True, capture_output=True)
 check(_qv.returncode == 0 and _qv.stdout.startswith("ok qrec vectors"), f"shared dice vectors reproduce in JS: {_qv.stdout.strip()} {_qv.stderr.strip()[:200]}")
-check("argmax(applyRules(logits, gen))" in cjs and "Math.fround(1.15)" in cjs and "Math.random" not in cjs + bjs, "greedy decoding with the server's repetition rules; no randomness")
+check("applyRules(logits, gen)" in cjs and "argmax(lg)" in cjs and "Math.fround(1.15)" in cjs and "Math.random" not in cjs + bjs, "greedy decoding with the server's repetition rules; no randomness")
 check("innerHTML" not in js and "eval(" not in js.replace("wasm-unsafe-eval", "") and "Math.random" not in js, "no HTML injection, no randomness")
 check("t.textContent = text" in js and "white-space:pre-wrap" in css, "replies shown verbatim (textContent, whitespace kept)")
 check("unedited" in js and "pinned checkpoint step ' + step" in js and "const step = manifest.provenance.training_steps" in js and "approved knowledge context" in js and "no live measured or simulated sensor data supplied" in js and "heartbeat simulation (SIMULATED)" in js, "reply bubble labels name the real step and context boundary")

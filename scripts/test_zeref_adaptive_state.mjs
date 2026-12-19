@@ -80,7 +80,10 @@ assert.equal((await restoreHebbianFastState({ sessionKey, expectedCheckpointPin:
 class Tensor { constructor(type, data, dims) { this.type = type; this.data = data; this.dims = dims; } dispose() {} }
 let seen = null;
 const session = { async run(inputs) {
-  seen = Array.from(inputs.fast.data);
+  // First inference only: the first-token guard stops this stub (eos_id 0,
+  // which is also PAD) from ending the reply at token 0, so generate takes
+  // a second decode step and the fast state advances twice.
+  if (seen === null) seen = Array.from(inputs.fast.data);
   return {
     nk: new Tensor('float32', new Float32Array(0), [1]), nv: new Tensor('float32', new Float32Array(0), [1]),
     ns: new Tensor('float32', new Float32Array(0), [1]),
@@ -92,7 +95,7 @@ const generated = await generate({ Tensor }, session, {
   n_layers: 1, n_heads: 1, head_dim: 1, state_width: 1, hebbian_dim: 2, eos_id: 0, max_seq_len: 8,
 }, [1], { maxNewTokens: 1, initialFastState: restored.fastState });
 assert.deepEqual(seen, Array.from(small));
-assert.deepEqual(Array.from(generated.fastState), Array.from(Float32Array.from(small, (v) => v + 1)));
+assert.deepEqual(Array.from(generated.fastState), Array.from(Float32Array.from(small, (v) => v + 2)));
 const memory = await import('../docs/zeref-brain/git-memory.mjs');
 const firstEvent = await memory.appendMemoryEvent({
   type: 'zeref_turn',
