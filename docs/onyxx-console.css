@@ -195,3 +195,9 @@ body.larger-text .plain,body.larger-text .help-card{font-size:17px}
 body.compact .metric-card,body.compact .help-card,body.compact .stage,body.compact .run-card{padding:10px 12px}
 body.compact .metric-grid,body.compact .help-grid{gap:8px}
 @media(max-width:720px){.help-grid{grid-template-columns:1fr}.jump{width:100%;margin-right:0}}
+
+/* Whole page revamp floor: 44px tabs, safe-area bottom, nothing clipped. */
+.shell{padding-bottom:calc(env(safe-area-inset-bottom) + 32px)}
+.tab{min-height:44px}
+.topbar nav a{min-height:44px;display:inline-flex;align-items:center}
+button,a{touch-action:manipulation}
