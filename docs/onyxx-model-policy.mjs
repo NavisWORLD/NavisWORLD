@@ -22,9 +22,12 @@ export function estimateModelMB(model) {
 // Unknown size is the only automatic block. A size estimate is a warning,
 // not a proof that a model cannot run. The user explicitly chooses to try
 // large models, and the worker reports actual download/runtime failures.
-export function modelBlockReason(model) {
+export function modelBlockReason(model, profile = null) {
   const size = estimateModelMB(model);
   if (!Number.isFinite(size)) return 'model size is unknown; refusing an unbounded download';
+  if (profile && profile.constrained && Number.isFinite(profile.maxModelMB) && size > profile.maxModelMB) {
+    return 'estimated model files are ' + size + ' MB, above this device\'s ' + profile.maxModelMB + ' MB safe model budget; choose a smaller voice to avoid a browser memory reset';
+  }
   return '';
 }
 
