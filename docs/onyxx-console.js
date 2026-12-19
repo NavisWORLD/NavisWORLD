@@ -95,6 +95,8 @@
         cell.className = 'vector-cell ' + (value < 0 ? 'negative' : 'positive');
         cell.style.setProperty('--level', String(Math.min(1, Math.abs(value))));
         cell.title = 'D' + (offset + index + 1) + ': ' + value.toFixed(6);
+        cell.tabIndex = 0;
+        cell.setAttribute('role', 'img');
         cell.setAttribute('aria-label', 'Dimension ' + (offset + index + 1) + ', ' + value.toFixed(6));
         root.append(cell);
       });
