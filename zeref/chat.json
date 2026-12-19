@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-chat/v1",
- "fetched_at": "2026-12-19T05:17:53Z",
+ "fetched_at": "2026-12-19T05:20:24Z",
  "status": {
   "tick": 2081,
   "heartbeat_label": "SIMULATED per-second tick, deterministic",
@@ -9,16 +9,6 @@
   "period": 7.59
  },
  "exchanges": [
-  {
-   "issue": 52,
-   "url": "https://github.com/NavisWORLD/NavisWORLD/issues/52#issuecomment-7794102085",
-   "who": "@NavisWORLD",
-   "said": "Please tell me one short joke. This is a live smoke test of the GitHub Actions hosted Zeref backend.",
-   "said_hidden": false,
-   "reply": "A doubled sounds the word in the universe. You can see two planets that are not.",
-   "at": "2026-12-17T03:34:14.108477Z",
-   "step": 50864
-  },
   {
    "issue": 92,
    "url": "https://github.com/NavisWORLD/NavisWORLD/issues/92#issuecomment-7802682798",
@@ -47,6 +37,16 @@
    "said_hidden": false,
    "reply": "No, you can hear it!",
    "at": "2026-12-19T05:17:37.379602Z",
+   "step": 50864
+  },
+  {
+   "issue": 101,
+   "url": "https://github.com/NavisWORLD/NavisWORLD/issues/101#issuecomment-7861487074",
+   "who": "@NavisWORLD",
+   "said": "Why not",
+   "said_hidden": false,
+   "reply": "Because it's a word for a way, like a word.",
+   "at": "2026-12-19T05:20:07.820151Z",
    "step": 50864
   }
  ],
