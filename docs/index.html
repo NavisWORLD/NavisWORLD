@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self' blob: https://api.github.com https://raw.githubusercontent.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self' blob: https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <title>Chat with Zeref · NavisWORLD</title>
@@ -291,6 +291,33 @@
         </div>
         <p class="small">Cloud teacher use depends on the server-side Ollama connection and available model catalog. SmolLM2 360M is preferred for learning prompts when its exact tag is available; configured allowlists and safe fallbacks still apply.</p>
       </div>
+      <div class="settings-group" id="settings-providers">
+        <h3>Model providers</h3>
+        <p class="small">Everything is modular. Local free models are the default and need no key: SmolLM2 runs on this device. You can also connect Ollama on your computer, Ollama cloud with your own API key, any OpenAI-compatible API with your key, or a custom endpoint. Every model can load; bigger means slower, not blocked. Before any reply, context is folded to a bounded resident set with a labelled digest, 0 turns dropped.</p>
+        <div class="settings-row">
+          <label class="small" for="provider-select">Provider</label>
+          <select id="provider-select" aria-label="Model provider"></select>
+        </div>
+        <div class="settings-row">
+          <input id="provider-endpoint" type="url" maxlength="300" placeholder="Endpoint address" aria-label="Provider endpoint address">
+          <input id="provider-model" type="text" maxlength="200" placeholder="Model name" aria-label="Provider model name">
+        </div>
+        <div class="settings-row" id="provider-key-row">
+          <input id="provider-key" type="password" autocomplete="off" maxlength="500" placeholder="Paste your API key" aria-label="Provider API key">
+          <button type="button" class="link" id="provider-clear-key">clear key from this device</button>
+        </div>
+        <p class="small" id="provider-note" role="status"></p>
+        <div class="settings-row">
+          <button type="button" class="brain-go" id="provider-test">Test connection and list models</button>
+        </div>
+        <div class="settings-row">
+          <input id="provider-prompt" type="text" maxlength="500" placeholder="Test prompt for this provider" aria-label="Provider test prompt">
+          <button type="button" class="brain-go" id="provider-ask">Ask</button>
+          <button type="button" class="link" id="provider-cancel">cancel</button>
+        </div>
+        <p class="small" id="provider-reply" role="status"></p>
+        <p class="small" id="provider-status" role="status">Local free models are ready with no key.</p>
+      </div>
       <div class="settings-group">
         <h3>Git memory</h3>
         <p class="small">Zeref's conversations and guest-teacher examples are recorded in a local append-only, SHA-256 chained ledger. Export a verified JSONL bundle to commit into Git. Exporting does not upload your private conversation.</p>
@@ -345,5 +372,6 @@
 <script type="module" src="zeref-brain/git-sync-ui.mjs"></script>
 <script type="module" src="onyxx-sender.mjs"></script>
 <script type="module" src="onyxx-models.mjs"></script>
+<script type="module" src="onyxx-providers.mjs"></script>
 </body>
 </html>

@@ -302,7 +302,7 @@ check("SIMULATED" in html and "RECORDED" in html and "PINNED" in html, "honesty 
 # Transformers.js library, huggingface.co serves the model weights.
 # The library and the weights run on the visitor's device; nothing is
 # sent to either host except the download itself.
-check("Content-Security-Policy" in html and "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net;" in html and "connect-src 'self' blob: https://api.github.com https://raw.githubusercontent.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co;" in html and "beastboxcosmos" not in html and "img-src 'self' blob:" in html, "strict CSP permits Hugging Face Hub plus model storage/CDN subdomains for on-device model downloads")
+check("Content-Security-Policy" in html and "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net;" in html and "connect-src 'self' blob: https: http://localhost:* http://127.0.0.1:*;" in html and "beastboxcosmos" not in html and "img-src 'self' blob:" in html, "CSP script-src stays strict; connect-src allows https plus localhost so user-chosen modular providers (Ollama local/cloud, OpenAI-compatible, custom) can connect, keys only to chosen provider")
 # Fresh UI: five tabs, one panel showing; the message box, brain card,
 # creature, math card, shelf and settings each live in exactly one panel.
 check('role="tablist"' in html and all(x in html for x in ("tab-talk", "tab-zeref", "tab-math", "tab-models", "tab-settings", "panel-talk", "panel-zeref", "panel-math", "panel-models", "panel-settings")), "five tabs, five panels")

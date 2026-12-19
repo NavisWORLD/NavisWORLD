@@ -1,0 +1,99 @@
+// Contract tests: modular providers, key privacy, folded context.
+import assert from 'node:assert';
+import {
+  PROVIDERS, defaultProviderSettings, loadProviderSettings,
+  saveProviderSettings, loadProviderKey, saveProviderKey, clearProviderKeys,
+  validateEndpoint, foldContext, generateRequest, listModelsRequest,
+  parseModelList, parseStreamChunk, generate, redactKey,
+} from '../docs/onyxx-providers.mjs';
+
+function fakeStorage() {
+  const m = new Map();
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+    dump: () => [...m.values()].join('\n'),
+  };
+}
+
+// Local free is the default, no key needed.
+assert.equal(defaultProviderSettings().providerId, 'local-free');
+assert.equal(PROVIDERS[0].needsKey, false);
+assert.ok(PROVIDERS.some((p) => p.id === 'ollama-cloud' && p.needsKey));
+assert.ok(PROVIDERS.some((p) => p.id === 'ollama-local' && !p.needsKey));
+assert.ok(PROVIDERS.some((p) => p.id === 'openai-compatible'));
+assert.ok(PROVIDERS.some((p) => p.id === 'custom'));
+
+// Settings never carry the key; keys live apart and clear wipes them.
+const st = fakeStorage();
+saveProviderSettings(st, { providerId: 'ollama-cloud', endpoint: 'https://ollama.com', model: 'smollm2:360m' });
+saveProviderKey(st, 'ollama-cloud', 'SECRET-KEY-123');
+assert.equal(loadProviderSettings(st).model, 'smollm2:360m');
+assert.equal(loadProviderKey(st, 'ollama-cloud'), 'SECRET-KEY-123');
+assert.ok(!JSON.stringify(loadProviderSettings(st)).includes('SECRET-KEY-123'));
+clearProviderKeys(st);
+assert.equal(loadProviderKey(st, 'ollama-cloud'), '');
+
+// Key goes in the Authorization header, never the URL.
+const settings = { providerId: 'ollama-cloud', endpoint: 'https://ollama.com', model: 'm' };
+const req = generateRequest(settings, 'SECRET-KEY-123', 'm', [{ role: 'user', content: 'hi' }]);
+assert.ok(!req.url.includes('SECRET-KEY-123'));
+assert.equal(req.init.headers.Authorization, 'Bearer SECRET-KEY-123');
+const list = listModelsRequest(settings, 'SECRET-KEY-123');
+assert.ok(!list.url.includes('SECRET-KEY-123'));
+assert.equal(redactKey('leak SECRET-KEY-123 here', 'SECRET-KEY-123'), 'leak [key hidden] here');
+
+// Endpoint rules: https anywhere, http only localhost, no key in address.
+assert.equal(validateEndpoint({ providerId: 'ollama-local', endpoint: 'http://localhost:11434' }), '');
+assert.ok(validateEndpoint({ providerId: 'custom', endpoint: 'http://example.com' }).includes('https'));
+assert.ok(validateEndpoint({ providerId: 'custom', endpoint: 'https://user:pass@example.com' }).includes('key field'));
+assert.equal(validateEndpoint({ providerId: 'local-free', endpoint: '' }), '');
+
+// Model list parsing both shapes.
+assert.deepEqual(parseModelList(settings, { models: [{ name: 'a' }, { name: 'b' }] }), ['a', 'b']);
+assert.deepEqual(
+  parseModelList({ providerId: 'openai-compatible' }, { data: [{ id: 'x' }] }), ['x']);
+
+// Stream parsing both shapes.
+assert.equal(parseStreamChunk(settings, '{"message":{"content":"he"}}'), 'he');
+assert.equal(
+  parseStreamChunk({ providerId: 'openai-compatible' },
+    'data: {"choices":[{"delta":{"content":"llo"}}]}'), 'llo');
+assert.equal(parseStreamChunk({ providerId: 'openai-compatible' }, 'data: [DONE]'), '');
+
+// Folded context: bounded resident, digest labelled, dropped always 0.
+const turns = [];
+for (let i = 0; i < 40; i += 1) {
+  turns.push({ role: i % 2 ? 'assistant' : 'user', content: 'turn ' + i + ' ' + 'word '.repeat(60) });
+}
+turns.push({ role: 'user', content: 'secret word is sunflower' });
+const folded = foldContext(turns, 'slow');
+assert.equal(folded.receipt.dropped, 0);
+assert.ok(folded.receipt.foldedTurns > 0);
+assert.ok(folded.messages[0].content.includes('extractive digest'));
+assert.ok(folded.messages.some((m) => m.content.includes('sunflower')));
+assert.equal(folded.receipt.replyTokenCap, 128);
+
+// Generate: serialized, streaming, receipt, key redacted from output.
+let calls = 0;
+const fetchImpl = async (url, init) => {
+  calls += 1;
+  assert.ok(!url.includes('SECRET-KEY-123'));
+  const body = new ReadableStream({
+    start(c) {
+      c.enqueue(new TextEncoder().encode('{"message":{"content":"hel"}}\n'));
+      c.enqueue(new TextEncoder().encode('{"message":{"content":"lo SECRET-KEY-123"}}\n'));
+      c.close();
+    },
+  });
+  return { ok: true, status: 200, body };
+};
+const out = await generate(settings, 'SECRET-KEY-123', 'm',
+  [{ role: 'user', content: 'hi' }], { fetchImpl, storage: st });
+assert.equal(calls, 1);
+assert.equal(out.text, 'hello [key hidden]');
+assert.equal(out.receipt.dropped, 0);
+assert.ok(!st.dump().includes('SECRET-KEY-123') || loadProviderKey(st, 'ollama-cloud') === '');
+
+console.log('onyxx providers contract PASS');
