@@ -338,8 +338,8 @@ async function unloadGuestAsync() {
 }
 
 // Her quantum record, loaded once through the page's own verified loader
-// (zeref-brain/qrec.mjs: sha256-checked, seed recomputed, only RECORDED
-// IBM hardware sources). The guest prompt carries the same record her own
+// (zeref-brain/qrec.mjs: sha256-checked, seed recomputed, RECORDED
+// archive shots: IBM hardware plus legacy unlabelled, simulator excluded). The guest prompt carries the same record her own
 // replies carry, so a guest voice is plugged into her dice instead of
 // rolling its own. Unavailable until it loads, and unavailable again if
 // the load fails; never a hardcoded record.
@@ -462,9 +462,12 @@ function int(v) { return Number.isInteger(v) ? v.toLocaleString('en-US') : 'unav
 // turn seeds are, with the guest's own turn count as the roll.
 async function quantumLine(rec, hashHex, roll) {
   if (!rec) return 'Quantum: her quantum record is unavailable right now, so no dice record is in this prompt.';
-  const sources = (rec.sources || []).map((s) => s.backend + ' job ' + s.job_id).join(' + ') || 'unavailable';
+  const archive = rec.archive && typeof rec.archive.repo === 'string' && typeof rec.archive.rev === 'string'
+    ? rec.archive.repo + '@' + rec.archive.rev.slice(0, 8) : 'unavailable';
   const shots = rec.shots_by_class || {};
+  const total = Number.isInteger(shots.total_in_table) ? shots.total_in_table.toLocaleString('en-US') : 'unavailable';
   const measured = Number.isInteger(shots.measured_ibm_hardware) ? shots.measured_ibm_hardware.toLocaleString('en-US') : 'unavailable';
+  const legacy = Number.isInteger(shots.legacy_unlabelled) ? shots.legacy_unlabelled.toLocaleString('en-US') : 'unavailable';
   const other = Number.isInteger(shots.other) ? shots.other : 'unavailable';
   const seedShort = typeof rec.record_seed_sha256 === 'string' ? rec.record_seed_sha256.slice(0, 12) : 'unavailable';
   const l = liveLedger();
@@ -478,7 +481,7 @@ async function quantumLine(rec, hashHex, roll) {
       turn = String(seed).slice(0, 12);
     } catch { turn = 'unavailable'; }
   }
-  return 'Quantum: her dice are RECORDED IBM hardware shots, ' + sources + ', ' + measured + ' measured IBM rounds, ' + other + ' other, record seed ' + seedShort + '. ' + draw + ' Guest turn seed ' + turn + ' (sha256 over the record seed, guest turn ' + roll + ', and this message hash). Replayable, not live quantum.';
+  return 'Quantum: her dice are RECORDED archive shots, ' + archive + ', ' + total + ' shots in the table (' + measured + ' IBM hardware + ' + legacy + ' legacy unlabelled, ' + other + ' other), record seed ' + seedShort + '. ' + draw + ' Guest turn seed ' + turn + ' (sha256 over the record seed, guest turn ' + roll + ', and this message hash). Replayable, not live quantum.';
 }
 
 // Math: her full live Spark math, the same numbers the Live Math space
