@@ -215,3 +215,19 @@ html.reduced-motion *{animation:none!important;transition:none!important}
 
 
 .command-link{flex:none;display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:14px;font-weight:650;color:var(--txt);background:rgba(15,23,42,.7);border:1px solid rgba(103,232,249,.55);border-radius:999px;padding:9px 16px;min-height:42px;white-space:nowrap;text-decoration:none}.command-link:hover,.command-link:focus-visible{border-color:var(--cy);color:var(--cy);outline-offset:2px}
+
+/* Plain language revamp: start here, starters, composer hint, larger text */
+.start-here{background:rgba(15,23,42,.7);border:1px solid rgba(167,139,250,.4);border-radius:16px;padding:12px 14px;font-size:15px;line-height:1.5}
+.start-here p{margin:4px 0}
+.starters{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.starter{min-height:44px;padding:10px 14px;border-radius:999px;border:1px solid rgba(103,232,249,.55);background:rgba(15,23,42,.85);color:var(--txt);font:inherit;font-weight:650;cursor:pointer}
+.starter:focus-visible,.help-details summary:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.help-details{margin-top:10px}
+.help-details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:650}
+.help-details ul{margin:6px 0;padding-left:20px}
+.help-details li{margin:6px 0}
+.composer-hint{margin:0 2px 4px;font-size:13px;color:var(--dim)}
+body.larger-text{font-size:118%}
+body.larger-text .msg .text{font-size:19px}
+body.larger-text .small{font-size:15px}
+@media(max-width:520px){.starter{flex:1 1 44%}}
