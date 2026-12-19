@@ -133,7 +133,17 @@ async function start() {
   if (started || starting) return;
   starting = true;
   if (wakeBtn) wakeBtn.disabled = true;
-  const three = await (moonwraith3D || (moonwraith3D = import('./moonwraith3d.mjs')));
+  let three;
+  try {
+    three = await (moonwraith3D || (moonwraith3D = import('./moonwraith3d.mjs')));
+  } catch (err) {
+    moonwraith3D = null;
+    starting = false;
+    if (wakeBtn) wakeBtn.disabled = false;
+    showWake('3D renderer unavailable · tap to retry');
+    st.textContent = withWorldCaption('2D portrait (3D renderer unavailable) · her canonical Moonwraith art');
+    return;
+  }
   const c = three.canRun3D();
   if (!c.ok) {
     starting = false;
