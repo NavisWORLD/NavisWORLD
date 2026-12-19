@@ -34,6 +34,28 @@
   let autoRefresh = true;
   let pauseWhenHidden = true;
   let refreshInterval = 300000;
+  let largerText = false;
+  let compact = false;
+  const SETTINGS_KEY = 'onyxx-console-settings-v1';
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ autoRefresh, pauseWhenHidden, refreshInterval, largerText, compact })); } catch { /* settings stay for this visit */ }
+  }
+  function loadSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+      if (!saved || typeof saved !== 'object') return;
+      if (typeof saved.autoRefresh === 'boolean') autoRefresh = saved.autoRefresh;
+      if (typeof saved.pauseWhenHidden === 'boolean') pauseWhenHidden = saved.pauseWhenHidden;
+      if ([60000, 120000, 300000].includes(saved.refreshInterval)) refreshInterval = saved.refreshInterval;
+      largerText = saved.largerText === true;
+      compact = saved.compact === true;
+    } catch { /* defaults stand */ }
+  }
+  function applyDisplay() {
+    document.body.classList.toggle('larger-text', largerText);
+    document.body.classList.toggle('compact', compact);
+  }
+  loadSettings();
   async function read(url) {
     const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
@@ -247,6 +269,9 @@
     put('weights-hash', shortHash(latest.appetite && latest.appetite.hebbian && latest.appetite.hebbian.weights_sha256));
     put('generated', meta.generated_at_utc || 'Unavailable');
     put('external-spark', meta.external_spark_status || 'Unavailable');
+    put('cns-tick', latest.tick);
+    put('cns-chain', consistent ? 'VERIFIED · #' + latest.chain_seq : 'MISMATCH');
+    put('cns-chain-detail', consistent ? 'Cycle and metadata agree on tick, sequence and chain head.' : 'Cycle and metadata do not agree. Treat values as unverified.');
     put('updated', 'Last checked: ' + new Date().toLocaleTimeString());
     if (!consistent) throw new Error('Onyxx latest cycle and metadata do not agree on tick, sequence or chain head');
   }
@@ -368,12 +393,16 @@
         item.append(pill, topic, when);
         list.append(item);
       });
+      put('memory-ledger', tail.totalBytes.toLocaleString() + ' bytes');
+      put('memory-ledger-detail', 'This page read only the last ' + Math.round(TAIL_BYTES / 1024) + ' KB' + (tail.truncated ? '; older entries stayed unloaded.' : '; the whole ledger fits the cap.'));
       put('ledger-status', 'Tail read capped at ' + Math.round(TAIL_BYTES / 1024) + ' KB · ledger ' + tail.totalBytes.toLocaleString() + ' bytes' + (tail.truncated ? ' · older entries not loaded' : ' · whole ledger fits the cap'));
     } catch {
       list.replaceChildren();
       const item = document.createElement('li');
       item.textContent = 'Self-study ledger could not be fetched. No entries are inferred.';
       list.append(item);
+      put('memory-ledger', 'Unavailable');
+      put('memory-ledger-detail', 'The ledger could not be fetched, so its size is not guessed.');
       put('ledger-status', 'Ledger unavailable');
     }
   }
@@ -471,13 +500,47 @@
     const button = $(id);
     if (!button) return;
     const paint = () => { button.setAttribute('aria-pressed', readValue() ? 'true' : 'false'); button.textContent = readValue() ? 'On' : 'Off'; };
-    button.addEventListener('click', () => { writeValue(!readValue()); paint(); scheduleRefresh(); });
+    button.addEventListener('click', () => { writeValue(!readValue()); paint(); applyDisplay(); saveSettings(); scheduleRefresh(); });
     paint();
   }
   wireToggle('auto-refresh', () => autoRefresh, value => { autoRefresh = value; });
   wireToggle('pause-hidden', () => pauseWhenHidden, value => { pauseWhenHidden = value; });
+  wireToggle('text-size', () => largerText, value => { largerText = value; });
+  wireToggle('density', () => compact, value => { compact = value; });
+  applyDisplay();
   const intervalSelect = $('refresh-interval');
-  if (intervalSelect) intervalSelect.addEventListener('change', () => { refreshInterval = Number(intervalSelect.value) || 60000; scheduleRefresh(); });
+  if (intervalSelect) {
+    intervalSelect.value = String(refreshInterval);
+    intervalSelect.addEventListener('change', () => { refreshInterval = Number(intervalSelect.value) || 60000; saveSettings(); scheduleRefresh(); });
+  }
+  const resetButton = $('settings-reset');
+  if (resetButton) resetButton.addEventListener('click', () => {
+    autoRefresh = true; pauseWhenHidden = true; refreshInterval = 300000; largerText = false; compact = false;
+    try { localStorage.removeItem(SETTINGS_KEY); } catch { /* defaults still apply */ }
+    if (intervalSelect) intervalSelect.value = '300000';
+    [['auto-refresh', true], ['pause-hidden', true], ['text-size', false], ['density', false]].forEach(([id, on]) => {
+      const b = $(id); if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.textContent = on ? 'On' : 'Off'; }
+    });
+    applyDisplay(); scheduleRefresh();
+  });
+  document.querySelectorAll('[data-goto-tab]').forEach(button => {
+    button.addEventListener('click', () => {
+      const tab = document.querySelector('.tab[data-tab="' + button.dataset.gotoTab + '"]');
+      if (tab) tab.click();
+    });
+  });
+  if (navigator.storage && navigator.storage.estimate) {
+    navigator.storage.estimate().then(estimate => {
+      const used = typeof estimate.usage === 'number' ? Math.round(estimate.usage / 1024).toLocaleString() + ' KB used' : 'Unavailable';
+      put('memory-device', used);
+      put('memory-device-detail', typeof estimate.quota === 'number'
+        ? 'Browser estimate for this site. Quota about ' + Math.round(estimate.quota / 1048576).toLocaleString() + ' MB. Settings save in this storage.'
+        : 'Browser estimate for this site. Settings save in this storage.');
+    }).catch(() => { put('memory-device', 'Unavailable'); });
+  } else {
+    put('memory-device', 'Unavailable');
+    put('memory-device-detail', 'This browser does not share a storage estimate. Settings still save on this device when storage is allowed.');
+  }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && autoRefresh) refresh(); });
   $('refresh').addEventListener('click', refresh);
 

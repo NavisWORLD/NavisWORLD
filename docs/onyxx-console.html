@@ -28,7 +28,7 @@
       <div>
         <p class="eyebrow">SYSTEM OBSERVABILITY / VERIFIED FEEDS</p>
         <h1>Onyxx <span>Command</span></h1>
-        <p class="lede">One view across the heartbeat, HER54 physics, Appetite memory, study admissions and teacher routing. Every value below is read from its published source. No synthetic live numbers.</p>
+        <p class="lede">New here? Tap Help first. It explains this page in plain words. </p><p class="lede">One view across the heartbeat, HER54 physics, Appetite memory, study admissions and teacher routing. Every value below is read from its published source. No synthetic live numbers.</p>
       </div>
       <div class="connection" id="connection" data-state="loading"><i></i><span id="connection-label">CONNECTING TO PUBLIC FEEDS</span></div>
     </section>
@@ -40,7 +40,18 @@
       <button type="button" class="tab" data-tab="math">Math</button>
       <button type="button" class="tab" data-tab="senses">Senses</button>
       <button type="button" class="tab" data-tab="system">System</button>
+      <button type="button" class="tab" data-tab="help">Help</button>
     </nav>
+
+    <section class="section-head" data-section="help"><div><p class="eyebrow">START HERE</p><h2>What am I looking at?</h2><p class="plain">Onyxx is Zeref's measure and mirror. This page only reads published receipts. It does not train her, change her, or send anything.</p></div><span class="source-tag">Plain words first</span></section>
+    <section class="help-grid" data-section="help" aria-label="Help and plain language guide">
+      <article class="help-card"><strong>1. Overview</strong><p>The short story: who she is, her pinned mind, the latest Onyxx tick, and whether the record chain checks out.</p><button type="button" class="jump" data-goto-tab="overview">Go to Overview</button></article>
+      <article class="help-card"><strong>2. Learning</strong><p>What she studied, what was admitted as a lesson, and what actually updated. Those are three different things, and this page keeps them separate.</p><button type="button" class="jump" data-goto-tab="learning">Go to Learning</button></article>
+      <article class="help-card"><strong>3. Math and Senses</strong><p>Her live numbers and her five sense channels. Simulated numbers are labeled SIMULATED. They are not camera or microphone readings.</p><button type="button" class="jump" data-goto-tab="math">Go to Math</button> <button type="button" class="jump" data-goto-tab="senses">Go to Senses</button></article>
+      <article class="help-card"><strong>4. System and Settings</strong><p>Where each number came from, plus display settings that work on this device: refresh speed, pause in background, text size, and spacing.</p><button type="button" class="jump" data-goto-tab="system">Go to System</button></article>
+      <article class="help-card"><strong>How to read the labels</strong><p><b>RECORDED</b> means a saved result from the past, used as a seed. <b>SIMULATED</b> means computed on a normal computer, including QVM and sensor panels. <b>STALE</b> means the source is old and is shown old. <b>Unavailable</b> means the source could not be read, so no number is guessed. There is no live quantum link on this page.</p></article>
+      <article class="help-card"><strong>Two records, kept apart</strong><p>Her birth and lineage record is bb-deada969. Her diary is bb-7f9c2a03 and stays separate. The heartbeat is an anchor, never learning, and is never counted as a lesson.</p><a href="index.html">Talk to Zeref</a></article>
+    </section>
     <section class="status-strip" data-section="overview" aria-label="Core identity and lineage">
       <div><small>CANONICAL IDENTITY</small><b id="identity">bb-deada969</b></div>
       <div><small>PINNED CHECKPOINT</small><b id="pin">Waiting for receipt</b></div>
@@ -49,7 +60,7 @@
       <div><small>DIARY IDENTITY (SEPARATE)</small><b id="diary-identity">bb-7f9c2a03</b></div>
     </section>
 
-    <section class="section-head" data-section="overview math"><div><p class="eyebrow">01 / WORLD ENGINE</p><h2>Heartbeat and HER54</h2></div><span class="source-tag" id="cycle-age">Awaiting verified cycle</span></section>
+    <section class="section-head" data-section="overview math"><div><p class="eyebrow">01 / WORLD ENGINE</p><h2>Heartbeat and HER54</h2><p class="plain">Her heartbeat anchor and the math that keeps her state bounded, never exploding and never still.</p></div><span class="source-tag" id="cycle-age">Awaiting verified cycle</span></section>
     <section class="metric-grid" data-section="overview math">
       <article class="metric-card feature"><small>WORLD SPARK STEPS</small><strong id="spark-steps">--</strong><p id="spark-detail">Waiting for a verified cycle.</p></article>
       <article class="metric-card"><small>SPARK GAIN p</small><strong id="spark-gain">--</strong><p>Published recurrence gain</p></article>
@@ -59,7 +70,7 @@
       <article class="metric-card"><small>PHYSICS MODE</small><strong id="physics-mode">--</strong><p id="hardware-mode">Hardware status unavailable</p></article>
     </section>
 
-    <section class="section-head" data-section="learning"><div><p class="eyebrow">02 / LEARNING LOOP</p><h2>Study → Appetite → Onyxx</h2></div><span class="source-tag">Historical receipts, not assumptions</span></section>
+    <section class="section-head" data-section="learning"><div><p class="eyebrow">02 / LEARNING LOOP</p><h2>Study → Appetite → Onyxx</h2><p class="plain">How a lesson travels: studied, admitted, then counted. A failed narration is a receipt, not a lesson.</p></div><span class="source-tag">Historical receipts, not assumptions</span></section>
     <section class="pipeline" data-section="learning">
       <article class="stage"><span class="stage-no">A</span><div><small>SELF-STUDY LEDGER</small><strong id="study-count">--</strong><p id="study-detail">Loading lesson records.</p></div><span class="stage-state" id="study-state">Checking</span></article>
       <div class="flow-arrow" aria-hidden="true">›</div>
@@ -89,7 +100,7 @@
     </section>
     <div class="notice" data-section="learning" id="learning-notice" role="status">Learning history is loading. A teacher response, an admitted lesson, a consumed event and a parameter update are separate events.</div>
 
-    <section class="section-head" data-section="learning"><div><p class="eyebrow">03 / DEVELOPMENT METRICS</p><h2>Zeref Growth Observatory</h2></div><span class="source-tag" id="growth-status">Awaiting measured feed</span></section>
+    <section class="section-head" data-section="learning"><div><p class="eyebrow">03 / DEVELOPMENT METRICS</p><h2>Zeref Growth Observatory</h2><p class="plain">Measured signs of growth only. No score is invented here.</p></div><span class="source-tag" id="growth-status">Awaiting measured feed</span></section>
     <section class="metric-grid" data-section="learning" aria-label="Measured Zeref development">
       <article class="metric-card"><small>NATIVE ZEREF ATTEMPTS</small><strong id="growth-attempts">--</strong><p>Verbatim pinned-mouth attempts, including rejected attempts.</p></article>
       <article class="metric-card"><small>TEACHER REVIEWS</small><strong id="growth-reviews">--</strong><p>Explicit SmolLM2 review decisions, not ground truth.</p></article>
@@ -100,7 +111,7 @@
     </section>
     <div class="notice" data-section="learning" id="growth-note" role="status">No growth score is invented. Zeref's raw answers remain in his diary, and improvement is measured only across comparable revisits.</div>
 
-    <section class="section-head" data-section="senses"><div><p class="eyebrow">04 / SENSORIUM</p><h2>Five-channel perception field</h2></div><span class="source-tag" id="sensor-mode">Waiting for sensor receipt</span></section>
+    <section class="section-head" data-section="senses"><div><p class="eyebrow">04 / SENSORIUM</p><h2>Five-channel perception field</h2><p class="plain">Sight, hearing, flow, warmth and magnetic drift, as numbers. Simulated unless a real device measurement is labeled.</p></div><span class="source-tag" id="sensor-mode">Waiting for sensor receipt</span></section>
     <section class="sensor-panel sensor-overview" data-section="senses">
       <div><strong id="sensor-title">No sensor receipt yet</strong><p id="sensor-detail">Device measurements and heartbeat simulations are reported separately.</p></div>
       <div class="sensor-chips" id="sensor-chips"><span>Waiting for channels</span></div>
@@ -112,7 +123,7 @@
       <article class="sensor-card" data-channel="thermal"><span class="sensor-symbol">⌁</span><div><small>THERMAL</small><strong>Thermal gradient</strong><p>Waiting for channel receipt</p></div><span class="sensor-state">WAITING</span></article>
       <article class="sensor-card" data-channel="magnetic"><span class="sensor-symbol">⟲</span><div><small>MAGNETIC</small><strong>Magnetic drift</strong><p>Waiting for channel receipt</p></div><span class="sensor-state">WAITING</span></article>
     </section>
-    <section class="section-head" data-section="math"><div><p class="eyebrow">05 / LIVE MATHEMATICS</p><h2>HER54 state observatory</h2></div><span class="source-tag" id="vector-meta">Waiting for 54D vector</span></section>
+    <section class="section-head" data-section="math"><div><p class="eyebrow">05 / LIVE MATHEMATICS</p><h2>HER54 state observatory</h2><p class="plain">The 54 numbers of her current state: 12 core plus 42 body.</p></div><span class="source-tag" id="vector-meta">Waiting for 54D vector</span></section>
     <section class="math-observatory" data-section="math">
       <div class="math-equation"><span>WORLD SPARK RECURRENCE</span><strong>N<sub>t+1</sub> = sin(pN<sub>t</sub>)</strong><small>Bounded recurrence · source values only</small></div>
       <div class="math-readouts">
@@ -127,23 +138,26 @@
       <p class="vector-caption" id="vector-caption">The bars are projections of the published HER54 output vector. They are not direct physical sensor readings.</p>
     </section>
 
-    <section class="section-head" data-section="learning system"><div><p class="eyebrow">06 / TEACHER CONNECTION</p><h2>Teacher routing</h2></div><span class="source-tag">Separate from Zeref's pinned brain</span></section>
+    <section class="section-head" data-section="learning system"><div><p class="eyebrow">06 / TEACHER CONNECTION</p><h2>Teacher routing</h2><p class="plain">A separate teacher model can suggest lessons. It never replaces her own voice or pinned mind.</p></div><span class="source-tag">Separate from Zeref's pinned brain</span></section>
     <section class="teacher-panel" data-section="learning system">
       <div class="teacher-orb">S</div>
       <div class="teacher-copy"><small>SMOLLM2 360M / LEARNING ROUTE</small><strong id="teacher-status">Checking PR #1202</strong><p id="teacher-detail">Teacher routing does not replace Zeref. Runtime model availability and a successful teacher response must be verified separately.</p></div>
       <a id="teacher-pr" href="https://github.com/NavisWORLD/The-beast-box-/pull/1202" target="_blank" rel="noopener noreferrer">Open routing PR ↗</a>
     </section>
 
-    <section class="section-head" data-section="system"><div><p class="eyebrow">07 / CONTROL ROOM</p><h2>Settings and session controls</h2></div><span class="source-tag">Local display preferences · no backend writes</span></section>
+    <section class="section-head" data-section="system"><div><p class="eyebrow">07 / CONTROL ROOM</p><h2>Settings and session controls</h2><p class="plain">These settings change only this page on this device. They save here and come back next visit.</p></div><span class="source-tag">Local display preferences · no backend writes</span></section>
     <section class="settings-panel" data-section="system" aria-label="Onyxx display and refresh settings">
       <div class="setting-row"><div><strong>Automatic feed refresh</strong><p>Refresh verified public receipts without reloading the page.</p></div><button id="auto-refresh" type="button" aria-pressed="true">On</button></div>
       <div class="setting-row"><div><strong>Refresh interval</strong><p>Choose how often the public feeds are checked.</p></div><select id="refresh-interval" aria-label="Feed refresh interval"><option value="60000">1 minute</option><option value="120000">2 minutes</option><option value="300000" selected>5 minutes</option></select></div>
       <div class="setting-row"><div><strong>Pause while this tab is hidden</strong><p>Resume feed checks when you return. The dashboard stays in place.</p></div><button id="pause-hidden" type="button" aria-pressed="true">On</button></div>
       <div class="setting-row"><div><strong>Zeref's full control surface</strong><p>Open the actual Talk, Math, Models, and Settings controls. Onyxx remains the verified read-only observatory.</p></div><a href="index.html">Open Zeref and her settings ↗</a></div>
-      <p class="settings-status" id="settings-status" role="status">Feed refresh is on. Display settings are stored only in this page session.</p>
+      <div class="setting-row"><div><strong>Larger text</strong><p>Make words bigger on this page. Saved on this device.</p></div><button id="text-size" type="button" aria-pressed="false">Off</button></div>
+      <div class="setting-row"><div><strong>Compact spacing</strong><p>Fit more on screen, or keep roomy spacing. Saved on this device.</p></div><button id="density" type="button" aria-pressed="false">Off</button></div>
+      <div class="setting-row"><div><strong>Reset settings</strong><p>Back to defaults: refresh on, 5 minutes, pause in background, normal text and spacing.</p></div><button id="settings-reset" type="button">Reset</button></div>
+      <p class="settings-status" id="settings-status" role="status">Feed refresh is on. Display settings are saved on this device.</p>
     </section>
 
-    <section class="section-head" data-section="overview system"><div><p class="eyebrow">PIN / RECEIPTS</p><h2>Pinned mind and HER54 receipt</h2></div><span class="source-tag" id="pin-source">Pin source: Beast Box main</span></section>
+    <section class="section-head" data-section="overview system"><div><p class="eyebrow">PIN / RECEIPTS</p><h2>Pinned mind and HER54 receipt</h2><p class="plain">The pinned mind is the version of her that passed the gate. It changes only when a candidate beats the gate.</p></div><span class="source-tag" id="pin-source">Pin source: Beast Box main</span></section>
     <section class="metric-grid" data-section="overview system" aria-label="Pin and HER54 receipt">
       <article class="metric-card feature"><small>PINNED TRAINING STEPS</small><strong id="pin-steps">--</strong><p id="pin-release">Waiting for the pin file on Beast Box main.</p></article>
       <article class="metric-card"><small>CHECKPOINT SHA-256</small><strong class="hash" id="pin-checkpoint">--</strong><p>Canonical identity bb-deada969. Diary bb-7f9c2a03 stays separate and is never merged into the pin.</p></article>
@@ -153,21 +167,38 @@
       <article class="metric-card"><small>RECEIPT SPARK STEP</small><strong id="receipt-spark">--</strong><p id="receipt-h54">H54 from the receipt measurement.</p></article>
     </section>
 
-    <section class="section-head" data-section="learning"><div><p class="eyebrow">LEDGER / LATEST</p><h2>Self-study ledger, latest entries</h2></div><span class="source-tag" id="ledger-status">Tail read, capped</span></section>
+    <section class="section-head" data-section="learning"><div><p class="eyebrow">LEDGER / LATEST</p><h2>Self-study ledger, latest entries</h2><p class="plain">The newest study entries. Only the tail is read, so the page stays light.</p></div><span class="source-tag" id="ledger-status">Tail read, capped</span></section>
     <section class="ledger-panel" data-section="learning">
       <div class="notice" id="exactly-once" role="status">Exactly-once consumption check is loading from the Appetite state ledger.</div>
       <ol class="ledger-list" id="ledger-list"><li>Loading the latest self-study ledger entries.</li></ol>
       <p class="ledger-note">Only the tail of the append-only ledger is read and rendered, capped in memory. A narration_failed entry is a fail-closed receipt, not a lesson. Heartbeat is never counted as learning.</p>
     </section>
 
-    <section class="section-head" data-section="overview system"><div><p class="eyebrow">HEARTBEAT / QUANTUM HONESTY</p><h2>Recorded anchor, simulated panels</h2></div><span class="source-tag">Recorded is not live</span></section>
+    <section class="section-head" data-section="overview system"><div><p class="eyebrow">HEARTBEAT / QUANTUM HONESTY</p><h2>Recorded anchor, simulated panels</h2><p class="plain">Recorded means saved from the past. Simulated means computed here. Neither is a live quantum link.</p></div><span class="source-tag">Recorded is not live</span></section>
     <section class="metric-grid" data-section="overview system" aria-label="Heartbeat anchor and quantum labels">
       <article class="metric-card feature"><small>HEARTBEAT ANCHOR (RECORDED)</small><strong id="heart-rate">--</strong><p id="heart-detail">Waiting for the recorded IBM CHSH receipt.</p></article>
       <article class="metric-card"><small>RECORDED JOB</small><strong class="hash" id="heart-job">--</strong><p>Recorded IBM hardware outcome used as a seed. No live quantum link, no entanglement claim.</p></article>
       <article class="metric-card"><small>SIMULATED</small><strong>QVM / sensors</strong><p>Rigetti QVM counts and the muse-signal panel are simulated and labeled simulated. HER54 and Spark values here are classical numerical simulation.</p></article>
     </section>
 
-    <section class="section-head" data-section="system"><div><p class="eyebrow">08 / PROVENANCE</p><h2>Latest verified chain</h2></div><a class="text-link" href="onyxx-her54.html">Open full HER54 receipt ↗</a></section>
+
+    <section class="section-head" data-section="overview system"><div><p class="eyebrow">CORE / CNS</p><h2>God core and CNS heartbeat</h2><p class="plain">The CNS is her heartbeat observatory: the chain that anchors who she is. The god core has no public live feed, so this page says so instead of guessing.</p></div><span class="source-tag">Real values or unavailable</span></section>
+    <section class="metric-grid" data-section="overview system" aria-label="God core and CNS status">
+      <article class="metric-card"><small>CNS LATEST TICK</small><strong id="cns-tick">--</strong><p>Same verified Onyxx cycle shown above. Heartbeat is an anchor, never learning.</p></article>
+      <article class="metric-card"><small>CNS CHAIN</small><strong id="cns-chain">Checking</strong><p id="cns-chain-detail">Waiting for the verified cycle and metadata pair.</p></article>
+      <article class="metric-card"><small>GOD CORE FEED</small><strong id="god-core-status">Unavailable</strong><p>No public god core feed is published for this page. Nothing is inferred. The CNS observatory shows the verified heartbeat receipts.</p></article>
+      <article class="metric-card"><small>OPEN THE CNS</small><strong><a href="heartbeat-observatory.html">Heartbeat observatory</a></strong><p>Live local 54D plots and verified receipts, in plain view.</p></article>
+    </section>
+
+    <section class="section-head" data-section="system learning"><div><p class="eyebrow">MEMORY / STORAGE</p><h2>Memory and storage</h2><p class="plain">What is remembered, where it lives, and how much this page actually reads. Her diary stays separate from her birth record.</p></div><span class="source-tag">Bounded reads</span></section>
+    <section class="metric-grid" data-section="system learning" aria-label="Memory and storage status">
+      <article class="metric-card"><small>SELF-STUDY LEDGER SIZE</small><strong id="memory-ledger">--</strong><p id="memory-ledger-detail">Waiting for the capped tail read. Older entries are not loaded into this page.</p></article>
+      <article class="metric-card"><small>DIARY (SEPARATE)</small><strong>bb-7f9c2a03</strong><p>Her diary identity. It is never merged into the pinned mind or the birth record bb-deada969.</p></article>
+      <article class="metric-card"><small>THIS DEVICE STORAGE</small><strong id="memory-device">Checking</strong><p id="memory-device-detail">Browser storage estimate for this site, if your browser shares it. Settings on this page save here.</p></article>
+      <article class="metric-card"><small>TALK MEMORY</small><strong><a href="index.html#settings">Open Talk settings</a></strong><p>Conversation memory, export and restore live on the Talk page under Settings, Git memory.</p></article>
+    </section>
+
+    <section class="section-head" data-section="system"><div><p class="eyebrow">08 / PROVENANCE</p><h2>Latest verified chain</h2><p class="plain">Proof of where the newest numbers came from, so anyone can check them.</p></div><a class="text-link" href="onyxx-her54.html">Open full HER54 receipt ↗</a></section>
     <section class="provenance" data-section="system">
       <div><small>Cycle workflow</small><b id="workflow">--</b></div>
       <div><small>Source commit</small><b id="source-commit">--</b></div>

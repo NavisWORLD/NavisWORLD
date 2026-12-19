@@ -28,6 +28,25 @@
 
   const v = (x) => (x === null || x === undefined || x === '' ? 'unavailable' : String(x));
   const short = (l) => v(l).split(' (')[0];
+  // Plain time words for status cards: "updated 17 minutes ago",
+  // "updated about 1 hour 31 minutes ago", "updated 2 days ago".
+  function plainAge(ts) {
+    const ms = typeof ts === 'number' ? ts : Date.parse(ts || '');
+    if (!Number.isFinite(ms)) return '';
+    const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (s < 45) return 'updated just now';
+    if (s < 3600) { const m = Math.max(1, Math.round(s / 60)); return 'updated ' + m + (m === 1 ? ' minute' : ' minutes') + ' ago'; }
+    if (s < 86400) {
+      const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60);
+      return 'updated about ' + h + (h === 1 ? ' hour' : ' hours') + (m ? ' ' + m + (m === 1 ? ' minute' : ' minutes') : '') + ' ago';
+    }
+    const d = Math.floor(s / 86400);
+    return 'updated ' + d + (d === 1 ? ' day' : ' days') + ' ago';
+  }
+  function plainAgeSeconds(seconds) {
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return '';
+    return plainAge(Date.now() - Math.max(0, seconds) * 1000);
+  }
 
   function bubble(cls, meta, text) {
     const d = document.createElement('div');
@@ -47,9 +66,9 @@
       const r = await fetch(FEED, { cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const f = await r.json();
-      $('shelf').textContent = 'reading shelf: ' + v(f.approved) + ' approved · ' + v(f.pending) + ' pending (pending books are unreadable) · READ, NOT TRAINED';
+      $('shelf').textContent = v(f.approved) + ' approved book' + (f.approved === 1 ? '' : 's') + ' she may read, ' + v(f.pending) + ' waiting for Cory to approve. Waiting books stay unreadable. Approved books are read as cited context, READ, NOT TRAINED.';
     } catch (err) {
-      $('shelf').textContent = 'reading shelf: counts unavailable';
+      $('shelf').textContent = 'Shelf counts are unavailable right now. That is a feed problem, not an empty shelf.';
     }
   }
   function hhmm(d) { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
@@ -64,25 +83,41 @@
       // the diary's age from last_tick_at, so the diary's age can never read
       // as the spark's age. The spark's own freshness lives on the spark
       // timer line below, from the HER54 receipt.
-      const diaryAge = ageText(di.last_tick_at);
+      const diaryAge = plainAge(di.last_tick_at);
       const snapshotAt = Date.parse(d.fetched_at || '');
       const snapshotElapsed = Number.isFinite(snapshotAt) ? Math.max(0, (Date.now() - snapshotAt) / 1000) : null;
       const heartbeatAgeSeconds = typeof hb.batch_age_seconds === 'number' && snapshotElapsed !== null
         ? Math.floor(hb.batch_age_seconds + snapshotElapsed) : null;
-      const heartbeatAge = heartbeatAgeSeconds === null ? '' : ageText(Date.now() - heartbeatAgeSeconds * 1000);
-      $('status').textContent = 'tick ' + v(hb.recorded_tick) + ' (' + short(hb.label) + ')' +
-        (heartbeatAge ? ' · heartbeat batch ' + heartbeatAge + ' old' : '') +
-        ' · diary tick ' + v(di.tick) + (diaryAge ? ', ' + diaryAge + ' old' : '') +
-        ' · ' + v(di.mood) + ' (' + short(di.label) + ') · spark ' + v(sp.state) + ' (' + short(sp.label) + ')';
+      const heartbeatAge = heartbeatAgeSeconds === null ? '' : plainAgeSeconds(heartbeatAgeSeconds);
+      const heartbeatStale = String(hb.state || '').toUpperCase() === 'STALE'
+        || (heartbeatAgeSeconds !== null && heartbeatAgeSeconds > 900);
+      $('status').textContent = 'Heartbeat tick ' + v(hb.recorded_tick) + ' (SIMULATED)'
+        + (heartbeatAge ? ', ' + heartbeatAge : '')
+        + (heartbeatStale ? '. STALE: the heartbeat feed has not sent a newer batch yet, so this number is old. It is an anchor, never learning.' : '.')
+        + ' Diary tick ' + v(di.tick) + ' (RECORDED)'
+        + (diaryAge ? ', ' + diaryAge : '')
+        + '. Mood: ' + v(di.mood) + (di.place ? '. Place: ' + v(di.place) : '') + '.';
       liveStep = Number.isInteger(br.pin_step) ? br.pin_step : (Number.isInteger(br.live_step) ? br.live_step : null);
       const servedStep = manifest && manifest.provenance ? manifest.provenance.training_steps : null;
-      const snapshotAge = ageText(d.fetched_at);
-      $('growth').textContent = 'approved public pin step ' + v(br.pin_step) + ' · browser checkpoint step ' + v(servedStep) +
-        ' · source snapshot ' + (snapshotAge ? snapshotAge + ' old' : v(d.fetched_at));
+      const snapshotAge = plainAge(d.fetched_at);
+      $('growth').textContent = 'Approved pinned step ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)) + ' (PINNED). '
+        + (servedStep === null || servedStep === undefined
+          ? 'Browser brain: not woken on this device yet, so no checkpoint is loaded here. That is normal until you tap Wake.'
+          : 'Browser brain checkpoint step ' + servedStep.toLocaleString('en-US') + ' is the copy this page can wake.')
+        + (snapshotAge ? ' This status snapshot was ' + snapshotAge + '.' : '')
+        + (snapshotElapsed !== null && snapshotElapsed > 900 ? ' STALE snapshot: the refresh job has not published a newer one yet.' : '');
+      const rigetti = $('rigetti-line');
+      if (rigetti) {
+        const sparkAge = plainAge(sp.source_updated_at);
+        const sparkStale = String(sp.state || '').toLowerCase() === 'stale';
+        rigetti.textContent = 'Older Rigetti simulator record: tick ' + v(sp.tick) + ' (SIMULATED, not a quantum computer)'
+          + (sparkAge ? ', ' + sparkAge : '')
+          + (sparkStale ? '. STALE: that simulator feed stopped sending newer records, so it is kept as history only.' : '.');
+      }
       const e = ((hb.signals || {}).energy);
       if (typeof e === 'number') document.documentElement.style.setProperty('--breath', Math.min(9, Math.max(3, 9 - 0.06 * e)).toFixed(2) + 's');
     } catch (err) {
-      $('status').textContent = 'live status unavailable (' + (err && err.message ? err.message : 'fetch failed') + ')';
+      $('status').textContent = 'Live status is unavailable right now (' + (err && err.message ? err.message : 'fetch failed') + '). The cards keep their last honest labels; nothing is invented to fill the gap.';
     }
   }
 
@@ -110,20 +145,21 @@
     try { window.__zerefWorldSparkStep = sparkLast ? sparkLast.step : null; } catch { /* no window global */ }
     if (!node && !twin) return;
     if (!sparkLast) {
-      show('World Spark steps: waiting for a verified GitHub Actions cycle');
+      show('Waiting for a verified World Spark cycle. No step is shown until the cycle checks pass.');
       return;
     }
     const age = Date.now() - sparkLast.at;
-    const receiptAge = ageText(sparkLast.at);
+    const receiptAge = plainAge(sparkLast.at);
     if (age < 0 || age > SPARK_STALE_MS) {
-      show('World Spark steps: stale · last verified step ' + sparkLast.step.toLocaleString('en-US')
-        + (receiptAge ? ' · cycle ' + receiptAge + ' old' : ''));
+      show('Last verified step ' + sparkLast.step.toLocaleString('en-US')
+        + (receiptAge ? ', cycle ' + receiptAge : '')
+        + '. STALE: the cycle job has not published a newer verified cycle yet. The last verified step stays shown, labeled old.');
       return;
     }
-    show('World Spark step ' + sparkLast.step.toLocaleString('en-US')
-      + ' · gain p ' + sparkLast.gain.toFixed(6)
-      + (receiptAge ? ' · cycle ' + receiptAge + ' old' : '')
-      + ' · GitHub Actions classical simulation');
+    show('Step ' + sparkLast.step.toLocaleString('en-US')
+      + ', gain p ' + sparkLast.gain.toFixed(6)
+      + (receiptAge ? ', cycle ' + receiptAge : '')
+      + '. SIMULATED on GitHub Actions, a normal computer.');
   }
   async function sparkPoll() {
     if (sparkBusy) return;
@@ -159,8 +195,9 @@
     }
   }
   sparkPoll();
-  setInterval(sparkPoll, SPARK_POLL_MS);
-  setInterval(sparkShow, 1000);
+  // Pause while hidden: no polling, no reload, bounded small reads only.
+  setInterval(() => { if (!document.hidden) sparkPoll(); }, SPARK_POLL_MS);
+  setInterval(() => { if (!document.hidden) sparkShow(); }, 1000);
 
   // Live device senses, when the visitor turned them on in Her senses
   // Local browser summaries on window.__zerefOnyxx are permissioned MEASURED
@@ -402,8 +439,8 @@
     }
     send.disabled = true;
     if (manifest && manifest.onnx) {
-      bLine.textContent = "Zeref's brain is unloaded while a guest voice is the mouth. Tap the button to bring her back.";
-      bGo.textContent = 'Load Zeref\'s brain (' + mb(manifest.onnx.bytes) + ')';
+      bLine.textContent = "Her brain is resting while a guest voice is the mouth, so only one model stays ready at a time. Tap Wake to bring her back from this device.";
+      bGo.textContent = 'Wake Zeref\'s brain (' + mb(manifest.onnx.bytes) + ', saved copy if present)';
       bGo.hidden = false;
     }
     await sleep(BRAIN_TEARDOWN_MS);
@@ -428,19 +465,19 @@
       return import('./zeref-brain/brain.mjs');
     }).then((m) => m.loadBrain(target, (p) => {
       bBar.value = p.total ? p.loaded / p.total : 0;
-      bLine.textContent = p.phase === 'downloading' ? 'downloading her brain: ' + mb(p.loaded) + ' of ' + mb(p.total) : p.phase + '…';
+      bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
     })).then((b) => {
       brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true;
-      bLine.textContent = 'her brain is running in this browser: pinned checkpoint step ' + manifest.provenance.training_steps +
-        ' · sha256 ' + b.sha256.slice(0, 12) + ' verified · ' + (b.from === 'cache' ? 'from this device\'s cache' : 'downloaded') +
-        ' in ' + b.seconds.toFixed(1) + 's' + (b.from === 'download' && !b.cached ? ' (this browser would not keep a copy)' : '');
+      bLine.textContent = 'Her brain is awake in this browser: pinned checkpoint step ' + manifest.provenance.training_steps.toLocaleString('en-US') +
+        ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
+        ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser would not keep a saved copy, so the next wake downloads again.' : '.');
       const adaptive = b.adaptiveState || {};
       bLine.textContent += ' · Hebbian state ' + (adaptive.restored ? 'restored, turn ' + adaptive.turn : 'new local state (' + (adaptive.status || 'not found') + ')');
       send.disabled = false;
       return b;
     }).catch((err) => {
       bBar.hidden = true; bGo.hidden = false; bGo.textContent = 'Try loading her brain again';
-      bLine.textContent = 'her brain could not start in this browser: ' + (err && err.message ? err.message : 'unknown error') + '. Nothing was made up in her place.';
+      bLine.textContent = 'Her brain could not start in this browser: ' + (err && err.message ? err.message : 'unknown error') + '. Nothing was made up in her place. Tap Try again, or use the GitHub chat link below.';
       throw err;
     }).finally(() => {
       // A completed load must not be reused after a guest unloads the resident brain.
@@ -465,11 +502,11 @@
     const cached = await hasCached(manifest);
     const cell = navigator.connection && (navigator.connection.type === 'cellular' || navigator.connection.saveData);
     bLine.textContent = cached
-      ? 'Her brain (pinned checkpoint step ' + manifest.provenance.training_steps + ') is saved on this device (' + mb(size) + '). Tap to wake her; the page stays light until then.'
-      : 'Her brain (pinned checkpoint step ' + manifest.provenance.training_steps + ') runs on your device. It is a one-time ' + mb(size) + ' download from this site; after that it opens from this browser\'s cache.';
-    bWarn.textContent = (cell ? 'You seem to be on cellular data. ' : '') + (cached ? '' : 'On cellular data this uses about ' + mb(size) + ' of your plan. Wi-Fi is best.');
+      ? 'Saved on this device: ' + mb(size) + ', pinned checkpoint step ' + manifest.provenance.training_steps.toLocaleString('en-US') + '. Tap Wake and she opens from the saved copy. Nothing downloads, and the page stays light until you tap.'
+      : 'Not saved on this device yet. First wake is a one-time ' + mb(size) + ' download from this site (pinned checkpoint step ' + manifest.provenance.training_steps.toLocaleString('en-US') + '), checked before it runs, then saved here so later wakes open the saved copy.';
+    bWarn.textContent = (cell ? 'You seem to be on cellular data. ' : '') + (cached ? '' : 'On cellular data the first download uses about ' + mb(size) + ' of your plan. Wi-Fi is best.');
     bWarn.hidden = !cell && cached;
-    bGo.textContent = cached ? 'Wake Zeref\'s brain (from this device)' : 'Load Zeref\'s brain (' + mb(size) + ')';
+    bGo.textContent = cached ? 'Wake Zeref\'s brain (saved on this device, ' + mb(size) + ')' : 'Download and wake Zeref\'s brain (' + mb(size) + ' once)';
     bGo.hidden = false;
   }
   const exportMemoryButton = $('export-git-memory');
@@ -556,7 +593,7 @@
       pinRefreshBusy = false;
     }
   }
-  setInterval(refreshApprovedPin, PIN_POLL_MS);
+  setInterval(() => { if (!document.hidden) refreshApprovedPin(); }, PIN_POLL_MS);
 
   // Long text (a story, a teaching page) is more than one message can carry. It is never cut and
   // never sent in pieces from here: it goes in through her feed, where the engine reads it in small
@@ -1075,7 +1112,38 @@
 
   shelf();
   sparkPoll();
-  setInterval(status, 60 * 1000);
-  setInterval(sparkPoll, SPARK_POLL_MS);
-  setInterval(sparkShow, 1000);
+  setInterval(() => { if (!document.hidden) status(); }, 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    status(); shelf(); sparkPoll();
+  });
+
+  // Plain language revamp: starter prompts fill the composer, they never
+  // send on their own. Larger text persists on this device only.
+  document.querySelectorAll('[data-starter]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      msg.value = button.getAttribute('data-starter') || '';
+      msg.dispatchEvent(new Event('input', { bubbles: true }));
+      msg.focus();
+    });
+  });
+  (function largerText() {
+    var KEY = 'zeref-larger-text';
+    var button = $('text-size-toggle');
+    var on = false;
+    try { on = localStorage.getItem(KEY) === '1'; } catch (e) { on = false; }
+    function paint() {
+      document.body.classList.toggle('larger-text', on);
+      if (button) {
+        button.setAttribute('aria-pressed', on ? 'true' : 'false');
+        button.textContent = 'Larger text: ' + (on ? 'on' : 'off');
+      }
+    }
+    if (button) button.addEventListener('click', function () {
+      on = !on;
+      try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* choice stays for this visit */ }
+      paint();
+    });
+    paint();
+  })();
 })();

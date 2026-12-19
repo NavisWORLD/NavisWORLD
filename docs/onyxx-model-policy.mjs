@@ -1,3 +1,19 @@
+// Device model policy: no hard size block (Cory steering 2026-12-19).
+//
+// Any model may load. The old conservative budget is now only a comfort
+// guide that picks a mode:
+//   resident  - fits comfortably, normal lean session
+//   streaming - bigger than comfortable: chunked download with progress,
+//               smallest published quantization first, one model resident
+//               at a time, folded context, serialized generation
+//   slow      - far bigger than comfortable: same streaming path, with a
+//               warning gate (tap twice) and tighter context and reply caps
+// Honest bounds: resident memory is bounded by keeping one lean session
+// and the smallest published quantization; total model size is unbounded.
+// Speed scales with model size and device. Incompressible weights still
+// cost bandwidth and storage, and a monolithic ONNX session still holds
+// its chosen quantization in worker memory while it runs. The governor
+// estimates that peak and says so plainly instead of blocking the load.
 export function createDeviceModelProfile(input = {}) {
   const isIOS = input.isIOS === true;
   const lowMemory = input.lowMemory === true;
@@ -10,7 +26,12 @@ export function createDeviceModelProfile(input = {}) {
   else if (lowMemory) conservativeModelMB = 400;
   else if (smallScreen) conservativeModelMB = 450;
   else if (deviceMemory !== null) conservativeModelMB = Math.max(512, Math.min(4096, Math.floor(deviceMemory * 256)));
-  return Object.freeze({ isIOS, lowMemory, smallScreen, hasWebGPU, deviceMemory, constrained, maxModelMB: conservativeModelMB, conservativeModelMB });
+  return Object.freeze({
+    isIOS, lowMemory, smallScreen, hasWebGPU, deviceMemory, constrained,
+    maxModelMB: conservativeModelMB,
+    conservativeModelMB,
+    comfortableResidentMB: conservativeModelMB,
+  });
 }
 
 export function estimateModelMB(model) {
@@ -19,49 +40,102 @@ export function estimateModelMB(model) {
   return Infinity;
 }
 
-// Unknown sizes are blocked everywhere. Constrained devices also enforce
-// their conservative model-file budget before allocating an ONNX session.
-export function modelBlockReason(model, profile = null) {
+export function estimatePeakMB(model) {
   const size = estimateModelMB(model);
-  if (!Number.isFinite(size)) return 'model size is unknown; refusing an unbounded download';
-  if (profile && profile.constrained && Number.isFinite(profile.maxModelMB) && size > profile.maxModelMB) {
-    return 'estimated model files are ' + size + ' MB, above this device\'s ' + profile.maxModelMB + ' MB safe model budget; choose a smaller voice to avoid a browser memory reset';
-  }
+  if (!Number.isFinite(size)) return Infinity;
+  return Math.ceil(size * 1.35 + 64);
+}
+
+export function modelMode(model, profile = null) {
+  const size = estimateModelMB(model);
+  const comfort = profile && Number.isFinite(profile.comfortableResidentMB)
+    ? profile.comfortableResidentMB : 4096;
+  if (!Number.isFinite(size)) return 'streaming';
+  if (size <= comfort) return 'resident';
+  if (size <= comfort * 3) return 'streaming';
+  return 'slow';
+}
+
+export function modelModeLabel(mode) {
+  if (mode === 'resident') return 'Resident mode: fits this device comfortably.';
+  if (mode === 'slow') return 'Slow streaming mode: much bigger than this device comfort guide. It still loads, in chunks, with the smallest published version. Expect a long first download and slow replies.';
+  return 'Streaming mode: bigger than this device comfort guide. It still loads, in chunks, with the smallest published version. Expect a longer first download and slower replies.';
+}
+
+// No hard block on size, ever. Unknown size is measured by the Hub probe
+// before any download, so it is not a block either. Kept as an export so
+// older callers keep working; it always allows the load attempt.
+export function modelBlockReason(model, profile = null) {
+  void model; void profile;
   return '';
 }
 
 export function modelLoadWarning(model, profile) {
   const size = estimateModelMB(model);
-  if (!Number.isFinite(size)) return '';
-  if (size > profile.conservativeModelMB) {
-    return 'Estimated ' + size + ' MB exceeds this device\'s conservative ' + profile.conservativeModelMB + ' MB budget. This model is blocked here to avoid browser memory pressure.';
-  }
-  return '';
+  const mode = modelMode(model, profile);
+  if (mode === 'resident') return '';
+  const comfort = profile && Number.isFinite(profile.comfortableResidentMB)
+    ? profile.comfortableResidentMB : 4096;
+  const peak = estimatePeakMB(model);
+  const sizeText = Number.isFinite(size) ? 'About ' + size + ' MB' : 'Size measured at load';
+  const peakText = Number.isFinite(peak) ? ', peak memory about ' + peak + ' MB' : '';
+  return sizeText + ' is above this device comfort guide of ' + comfort + ' MB' + peakText
+    + '. Not blocked: ' + modelModeLabel(mode);
 }
 
+// Attempts prefer the smallest published quantization. fp32 is the last
+// resort on every device, so a model that only publishes fp32 still gets
+// a real attempt instead of a silent block.
 export function modelLoadAttempts(model, profile, availableDtypes = null) {
   const attempts = [];
   const add = (dtype, device) => {
     if (!Array.isArray(availableDtypes) || availableDtypes.includes(dtype)) attempts.push({ dtype, device });
   };
-  // Prefer the model's actual published low-bit variants. The physics runtime
-  // coordinates this order; ModelRegistry is the authority on file existence.
+  const mode = modelMode(model, profile);
   if (profile.hasWebGPU) {
-    add('q4f16', 'webgpu');
-    add('q4', 'webgpu');
-    add('q2f16', 'webgpu');
-    add('q2', 'webgpu');
-    add('q1f16', 'webgpu');
-    add('q1', 'webgpu');
+    if (mode === 'resident') {
+      add('q4f16', 'webgpu'); add('q4', 'webgpu');
+      add('q2f16', 'webgpu'); add('q2', 'webgpu');
+      add('q1f16', 'webgpu'); add('q1', 'webgpu');
+    } else {
+      add('q1f16', 'webgpu'); add('q1', 'webgpu');
+      add('q2f16', 'webgpu'); add('q2', 'webgpu');
+      add('q4f16', 'webgpu'); add('q4', 'webgpu');
+    }
     add('fp16', 'webgpu');
-    if (!profile.constrained) add('fp32', 'webgpu');
   }
-  add('q4', 'wasm');
-  add('q2', 'wasm');
-  add('q1', 'wasm');
+  if (mode === 'resident') { add('q4', 'wasm'); add('q2', 'wasm'); add('q1', 'wasm'); }
+  else { add('q1', 'wasm'); add('q2', 'wasm'); add('q4', 'wasm'); }
   add('q8', 'wasm');
   add('int8', 'wasm');
   add('uint8', 'wasm');
-  if (!profile.constrained) add('fp32', 'wasm');
+  add('bnb4', 'wasm');
+  if (profile.hasWebGPU) add('fp32', 'webgpu');
+  add('fp32', 'wasm');
+  add('auto', 'wasm');
+  if (Array.isArray(availableDtypes)) {
+    for (const dtype of availableDtypes) {
+      if (!attempts.some((a) => a.dtype === dtype)) {
+        attempts.push({ dtype, device: profile.hasWebGPU ? 'webgpu' : 'wasm' });
+      }
+    }
+  }
   return attempts;
+}
+
+// Shelf order: SmolLM2 class first for phones, then comfortable resident
+// models, chat voices before base voices, smaller first. Nothing hidden.
+export function modelShelfOrder(models, profile = null) {
+  const modeRank = { resident: 0, streaming: 1, slow: 2 };
+  const smolRank = (m) => (/smollm/i.test(String((m && m.name) || '') + ' ' + String((m && m.id) || '')) ? 0 : 1);
+  return [...models].sort((a, b) => {
+    const bySmol = smolRank(a) - smolRank(b);
+    if (bySmol) return bySmol;
+    const byMode = modeRank[modelMode(a, profile)] - modeRank[modelMode(b, profile)];
+    if (byMode) return byMode;
+    const byKind = (a.kind === 'chat' ? 0 : 1) - (b.kind === 'chat' ? 0 : 1);
+    if (byKind) return byKind;
+    const sa = estimateModelMB(a); const sb = estimateModelMB(b);
+    return (Number.isFinite(sa) ? sa : Infinity) - (Number.isFinite(sb) ? sb : Infinity);
+  });
 }
