@@ -59,3 +59,35 @@ assert.match(js, /tab-hidden/);
 assert.doesNotMatch(html + css + js, /\u2014/);
 
 console.log('Onyxx Command static contract: PASS');
+
+// Plain language revamp contract: help, god core/CNS, memory/storage,
+// persistent settings, and Talk page start-here. Additive only.
+const [chatJs] = await Promise.all([
+  readFile(new URL('../docs/chat.js', import.meta.url), 'utf8')
+]);
+for (const id of ['cns-tick','cns-chain','cns-chain-detail','god-core-status','memory-ledger','memory-ledger-detail','memory-device','memory-device-detail','text-size','density','settings-reset'])
+  assert.ok(html.includes('id="' + id + '"'), 'missing revamp element: ' + id);
+assert.match(html, /data-tab="help"/);
+assert.match(html, /What am I looking at\?/);
+assert.match(html, /God core and CNS heartbeat/);
+assert.match(html, /Memory and storage/);
+assert.match(html, /No public god core feed is published/);
+assert.match(html, /RECORDED/); assert.match(html, /SIMULATED/); assert.match(html, /STALE/);
+assert.match(html, /no live quantum link/i);
+assert.match(html, /heartbeat is an anchor, never learning/i);
+assert.match(js, /onyxx-console-settings-v1/);
+assert.match(js, /localStorage\.setItem\(SETTINGS_KEY/);
+assert.match(js, /navigator\.storage\.estimate/);
+assert.match(js, /data-goto-tab/);
+assert.match(css, /body\.larger-text/); assert.match(css, /body\.compact/); assert.match(css, /\.help-grid/);
+for (const id of ['composer-hint','text-size-toggle'])
+  assert.ok(index.includes('id="' + id + '"'), 'missing Talk revamp element: ' + id);
+assert.match(index, /Start here\./);
+assert.match(index, /data-starter=/);
+assert.match(index, /Press Enter to send/);
+assert.match(index, /New here\? How talking, memory and labels work/);
+assert.match(chatJs, /data-starter/);
+assert.match(chatJs, /zeref-larger-text/);
+assert.match(chatCss, /\.start-here/); assert.match(chatCss, /body\.larger-text/);
+assert.doesNotMatch(index + chatJs + chatCss, /—/);
+console.log('Pages plain language revamp contract: PASS');
