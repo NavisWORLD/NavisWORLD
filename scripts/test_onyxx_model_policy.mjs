@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, modelMode, modelShelfOrder } from '../docs/onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, modelMode, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS } from '../docs/onyxx-model-policy.mjs';
 import { compareLedgerRows } from '../docs/zeref-brain/git-sync.mjs';
 
 const iphone = createDeviceModelProfile({ isIOS: true, hasWebGPU: false, deviceMemory: 6 });
@@ -126,4 +126,16 @@ assert.equal(compareLedgerRows([event('a'), event('b')], [event('a')]), 'push');
 assert.equal(compareLedgerRows([event('a')], [event('a'), event('b')]), 'pull');
 assert.equal(compareLedgerRows([event('a'), event('x')], [event('a'), event('b')]), 'diverged');
 
+// Folded context tokenizer optimizer: bounded resident, dropped 0.
+const many = Array.from({ length: 40 }, (_, i) => 'line ' + i + ' ' + 'word '.repeat(80));
+const foldedSlow = foldContextLines(many, 'slow');
+assert.equal(foldedSlow.receipt.dropped, 0);
+assert.ok(foldedSlow.receipt.foldedLines > 0);
+assert.match(foldedSlow.lines[0], /extractive digest, compression labelled/);
+assert.ok(foldedSlow.receipt.residentTokensEstimate <= CONTEXT_CAPS.slow.residentTokens + 300);
+assert.equal(foldedSlow.receipt.replyTokenCap, 64);
+const foldedResident = foldContextLines(['short line'], 'resident');
+assert.deepEqual(foldedResident.lines, ['short line']);
+assert.equal(foldedResident.receipt.foldedLines, 0);
+assert.equal(estimateContextTokens('12345678'), 2);
 console.log('Onyxx model policy: no hard size block, resident/streaming/slow modes, governor peak, SmolLM2-first order, smallest-first streaming attempts, fp32 last resort passed. Git memory sync: append-only prefix and fork checks passed.');
