@@ -453,3 +453,6 @@ body.larger-text .tabs button{font-size:16px}
   .panel,.status-chips.is-loading .status-chip,.brain-line.is-loading,.models-empty.is-loading{animation:none!important}
 }
 html.reduced-motion .panel,html.reduced-motion .is-loading{animation:none!important}
+/* Model loading calm: while a guest loads in its worker, page animation
+   pauses so memory and thread stay for the load. The page never refreshes. */
+body.model-loading .avatar,body.model-loading .mw .portrait,body.model-loading .bars i{animation-play-state:paused!important}
