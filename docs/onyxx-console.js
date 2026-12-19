@@ -22,6 +22,11 @@
     if (delta < 86400000) return 'updated ' + Math.floor(delta / 3600000) + ' hours ago';
     return 'updated ' + Math.floor(delta / 86400000) + ' days ago';
   };
+  let refreshTimer = null;
+  let refreshBusy = false;
+  let autoRefresh = true;
+  let pauseWhenHidden = true;
+  let refreshInterval = 60000;
   async function read(url) {
     const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
@@ -160,6 +165,8 @@
     }
   }
   async function refresh() {
+    if (refreshBusy || (pauseWhenHidden && document.hidden)) return;
+    refreshBusy = true;
     const button = $('refresh');
     button.disabled = true;
     setState('connection-label', 'FETCHING PUBLIC RECEIPTS', 'warn');
@@ -174,10 +181,31 @@
       put('updated', 'Refresh failed. Previously rendered values may be stale.');
     } finally {
       button.disabled = false;
+      refreshBusy = false;
       await renderTeacher();
     }
   }
+  function scheduleRefresh() {
+    if (refreshTimer) window.clearInterval(refreshTimer);
+    refreshTimer = autoRefresh ? window.setInterval(refresh, refreshInterval) : null;
+    const status = $('settings-status');
+    if (status) status.textContent = autoRefresh
+      ? 'Automatic refresh on · every ' + Math.round(refreshInterval / 60000) + ' minute(s)' + (pauseWhenHidden ? ' · pauses in background' : '') + '. No page reloads.'
+      : 'Automatic refresh off · use Refresh feeds when you want an update. No page reloads.';
+  }
+  function wireToggle(id, readValue, writeValue) {
+    const button = $(id);
+    if (!button) return;
+    const paint = () => { button.setAttribute('aria-pressed', readValue() ? 'true' : 'false'); button.textContent = readValue() ? 'On' : 'Off'; };
+    button.addEventListener('click', () => { writeValue(!readValue()); paint(); scheduleRefresh(); });
+    paint();
+  }
+  wireToggle('auto-refresh', () => autoRefresh, value => { autoRefresh = value; });
+  wireToggle('pause-hidden', () => pauseWhenHidden, value => { pauseWhenHidden = value; });
+  const intervalSelect = $('refresh-interval');
+  if (intervalSelect) intervalSelect.addEventListener('change', () => { refreshInterval = Number(intervalSelect.value) || 60000; scheduleRefresh(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && autoRefresh) refresh(); });
   $('refresh').addEventListener('click', refresh);
+  scheduleRefresh();
   refresh();
-  window.setInterval(refresh, 60000);
 })();
