@@ -344,6 +344,17 @@
         </div>
         <p class="small">Cloud teacher use depends on the server-side Ollama connection and available model catalog. SmolLM2 360M is preferred for learning prompts when its exact tag is available; configured allowlists and safe fallbacks still apply.</p>
       </div>
+      <div class="settings-group" id="settings-device-compute">
+        <h3>Device compute</h3>
+        <p class="small">Your phone or computer has a real processor. If you turn this on, Zeref may use this device CPU and GPU, only while this page is open, to help her think and learn: local free teacher lessons, Hebbian bond updates, novelty scoring, folded context, and model replies. It can use battery and make the device warm. Stop any time with the same switch. Nothing runs in the background after you close the page. No data leaves this device from device compute; only lessons you choose to send ever leave.</p>
+        <div class="settings-row">
+          <button type="button" class="brain-go" id="device-compute-toggle" aria-pressed="false">Use this device to help Zeref think: off</button>
+          <button type="button" class="link" id="device-compute-cancel">cancel device work</button>
+          <button type="button" class="link" id="device-compute-resume" hidden>resume saved device work</button>
+        </div>
+        <p class="small" id="device-compute-status" role="status">Off. Nothing runs on your device until you turn this on.</p>
+        <p class="small" id="device-compute-progress" role="status"></p>
+      </div>
       <div class="settings-group" id="settings-providers">
         <h3>Model providers</h3>
         <p class="small">Everything is modular. Local free models are the default and need no key: SmolLM2 runs on this device. You can also connect Ollama on your computer, Ollama cloud with your own API key, any OpenAI-compatible API with your key, or a custom endpoint. Every model can load; bigger means slower, not blocked. Before any reply, context is folded to a bounded resident set with a labelled digest, 0 turns dropped.</p>
@@ -431,5 +442,6 @@
 <script type="module" src="onyxx-sender.mjs"></script>
 <script type="module" src="onyxx-models.mjs"></script>
 <script type="module" src="onyxx-providers.mjs"></script>
+<script type="module" src="onyxx-device-compute.mjs"></script>
 </body>
 </html>
