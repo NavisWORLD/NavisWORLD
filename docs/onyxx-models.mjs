@@ -37,7 +37,7 @@
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder } from './onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines } from './onyxx-model-policy.mjs';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs';
 
 'use strict';
@@ -189,6 +189,7 @@ function cancelLoad() {
   loading = null;
   showProgress(false);
   setStatus('Cancelled loading ' + entry.name + '. The page did not refresh. Pieces already saved on this device stay saved; tap Resume load on its card to continue from them.');
+  document.body.classList.remove('model-loading');
   renderShelf();
 }
 function updateProgress(d) {
@@ -289,15 +290,16 @@ async function loadModel(entry) {
   // offers Resume and the browser cache keeps the pieces already saved.
   saveCheckpoint(entry, mode);
   loading = { entry, cancelled: false, cancel: null };
+  document.body.classList.add('model-loading');
   renderShelf();
   showProgress(true);
   setStatus('Checking the published versions of ' + entry.name + ' so the smallest one loads first...');
   const probe = await probeModel(entry);
   if (loading && loading.cancelled) return;
   if (!probe.ok) {
-    clearCheckpoint();
     await recordGuestLoadOutcome(entry, { dtype: 'probe', device: 'hub' }, false, probe.message);
     loading = null;
+    document.body.classList.remove('model-loading');
     showProgress(false);
     setStatus('Could not inspect ' + entry.name + ': ' + probe.message);
     renderShelf();
@@ -314,9 +316,9 @@ async function loadModel(entry) {
       (entry.quantizationBytes[a.dtype] || Infinity) - (entry.quantizationBytes[b.dtype] || Infinity));
   }
   if (!attempts.length) {
-    clearCheckpoint();
     await recordGuestLoadOutcome(entry, { dtype: 'none', device: 'hub' }, false, 'no published quantization matched this device');
     loading = null;
+    document.body.classList.remove('model-loading');
     showProgress(false);
     setStatus('No published version of ' + entry.name + ' could be read by this browser yet. Found: ' + (probe.dtypes.join(', ') || 'none') + '. This is a file format limit, not a size block. Try Discover for another voice.');
     renderShelf();
@@ -327,8 +329,8 @@ async function loadModel(entry) {
   if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
     const freed = await window.__zerefUnloadBrain();
     if (!freed) {
-      clearCheckpoint();
       loading = null;
+      document.body.classList.remove('model-loading');
       showProgress(false);
       setStatus('Zeref is answering right now; try loading ' + entry.name + ' again when she finishes.');
       renderShelf();
@@ -355,6 +357,7 @@ async function loadModel(entry) {
       loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype || attempts[i].dtype, device: attempts[i].device, mode };
       clearCheckpoint();
       loading = null;
+      document.body.classList.remove('model-loading');
       showProgress(false);
       setStatus('Loaded ' + entry.name + ' in ' + mode + ' mode (' + (result.dtype || attempts[i].dtype) + ' on ' + attempts[i].device + '). It is the guest voice now; use the mouth switch in Talk to answer with it, or unload it here. Bigger models answer slower; that is the honest trade.');
       setMouth('guest');
@@ -364,8 +367,8 @@ async function loadModel(entry) {
     lastError = result.message;
   }
   if (loading && loading.cancelled) return;
-  clearCheckpoint();
   loading = null;
+  document.body.classList.remove('model-loading');
   showProgress(false);
   setStatus('Could not finish loading ' + entry.name + ' on this device (' + lastError + '). The page is fine and did not refresh. Saved pieces stay saved, so trying again resumes faster. A smaller voice will be quicker.');
   renderShelf();
@@ -670,11 +673,14 @@ function generate(text, opts) {
 async function generateOnce(text, opts) {
   if (!worker || !loaded) throw new Error('no guest voice is loaded');
   const inj = await buildGuestInjection(text);
-  // Folded context in streaming and slow modes: fewer context lines and a
-  // shorter reply cap keep peak memory and wait time bounded.
+  // Folded context tokenizer optimizer: bounded resident tokens by mode,
+  // older lines fold into a labelled digest, dropped always 0. Each model
+  // still tokenizes with its own tokenizer in the worker; the estimate
+  // only bounds the resident set so generation cannot spike memory.
   const mode = loaded.mode || modelMode(loaded, DEVICE_PROFILE);
-  if (mode === 'streaming') inj.lines = inj.lines.slice(0, 5);
-  if (mode === 'slow') inj.lines = inj.lines.slice(0, 3);
+  const folded = foldContextLines(inj.lines, mode);
+  inj.lines = folded.lines;
+  inj.foldReceipt = folded.receipt;
   const useChatTemplate = loaded.kind === 'chat' && loaded.chatTemplate;
   const codec = resolveModelCodec({
     modelId: loaded.id,
@@ -746,7 +752,7 @@ async function generateOnce(text, opts) {
         isChat: useChatTemplate,
         messages: useChatTemplate ? translated.messages : null,
         prompt: useChatTemplate ? null : translated.prompt,
-        maxNew: Math.min((opts && opts.maxNew) || 160, mode === 'slow' ? 64 : (mode === 'streaming' ? 96 : 160)),
+        maxNew: Math.min((opts && opts.maxNew) || folded.receipt.replyTokenCap, folded.receipt.replyTokenCap),
       });
     } catch (error) {
       retireWorker();
