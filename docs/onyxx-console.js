@@ -76,12 +76,12 @@
       card.dataset.state = present ? (simulated ? 'simulated' : 'reported') : 'missing';
     });
   }
-  function renderVectors(latest) {
+  function renderVectors(latest, meta) {
     const values = latest.her54 && latest.her54.output_condition54;
-    const spark = latest.world_spark && latest.world_spark.info || {};
+    const spark = meta.world_spark || latest.world_spark && latest.world_spark.info || {};
     put('math-steps', spark.steps);
-    put('math-gain', number(spark.p, 6));
-    put('math-activity', number(latest.world_spark && latest.world_spark.activity, 6));
+    put('math-gain', number(spark.gain_p ?? spark.p, 6));
+    put('math-activity', number(spark.activity, 6));
     put('math-energy', number(latest.her54 && latest.her54.energy_measured, 6));
     const valid = Array.isArray(values) && values.length === 54 && values.every(value => typeof value === 'number' && Number.isFinite(value));
     put('vector-meta', valid ? '54 / 54 VALUES VERIFIED IN FEED' : '54D VECTOR UNAVAILABLE');
@@ -190,7 +190,7 @@
     renderLearning(appetite, parseRows(studyText), latest);
     renderGrowth(growth);
     renderSensors(latest, meta);
-    renderVectors(latest);
+    renderVectors(latest, meta);
     put('workflow', meta.workflow_run_id || 'Unavailable');
     put('source-commit', meta.source_commit || 'Unavailable');
     put('chain-head', shortHash(meta.chain_head));
