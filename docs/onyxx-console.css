@@ -201,3 +201,23 @@ body.compact .metric-grid,body.compact .help-grid{gap:8px}
 .tab{min-height:44px}
 .topbar nav a{min-height:44px;display:inline-flex;align-items:center}
 button,a{touch-action:manipulation}
+
+/* Website revamp 2: glass depth, plain first, phone safe. */
+body{background:
+  radial-gradient(1px 1px at 10% 16%,rgba(255,255,255,.9) 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 84% 10%,rgba(245,207,107,.9) 50%,transparent 51%),
+  radial-gradient(1px 1px at 64% 58%,rgba(115,226,238,.8) 50%,transparent 51%),
+  radial-gradient(1100px 520px at 50% -140px,#2c1e63 0%,transparent 65%),
+  radial-gradient(800px 420px at 90% 10%,#123a3a 0%,transparent 60%),var(--bg)}
+.hero,.metric-card,.stage,.run-card,.help-card,.settings-panel,.ledger-panel,.sensor-card{
+  backdrop-filter:blur(10px);box-shadow:0 14px 36px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.1)}
+.hero{padding:26px;margin-top:18px;border:1px solid rgba(168,155,255,.42);border-radius:24px;
+  background:linear-gradient(145deg,rgba(43,32,104,.82),rgba(18,13,46,.78) 58%,rgba(10,54,58,.66))}
+.tabs{position:sticky;top:env(safe-area-inset-top);z-index:5;padding:8px;border:1px solid var(--line);
+  border-radius:18px;background:rgba(11,8,32,.94);backdrop-filter:blur(10px)}
+.tab{min-height:44px}
+.help-card strong{color:var(--gold)}
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--cyan,#73e2ee);outline-offset:3px}
+body.larger-text .tab,body.larger-text .metric-card p,body.larger-text .stage p{font-size:15px}
+@media(max-width:720px){.hero{padding:18px}.tabs{flex-wrap:nowrap;overflow-x:auto}.tab{flex:1 0 auto}}
+@media(prefers-reduced-motion:reduce){#starfield{display:none}*{animation:none!important;transition:none!important}}
