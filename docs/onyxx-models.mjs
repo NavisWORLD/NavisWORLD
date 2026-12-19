@@ -7,10 +7,10 @@
 // A guest voice runs on this device, in a worker, from weights downloaded
 // once from the Hugging Face hub and saved in this browser. It speaks as
 // itself, never as Zeref. Zeref's pinned brain stays the default mouth;
-// a guest only answers when chosen as the mouth. There is no size gate:
-// any voice on the shelf may load, big or small. Loading and talking
-// happen in a worker off the page thread, with a fresh worker per load
-// attempt, so a big load does not freeze or refresh the page on a phone.
+// a guest only answers when chosen as the mouth. Constrained devices enforce
+// a conservative model-file budget before loading; larger models stay available
+// on desktop profiles. Loading and talking happen in a worker off the page
+// thread, with bounded generation and worker-failure cleanup.
 //
 // Plugged into her: the chosen voice also gets her live quantum record,
 // math, and signals in its prompt, the same way the Live Math space
@@ -95,6 +95,7 @@ const DEVICE_PROFILE = createDeviceModelProfile({
   deviceMemory: typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : null,
 });
 const TEARDOWN_MS = 700;
+const GENERATION_TIMEOUT_MS = 180000;
 const LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
 let worker = null;
@@ -240,7 +241,7 @@ async function recordGuestLoadOutcome(entry, attempt, success, message) {
 
 async function loadModel(entry) {
   if (loading) return;
-  const blocked = modelBlockReason(entry);
+  const blocked = modelBlockReason(entry, DEVICE_PROFILE);
   if (blocked) {
     setStatus('Cannot load ' + entry.name + ': ' + blocked + '.');
     renderShelf();
@@ -622,30 +623,67 @@ async function generate(text, opts) {
   });
   lastTransfer = null;
   return new Promise((resolve, reject) => {
+    const activeWorker = worker;
     const id = nextId++;
+    let settled = false;
+    const retireWorker = () => {
+      if (worker !== activeWorker) return;
+      killWorker();
+      loaded = null;
+      if (mouth === 'guest') mouth = 'zeref';
+      renderMouth();
+      renderShelf();
+    };
+    const finish = (error, answer) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      activeWorker.removeEventListener('message', onMsg);
+      activeWorker.removeEventListener('error', onWorkerError);
+      activeWorker.removeEventListener('messageerror', onMessageError);
+      if (error) reject(error);
+      else resolve(answer);
+    };
     const onMsg = (e) => {
       const d = e && e.data;
       if (!d || d.id !== id) return;
       if (d.type === 'done') {
-        worker.removeEventListener('message', onMsg);
         const answer = d.text || '';
         lastTransfer = decodeModelOutput({ codec, text: answer });
         physicsRuntime.feedback(answer);
-        resolve(answer);
+        finish(null, answer);
       } else if (d.type === 'error') {
-        worker.removeEventListener('message', onMsg);
-        reject(new Error(d.message || 'generation failed'));
+        finish(new Error(d.message || 'generation failed'));
       }
     };
-    worker.addEventListener('message', onMsg);
-    worker.postMessage({
-      type: 'generate',
-      id,
-      isChat: useChatTemplate,
-      messages: useChatTemplate ? translated.messages : null,
-      prompt: useChatTemplate ? null : translated.prompt,
-      maxNew: (opts && opts.maxNew) || 160,
-    });
+    const onWorkerError = (event) => {
+      retireWorker();
+      finish(new Error(event && event.message ? 'guest worker failed: ' + event.message : 'guest worker failed during generation'));
+    };
+    const onMessageError = () => {
+      retireWorker();
+      finish(new Error('guest worker returned an unreadable generation result'));
+    };
+    const timer = setTimeout(() => {
+      retireWorker();
+      finish(new Error('generation timed out after 180 seconds; the guest worker was stopped to protect this page. Reloading is not required.'));
+    }, GENERATION_TIMEOUT_MS);
+    activeWorker.addEventListener('message', onMsg);
+    activeWorker.addEventListener('error', onWorkerError);
+    activeWorker.addEventListener('messageerror', onMessageError);
+    try {
+      activeWorker.postMessage({
+        type: 'generate',
+        id,
+        isChat: useChatTemplate,
+        messages: useChatTemplate ? translated.messages : null,
+        prompt: useChatTemplate ? null : translated.prompt,
+        maxNew: (opts && opts.maxNew) || 160,
+      });
+    } catch (error) {
+      retireWorker();
+      finish(error instanceof Error ? error : new Error('could not start guest generation'));
+    }
   });
 }
 
@@ -699,7 +737,7 @@ function renderShelf() {
       need.textContent = HAS_WEBGPU ? 'WebGPU preferred; WASM fallback available.' : 'WebGPU unavailable; trying compatible WASM variants.';
       card.append(need);
     }
-    const blocked = modelBlockReason(m);
+    const blocked = modelBlockReason(m, DEVICE_PROFILE);
     const warning = modelLoadWarning(m, DEVICE_PROFILE);
     if (warning) {
       const limit = document.createElement('p');
@@ -728,7 +766,7 @@ function renderShelf() {
       btn.textContent = 'Loading…';
       btn.disabled = true;
     } else if (blocked) {
-      btn.textContent = 'Model size unknown';
+      btn.textContent = 'Over device budget';
       btn.disabled = true;
     } else {
       btn.textContent = warning ? 'Try large model' : 'Load';
