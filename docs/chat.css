@@ -231,3 +231,74 @@ body.larger-text{font-size:118%}
 body.larger-text .msg .text{font-size:19px}
 body.larger-text .small{font-size:15px}
 @media(max-width:520px){.starter{flex:1 1 44%}}
+
+/* Whole page revamp 2026-12-19: same cosmic look as Zeref Live Math and
+   Onyxx Command. Gold and teal on deep violet panels, starfield sky,
+   plain status cards, 44px tap targets, safe-area bottom padding so no
+   button is ever clipped on a phone. Overrides only; no feature removed. */
+:root{--bg:#0b0820;--panel:#171233;--panel2:#1f1850;--line:#3a3266;--txt:#f2efff;--dim:#c3bde4;
+  --gold:#f5cf6b;--gold2:#e8b33a;--teal:#4fc4a8;--cy:#73e2ee;--edge:#a89bff;--him:#241a52}
+html,body{background:
+  radial-gradient(1px 1px at 12% 18%,rgba(255,255,255,.9) 50%,transparent 51%),
+  radial-gradient(1px 1px at 82% 8%,rgba(255,255,255,.8) 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 64% 26%,rgba(245,207,107,.9) 50%,transparent 51%),
+  radial-gradient(1px 1px at 34% 42%,rgba(115,226,238,.8) 50%,transparent 51%),
+  radial-gradient(1px 1px at 92% 55%,rgba(255,255,255,.7) 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 6% 68%,rgba(79,196,168,.8) 50%,transparent 51%),
+  radial-gradient(1px 1px at 48% 82%,rgba(255,255,255,.75) 50%,transparent 51%),
+  radial-gradient(1100px 520px at 50% -140px,#2c1e63 0%,transparent 65%),
+  radial-gradient(800px 420px at 90% 10%,#123a3a 0%,transparent 60%),
+  var(--bg);
+  background-attachment:fixed}
+.app{max-width:860px;padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
+.top{background:rgba(18,13,46,.94);border-bottom:1px solid var(--line)}
+h1{color:var(--txt)} .sub{color:var(--gold)}
+.plain-lede{margin:4px 0 0;font-size:14px;color:var(--dim)}
+.tabs{flex-wrap:wrap;overflow-x:visible}
+.tabs button{min-height:44px;padding:10px 16px;border-color:var(--line);background:var(--panel)}
+.tabs button[aria-selected="true"]{background:var(--gold);color:#171205;border-color:var(--gold)}
+.command-link{min-height:44px;border-color:var(--gold2);color:var(--gold);background:var(--panel)}
+.status-cards{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.status-card{min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:16px;
+  background:linear-gradient(145deg,var(--panel2),var(--panel));box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.status-card h2{margin:0 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.status-card .status{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--txt)}
+.status-card .growth{color:var(--txt)} .status-card .shelf{color:var(--txt)}
+.card-note{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:var(--dim)}
+.label-legend{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.chip{font-size:12px;line-height:1.35;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(11,8,32,.7);color:var(--dim)}
+.chip-recorded{border-color:var(--teal);color:#a7f3d0}
+.chip-simulated{border-color:var(--gold2);color:var(--gold)}
+.chip-measured{border-color:var(--cy);color:var(--cy)}
+.chip-stale{border-color:#f2c779;color:#f2c779}
+.panel{padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
+.intro,.start-here,.brain,.senses,.ledger,.math,.dims,.law,.settings,.models,.receipt-link{
+  background:linear-gradient(145deg,rgba(31,24,80,.92),rgba(23,18,51,.94));
+  border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.brain h2,.models h2{color:var(--gold)}
+.brain-go{min-height:48px;background:linear-gradient(90deg,var(--gold),var(--teal));color:#171205}
+.starter{min-height:48px;border-color:var(--line);background:var(--panel)}
+.views button{min-height:44px}
+.bar{bottom:env(safe-area-inset-bottom);padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
+.foot{padding-bottom:calc(env(safe-area-inset-bottom) + 24px)}
+.models-grid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.model-card{padding:14px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,var(--panel2),var(--panel))}
+.model-card h3{font-size:16px;color:var(--txt)}
+.model-card p{font-size:13.5px;line-height:1.5;color:var(--dim)}
+.model-card .model-mode{font-weight:700;color:var(--teal)}
+.model-card .model-mode.mode-streaming{color:var(--gold)}
+.model-card .model-mode.mode-slow{color:#f2c779}
+.model-card .brain-go{width:100%;min-height:52px;margin-top:10px;font-size:16px}
+.models-progress{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:3;
+  padding:14px;border:1px solid var(--gold2);border-radius:16px;background:rgba(18,13,46,.97);
+  box-shadow:0 12px 34px rgba(0,0,0,.5)}
+.models-progress progress{height:16px;accent-color:var(--gold)}
+.models-cancel{width:100%;min-height:52px;font-size:16px}
+.settings-row input{min-height:48px}
+@media(max-width:640px){
+  .status-cards{grid-template-columns:1fr}
+  .models-grid{grid-template-columns:1fr}
+  .tabs button{flex:1 1 30%}
+  .command-link{flex:1 1 100%}
+  .avatar{width:52px;height:52px}
+}
