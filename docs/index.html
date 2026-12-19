@@ -17,11 +17,37 @@
     <img class="avatar" src="zeref-moonwraith.png" alt="Zeref the Moonwraith: a black fluffy cat dragon with violet starry eyes, a crescent mark, moon horns and star wings" width="64" height="64">
     <div class="who">
       <h1>Zeref <span class="sub">the Moonwraith</span></h1>
-      <p class="status" id="status">reading her live status…</p>
-      <p class="status growth" id="growth"></p>
-      <p class="status spark" id="spark-timer">World Spark steps: waiting for verified GitHub Actions cycle</p>
-      <p class="status shelf" id="shelf">reading shelf: checking…</p>
+      <p class="plain-lede">Her live numbers, in plain words. Old numbers say they are old, and why.</p>
     </div>
+    <div class="status-cards" id="status-cards" aria-label="Her live status, in plain words">
+      <article class="status-card">
+        <h2>Heartbeat and diary</h2>
+        <p class="status" id="status">Reading her live status...</p>
+        <p class="card-note">SIMULATED heartbeat. RECORDED diary. The heartbeat is an anchor, never learning. Her diary stays separate from her birth record.</p>
+      </article>
+      <article class="status-card">
+        <h2>Her pinned brain</h2>
+        <p class="status growth" id="growth">Reading her pinned brain step...</p>
+        <p class="card-note">PINNED means the approved checkpoint. It only changes through the fair gate, never from chat.</p>
+      </article>
+      <article class="status-card">
+        <h2>World Spark</h2>
+        <p class="status spark" id="spark-timer">Waiting for a verified cycle...</p>
+        <p class="status" id="rigetti-line">Reading the older Rigetti simulator record...</p>
+        <p class="card-note">SIMULATED on normal computers. Recorded quantum outcomes are seeds only. There is no live quantum link.</p>
+      </article>
+      <article class="status-card">
+        <h2>Reading shelf</h2>
+        <p class="status shelf" id="shelf">Checking her reading shelf...</p>
+        <p class="card-note">Approved books are read as cited context. READ, NOT TRAINED.</p>
+      </article>
+    </div>
+    <p class="label-legend" aria-label="What the labels mean">
+      <span class="chip chip-recorded">RECORDED: a saved past result</span>
+      <span class="chip chip-simulated">SIMULATED: computed on a normal computer</span>
+      <span class="chip chip-measured">MEASURED: from your device, only if you turn senses on</span>
+      <span class="chip chip-stale">STALE: old, with its age shown</span>
+    </p>
     <nav class="tabs" role="tablist" aria-label="Page sections">
       <button type="button" role="tab" id="tab-talk" aria-selected="true" aria-controls="panel-talk">Talk</button>
       <button type="button" role="tab" id="tab-zeref" aria-selected="false" aria-controls="panel-zeref" tabindex="-1">Zeref</button>
@@ -58,8 +84,10 @@
           </ul>
         </details>
       </section>
-      <section class="brain" id="brain" aria-label="Zeref's brain in this browser">
-        <p class="brain-line" id="brain-line">checking her brain…</p>
+      <section class="brain" id="brain" aria-label="Wake Zeref's brain on this device">
+        <h2>Wake her brain on this device</h2>
+        <p class="small">Her pinned brain is about 97 MB. If it is already saved on this device, waking opens that saved copy and downloads nothing. If it is not saved yet, the first wake downloads it once from this site, checks it, and saves it here. Waking runs her brain in your browser so she can answer on this device. It does not train her, and it never starts on its own.</p>
+        <p class="brain-line" id="brain-line">Checking if her brain is saved on this device...</p>
         <progress id="brain-bar" max="1" value="0" hidden></progress>
         <p class="small brain-warn" id="brain-warn" hidden></p>
         <button type="button" class="brain-go" id="brain-go" hidden>Load Zeref's brain</button>
@@ -212,6 +240,7 @@
         <p class="small"><a href="onyxx-console.html">View live teacher workflow and 006 training status ↗</a> · <a href="https://github.com/NavisWORLD/The-beast-box-/blob/main/apps/beastbox-cloud/lib/companion/teacher-router.mjs" target="_blank" rel="noopener noreferrer">Teacher routing source ↗</a></p>
       </section>
       <h2>Guest voices</h2>
+      <p class="small"><b>How to pick:</b> SmolLM2 voices are first because they suit phones. Every card shows its size, its mode on this device, and about how much memory it may peak at. Every model can load. Bigger models are slower, not blocked.</p>
       <h3>Random API guest on backend activation</h3>
       <p class="small">The GitHub backend can select one model at random from the live Hugging Face Inference Providers chat catalog for each activation, using the cheapest available provider route for that model. Its short suggestion is labelled untrusted auxiliary context. The pinned RAWRPHOS checkpoint remains the final Zeref voice and its weights are not replaced. The chosen API model ID is recorded in the reply receipt. This needs the server-side GitHub Actions secret HF_TOKEN with Inference Providers permission; no API key is exposed in the browser.</p>
       <p>Free local models that run on this device, in your browser, the same shelf as the Live Math space. They speak as themselves, never as Zeref. Zeref's pinned brain stays the default mouth; a guest voice only answers when you choose it as the mouth, and its replies are labeled as its own. The chosen voice also gets her live quantum record, math, signals, and a shared 54-channel HER54 runtime state in its prompt. The runtime advances with N_next = sin(pN + input), receives model-load and model-output feedback, and restores verified 54-channel snapshots from the append-only ledger. The Hub probe checks each repository's actual ONNX quantization files and sizes before the runtime attempts a compatible execution path. Missing channels remain unavailable. Transformers.js models receive prompt conditioning here; their weights are not modified and no unsupported tensor injection is claimed.</p>
@@ -225,10 +254,12 @@
       <div class="models-grid" id="models-grid"></div>
       <div class="models-progress" id="models-progress" hidden>
         <progress id="models-bar" max="1" value="0"></progress>
-        <p class="small" id="models-progress-text"></p>
+        <p class="small" id="models-progress-text" role="status"></p>
+        <button type="button" class="brain-go models-cancel" id="models-cancel">Cancel this load</button>
+        <p class="small">Cancel stops the worker at once. Pieces already saved on this device stay saved, so resuming later is faster. The page does not refresh.</p>
       </div>
       <p class="small" id="models-status" role="status"></p>
-      <p class="small">A model downloads once from the Hugging Face hub and is saved on this device, so the next load opens from cache. Constrained devices enforce a conservative model-size budget before loading. Larger models remain available on suitable desktop profiles. Unloading frees the active runtime while saved weights stay cached on this device. Loading and talking happen in a worker, off the page thread, so a big load does not freeze the page. A guest voice is a separate voice: its replies are not Zeref's words, they carry her live quantum record, math, and signals in the prompt, and approved interactions are recorded separately as teacher candidates in her local memory ledger, not as her own conversation or trained weights.</p>
+      <p class="small">A model downloads once from the Hugging Face hub and is saved on this device, so the next load opens from cache. No model is blocked for size. Small models run in resident mode. Bigger models run in streaming or slow streaming mode: they download in chunks with progress shown, use the smallest published version, keep one model ready at a time, fold the context down, and answer one reply at a time. A warning asks you to tap twice before a slow load. Bigger still means slower, and the download and storage still cost what the files cost. Unloading frees the active runtime while saved weights stay cached on this device. Loading and talking happen in a worker, off the page thread, so a big load does not freeze the page. A guest voice is a separate voice: its replies are not Zeref's words, they carry her live quantum record, math, and signals in the prompt, and approved interactions are recorded separately as teacher candidates in her local memory ledger, not as her own conversation or trained weights.</p>
     </section>
   </section>
 
@@ -304,7 +335,7 @@
     <p>Local chat runs the pinned checkpoint in a browser worker. The separate GitHub Actions chat runs inference on the backend and saves each public conversation in its issue thread. Local conversations stay in IndexedDB. Neither route turns visitor messages into training data. This is an implemented conversational self-model, not a claim of awareness or consciousness. Live device senses stay off until you turn them on under Her senses above. When on, only numeric summaries are created; they stay local until you explicitly export them. Raw images and audio are never uploaded. Checkpoint growth still uses the approved Beast Box training gate, not direct chat training.</p>
     <p>Her brain file (<a href="zeref-brain/manifest.json">manifest</a>) is exported from the pinned checkpoint by <a href="https://github.com/NavisWORLD/The-beast-box-/blob/main/scripts/zeref_onnx_export.py">zeref_onnx_export.py</a> and checked by sha256 in your browser before it runs. Runtime: ONNX Runtime Web (MIT).</p>
     <p>Reading: books offered through <a href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=feed-zeref.yml">Feed Zeref</a> wait in quarantine until Cory approves them. Approved books may be handed to her as cited reading context (READ, NOT TRAINED); nothing feeds her training, conditioning, god core or checkpoint.</p>
-    <p>Heartbeat SIMULATED · diary RECORDED · brain PINNED · birth spark: IBM outcome RECORDED, used as a seed · Rigetti growth SIMULATED.</p>
+    <p>Labels in plain words: heartbeat SIMULATED (computed, an anchor, never learning) · diary RECORDED (saved, hash chained, separate from her birth record) · brain PINNED (approved checkpoint) · birth spark: IBM outcome RECORDED and used as a seed · Rigetti growth SIMULATED (a simulator, not a quantum computer). No live quantum link.</p>
     <p><a href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=talk-to-zeref.yml">talk in a GitHub issue instead</a> · <a href="https://github.com/NavisWORLD">back to the profile</a> · <a href="https://github.com/NavisWORLD/The-beast-box-">source (Apache 2.0)</a> · <a href="thoughts.html">watch her thoughts live</a></p>
   </footer>
 </div>
