@@ -275,7 +275,7 @@ check(_qrec["schema"] == "zeref-quantum-record-v1" and all(x["source_class"] == 
 check("live quantum" not in _qrec["label"].replace("not live quantum", "") and "Math.random" not in _qjs + js and "crypto.subtle.digest('SHA-256'" in _qjs
       and "not live quantum" in _qjs and "live_quantum: false" in _qjs, "dice are sha256 over the record, labelled not live quantum, no unseeded randomness")
 check("get('greedy') !== '1'" in js and "qm.modeLabel(brain.record)" in js and "receipt: " in js and "replayable, not live quantum" in js
-      and "greedy (the same thread always gets the same reply)" in js and "pick ? await pick(applyRules(logits, gen), i)" in cjs,
+      and "greedy (the same thread always gets the same reply)" in js and "firstTokenGuard(lg, eos_id)" in cjs and "pick ? await pick(lg, i)" in cjs,
       "dice are the default; ?greedy=1 and the toggle give greedy; every reply shows its mode and receipt")
 _qv = _sp.run(["node", "scripts/zeref/qrec_vectors.mjs"], cwd=root, text=True, capture_output=True)
 check(_qv.returncode == 0 and _qv.stdout.startswith("ok qrec vectors"), f"shared dice vectors reproduce in JS: {_qv.stdout.strip()} {_qv.stderr.strip()[:200]}")
