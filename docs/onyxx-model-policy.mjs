@@ -139,3 +139,51 @@ export function modelShelfOrder(models, profile = null) {
     return (Number.isFinite(sa) ? sa : Infinity) - (Number.isFinite(sb) ? sb : Infinity);
   });
 }
+
+// Folded context tokenizer optimizer for local guest generation. The
+// backend math is bounded resident, unbounded total: context lines are
+// estimated at 4 chars per token for bounding only (each model still
+// tokenizes with its own tokenizer in the worker), the newest lines stay
+// verbatim, older lines fold into one labelled extractive digest, and
+// dropped is always 0 because the full history stays in her ledger.
+export const CONTEXT_CAPS = Object.freeze({
+  resident: Object.freeze({ residentTokens: 2048, replyTokens: 160 }),
+  streaming: Object.freeze({ residentTokens: 1024, replyTokens: 96 }),
+  slow: Object.freeze({ residentTokens: 512, replyTokens: 64 }),
+});
+export function estimateContextTokens(text) {
+  return Math.ceil(String(text || '').length / 4);
+}
+export function foldContextLines(lines, mode = 'resident') {
+  const caps = CONTEXT_CAPS[mode] || CONTEXT_CAPS.resident;
+  const list = (Array.isArray(lines) ? lines : []).filter((x) => typeof x === 'string' && x);
+  const verbatim = [];
+  let used = 0;
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const cost = estimateContextTokens(list[i]) + 4;
+    if (verbatim.length && used + cost > caps.residentTokens) break;
+    verbatim.unshift(list[i]);
+    used += cost;
+  }
+  const older = list.slice(0, list.length - verbatim.length);
+  const folded = [];
+  if (older.length) {
+    let digest = '[Folded earlier context, extractive digest, compression labelled. '
+      + older.length + ' lines folded, 0 dropped. Full history stays in her ledger.]\n'
+      + older.map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 120)).join('\n');
+    const digestCap = Math.floor(caps.residentTokens / 2) * 4;
+    if (digest.length > digestCap) digest = digest.slice(0, digestCap) + '\n[Digest trimmed to resident bound.]';
+    folded.push(digest);
+  }
+  folded.push(...verbatim);
+  return {
+    lines: folded,
+    receipt: {
+      schema: 'zeref-folded-context/v1', mode,
+      historyLines: list.length, verbatimLines: verbatim.length,
+      foldedLines: older.length, dropped: 0,
+      residentTokensEstimate: used + estimateContextTokens(folded[0] && older.length ? folded[0] : ''),
+      replyTokenCap: caps.replyTokens,
+    },
+  };
+}
