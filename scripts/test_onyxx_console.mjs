@@ -42,5 +42,20 @@ assert.match(js, /refreshInterval = 300000/);
 assert.doesNotMatch(js, /innerHTML/);
 assert.match(css, /@media\(max-width:720px\)/);
 assert.match(css, /@media\(max-width:390px\)/);
+for (const id of [
+  'diary-identity','pin-steps','pin-checkpoint','pin-release','pin-nll',
+  'receipt-status','receipt-age','receipt-energy','receipt-spark',
+  'ledger-list','ledger-status','exactly-once','heart-rate','heart-detail','heart-job',
+  'autolearn-run-state','autolearn-run-title','autolearn-run-detail','her54-canvas','starfield'
+]) assert.ok(html.includes('id="' + id + '"'), 'missing plugged-in element: ' + id);
+assert.match(html, /bb-7f9c2a03/);
+assert.match(js, /rawrphos-public-pin\.json/);
+assert.match(js, /live\/zeref_pin_weights\.json/);
+assert.match(js, /self-study-ledger\.jsonl/);
+assert.match(js, /zeref-auto-learn\.yml\/runs/);
+assert.match(js, /ibm-chsh-result-public\.json/);
+assert.match(js, /TAIL_BYTES/);
+assert.match(js, /tab-hidden/);
+assert.doesNotMatch(html + css + js, /\u2014/);
 
 console.log('Onyxx Command static contract: PASS');

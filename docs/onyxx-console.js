@@ -8,7 +8,12 @@
     growth: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-self-study/zeref/self-study-growth.json',
     teacherPR: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/pulls/1202',
     teacherRuns: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-idle-teachers.yml/runs?per_page=1',
-    trainingRuns: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-continuous-learning-006.yml/runs?per_page=1'
+    trainingRuns: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-continuous-learning-006.yml/runs?per_page=1',
+    autolearnRuns: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-auto-learn.yml/runs?per_page=1',
+    pin: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json',
+    receipt: 'live/zeref_pin_weights.json',
+    ledger: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-self-study/zeref/self-study-ledger.jsonl',
+    heart: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-heart-seed-v15/ibm-chsh-result-public.json'
   };
   const $ = id => document.getElementById(id);
   const put = (id, value) => { const node = $(id); if (node) node.textContent = value == null ? 'Unavailable' : String(value); };
@@ -36,8 +41,44 @@
   }
   async function json(url) { return JSON.parse(await read(url)); }
   async function jsonOptional(url) { try { return await json(url); } catch { return null; } }
+  const TAIL_BYTES = 131072;
+  async function readTail(url) {
+    // Bounded read: stream the body and retain only the last TAIL_BYTES,
+    // so a growing append-only ledger never loads whole into memory.
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
+    if (!response.body || !response.body.getReader) {
+      const text = await response.text();
+      return { text: text.slice(-TAIL_BYTES), totalBytes: text.length, truncated: text.length > TAIL_BYTES };
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let kept = '';
+    let totalBytes = 0;
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      totalBytes += chunk.value.byteLength;
+      kept += decoder.decode(chunk.value, { stream: true });
+      if (kept.length > TAIL_BYTES * 2) kept = kept.slice(-TAIL_BYTES);
+    }
+    kept += decoder.decode();
+    return { text: kept.slice(-TAIL_BYTES), totalBytes, truncated: totalBytes > TAIL_BYTES };
+  }
+  function ageMs(value) {
+    const stamp = Date.parse(value || '');
+    return Number.isFinite(stamp) ? Date.now() - stamp : null;
+  }
+  function markStale(id, value, limitMs, label) {
+    const node = $(id);
+    if (!node) return;
+    const delta = ageMs(value);
+    const stale = delta != null && delta > limitMs;
+    node.classList.toggle('stale', stale);
+    put(id, label + (stale ? ' · STALE' : ''));
+  }
   function parseRows(text) {
-    return String(text || '').split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
+    return String(text || '').split(/\r?\n/).filter(Boolean).slice(-400).map(line => JSON.parse(line));
   }
   function setState(id, text, kind) {
     const node = $(id);
@@ -106,8 +147,10 @@
     if (valid) {
       draw('core-vector', values.slice(0, 12), 0);
       draw('body-vector', values.slice(12), 12);
+      drawWaveform(values);
       put('vector-caption', 'All 54 bars are drawn from the latest published output_condition54 array. Hover or focus a bar to inspect its exact value. HER54 execution mode: ' + (latest.her54.execution_mode || 'unspecified') + '.');
     } else {
+      drawWaveform(null);
       draw('core-vector', [], 0);
       draw('body-vector', [], 12);
       put('vector-caption', 'The published feed does not contain a valid 54-number output vector. No values are synthesized.');
@@ -138,6 +181,9 @@
     if (!currentApplied) messages.push('The latest published Appetite cycle is ' + (last.mode || 'unknown') + ' and did not apply a Hebbian update.');
     messages.push('A TAUGHT row is not proof of consumption. A study cycle is not proof of a new parameter update. Each stage is shown separately.');
     put('learning-notice', messages.join(' '));
+    put('exactly-once', repeated > 0
+      ? 'Exactly-once check: ' + repeated + ' repeated study fingerprint reference(s) in the persisted Appetite history, ' + unique.size + ' unique. The deduplication guard must stay in place; repeated references are historical receipts, not new learning.'
+      : 'Exactly-once check: ' + unique.size + ' unique study fingerprint(s), no repeats in the persisted Appetite history window. A heartbeat cycle is never counted as a consumed lesson.');
   }
 
   function renderGrowth(growth) {
@@ -181,7 +227,7 @@
     put('pin', latest.appetite && latest.appetite.pin && latest.appetite.pin.pin_step ? latest.appetite.pin.pin_step.toLocaleString() : latest.appetite && latest.appetite.pin_step ? latest.appetite.pin_step.toLocaleString() : 'See pinned receipt');
     put('tick', latest.tick);
     put('chain', consistent ? 'VERIFIED · #' + latest.chain_seq : 'MISMATCH');
-    put('cycle-age', age(meta.generated_at_utc));
+    markStale('cycle-age', meta.generated_at_utc, 2 * 3600000, 'Onyxx cycle ' + age(meta.generated_at_utc));
     put('spark-steps', latest.world_spark && latest.world_spark.info && latest.world_spark.info.steps);
     put('spark-detail', 'Cycle tick ' + latest.tick + ' · numerical recurrence output');
     put('spark-gain', number(latest.world_spark && latest.world_spark.info && latest.world_spark.info.p, 6));
@@ -209,6 +255,140 @@
     if (run.status !== 'completed') return { label: String(run.status || 'unknown').toUpperCase(), state: 'running' };
     const conclusion = String(run.conclusion || 'unknown');
     return { label: conclusion.toUpperCase(), state: conclusion === 'success' ? 'success' : 'failure' };
+  }
+
+  function drawWaveform(values) {
+    const canvas = $('her54-canvas');
+    if (!canvas || !canvas.getContext) return;
+    const ctx = canvas.getContext('2d');
+    const width = canvas.width;
+    const height = canvas.height;
+    ctx.clearRect(0, 0, width, height);
+    ctx.strokeStyle = 'rgba(195,189,228,0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, height / 2);
+    ctx.lineTo(width, height / 2);
+    ctx.stroke();
+    if (!Array.isArray(values) || values.length !== 54) {
+      ctx.fillStyle = '#9d96c4';
+      ctx.font = '28px ui-monospace, monospace';
+      ctx.fillText('54D vector unavailable in feed', 28, height / 2 - 16);
+      return;
+    }
+    const step = width / 54;
+    values.forEach((value, index) => {
+      const clamped = Math.max(-1.5, Math.min(1.5, value));
+      const barHeight = Math.abs(clamped) / 1.5 * (height / 2 - 14);
+      const x = index * step + 2;
+      const y = clamped >= 0 ? height / 2 - barHeight : height / 2;
+      ctx.fillStyle = index < 12 ? '#f5cf6b' : clamped >= 0 ? '#4fc4a8' : '#e06c5a';
+      ctx.shadowColor = ctx.fillStyle;
+      ctx.shadowBlur = 8;
+      ctx.fillRect(x, y, Math.max(3, step - 5), Math.max(2, barHeight));
+    });
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#c3bde4';
+    ctx.font = '22px ui-monospace, monospace';
+    ctx.fillText('12D core (gold)', 14, 30);
+    ctx.fillText('42D body (teal / rose)', width - 330, 30);
+  }
+  async function renderPin() {
+    try {
+      const pin = await json(SOURCES.pin);
+      const promotion = pin.promotion || {};
+      put('pin-steps', typeof pin.training_steps === 'number' ? pin.training_steps.toLocaleString() : 'Unavailable');
+      put('pin', typeof pin.training_steps === 'number' ? pin.training_steps.toLocaleString() + ' steps' : 'See pinned receipt');
+      put('pin-release', 'Release ' + (promotion.release_tag || 'unavailable') + ' · model ' + (pin.model_id || 'unavailable') + ' · fetched ' + new Date().toLocaleTimeString());
+      put('pin-checkpoint', pin.checkpoint_sha256 || 'Unavailable');
+      const candidate = promotion.candidate_ref_nll;
+      const baseline = promotion.baseline_ref_nll;
+      put('pin-nll', typeof candidate === 'number' ? candidate.toFixed(4) : 'Unavailable');
+      put('pin-nll-detail', typeof candidate === 'number' && typeof baseline === 'number'
+        ? 'Candidate ' + candidate.toFixed(4) + ' versus baseline ' + baseline.toFixed(4) + ' · leaks ' + (promotion.candidate_leaks ?? 'unavailable') + ' · chat not worse: ' + (promotion.chat_not_worse === true ? 'yes' : 'not stated')
+        : 'Promotion eval values unavailable in the pin file.');
+      put('pin-source', 'Pin source: Beast Box main · rawrphos-public-pin.json');
+    } catch {
+      put('pin-steps', 'Unavailable');
+      put('pin-release', 'Pin file could not be fetched from Beast Box main. No pin value is inferred.');
+      put('pin-checkpoint', 'Unavailable');
+      put('pin-nll', 'Unavailable');
+      put('pin-source', 'Pin source unavailable');
+    }
+  }
+  async function renderReceipt() {
+    try {
+      const receipt = await json(SOURCES.receipt);
+      const phase2 = receipt.phase2 || {};
+      const measurement = receipt.measurement || {};
+      const gates = phase2.gates ? Object.entries(phase2.gates).map(([name, value]) => name + ' ' + value).join(' · ') : 'gates unavailable';
+      put('receipt-status', 'Phase 2 ' + (phase2.status || 'unknown'));
+      markStale('receipt-age', receipt.generated_at_utc, 30 * 60000,
+        'Receipt ' + age(receipt.generated_at_utc) + ' · ' + (receipt.generated_at_utc || 'timestamp unavailable'));
+      put('receipt-energy', number(measurement.energy_delta, 6));
+      put('receipt-gates', gates + ' · classical simulation receipt, refreshes from the live loop.');
+      put('receipt-spark', typeof receipt.spark_live_step === 'number' ? receipt.spark_live_step.toLocaleString() : 'Unavailable');
+      put('receipt-h54', 'H54 final ' + number(measurement.H54_final, 4) + ' of max ' + number(measurement.H54_max_theoretical, 4) + ' · spark step at ' + (receipt.spark_live_step_at || 'unavailable'));
+    } catch {
+      put('receipt-status', 'Unavailable');
+      put('receipt-age', 'HER54 receipt file could not be fetched. No receipt values are inferred.');
+      put('receipt-energy', 'Unavailable');
+      put('receipt-spark', 'Unavailable');
+    }
+  }
+  async function renderLedger() {
+    const list = $('ledger-list');
+    try {
+      const tail = await readTail(SOURCES.ledger);
+      const lines = tail.text.split(/\r?\n/).filter(Boolean);
+      const entries = [];
+      for (const line of lines.slice(-40)) {
+        try { entries.push(JSON.parse(line)); } catch { /* partial first line of a tail read */ }
+      }
+      const latest = entries.slice(-5).reverse();
+      list.replaceChildren();
+      if (!latest.length) {
+        const item = document.createElement('li');
+        item.textContent = 'No parseable ledger entries in the capped tail read.';
+        list.append(item);
+      }
+      latest.forEach(entry => {
+        const item = document.createElement('li');
+        const pill = document.createElement('span');
+        const status = String(entry.status || entry.label || 'recorded');
+        pill.className = 'ledger-pill';
+        pill.dataset.kind = status === 'taught' || status === 'TAUGHT' || entry.label === 'TAUGHT' ? 'good' : status.includes('failed') ? 'bad' : 'warn';
+        pill.textContent = status.toUpperCase();
+        const topic = document.createElement('span');
+        topic.className = 'ledger-topic';
+        topic.textContent = entry.topic || entry.question || 'untitled entry';
+        const when = document.createElement('span');
+        when.className = 'ledger-when';
+        when.textContent = (entry.ts || 'timestamp unavailable') + ' · ' + age(entry.ts);
+        item.append(pill, topic, when);
+        list.append(item);
+      });
+      put('ledger-status', 'Tail read capped at ' + Math.round(TAIL_BYTES / 1024) + ' KB · ledger ' + tail.totalBytes.toLocaleString() + ' bytes' + (tail.truncated ? ' · older entries not loaded' : ' · whole ledger fits the cap'));
+    } catch {
+      list.replaceChildren();
+      const item = document.createElement('li');
+      item.textContent = 'Self-study ledger could not be fetched. No entries are inferred.';
+      list.append(item);
+      put('ledger-status', 'Ledger unavailable');
+    }
+  }
+  async function renderHeart() {
+    try {
+      const heart = await json(SOURCES.heart);
+      const quantum = heart.quantum || {};
+      put('heart-rate', typeof quantum.win_rate === 'number' ? quantum.win_rate.toFixed(4) : 'Unavailable');
+      put('heart-detail', 'RECORDED IBM hardware CHSH win rate over ' + (quantum.rounds ?? 'unavailable') + ' rounds, classical bound ' + (heart.classical_bound ?? 'unavailable') + ', recorded ' + (heart.recorded_utc || 'date unavailable') + '. A recorded seed, never a live link.');
+      put('heart-job', (heart.backend || 'backend unavailable') + ' · job ' + (heart.job_id || 'unavailable') + ' · ' + (heart.source_class || 'source class unavailable'));
+    } catch {
+      put('heart-rate', 'Unavailable');
+      put('heart-detail', 'Recorded heartbeat receipt could not be fetched. No anchor value is inferred.');
+      put('heart-job', 'Unavailable');
+    }
   }
   async function renderWorkflowRun(url, prefix, fallback) {
     const pill = $(prefix + '-run-state');
@@ -266,7 +446,7 @@
     setState('connection-label', 'FETCHING PUBLIC RECEIPTS', 'warn');
     try {
       const [latest, meta, appetite, studyText, growth] = await Promise.all([
-        json(SOURCES.latest), json(SOURCES.meta), json(SOURCES.appetite), read(SOURCES.study), jsonOptional(SOURCES.growth)
+        json(SOURCES.latest), json(SOURCES.meta), json(SOURCES.appetite), readTail(SOURCES.study).then(tail => tail.text), jsonOptional(SOURCES.growth)
       ]);
       render(latest, meta, appetite, studyText, growth);
     } catch (error) {
@@ -276,7 +456,7 @@
     } finally {
       button.disabled = false;
       refreshBusy = false;
-      await renderTeacher();
+      await Promise.allSettled([renderTeacher(), renderPin(), renderReceipt(), renderLedger(), renderHeart(), renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]);
     }
   }
   function scheduleRefresh() {
@@ -300,6 +480,54 @@
   if (intervalSelect) intervalSelect.addEventListener('change', () => { refreshInterval = Number(intervalSelect.value) || 60000; scheduleRefresh(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && autoRefresh) refresh(); });
   $('refresh').addEventListener('click', refresh);
+
+  document.querySelectorAll('.tab').forEach(button => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(other => other.classList.toggle('active', other === button));
+      const wanted = button.dataset.tab;
+      document.querySelectorAll('[data-section]').forEach(section => {
+        const groups = String(section.dataset.section || '').split(/\s+/);
+        section.classList.toggle('tab-hidden', wanted !== 'all' && !groups.includes(wanted));
+      });
+    });
+  });
+  (function starfield() {
+    const canvas = $('starfield');
+    if (!canvas || !canvas.getContext) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = canvas.getContext('2d');
+    let stars = [];
+    let frame = null;
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const count = Math.min(220, Math.floor(canvas.width * canvas.height / 9000));
+      stars = Array.from({ length: count }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 1.4 + 0.3,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.008 + Math.random() * 0.02
+      }));
+    }
+    function draw(time) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      stars.forEach(star => {
+        const alpha = 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(star.phase + time * star.speed * 0.06));
+        ctx.fillStyle = 'rgba(242,239,255,' + alpha.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      frame = window.requestAnimationFrame(draw);
+    }
+    function start() { if (frame == null && !document.hidden) frame = window.requestAnimationFrame(draw); }
+    function stop() { if (frame != null) { window.cancelAnimationFrame(frame); frame = null; } }
+    window.addEventListener('resize', resize);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else start(); });
+    resize();
+    start();
+  })();
   scheduleRefresh();
   refresh();
 })();
