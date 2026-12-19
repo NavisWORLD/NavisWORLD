@@ -302,3 +302,47 @@ h1{color:var(--txt)} .sub{color:var(--gold)}
   .command-link{flex:1 1 100%}
   .avatar{width:52px;height:52px}
 }
+
+/* Compact cosmic header 2026-12-19: Talk first on a phone. The header is
+   no longer sticky as a whole, so diary and status cards can never cover
+   the screen. Only the tab bar sticks. Status is chips by default; cards
+   are collapsed details the user turns on in Settings or peeks via chip. */
+.top{position:static;display:block;padding:10px 4px 0;background:none;border-bottom:0;border-radius:0;backdrop-filter:none}
+.hero-row{display:flex;gap:10px;align-items:center}
+.hero-row .avatar{width:48px;height:48px;flex:none}
+.hero-row .who{flex:1;min-width:0}
+.hero-row h1{font-size:20px;line-height:1.15}
+.hero-row .plain-lede{font-size:13px;margin-top:2px}
+.hero-row .command-link{flex:none;min-height:44px;padding:9px 13px;font-size:13px}
+.status-chips{display:flex;gap:6px;overflow-x:auto;padding:10px 2px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.status-chips::-webkit-scrollbar{display:none}
+.status-chip{flex:none;min-height:44px;padding:9px 13px;border-radius:999px;border:1px solid var(--line);
+  background:linear-gradient(145deg,var(--panel2),var(--panel));color:var(--txt);font:inherit;font-size:13px;font-weight:650;cursor:pointer;white-space:nowrap}
+.status-chip[aria-expanded="true"]{border-color:var(--gold);color:var(--gold)}
+.status-chip:focus-visible,.status-card summary:focus-visible,.label-legend-wrap summary:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.status-chip .stale-badge{color:#f2c779;font-weight:800}
+.status-cards{margin-top:8px}
+.status-cards:empty{display:none}
+details.status-card{padding:0;overflow:hidden}
+details.status-card[hidden]{display:none}
+.status-card summary{min-height:48px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 14px;cursor:pointer;list-style:none}
+.status-card summary::-webkit-details-marker{display:none}
+.status-card summary::after{content:"Show more";margin-left:auto;font-size:12px;font-weight:700;color:var(--cy);white-space:nowrap}
+.status-card[open] summary::after{content:"Show less"}
+.status-card .card-title{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.status-card .card-summary{font-size:13.5px;color:var(--dim)}
+.status-card .status,.status-card .card-note{padding:0 14px}
+.status-card .card-note{padding-bottom:12px}
+.label-legend-wrap{margin:4px 2px 0}
+.label-legend-wrap summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:13px;font-weight:650;color:var(--dim)}
+.tabs{position:sticky;top:env(safe-area-inset-top);z-index:5;flex-wrap:nowrap;overflow-x:auto;
+  padding:8px 2px;background:rgba(11,8,32,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.tabs button{flex:1 0 auto;min-height:44px}
+.intro .help-details{margin-top:6px}
+.card-toggles .card-toggle{min-height:48px}
+@media(max-width:640px){
+  .status-cards{grid-template-columns:1fr}
+  .hero-row .command-link{flex:none}
+  .tabs button{flex:1 0 auto;padding:10px 13px}
+  .avatar{width:48px;height:48px}
+}
