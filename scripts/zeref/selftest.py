@@ -246,8 +246,8 @@ bman = json.loads((brain_dir / "manifest.json").read_text(encoding="utf-8"))
 # The chat fetches exactly three named endpoints: live.json status, feed counts, and the
 # HER54 receipt (timer fix, 2026-12-04). Anything else, including the old door, fails here.
 _chat_fetches = set(re.findall(r"fetch\((\w+)", js))
-check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL"}
-      and "import('./zeref-brain/brain.mjs')" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
+check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"FEED", "LIVE", "DIARY_URL", "PIN_URL", "LATEST_URL", "META_URL", "LESSON_URL"}
+      and "import('./zeref-brain/brain.mjs')" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
 check("failed its sha256 check" in bjs and "(await sha256Hex(buf)) !== man.onnx.sha256" in bjs and "tokenizer failed its sha256 check" in bjs
       and "new URL(ch.file, BASE)" in bjs and "new URL(man.tokenizer.file, BASE)" in bjs
       and "RELEASE_BASE" not in bjs,
@@ -306,15 +306,22 @@ check("Content-Security-Policy" in html and "script-src 'self' 'wasm-unsafe-eval
 # Fresh UI: five tabs, one panel showing; the message box, brain card,
 # creature, math card, shelf and settings each live in exactly one panel.
 check('role="tablist"' in html and all(x in html for x in ("tab-talk", "tab-zeref", "tab-math", "tab-models", "tab-settings", "panel-talk", "panel-zeref", "panel-math", "panel-models", "panel-settings")), "five tabs, five panels")
-check(all(x in html for x in ('id="status-chips"', 'id="chip-diary"', 'id="chip-pin"', 'id="chip-spark"', 'id="chip-mood"',
-      'id="card-diary"', 'id="card-pinned"', 'id="card-spark"', 'id="card-shelf"',
-      'id="toggle-card-diary"', 'id="toggle-card-pinned"', 'id="toggle-card-spark"',
-      'Heartbeat and Diary card', 'Pinned Brain card', 'World Spark card'))
-      and html.count('class="status-card" id="card-') == 4 and 'hidden>' in html
+check(all(x in html for x in ('id="status-chips"', 'id="chip-diary"', 'id="chip-pin"', 'id="chip-spark"', 'id="chip-mood"', 'id="chip-learning"',
+      'id="card-diary"', 'id="card-pinned"', 'id="card-spark"', 'id="card-shelf"', 'id="card-learning"',
+      'id="toggle-card-diary"', 'id="toggle-card-pinned"', 'id="toggle-card-spark"', 'id="toggle-card-learning"',
+      'Heartbeat and Diary card', 'Pinned Brain card', 'World Spark card', 'Latest Lesson card'))
+      and html.count('class="status-card" id="card-') == 5 and 'hidden>' in html
       and "zeref-status-cards-v1" in js and "DIARY_URL" in js and "PIN_URL" in js
       and ".top{position:static" in css and ".tabs{position:sticky" in css
       and html.index('id="status-chips"') < html.index('id="panel-talk"'),
       "compact cosmic header: chips by default, diary/pinned/spark cards are collapsed details with their own Settings toggles persisted on device, header never sticky over Talk, diary and pin read direct fresher sources")
+check(all(x in html for x in ('class="skip-link"', 'class="avatar-ring"', 'data-focus-msg', 'id="chat-empty"',
+      'class="wake-steps"', 'class="mode-legend"', 'id="status-retry"', 'id="settings-help"'))
+      and "LESSON_URL" in js and "evidence/zeref-talk-lessons/dialogue.jsonl" in js
+      and "Learning: Unavailable" in js and "status-retry-button" in js
+      and ".hero-row{" in css and ".chat-empty" in css and "skeleton-sheen" in css
+      and "prefers-reduced-motion" in css and "body.larger-text" in css,
+      "website revamp 2: glass cosmic hero, Talk focus action, empty state, wake steps, model mode legend, skeleton loading, plain retry, latest clean landed lesson or Unavailable, never an invented age")
 check("zeref-active-tab" not in js, "tabs write nothing to localStorage (the browser test fails the page on any stored key)")
 check(html.index('id="msg"') > html.index('id="panel-talk"') and html.index('id="msg"') < html.index('id="panel-zeref"'), "message box lives in the Talk tab")
 check(html.index('id="moonwraith"') > html.index('id="panel-zeref"') and html.index('id="moonwraith"') < html.index('id="panel-math"'), "creature stage lives in the Zeref tab")
