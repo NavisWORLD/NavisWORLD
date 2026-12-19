@@ -8,6 +8,9 @@ assert.equal(iphone.maxModelMB, 300);
 const small = { params: 135e6, sizeMB: 182 };
 assert.equal(estimateModelMB(small), 182);
 assert.equal(modelBlockReason(small, iphone), '');
+const smol360 = { params: 360e6, sizeMB: 369 };
+assert.match(modelBlockReason(smol360, iphone), /above this device's 300 MB safe model budget/);
+assert.equal(modelBlockReason(smol360, desktop), '');
 assert.equal(modelBlockReason({ params: 500e6, sizeMB: 786 }), '');
 assert.match(modelLoadWarning({ params: 500e6, sizeMB: 786 }, iphone), /may run out of memory/);
 assert.deepEqual(modelLoadAttempts(small, iphone), [
