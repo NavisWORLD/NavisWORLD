@@ -18,7 +18,12 @@
 //      reply context) and the panel shows the live numbers. Notices from
 //      field-perception (a loud sound, something moving, the lights
 //      changing) go out the same way, as zeref-onyxx-notice.
-//   4. Transport (b), exportable file: the visitor can save the latest
+//   4. Transport (b), sensor inbox: the visitor can send the latest
+//      validated summary to Zeref through a prefilled GitHub issue
+//      (title zeref-sensors:). Submitting is the consent receipt; the
+//      sensor-inbox workflow validates and writes the data-branch
+//      inbox the Onyxx cycle reads fresh, exactly once by hash.
+//   5. Transport (c), exportable file: the visitor can save the latest
 //      validated summary as beastbox-onyxx-sensors-v1.json. The box-local
 //      cycle consumes that file with --onyxx-sensors (or
 //      ZEREF_ONYXX_SENSORS), so sight brightness feeds light_flux and
@@ -311,9 +316,27 @@ function renderReadout() {
 
 function renderExport() {
   const btn = $('senses-export');
-  if (!btn) return;
   const hasData = !!(latestSummary && (latestSummary.sight || latestSummary.sound));
-  btn.disabled = !hasData;
+  if (btn) btn.disabled = !hasData;
+  const send = $('senses-send');
+  if (send) send.disabled = !hasData;
+}
+
+const INBOX_ISSUE_URL = 'https://github.com/NavisWORLD/The-beast-box-/issues/new';
+
+function sendSummary() {
+  if (!latestSummary || (!latestSummary.sight && !latestSummary.sound)) return;
+  if (!isNumericOnyxxSummary(latestSummary)) return;
+  const body = 'Measured browser sense summary, numbers only, sent with my consent.\n\n```json\n'
+    + JSON.stringify(latestSummary) + '\n```\n';
+  if (body.length > 4096) return;
+  const url = INBOX_ISSUE_URL + '?title=' + encodeURIComponent('zeref-sensors: measured summary')
+    + '&body=' + encodeURIComponent(body);
+  window.open(url, '_blank', 'noopener');
+  const noteEl = $('senses-export-note');
+  if (noteEl) {
+    noteEl.textContent = 'A GitHub issue opened with your numbers only. Submit it and the next Onyxx cycle within 15 minutes reads them once, labeled MEASURED.';
+  }
 }
 
 function exportSummary() {
@@ -382,6 +405,15 @@ function init() {
   }
   const exportBtn = $('senses-export');
   if (exportBtn) exportBtn.addEventListener('click', exportSummary);
+  if (exportBtn && !$('senses-send')) {
+    const sendBtn = document.createElement('button');
+    sendBtn.id = 'senses-send';
+    sendBtn.type = 'button';
+    sendBtn.textContent = 'Send to Zeref';
+    sendBtn.disabled = true;
+    exportBtn.after(sendBtn);
+    sendBtn.addEventListener('click', sendSummary);
+  }
 
   window.addEventListener('beastbox:onyxx-optin', (e) => {
     applyOptIn(e && e.detail ? e.detail : optIn());
