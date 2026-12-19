@@ -19,9 +19,8 @@ export function estimateModelMB(model) {
   return Infinity;
 }
 
-// Unknown size is the only automatic block. A size estimate is a warning,
-// not a proof that a model cannot run. The user explicitly chooses to try
-// large models, and the worker reports actual download/runtime failures.
+// Unknown sizes are blocked everywhere. Constrained devices also enforce
+// their conservative model-file budget before allocating an ONNX session.
 export function modelBlockReason(model, profile = null) {
   const size = estimateModelMB(model);
   if (!Number.isFinite(size)) return 'model size is unknown; refusing an unbounded download';
@@ -35,7 +34,7 @@ export function modelLoadWarning(model, profile) {
   const size = estimateModelMB(model);
   if (!Number.isFinite(size)) return '';
   if (size > profile.conservativeModelMB) {
-    return 'Estimated ' + size + ' MB is above this device\'s conservative ' + profile.conservativeModelMB + ' MB budget. You can try it, but the browser may run out of memory or close this tab.';
+    return 'Estimated ' + size + ' MB exceeds this device\'s conservative ' + profile.conservativeModelMB + ' MB budget. This model is blocked here to avoid browser memory pressure.';
   }
   return '';
 }
