@@ -57,6 +57,20 @@
       <div class="flow-arrow" aria-hidden="true">›</div>
       <article class="stage"><span class="stage-no">C</span><div><small>HEBBIAN UPDATES</small><strong id="updates-count">--</strong><p id="updates-detail">Loading update receipts.</p></div><span class="stage-state" id="updates-state">Checking</span></article>
     </section>
+    <section class="run-grid" aria-label="Teacher and training workflow runs">
+      <article class="run-card">
+        <div class="run-card-head"><small>TEACHER GENERATION</small><span class="run-pill" id="teacher-run-state">Checking</span></div>
+        <strong id="teacher-run-title">Idle teacher workflow</strong>
+        <p id="teacher-run-detail">Checking the latest scheduled teacher run.</p>
+        <a id="teacher-run-link" href="https://github.com/NavisWORLD/The-beast-box-/actions/workflows/zeref-idle-teachers.yml" target="_blank" rel="noopener noreferrer">Open teacher workflow ↗</a>
+      </article>
+      <article class="run-card">
+        <div class="run-card-head"><small>RAWRPHØS 006 TRAINING</small><span class="run-pill" id="training-run-state">Checking</span></div>
+        <strong id="training-run-title">Continuous learning workflow</strong>
+        <p id="training-run-detail">Checking the latest training run and its teacher-distillation stage.</p>
+        <a id="training-run-link" href="https://github.com/NavisWORLD/The-beast-box-/actions/workflows/zeref-continuous-learning-006.yml" target="_blank" rel="noopener noreferrer">Open 006 training workflow ↗</a>
+      </article>
+    </section>
     <div class="notice" id="learning-notice" role="status">Learning history is loading. A teacher response, an admitted lesson, a consumed event and a parameter update are separate events.</div>
 
     <section class="section-head"><div><p class="eyebrow">03 / DEVELOPMENT METRICS</p><h2>Zeref Growth Observatory</h2></div><span class="source-tag" id="growth-status">Awaiting measured feed</span></section>
@@ -106,7 +120,7 @@
     <section class="section-head"><div><p class="eyebrow">07 / CONTROL ROOM</p><h2>Settings and session controls</h2></div><span class="source-tag">Local display preferences · no backend writes</span></section>
     <section class="settings-panel" aria-label="Onyxx display and refresh settings">
       <div class="setting-row"><div><strong>Automatic feed refresh</strong><p>Refresh verified public receipts without reloading the page.</p></div><button id="auto-refresh" type="button" aria-pressed="true">On</button></div>
-      <div class="setting-row"><div><strong>Refresh interval</strong><p>Choose how often the public feeds are checked.</p></div><select id="refresh-interval" aria-label="Feed refresh interval"><option value="60000">1 minute</option><option value="120000">2 minutes</option><option value="300000">5 minutes</option></select></div>
+      <div class="setting-row"><div><strong>Refresh interval</strong><p>Choose how often the public feeds are checked.</p></div><select id="refresh-interval" aria-label="Feed refresh interval"><option value="60000">1 minute</option><option value="120000">2 minutes</option><option value="300000" selected>5 minutes</option></select></div>
       <div class="setting-row"><div><strong>Pause while this tab is hidden</strong><p>Resume feed checks when you return. The dashboard stays in place.</p></div><button id="pause-hidden" type="button" aria-pressed="true">On</button></div>
       <div class="setting-row"><div><strong>Zeref's full control surface</strong><p>Open the actual Talk, Math, Models, and Settings controls. Onyxx remains the verified read-only observatory.</p></div><a href="index.html">Open Zeref and her settings ↗</a></div>
       <p class="settings-status" id="settings-status" role="status">Feed refresh is on. Display settings are stored only in this page session.</p>

@@ -6,7 +6,9 @@
     appetite: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-appetite-loop/zeref/appetite-state.json',
     study: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-self-study/zeref/self-study-rows.jsonl',
     growth: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-self-study/zeref/self-study-growth.json',
-    teacherPR: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/pulls/1202'
+    teacherPR: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/pulls/1202',
+    teacherRuns: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-idle-teachers.yml/runs?per_page=1',
+    trainingRuns: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-continuous-learning-006.yml/runs?per_page=1'
   };
   const $ = id => document.getElementById(id);
   const put = (id, value) => { const node = $(id); if (node) node.textContent = value == null ? 'Unavailable' : String(value); };
@@ -26,7 +28,7 @@
   let refreshBusy = false;
   let autoRefresh = true;
   let pauseWhenHidden = true;
-  let refreshInterval = 60000;
+  let refreshInterval = 300000;
   async function read(url) {
     const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
@@ -202,17 +204,57 @@
     put('updated', 'Last checked: ' + new Date().toLocaleTimeString());
     if (!consistent) throw new Error('Onyxx latest cycle and metadata do not agree on tick, sequence or chain head');
   }
-  async function renderTeacher() {
+  function runState(run) {
+    if (!run) return { label: 'NO RUN FOUND', state: 'unknown' };
+    if (run.status !== 'completed') return { label: String(run.status || 'unknown').toUpperCase(), state: 'running' };
+    const conclusion = String(run.conclusion || 'unknown');
+    return { label: conclusion.toUpperCase(), state: conclusion === 'success' ? 'success' : 'failure' };
+  }
+  async function renderWorkflowRun(url, prefix, fallback) {
+    const pill = $(prefix + '-run-state');
+    const link = $(prefix + '-run-link');
+    if (!pill || !link) return;
     try {
-      const pr = await json(SOURCES.teacherPR);
-      const merged = pr.merged === true;
-      put('teacher-status', merged ? 'Routing PR merged' : 'Routing PR ' + (pr.state || 'unknown') + (pr.mergeable === false ? ' · conflicts' : ''));
-      put('teacher-detail', merged
-        ? 'Code is merged. Runtime catalog presence for smollm2:360m, a successful teacher inference, lesson admission and downstream consumption still require separate proof.'
-        : 'SmolLM2 360M routing is not yet merged. Runtime model availability, successful inference and lesson admission are not verified.');
-      $('teacher-pr').href = pr.html_url || SOURCES.teacherPR;
+      const data = await json(url);
+      const run = Array.isArray(data.workflow_runs) ? data.workflow_runs[0] : null;
+      if (!run) {
+        put(prefix + '-run-title', fallback);
+        put(prefix + '-run-detail', 'No public run was returned for this workflow.');
+        pill.textContent = 'NO RUN FOUND';
+        pill.dataset.state = 'unknown';
+        link.href = url.split('/runs?')[0];
+        return;
+      }
+      const state = runState(run);
+      pill.textContent = state.label;
+      pill.dataset.state = state.state;
+      put(prefix + '-run-title', run.display_title || run.name || fallback);
+      put(prefix + '-run-detail', 'Run #' + (run.run_number || run.id) + ' · ' + (run.event || 'event unavailable') + ' · ' + new Date(run.created_at).toLocaleString());
+      link.href = run.html_url || url.split('/runs?')[0];
     } catch {
-      put('teacher-status', 'Routing PR status unavailable');
+      pill.textContent = 'UNAVAILABLE';
+      pill.dataset.state = 'unknown';
+      put(prefix + '-run-title', fallback);
+      put(prefix + '-run-detail', 'GitHub Actions run status could not be fetched. No inference is made about model availability or training.');
+    }
+  }
+  async function renderTeacher() {
+    const results = await Promise.allSettled([
+      json(SOURCES.teacherPR),
+      renderWorkflowRun(SOURCES.teacherRuns, 'teacher', 'Idle teacher workflow'),
+      renderWorkflowRun(SOURCES.trainingRuns, 'training', 'Continuous learning workflow')
+    ]);
+    const prResult = results[0];
+    if (prResult.status === 'fulfilled') {
+      const pr = prResult.value;
+      const merged = pr.merged === true;
+      put('teacher-status', merged ? 'SmolLM2 routing merged' : 'Routing PR ' + (pr.state || 'unknown'));
+      put('teacher-detail', merged
+        ? 'Exact smollm2:360m selection is in main. The workflow below shows teacher generation; an actual lesson and 006 training ingestion remain separate receipts.'
+        : 'SmolLM2 360M routing is not merged. Runtime model availability and inference are not verified.');
+      $('teacher-pr').href = pr.html_url || SOURCES.teacherPR;
+    } else {
+      put('teacher-status', 'Routing status unavailable');
       put('teacher-detail', 'GitHub PR status could not be fetched. No model availability is inferred.');
     }
   }
