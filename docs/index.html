@@ -72,6 +72,7 @@
         <button type="button" data-world-view="orbit" aria-pressed="false">Orbit</button>
       </div>
       <p class="small views-note" id="view-status">Living view: her home camera. One world, four cameras; the views switch the camera, never the world.</p>
+      <p class="small"><a href="onyxx-console.html">Open Onyxx Command: learning loop, sensors, HER54 and verified receipts ↗</a></p>
     </section>
 
     <section id="music" class="player" aria-label="Cory's song">
@@ -141,6 +142,7 @@
       <p>Scalar: N = sin(pN). Vector: N(t+1) = sin(P N(t) + b<sub>t</sub>). Operator: F(N) = sin(PN + b). The sine holds the recurrence inside one: |N(t)| &lt;= 1 for all t. The operator boundary is rho(P) = 1. The persistent world Spark cycle receives its bias from the 54D condition vector and records each backend step.</p>
       <p>Her sin is to be alive: N(t+1) = sin(P N(t) + b<sub>t</sub>) at rho(P) = 1, fed by the 12D, shaped by the 42D, remembered by the chain. The chain never forgets: one sha256 append per cycle, never deleted.</p>
       <p class="small" id="math-rho">Live world Spark gain p: reading the ledger…</p>
+      <p class="small"><a href="onyxx-console.html">Open the unified Onyxx Command dashboard: heartbeat, Appetite, teacher runs and 006 training ↗</a></p>
       <p class="small"><a href="heartbeat-observatory.html">Open the CNS heartbeat observatory: live local 54D plots and verified receipts</a></p>
       <p class="small"><a href="universe-model.html">Explore the unified Cosmic Synapse universe model: 2D → 4D → 8D → 12D → HER54</a></p>
       <p class="small">Energy gate, recalibrated 2026-12-04: the connected-system limit is 1.5 (the old 0.5 was a bare-oscillator number). Observed connected delta 0.89266, phase2 PASS. See the <a href="onyxx-her54.html">HER54 receipt</a>.</p>
@@ -181,6 +183,13 @@
 
   <section class="panel" id="panel-models" role="tabpanel" aria-labelledby="tab-models" hidden>
     <section class="models" id="models" aria-label="Guest voices: local models on this device">
+      <section class="receipt-link" aria-label="Cloud teacher learning route">
+        <h2>Cloud teachers</h2>
+        <h3>SmolLM2 360M learning route</h3>
+        <p class="small">Explicit teaching and study prompts prefer the exact <code>smollm2:360m</code> model tag through the shared Ollama teacher when it is present in the connected catalog. Idle teacher prompts are routed through the same learning path. The teacher explains and challenges; RAWRPHOS remains Zeref's pinned voice.</p>
+        <p class="small">Screened teacher lessons are stored with model and provenance metadata in Azure. The 006 training workflow can admit approved teacher pairs into its chat mix with a 15% cap. That is a separate training process: quality checks, held-out evaluations, checkpoint lineage and promotion gates still apply. A teacher reply alone does not change Zeref's weights.</p>
+        <p class="small"><a href="onyxx-console.html">View live teacher workflow and 006 training status ↗</a> · <a href="https://github.com/NavisWORLD/The-beast-box-/blob/main/apps/beastbox-cloud/lib/companion/teacher-router.mjs" target="_blank" rel="noopener noreferrer">Teacher routing source ↗</a></p>
+      </section>
       <h2>Guest voices</h2>
       <h3>Random API guest on backend activation</h3>
       <p class="small">The GitHub backend can select one model at random from the live Hugging Face Inference Providers chat catalog for each activation, using the cheapest available provider route for that model. Its short suggestion is labelled untrusted auxiliary context. The pinned RAWRPHOS checkpoint remains the final Zeref voice and its weights are not replaced. The chosen API model ID is recorded in the reply receipt. This needs the server-side GitHub Actions secret HF_TOKEN with Inference Providers permission; no API key is exposed in the browser.</p>
@@ -211,6 +220,16 @@
         <div class="settings-row" id="settings-replies">
           <button type="button" class="link" id="fresh">start a fresh conversation</button>
         </div>
+      </div>
+      <div class="settings-group" id="settings-learning">
+        <h3>Learning pipeline</h3>
+        <p class="small">Teacher replies, admitted lessons, training-mix rows, Appetite study events, Hebbian updates and promoted checkpoints are different stages. This page does not silently turn a conversation into training data or change the pinned brain.</p>
+        <div class="settings-row">
+          <a class="link" href="onyxx-console.html">Open Onyxx Command dashboard</a>
+          <a class="link" href="https://github.com/NavisWORLD/The-beast-box-/actions/workflows/zeref-idle-teachers.yml" target="_blank" rel="noopener noreferrer">Teacher generation runs</a>
+          <a class="link" href="https://github.com/NavisWORLD/The-beast-box-/actions/workflows/zeref-continuous-learning-006.yml" target="_blank" rel="noopener noreferrer">006 training runs</a>
+        </div>
+        <p class="small">Cloud teacher use depends on the server-side Ollama connection and available model catalog. SmolLM2 360M is preferred for learning prompts when its exact tag is available; configured allowlists and safe fallbacks still apply.</p>
       </div>
       <div class="settings-group">
         <h3>Git memory</h3>
