@@ -16,6 +16,11 @@
   const DIARY_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json';
   const PIN_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json';
   const FEED = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json';
+  // Latest clean landed talk lesson on Beast main. This is the reviewed
+  // landing file, not the raw talk branch, so rejected or poison rows that
+  // never landed cannot appear here. No timestamp rides the row, so the
+  // page shows topic and teacher provenance and invents no age.
+  const LESSON_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-talk-lessons/dialogue.jsonl';
   const KEY = 'zeref-browser-thread-v1';
   const DB_NAME = 'zeref_session_context_v1';
   const DB_VERSION = 4;
@@ -87,7 +92,28 @@
       setChip('summary-shelf', v(f.approved) + ' approved, ' + v(f.pending) + ' waiting');
       $('shelf').textContent = v(f.approved) + ' approved book' + (f.approved === 1 ? '' : 's') + ' she may read, ' + v(f.pending) + ' waiting for Cory to approve. Waiting books stay unreadable. Approved books are read as cited context, READ, NOT TRAINED.';
     } catch (err) {
+      setChip('chip-shelf', 'Shelf: Unavailable');
+      setChip('summary-shelf', 'Unavailable, feed could not be read');
       $('shelf').textContent = 'Shelf counts are unavailable right now. That is a feed problem, not an empty shelf.';
+    }
+  }
+  async function learning() {
+    try {
+      const r = await fetch(LESSON_URL, { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const lines = (await r.text()).split('\n').map((x) => x.trim()).filter(Boolean);
+      if (!lines.length) throw new Error('no landed lesson rows');
+      const row = JSON.parse(lines[lines.length - 1]);
+      const topic = typeof row.topic === 'string' && row.topic ? row.topic : 'a landed lesson';
+      const teacher = row.provenance && row.provenance.teacher_model ? row.provenance.teacher_model : 'teacher unavailable';
+      const passed = row.provenance && row.provenance.teacher_review_passed === true ? 'review PASS' : 'review state unavailable';
+      setChip('chip-learning', 'Learning: ' + topic);
+      setChip('summary-learning', topic + ', ' + passed);
+      $('learning-latest').textContent = 'Latest clean landed lesson topic: ' + topic + '. Teacher: ' + teacher + ', ' + passed + '. Lesson words: ' + v(row.assistant) + ' This row landed on main as training material. It is not her pinned voice and it has not changed her brain by itself.';
+    } catch (err) {
+      setChip('chip-learning', 'Learning: Unavailable');
+      setChip('summary-learning', 'Unavailable, source could not be read');
+      $('learning-latest').textContent = 'Latest landed lesson is Unavailable right now (' + (err && err.message ? err.message : 'fetch failed') + '). No lesson is guessed. Tap Try again above, or open Onyxx Command for teacher receipts.';
     }
   }
   function hhmm(d) { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
@@ -156,10 +182,14 @@
           + (sparkAge ? ', ' + sparkAge : '')
           + (sparkStale ? '. STALE: that simulator feed stopped sending newer records, so it is kept as history only.' : '.');
       }
+      const chips = $('status-chips'); if (chips) { chips.classList.remove('is-loading'); chips.setAttribute('aria-busy', 'false'); }
+      const retry = $('status-retry'); if (retry) retry.hidden = true;
       const e = ((hb.signals || {}).energy);
       if (typeof e === 'number') document.documentElement.style.setProperty('--breath', Math.min(9, Math.max(3, 9 - 0.06 * e)).toFixed(2) + 's');
     } catch (err) {
       $('status').textContent = 'Live status is unavailable right now (' + (err && err.message ? err.message : 'fetch failed') + '). The cards keep their last honest labels; nothing is invented to fill the gap.';
+      const chips = $('status-chips'); if (chips) { chips.classList.remove('is-loading'); chips.setAttribute('aria-busy', 'false'); }
+      const retry = $('status-retry'); if (retry) retry.hidden = false;
     }
   }
 
@@ -537,7 +567,8 @@
     try {
       manifest = await (await import('./zeref-brain/brain.mjs')).readManifest();
     } catch (err) {
-      bLine.textContent = 'her brain files could not be read (' + (err && err.message ? err.message : 'fetch failed') + ').';
+      bLine.classList.remove('is-loading'); bLine.setAttribute('aria-busy', 'false');
+      bLine.textContent = 'Her brain files could not be read (' + (err && err.message ? err.message : 'fetch failed') + '). Use the GitHub chat below, or reload this page to try again.';
       return;
     }
     const size = manifest.onnx.bytes;
@@ -555,6 +586,7 @@
     bWarn.textContent = (cell ? 'You seem to be on cellular data. ' : '') + (cached ? '' : 'On cellular data the first download uses about ' + mb(size) + ' of your plan. Wi-Fi is best.');
     bWarn.hidden = !cell && cached;
     bGo.textContent = cached ? 'Wake Zeref\'s brain (saved on this device, ' + mb(size) + ')' : 'Download and wake Zeref\'s brain (' + mb(size) + ' once)';
+    bLine.classList.remove('is-loading'); bLine.setAttribute('aria-busy', 'false');
     bGo.hidden = false;
   }
   const exportMemoryButton = $('export-git-memory');
@@ -1057,7 +1089,7 @@
   // peeks at its card and saves the same choice.
   (function statusCards() {
     var KEY = 'zeref-status-cards-v1';
-    var cards = ['card-diary', 'card-pinned', 'card-spark', 'card-shelf'];
+    var cards = ['card-diary', 'card-pinned', 'card-spark', 'card-shelf', 'card-learning'];
     var saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
     function apply(id, on, save) {
@@ -1197,11 +1229,22 @@
   });
 
   shelf();
+  learning();
   sparkPoll();
+  const retryButton = $('status-retry-button');
+  if (retryButton) retryButton.addEventListener('click', () => { status(); shelf(); learning(); sparkPoll(); });
+  document.querySelectorAll('[data-focus-msg]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const talkTab = $('tab-talk');
+      if (talkTab) talkTab.click();
+      msg.focus();
+      msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  });
   setInterval(() => { if (!document.hidden) status(); }, 60 * 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    status(); shelf(); sparkPoll();
+    status(); shelf(); learning(); sparkPoll();
   });
 
   // Plain language revamp: starter prompts fill the composer, they never
