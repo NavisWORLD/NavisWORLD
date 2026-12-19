@@ -36,6 +36,19 @@
   let dice = new URLSearchParams(location.search).get('greedy') !== '1'; // quantum-record dice by default
   let knowledgeModule = null;
   let pendingTeacherContext = null;
+  // Pending turn checkpoint: the draft and the sent-but-unanswered turn
+  // are kept on this device, so a tab the phone reclaims under memory
+  // pressure never eats her visitor's words. Restored into the box on
+  // the next visit, cleared only when a reply lands. No reload is ever
+  // triggered by this page; this is recovery if the browser kills it.
+  const PENDING_KEY = 'zeref-pending-turn-v1';
+  function savePending(text, sent) {
+    try {
+      if (text) localStorage.setItem(PENDING_KEY, JSON.stringify({ text, sent: !!sent, at: new Date().toISOString() }));
+      else localStorage.removeItem(PENDING_KEY);
+    } catch { /* checkpoint is best effort */ }
+  }
+  function clearPending() { savePending('', false); }
 
   const v = (x) => (x === null || x === undefined || x === '' ? 'unavailable' : String(x));
   const short = (l) => v(l).split(' (')[0];
@@ -1050,7 +1063,7 @@
       note('Her brain hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Nothing was made up in her place.');
       signal('error');
     } finally {
-      clearInterval(tick); state.textContent = ''; busy = false; send.disabled = !(brain || guestMouth()); msg.focus();
+      clearInterval(tick); state.textContent = ''; busy = false; clearPending(); send.disabled = !(brain || guestMouth()); msg.focus();
     }
   }
 
@@ -1061,12 +1074,25 @@
     if (text.length > MAX) { longNote(text.length); return; }
     if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) { note('That message has control characters she can\'t take.'); return; }
     if (!brain && !guestMouth()) { note(loading ? 'Her brain is still loading. Your message is still in the box; send it once she\'s ready.' : 'Load her brain first (the button above). Your message is still in the box.'); return; }
+    savePending(text, true);
     msg.value = ''; msg.style.height = '';
     talk(text);
   }
   send.addEventListener('click', submitMessage);
   msg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submitMessage(); } });
-  msg.addEventListener('input', () => { msg.style.height = 'auto'; msg.style.height = Math.min(140, msg.scrollHeight) + 'px'; });
+  msg.addEventListener('input', () => { msg.style.height = 'auto'; msg.style.height = Math.min(140, msg.scrollHeight) + 'px'; savePending(msg.value, false); });
+  (function restorePending() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
+      if (saved && typeof saved.text === 'string' && saved.text) {
+        msg.value = saved.text;
+        msg.dispatchEvent(new Event('input', { bubbles: true }));
+        note(saved.sent
+          ? 'Your last message was restored into the box. The page did not finish that reply, so nothing was invented. Tap send when she is ready.'
+          : 'Your draft was restored into the box.');
+      }
+    } catch { /* no pending turn to restore */ }
+  })();
   const diceBtn = document.createElement('button');
   diceBtn.type = 'button'; diceBtn.id = 'dice'; diceBtn.className = $('fresh').className;
   const diceText = () => { diceBtn.textContent = dice ? 'Replies: quantum-record dice (tap for greedy)' : 'Replies: greedy (tap for quantum-record dice)'; diceBtn.setAttribute('aria-pressed', String(dice)); };
