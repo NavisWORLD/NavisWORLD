@@ -7,10 +7,13 @@
 // A guest voice runs on this device, in a worker, from weights downloaded
 // once from the Hugging Face hub and saved in this browser. It speaks as
 // itself, never as Zeref. Zeref's pinned brain stays the default mouth;
-// a guest only answers when chosen as the mouth. Constrained devices enforce
-// a conservative model-file budget before loading; larger models stay available
-// on desktop profiles. Loading and talking happen in a worker off the page
-// thread, with bounded generation and worker-failure cleanup.
+// a guest only answers when chosen as the mouth. No model is blocked for
+// size (2026-12-19): resident, streaming, and slow streaming modes pick
+// the smallest published quantization, download in chunks with progress
+// and cancel, keep one model resident at a time, fold context, serialize
+// generation, and checkpoint before heavy work so an interrupted load can
+// resume from saved pieces. Loading and talking happen in a worker off
+// the page thread, so the page stays responsive and never refreshes.
 //
 // Plugged into her: the chosen voice also gets her live quantum record,
 // math, and signals in its prompt, the same way the Live Math space
@@ -34,7 +37,7 @@
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
-import { createDeviceModelProfile, estimateModelMB, modelBlockReason, modelLoadWarning, modelLoadAttempts } from './onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder } from './onyxx-model-policy.mjs';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs';
 
 'use strict';
@@ -104,6 +107,22 @@ let mouth = 'zeref';
 let loading = null;
 let nextId = 1;
 let lastTransfer = null;
+let armedWarningId = null; // warning gate: slow loads need a second tap
+let generationQueue = Promise.resolve(); // serialized generation
+const CHECKPOINT_KEY = 'onyxx-model-load-checkpoint-v1';
+function saveCheckpoint(entry, mode) {
+  try {
+    localStorage.setItem(CHECKPOINT_KEY, JSON.stringify({
+      modelId: entry.id, name: entry.name, mode, at: new Date().toISOString(),
+    }));
+  } catch { /* checkpoint is best effort; the load still proceeds */ }
+}
+function readCheckpoint() {
+  try { return JSON.parse(localStorage.getItem(CHECKPOINT_KEY) || 'null'); } catch { return null; }
+}
+function clearCheckpoint() {
+  try { localStorage.removeItem(CHECKPOINT_KEY); } catch { /* nothing to clear */ }
+}
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -161,14 +180,26 @@ function showProgress(on) {
     if (bar) bar.value = 0;
   }
 }
+function cancelLoad() {
+  if (!loading) return;
+  const entry = loading.entry;
+  loading.cancelled = true;
+  if (typeof loading.cancel === 'function') loading.cancel();
+  killWorker();
+  loading = null;
+  showProgress(false);
+  setStatus('Cancelled loading ' + entry.name + '. The page did not refresh. Pieces already saved on this device stay saved; tap Resume load on its card to continue from them.');
+  renderShelf();
+}
 function updateProgress(d) {
   const bar = $('models-bar');
   let frac = null;
   if (typeof d.progress === 'number' && isFinite(d.progress)) frac = d.progress;
   else if (typeof d.loaded === 'number' && typeof d.total === 'number' && d.total > 0) frac = d.loaded / d.total;
   if (bar && frac !== null) bar.value = Math.max(0, Math.min(1, frac));
-  const pct = frac !== null ? ' · ' + Math.round(frac * 100) + '%' : '';
-  setText('models-progress-text', (d.file || 'downloading') + pct);
+  const pct = frac !== null ? ' ' + Math.round(frac * 100) + ' percent' : '';
+  const file = d.file ? String(d.file).split('/').pop() : 'model pieces';
+  setText('models-progress-text', 'Downloading in chunks: ' + file + pct + '. The page stays usable. Cancel stops this load.');
 }
 
 function tryLoad(entry, attempt, n, total) {
@@ -185,6 +216,7 @@ function tryLoad(entry, attempt, n, total) {
       resolve({ ok, message: message || '', chatTemplate: chatTemplate !== false, dtype: dtype || '' });
     };
     const timer = setTimeout(() => finish(false, 'timed out after 10 minutes'), LOAD_TIMEOUT_MS);
+    if (loading) loading.cancel = () => finish(false, 'cancelled by you');
     const onMsg = (e) => {
       const d = e && e.data;
       if (!d) return;
@@ -197,13 +229,14 @@ function tryLoad(entry, attempt, n, total) {
     w.addEventListener('message', onMsg);
     w.addEventListener('error', onWorkerError);
     w.addEventListener('messageerror', onMessageError);
-    setStatus('Loading ' + entry.name + ' (attempt ' + n + ' of ' + total + ', ' + attempt.device + ', ' + attempt.dtype + ')…');
+    setStatus('Loading ' + entry.name + ' in ' + modelMode(entry, DEVICE_PROFILE) + ' mode, try ' + n + ' of ' + total + ' (' + attempt.dtype + ' on ' + attempt.device + '). Progress is below. Cancel works any time.');
     w.postMessage({
       type: 'load',
       modelId: entry.id,
       dtype: attempt.dtype,
       device: attempt.device,
       isChat: entry.kind === 'chat',
+      mode: modelMode(entry, DEVICE_PROFILE),
     });
   });
 }
@@ -241,19 +274,28 @@ async function recordGuestLoadOutcome(entry, attempt, success, message) {
 
 async function loadModel(entry) {
   if (loading) return;
-  const blocked = modelBlockReason(entry, DEVICE_PROFILE);
-  if (blocked) {
-    setStatus('Cannot load ' + entry.name + ': ' + blocked + '.');
+  if (loaded && loaded.id === entry.id) { setMouth('guest'); return; }
+  const mode = modelMode(entry, DEVICE_PROFILE);
+  // Warning gate before heavy work: slow streaming loads ask once, plainly.
+  // The second tap is the go. Nothing is blocked.
+  if (mode === 'slow' && armedWarningId !== entry.id) {
+    armedWarningId = entry.id;
+    setStatus(modelLoadWarning(entry, DEVICE_PROFILE) + ' Tap "Load anyway, slow streaming" on its card to start. Cancel stays available during the load, and saved pieces make a resume faster.');
     renderShelf();
     return;
   }
-  if (loaded && loaded.id === entry.id) { setMouth('guest'); return; }
-  loading = { entry };
+  armedWarningId = null;
+  // Checkpoint before heavy work: if the tab dies mid load, the next visit
+  // offers Resume and the browser cache keeps the pieces already saved.
+  saveCheckpoint(entry, mode);
+  loading = { entry, cancelled: false, cancel: null };
   renderShelf();
   showProgress(true);
-  setStatus('Checking published ONNX files and quantizations for ' + entry.name + '…');
+  setStatus('Checking the published versions of ' + entry.name + ' so the smallest one loads first...');
   const probe = await probeModel(entry);
+  if (loading && loading.cancelled) return;
   if (!probe.ok) {
+    clearCheckpoint();
     await recordGuestLoadOutcome(entry, { dtype: 'probe', device: 'hub' }, false, probe.message);
     loading = null;
     showProgress(false);
@@ -265,12 +307,18 @@ async function loadModel(entry) {
   entry.quantizationBytes = Object.fromEntries(Object.entries(probe.variants).map(([dtype, item]) => [dtype, item.bytes]));
   const measuredSizes = Object.values(entry.quantizationBytes).filter((bytes) => Number.isFinite(bytes) && bytes > 0);
   if (measuredSizes.length) entry.sizeMB = Math.ceil(Math.min(...measuredSizes) / 1048576);
-  const attempts = attemptsFor(entry, probe.dtypes);
+  let attempts = attemptsFor(entry, probe.dtypes);
+  // Streaming and slow modes try the smallest measured version first.
+  if (mode !== 'resident' && entry.quantizationBytes) {
+    attempts = [...attempts].sort((a, b) =>
+      (entry.quantizationBytes[a.dtype] || Infinity) - (entry.quantizationBytes[b.dtype] || Infinity));
+  }
   if (!attempts.length) {
+    clearCheckpoint();
     await recordGuestLoadOutcome(entry, { dtype: 'none', device: 'hub' }, false, 'no published quantization matched this device');
     loading = null;
     showProgress(false);
-    setStatus('No compatible published ONNX quantization was found for ' + entry.name + '. Detected: ' + (probe.dtypes.join(', ') || 'none') + '.');
+    setStatus('No published version of ' + entry.name + ' could be read by this browser yet. Found: ' + (probe.dtypes.join(', ') || 'none') + '. This is a file format limit, not a size block. Try Discover for another voice.');
     renderShelf();
     return;
   }
@@ -279,6 +327,7 @@ async function loadModel(entry) {
   if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
     const freed = await window.__zerefUnloadBrain();
     if (!freed) {
+      clearCheckpoint();
       loading = null;
       showProgress(false);
       setStatus('Zeref is answering right now; try loading ' + entry.name + ' again when she finishes.');
@@ -301,20 +350,24 @@ async function loadModel(entry) {
     }
     const result = await tryLoad(entry, attempts[i], i + 1, attempts.length);
     await recordGuestLoadOutcome(entry, attempts[i], result.ok, result.message);
+    if (loading && loading.cancelled) return;
     if (result.ok) {
-      loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype || attempts[i].dtype, device: attempts[i].device };
+      loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype || attempts[i].dtype, device: attempts[i].device, mode };
+      clearCheckpoint();
       loading = null;
       showProgress(false);
-      setStatus('Loaded ' + entry.name + ' (' + (result.dtype || attempts[i].dtype) + ' / ' + attempts[i].device + '). Hub-verified variants: ' + entry.availableDtypes.join(', ') + '. It is the guest voice now; use the mouth switch in Talk to answer with it, or unload it here.');
+      setStatus('Loaded ' + entry.name + ' in ' + mode + ' mode (' + (result.dtype || attempts[i].dtype) + ' on ' + attempts[i].device + '). It is the guest voice now; use the mouth switch in Talk to answer with it, or unload it here. Bigger models answer slower; that is the honest trade.');
       setMouth('guest');
       renderShelf();
       return;
     }
     lastError = result.message;
   }
+  if (loading && loading.cancelled) return;
+  clearCheckpoint();
   loading = null;
   showProgress(false);
-  setStatus('Could not load ' + entry.name + ' on this device (' + lastError + '). Try another published quantization or a smaller voice.');
+  setStatus('Could not finish loading ' + entry.name + ' on this device (' + lastError + '). The page is fine and did not refresh. Saved pieces stay saved, so trying again resumes faster. A smaller voice will be quicker.');
   renderShelf();
 }
 
@@ -607,9 +660,21 @@ function buildMessages(text, inj) {
   ];
 }
 
-async function generate(text, opts) {
+function generate(text, opts) {
+  // Serialized: one reply at a time, queued in order, never two sessions
+  // fighting for memory. The queue survives a failed reply.
+  const run = generationQueue.then(() => generateOnce(text, opts));
+  generationQueue = run.then(() => {}, () => {});
+  return run;
+}
+async function generateOnce(text, opts) {
   if (!worker || !loaded) throw new Error('no guest voice is loaded');
   const inj = await buildGuestInjection(text);
+  // Folded context in streaming and slow modes: fewer context lines and a
+  // shorter reply cap keep peak memory and wait time bounded.
+  const mode = loaded.mode || modelMode(loaded, DEVICE_PROFILE);
+  if (mode === 'streaming') inj.lines = inj.lines.slice(0, 5);
+  if (mode === 'slow') inj.lines = inj.lines.slice(0, 3);
   const useChatTemplate = loaded.kind === 'chat' && loaded.chatTemplate;
   const codec = resolveModelCodec({
     modelId: loaded.id,
@@ -681,7 +746,7 @@ async function generate(text, opts) {
         isChat: useChatTemplate,
         messages: useChatTemplate ? translated.messages : null,
         prompt: useChatTemplate ? null : translated.prompt,
-        maxNew: (opts && opts.maxNew) || 160,
+        maxNew: Math.min((opts && opts.maxNew) || 160, mode === 'slow' ? 64 : (mode === 'streaming' ? 96 : 160)),
       });
     } catch (error) {
       retireWorker();
@@ -713,7 +778,8 @@ function renderShelf() {
   const grid = $('models-grid');
   if (!grid) return;
   grid.replaceChildren();
-  SHELF.forEach((m) => {
+  const checkpoint = readCheckpoint();
+  modelShelfOrder(SHELF, DEVICE_PROFILE).forEach((m) => {
     const card = document.createElement('article');
     card.className = 'model-card' + ((loaded && loaded.id === m.id) ? ' loaded' : '');
     const h = document.createElement('h3');
@@ -723,8 +789,16 @@ function renderShelf() {
     kind.textContent = (m.kind === 'chat' ? 'Chat voice' : 'Base voice') + ' · ' + m.paramsLabel;
     card.append(kind);
     const size = document.createElement('p');
-    size.textContent = Number.isFinite(estMB(m)) ? 'About ' + estMB(m).toLocaleString('en-US') + ' MB, first download only; saved on this device after.' : 'Download size is not verified yet; the model must pass a Hub file probe before loading.';
+    size.textContent = Number.isFinite(estMB(m)) ? 'About ' + estMB(m).toLocaleString('en-US') + ' MB, first download only; saved on this device after.' : 'Size is measured from the published files before any download.';
     card.append(size);
+    const mode = modelMode(m, DEVICE_PROFILE);
+    const modeLine = document.createElement('p');
+    modeLine.className = 'model-mode mode-' + mode;
+    const peak = estimatePeakMB(m);
+    modeLine.textContent = modelModeLabel(mode)
+      + (Number.isFinite(peak) ? ' Peak memory about ' + peak.toLocaleString('en-US') + ' MB.' : '')
+      + ' Comfort guide for this device: ' + DEVICE_PROFILE.comfortableResidentMB.toLocaleString('en-US') + ' MB. A guide, not a block.';
+    card.append(modeLine);
     if (Array.isArray(m.availableDtypes)) {
       const variants = document.createElement('p');
       const measured = Object.entries(m.quantizationBytes || {}).filter(([, bytes]) => Number.isFinite(bytes) && bytes > 0)
@@ -740,18 +814,18 @@ function renderShelf() {
       need.textContent = HAS_WEBGPU ? 'WebGPU preferred; WASM fallback available.' : 'WebGPU unavailable; trying compatible WASM variants.';
       card.append(need);
     }
-    const blocked = modelBlockReason(m, DEVICE_PROFILE);
     const warning = modelLoadWarning(m, DEVICE_PROFILE);
-    if (warning) {
+    if (warning && mode === 'slow') {
       const limit = document.createElement('p');
       limit.className = 'model-state';
-      limit.textContent = 'Large model warning: ' + warning;
+      limit.textContent = 'Heads up before a slow load: ' + warning;
       card.append(limit);
-    } else if (blocked) {
-      const limit = document.createElement('p');
-      limit.className = 'model-state';
-      limit.textContent = 'Unavailable: ' + blocked + '.';
-      card.append(limit);
+    }
+    if (checkpoint && checkpoint.modelId === m.id && !(loaded && loaded.id === m.id) && !loading) {
+      const resume = document.createElement('p');
+      resume.className = 'model-state';
+      resume.textContent = 'A load of this voice was interrupted. Saved pieces stay on this device, so resuming is faster.';
+      card.append(resume);
     }
     const state = document.createElement('p');
     state.className = 'model-state';
@@ -765,14 +839,20 @@ function renderShelf() {
     if (loaded && loaded.id === m.id) {
       btn.textContent = 'Unload';
       btn.addEventListener('click', () => unloadModel(false));
+    } else if (loading && loading.entry.id === m.id) {
+      btn.textContent = 'Loading... tap Cancel below to stop';
+      btn.disabled = true;
     } else if (loading) {
-      btn.textContent = 'Loading…';
+      btn.textContent = 'Wait for the current load, or cancel it below';
       btn.disabled = true;
-    } else if (blocked) {
-      btn.textContent = 'Over device budget';
-      btn.disabled = true;
+    } else if (mode === 'slow' && armedWarningId === m.id) {
+      btn.textContent = 'Load anyway, slow streaming';
+      btn.addEventListener('click', () => loadModel(m));
+    } else if (checkpoint && checkpoint.modelId === m.id) {
+      btn.textContent = 'Resume load (' + mode + ' mode)';
+      btn.addEventListener('click', () => loadModel(m));
     } else {
-      btn.textContent = warning ? 'Try large model' : 'Load';
+      btn.textContent = 'Load (' + mode + ' mode)';
       btn.addEventListener('click', () => loadModel(m));
     }
     card.append(btn);
@@ -901,11 +981,17 @@ function init() {
   renderShelf();
   renderMouth();
   renderStorage();
+  const cancel = $('models-cancel');
+  if (cancel) cancel.addEventListener('click', cancelLoad);
+  const checkpoint = readCheckpoint();
+  if (checkpoint && checkpoint.name) {
+    setStatus('A load of ' + checkpoint.name + ' was interrupted last visit. Its card says Resume load, and saved pieces make the resume faster. Nothing was blocked.');
+  }
   const discover = $('models-discover');
   if (discover) discover.addEventListener('click', discoverModels);
   const search = $('models-search');
   if (search) search.addEventListener('keydown', (event) => { if (event.key === 'Enter') discoverModels(); });
-  setStatus(SHELF.length + ' guest voices on the shelf. Zeref\'s pinned brain stays the default mouth.');
+  if (!readCheckpoint()) setStatus(SHELF.length + ' guest voices on the shelf, SmolLM2 first for phones. Every model can load; bigger means slower streaming, not blocked. Zeref\'s pinned brain stays the default mouth.');
   const sw = $('mouth-switch');
   if (sw) {
     sw.addEventListener('click', () => {
