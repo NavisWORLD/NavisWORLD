@@ -7,10 +7,10 @@
 // A guest voice runs on this device, in a worker, from weights downloaded
 // once from the Hugging Face hub and saved in this browser. It speaks as
 // itself, never as Zeref. Zeref's pinned brain stays the default mouth;
-// a guest only answers when chosen as the mouth. There is no size gate:
-// any voice on the shelf may load, big or small. Loading and talking
-// happen in a worker off the page thread, with a fresh worker per load
-// attempt, so a big load does not freeze or refresh the page on a phone.
+// a guest only answers when chosen as the mouth. Constrained devices enforce
+// a conservative model-file budget before loading; larger models stay available
+// on desktop profiles. Loading and talking happen in a worker off the page
+// thread, with bounded generation and worker-failure cleanup.
 //
 // Plugged into her: the chosen voice also gets her live quantum record,
 // math, and signals in its prompt, the same way the Live Math space
@@ -737,7 +737,7 @@ function renderShelf() {
       need.textContent = HAS_WEBGPU ? 'WebGPU preferred; WASM fallback available.' : 'WebGPU unavailable; trying compatible WASM variants.';
       card.append(need);
     }
-    const blocked = modelBlockReason(m);
+    const blocked = modelBlockReason(m, DEVICE_PROFILE);
     const warning = modelLoadWarning(m, DEVICE_PROFILE);
     if (warning) {
       const limit = document.createElement('p');
@@ -766,7 +766,7 @@ function renderShelf() {
       btn.textContent = 'Loading…';
       btn.disabled = true;
     } else if (blocked) {
-      btn.textContent = 'Model size unknown';
+      btn.textContent = 'Over device budget';
       btn.disabled = true;
     } else {
       btn.textContent = warning ? 'Try large model' : 'Load';
