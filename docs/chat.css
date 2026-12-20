@@ -503,3 +503,9 @@ body.model-loading .avatar,body.model-loading .mw .portrait,body.model-loading .
 html.safe-mode *{animation:none!important;transition:none!important;backdrop-filter:none!important}
 html.safe-mode body{background:#0b1020;background-attachment:scroll}
 html.safe-mode .grow-strip,html.safe-mode .chat-empty{box-shadow:none}
+
+/* iOS light resident: no blur compositing, no infinite animation layers
+   beside a model session. Presence dots keep their small pulse. */
+html.ios-light *{backdrop-filter:none!important}
+html.ios-light .avatar-ring,html.ios-light .mw.idle .portrait,html.ios-light .mw-world-stars i,html.ios-light .mw-world-motes i,html.ios-light .player.playing .bars i,html.ios-light .player.playing .wave img,html.ios-light .status-chips.is-loading .status-chip,html.ios-light .brain-line.is-loading,html.ios-light .models-empty.is-loading{animation:none!important}
+html.ios-light body{background:#0b0820}
