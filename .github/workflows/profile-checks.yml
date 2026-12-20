@@ -46,6 +46,8 @@ jobs:
         run: node scripts/test_onyxx_model_policy.mjs
       - name: Device compute opt-in tests
         run: node scripts/test_onyxx_device_compute.mjs
+      - name: Talking presence and fold receipt tests
+        run: node scripts/test_talking_presence.mjs
       - name: Onyxx per-model HER54 translation and transfer tests
         run: node scripts/test_onyxx_model_translator.mjs
       - name: Moonwraith lazy startup and animation lifecycle tests
