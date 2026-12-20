@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; child-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <title>Onyxx · HER54 Live Receipt</title>
-<link rel="stylesheet" href="onyxx-her54.css">
+<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+<link rel="stylesheet" href="onyxx-her54.css?v=loadfix1">
 </head>
 <body>
 <main class="panel">
@@ -52,6 +53,6 @@
     <p>The HER54 and world Spark measurements are reproducible classical numerical simulations. They are not a live quantum connection or a claim of consciousness.</p>
   </footer>
 </main>
-<script src="onyxx-her54.js"></script>
+<script src="onyxx-her54.js?v=loadfix1"></script>
 </body>
 </html>
