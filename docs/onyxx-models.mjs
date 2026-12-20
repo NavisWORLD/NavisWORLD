@@ -682,7 +682,7 @@ async function generateOnce(text, opts) {
   // older lines fold into a labelled digest, dropped always 0. Each model
   // still tokenizes with its own tokenizer in the worker; the estimate
   // only bounds the resident set so generation cannot spike memory.
-  const mode = loaded.mode || modelMode(loaded, DEVICE_PROFILE);
+  const mode = (DEVICE_PROFILE.isIOS || window.__zerefSafeMode === true) ? 'slow' : (loaded.mode || modelMode(loaded, DEVICE_PROFILE)); // light generation: smallest resident context on constrained tabs
   const folded = foldContextLines(inj.lines, mode);
   inj.lines = folded.lines;
   inj.foldReceipt = folded.receipt;
@@ -757,7 +757,7 @@ async function generateOnce(text, opts) {
         isChat: useChatTemplate,
         messages: useChatTemplate ? translated.messages : null,
         prompt: useChatTemplate ? null : translated.prompt,
-        maxNew: Math.min((opts && opts.maxNew) || folded.receipt.replyTokenCap, folded.receipt.replyTokenCap),
+        maxNew: Math.min((opts && opts.maxNew) || folded.receipt.replyTokenCap, folded.receipt.replyTokenCap, (DEVICE_PROFILE.isIOS || window.__zerefSafeMode === true) ? 32 : 64),
       });
     } catch (error) {
       retireWorker();
