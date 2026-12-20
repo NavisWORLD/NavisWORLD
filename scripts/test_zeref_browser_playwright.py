@@ -42,9 +42,9 @@ try:
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("requestfailed", lambda request: errors.append("request failed: " + request.url + " :: " + str(request.failure)))
         page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
-        page.route("https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json",
+        page.route("https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json*",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"fetched_at": "test", "heartbeat": {}, "diary": {}, "spark": {}, "brain": {}})))
-        page.route("https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json",
+        page.route("https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json*",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"approved": 0, "pending": 0})))
         # The live Onyxx cycle is published by the separate Beast Box workflow.
         # Keep this browser contract deterministic and offline by serving a
@@ -99,9 +99,9 @@ try:
                 "device_measurements": False,
             },
         }
-        page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-latest.json",
+        page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-latest.json*",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(cycle_fixture)))
-        page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json",
+        page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json*",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(meta_fixture)))
         page.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="networkidle", timeout=60000)
         sensorium_line = page.locator("#ledger-sensors").inner_text()
