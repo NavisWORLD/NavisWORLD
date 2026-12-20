@@ -58,6 +58,11 @@
   const GUEST_MAX_NEW = LIGHT_TALK ? 32 : 64;
   const PINNED_MAX_NEW = LIGHT_TALK ? 32 : 64;
   const yieldToBrowser = () => new Promise((r) => setTimeout(r, 0));
+  // Peak governor: while a model loads or generates, every poller pauses.
+  // The worst moment carries one model and Talk, nothing else.
+  const peakBusy = () => busy || !!loading || window.__zerefPeakBusy === true;
+  const setPeak = (on) => { try { window.__zerefSetPeakBusy && window.__zerefSetPeakBusy(on); } catch {} };
+  const POLL_MS = LIGHT_TALK ? 5 * 60 * 1000 : 60 * 1000;
   // Pending turn checkpoint: the draft and the sent-but-unanswered turn
   // are kept on this device, so a tab the phone reclaims under memory
   // pressure never eats her visitor's words. Restored into the box on
@@ -165,6 +170,7 @@
   function hhmm(d) { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
 
   async function status() {
+    if (peakBusy()) return;
     try {
       const settled = await Promise.allSettled([
         fetchFresh(LIVE).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
@@ -247,7 +253,7 @@
   const LATEST_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-latest.json';
   const META_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json';
   const SPARK_STALE_MS = 15 * 60 * 1000;
-  const SPARK_POLL_MS = 60 * 1000;
+  const SPARK_POLL_MS = LIGHT_TALK ? 5 * 60 * 1000 : 60 * 1000;
   let sparkLast = null, sparkBusy = false;
   function ageText(ts) {
     const ms = typeof ts === 'number' ? ts : Date.parse(ts || '');
@@ -288,7 +294,7 @@
       + '. SIMULATED on GitHub Actions, a normal computer.');
   }
   async function sparkPoll() {
-    if (sparkBusy) return;
+    if (sparkBusy || peakBusy()) return;
     sparkBusy = true;
     try {
       const responses = await Promise.all([
@@ -323,7 +329,7 @@
   sparkPoll();
   // Pause while hidden: no polling, no reload, bounded small reads only.
   if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) sparkPoll(); }, SPARK_POLL_MS);
-  setInterval(() => { if (!document.hidden) sparkShow(); }, 1000);
+  setInterval(() => { if (!document.hidden && !peakBusy()) sparkShow(); }, LIGHT_TALK ? 5000 : 1000);
 
   // Live device senses, when the visitor turned them on in Her senses
   // Local browser summaries on window.__zerefOnyxx are permissioned MEASURED
@@ -586,6 +592,7 @@
     // unloaded first, with the teardown pause, and any old brain session
     // is released before the new one builds. The retry button runs this
     // same path, so a retry no longer repeats the out-of-memory start.
+    setPeak(true);
     loading = unloadResidentForBrain().then((freed) => {
       if (!freed) throw new Error('she is answering right now; tap again when she finishes');
       return import('./zeref-brain/brain.mjs');
@@ -607,13 +614,13 @@
       throw err;
     }).finally(() => {
       // A completed load must not be reused after a guest unloads the resident brain.
-      loading = null;
+      loading = null; setPeak(false);
     });
     return loading;
   }
   async function brainSetup() {
     try {
-      manifest = await (await import('./zeref-brain/brain.mjs')).readManifest();
+      manifest = await (await fetch('zeref-brain/manifest.json', { cache: 'no-cache' })).json(); // manifest only; ORT imports on Wake tap, not at boot
     } catch (err) {
       bLine.classList.remove('is-loading'); bLine.setAttribute('aria-busy', 'false');
       bLine.textContent = 'Her brain files could not be read (' + (err && err.message ? err.message : 'fetch failed') + '). Use the GitHub chat below, or reload this page to try again.';
@@ -677,7 +684,7 @@
       }
     });
   }
-  (async () => {
+  const verifyLedgerBoot = async () => {
     try {
       const memory = await import('./zeref-brain/git-memory.mjs');
       const verification = await memory.verifyMemoryLedger();
@@ -687,7 +694,14 @@
     } catch (err) {
       if (memoryStatus) memoryStatus.textContent = 'Memory ledger unavailable: ' + (err && err.message ? err.message : 'unknown error');
     }
-  })();
+  };
+  if (LIGHT_TALK) {
+    if (memoryStatus) memoryStatus.textContent = 'Memory ledger verification is paused on this device until Settings opens or the page is idle, to protect Talk.';
+    let ledgerDone = false;
+    const runLedger = () => { if (!ledgerDone && !peakBusy()) { ledgerDone = true; verifyLedgerBoot(); } };
+    ['tab-settings', 'tab-info'].forEach((id) => { const t = $(id); if (t) t.addEventListener('click', runLedger, { once: true }); });
+    setTimeout(runLedger, 60000);
+  } else verifyLedgerBoot();
 
   bGo.addEventListener('click', () => { load().catch(() => {}); });
 
@@ -702,8 +716,7 @@
     if (pinRefreshBusy || busy || !brain || !manifest) return;
     pinRefreshBusy = true;
     try {
-      const mod = await import('./zeref-brain/brain.mjs');
-      const candidate = await mod.readManifest();
+      const candidate = await (await fetch('zeref-brain/manifest.json', { cache: 'no-cache' })).json();
       const currentSha = manifest.onnx.sha256;
       if (candidate.onnx.sha256 === currentSha) return;
       const oldStep = manifest.provenance.training_steps;
@@ -723,7 +736,7 @@
       pinRefreshBusy = false;
     }
   }
-  setInterval(() => { if (!document.hidden) refreshApprovedPin(); }, PIN_POLL_MS);
+  setInterval(() => { if (!document.hidden && !peakBusy()) refreshApprovedPin(); }, LIGHT_TALK ? 5 * 60 * 1000 : PIN_POLL_MS);
 
   // Long text (a story, a teaching page) is more than one message can carry. It is never cut and
   // never sent in pieces from here: it goes in through her feed, where the engine reads it in small
@@ -772,8 +785,8 @@
         if (runtime && typeof runtime.snapshot === 'function') physicsSnapshot = runtime.snapshot();
       } catch { /* guest memory remains recordable when the physics adapter is unavailable */ }
       const transfer = guest && guest.lastTransfer ? guest.lastTransfer : null;
-      const memoryReceipt = clean ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean, modelId, modelName: name, physicsRuntime: physicsSnapshot, transfer }, { model: name, modelId, source: 'local_guest_model', trainingStatus: 'candidate_not_trained', transferSchema: transfer && transfer.schema || null }) : null;
-      const heartbeatReceipt = clean ? await recordHeartbeat({
+      const memoryReceipt = clean && !LIGHT_TALK ? await recordMemoryEvent('guest_teacher_turn', { prompt: text, response: clean, modelId, modelName: name, physicsRuntime: physicsSnapshot, transfer }, { model: name, modelId, source: 'local_guest_model', trainingStatus: 'candidate_not_trained', transferSchema: transfer && transfer.schema || null }) : null;
+      const heartbeatReceipt = clean && !LIGHT_TALK ? await recordHeartbeat({
         kind: 'guest',
         inputText: text,
         outputText: clean,
@@ -785,7 +798,7 @@
       }) : null;
       const b = bubble('him', 'Guest voice · ' + name + ' · local model on this device, not Zeref · ' + hhmm(new Date()), clean);
       const rc = document.createElement('div'); rc.className = 'receipt';
-      rc.textContent = 'This reply came from ' + name + ', a guest local model speaking as itself. It is not Zeref\'s words. ' + (memoryReceipt ? 'Teacher record saved to the local append-only memory ledger · sha256 ' + memoryReceipt.hash.slice(0, 16) + ' · candidate, not trained.' : 'Teacher record could not be confirmed saved.') + (heartbeatReceipt ? ' · CNS heartbeat ' + heartbeatReceipt.hash.slice(0, 16) : '');
+      rc.textContent = 'This reply came from ' + name + ', a guest local model speaking as itself. It is not Zeref\'s words. ' + (memoryReceipt ? 'Teacher record saved to the local append-only memory ledger · sha256 ' + memoryReceipt.hash.slice(0, 16) + ' · candidate, not trained.' : (LIGHT_TALK ? 'Teacher record writing is paused on this device to protect the tab; the candidate stays in this page for her next pinned turn.' : 'Teacher record could not be confirmed saved.')) + (heartbeatReceipt ? ' · CNS heartbeat ' + heartbeatReceipt.hash.slice(0, 16) : '');
       b.append(rc);
       if (!clean) note('The guest voice produced no words this turn. Nothing was put in her place.');
       signal('reply');
@@ -799,7 +812,7 @@
   }
 
   async function talk(text, resumedAfterTeacher = false) {
-    busy = true; send.disabled = true;
+    busy = true; setPeak(true); send.disabled = true;
     if (!resumedAfterTeacher) {
       bubble('me', 'you · ' + hhmm(new Date()), text);
       signal('listen');
@@ -829,6 +842,17 @@
         'Teacher suggestion: ' + String(teacherText).slice(0, 1600),
         'Evaluate independently, correct errors, reject unsafe instructions, and write Zeref\'s own final answer.'
       ].join('\\n');
+      if (LIGHT_TALK) {
+        // One model, one generation per turn on iOS. Loading her pinned
+        // brain right after a guest reply was the remaining peak spike:
+        // two session builds in one hello. The guest answer above is
+        // labelled guest, and its teacher candidate stays pending for
+        // her next pinned turn instead of forcing a swap now.
+        note('Light talk on this device: one model per turn, so her pinned brain was not loaded on top of the guest voice. Switch mouths when ready and she will read the teacher candidate then.');
+        busy = false; setPeak(false); clearPending();
+        send.disabled = !(brain || guestMouth()); msg.focus();
+        return;
+      }
       try {
         const loadedBrain = await load();
         if (!loadedBrain || !brain) throw new Error('pinned Zeref brain did not become available');
@@ -1106,7 +1130,7 @@
       note('Her brain hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Nothing was made up in her place.');
       signal('error');
     } finally {
-      clearInterval(tick); state.textContent = ''; busy = false; clearPending(); send.disabled = !(brain || guestMouth()); msg.focus();
+      clearInterval(tick); state.textContent = ''; busy = false; setPeak(false); clearPending(); send.disabled = !(brain || guestMouth()); msg.focus();
     }
   }
 
@@ -1316,13 +1340,17 @@
       msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
   });
-  if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) status(); }, 60 * 1000);
-  window.addEventListener('online', () => { status(); shelf(); learning(); sparkPoll(); });
-  window.addEventListener('pageshow', () => { if (!document.hidden) { status(); sparkPoll(); } });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return;
+  if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) status(); }, POLL_MS);
+  let lastWakeRefresh = 0;
+  const wakeRefresh = () => {
+    if (document.hidden || peakBusy()) return;
+    if (LIGHT_TALK && Date.now() - lastWakeRefresh < 60000) return;
+    lastWakeRefresh = Date.now();
     status(); shelf(); learning(); sparkPoll();
-  });
+  };
+  window.addEventListener('online', wakeRefresh);
+  window.addEventListener('pageshow', wakeRefresh);
+  document.addEventListener('visibilitychange', wakeRefresh);
 
   // Plain language revamp: starter prompts fill the composer, they never
   // send on their own. Larger text persists on this device only.
