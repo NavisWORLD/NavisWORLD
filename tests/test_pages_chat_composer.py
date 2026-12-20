@@ -19,3 +19,18 @@ def test_public_pages_chat_form_markup_is_balanced():
     html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
     assert html.count("<form") == html.count("</form>")
     assert '<div class="bar" id="bar" role="form"' in html
+
+
+def test_light_generation_plan_protects_constrained_tabs():
+    script = (ROOT / "docs" / "chat.js").read_text(encoding="utf-8")
+    models = (ROOT / "docs" / "onyxx-models.mjs").read_text(encoding="utf-8")
+    worker = (ROOT / "docs" / "onyxx-model-worker.js").read_text(encoding="utf-8")
+    assert "const LIGHT_TALK = IS_IOS || window.__zerefSafeMode === true" in script
+    assert "maxNew: GUEST_MAX_NEW" in script
+    assert "maxNew: 160" not in script
+    assert "one generation per turn" in script
+    assert "BRAIN_TEARDOWN_MS = LIGHT_TALK ? 1500 : 700" in script
+    assert "composerSaveTimer" in script
+    assert "? 32 : 64" in models
+    assert "Math.min(msg.maxNew || 32, 64)" in worker
+    assert "location.reload" not in script

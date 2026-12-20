@@ -48,6 +48,16 @@
   let dice = new URLSearchParams(location.search).get('greedy') !== '1'; // quantum-record dice by default
   let knowledgeModule = null;
   let pendingTeacherContext = null;
+  // Light generation plan: a placed guest model plus her pinned brain in
+  // one turn was enough for iOS to reclaim the tab on a plain hello.
+  // Constrained devices get one short generation, no second independent
+  // generation, no heavy context imports, and a longer teardown yield
+  // between mouths so the terminated guest worker actually frees memory.
+  const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const LIGHT_TALK = IS_IOS || window.__zerefSafeMode === true;
+  const GUEST_MAX_NEW = LIGHT_TALK ? 32 : 64;
+  const PINNED_MAX_NEW = LIGHT_TALK ? 32 : 64;
+  const yieldToBrowser = () => new Promise((r) => setTimeout(r, 0));
   // Pending turn checkpoint: the draft and the sent-but-unanswered turn
   // are kept on this device, so a tab the phone reclaims under memory
   // pressure never eats her visitor's words. Restored into the box on
@@ -522,7 +532,7 @@
   // the user taps the brain button, never on its own: loading a second 96.7 MB
   // brain while the first session is still alive doubles peak memory on a phone.
   let pendingCandidate = null;
-  const BRAIN_TEARDOWN_MS = 700; // same teardown pause the guest shelf uses: let a terminated worker die before the next session builds
+  const BRAIN_TEARDOWN_MS = LIGHT_TALK ? 1500 : 700; // same teardown pause the guest shelf uses: let a terminated worker die before the next session builds
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // Release the resident mouth so the incoming brain starts on a freed
   // budget. A guest voice is terminated in its worker with the teardown
@@ -638,6 +648,7 @@
       if (!file) return;
       importMemoryButton.disabled = true;
       try {
+        if (LIGHT_TALK) throw new Error('light talk: memory retrieval paused');
         const memory = await import('./zeref-brain/git-memory.mjs');
         const result = await memory.importBundle(await file.text());
         if (memoryStatus) memoryStatus.textContent = 'Restored ' + result.imported + ' new events · ' + result.total + ' total verified · head ' + result.head.slice(0, 16) + '.';
@@ -653,6 +664,7 @@
     exportMemoryButton.addEventListener('click', async () => {
       exportMemoryButton.disabled = true;
       try {
+        if (LIGHT_TALK) throw new Error('light talk: memory retrieval paused');
         const memory = await import('./zeref-brain/git-memory.mjs');
         const verification = await memory.verifyMemoryLedger();
         if (!verification.valid) throw new Error(verification.reason || 'ledger verification failed');
@@ -749,7 +761,8 @@
     show();
     const tick = setInterval(show, 500);
     try {
-      const reply = await guest.generate(text, { maxNew: 160 });
+      const reply = await guest.generate(text, { maxNew: GUEST_MAX_NEW });
+      await yieldToBrowser();
       clearInterval(tick); state.textContent = '';
       const clean = String(reply || '').trim();
       let physicsSnapshot = null;
@@ -835,6 +848,7 @@
       const qm = useDice ? await import('./zeref-brain/qrec.mjs') : null;
       let contextInfo = { text: '', sources: [], error: null };
       try {
+        if (LIGHT_TALK) throw new Error('light talk: heavy context paused to protect this tab');
         knowledgeModule = knowledgeModule || await import('./zeref-brain/context.mjs');
         const [bankResult, feedResult] = await Promise.allSettled([
           knowledgeModule.loadKnowledgeBank(),
@@ -856,6 +870,7 @@
         contextInfo.error = err && err.message ? err.message : 'knowledge context unavailable';
       }
       try {
+        if (LIGHT_TALK) throw new Error('light talk: memory retrieval paused');
         const memory = await import('./zeref-brain/git-memory.mjs');
         const memoryText = await memory.retrieveMemoryContext(text, 5);
         if (memoryText) contextInfo.text = [contextInfo.text, memoryText].filter(Boolean).join('\n\n');
@@ -928,6 +943,7 @@
       // Shared teacher memory flows back into Zeref's own pinned inference.
       // Guest answers remain attributed teacher candidates, not Zeref output.
       try {
+        if (LIGHT_TALK) throw new Error('light talk: shared memory paused');
         const sharedMemory = await import('./zeref-brain/git-memory.mjs');
         const teacherContext = await sharedMemory.retrieveMemoryContext(text, 6);
         if (teacherContext) contextInfo.text = [contextInfo.text, teacherContext].filter(Boolean).join('\n\n');
@@ -944,7 +960,7 @@
         condition54,
         condition54Provider: condition54 ? makeTokenConditionProvider(physicsRuntime, () => { primaryFeedback.advanced = true; }) : undefined,
         condition54Diagnostics: diagnostics,
-        maxNewTokens: /\\b(ascii|draw|drawing|sketch|diagram|text art)\\b/i.test(text) ? 160 : 64,
+        maxNewTokens: LIGHT_TALK ? PINNED_MAX_NEW : (/\\b(ascii|draw|drawing|sketch|diagram|text art)\\b/i.test(text) ? 96 : PINNED_MAX_NEW),
       });
       let replyPhysicsContext = '';
       try {
@@ -955,7 +971,9 @@
       const step = manifest.provenance.training_steps;
       let independent = null;
       let independentError = null;
+      if (LIGHT_TALK) independentError = 'light talk: one generation per turn on this device';
       try {
+        if (LIGHT_TALK) throw new Error(independentError);
         const agency = await import('./zeref-brain/agency.mjs');
         const thoughtPrompt = agency.buildIndependentThoughtPrompt({
           checkpointStep: step,
@@ -1061,7 +1079,7 @@
         const thoughtReceipt = document.createElement('div'); thoughtReceipt.className = 'receipt';
         thoughtReceipt.textContent = 'self-initiated follow-up · generated from conversation context and recorded operational state; not a claim of consciousness';
         own.append(thoughtReceipt);
-      } else if (independentError) {
+      } else if (independentError && !LIGHT_TALK) {
         note('Her direct answer is saved. Her separate follow-up could not be generated: ' + independentError);
       } else {
         note('Her direct answer is saved. She had nothing useful to add this turn.');
@@ -1105,7 +1123,13 @@
   }
   send.addEventListener('click', submitMessage);
   msg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submitMessage(); } });
-  msg.addEventListener('input', () => { msg.style.height = 'auto'; msg.style.height = Math.min(140, msg.scrollHeight) + 'px'; savePending(msg.value, false); });
+  let composerSaveTimer = null;
+  msg.addEventListener('input', () => {
+    const nextHeight = Math.min(140, Math.max(44, msg.scrollHeight)) + 'px';
+    if (msg.style.height !== nextHeight) msg.style.height = nextHeight;
+    if (composerSaveTimer) clearTimeout(composerSaveTimer);
+    composerSaveTimer = setTimeout(() => savePending(msg.value, false), 250);
+  });
   (function restorePending() {
     try {
       const saved = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');

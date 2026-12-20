@@ -153,14 +153,17 @@ async function handleGenerate(msg) {
     }
     try {
       const input = msg.isChat ? msg.messages : msg.prompt;
+      await new Promise((r) => setTimeout(r, 0)); // chunk yield before generation
       const out = await generator(input, {
-        max_new_tokens: msg.maxNew || 160,
+        max_new_tokens: Math.min(msg.maxNew || 32, 64),
         do_sample: true,
         temperature: 0.8,
         top_k: 40,
         repetition_penalty: 1.15,
       });
-      self.postMessage({ type: 'done', id: msg.id, text: extractText(out, msg.isChat ? null : msg.prompt) });
+      const text = extractText(out, msg.isChat ? null : msg.prompt);
+      await new Promise((r) => setTimeout(r, 0)); // yield so KV/output buffers can release
+      self.postMessage({ type: 'done', id: msg.id, text });
     } catch (err) {
       self.postMessage({ type: 'error', id: msg.id, message: err && err.message ? err.message : 'generation failed' });
     }
