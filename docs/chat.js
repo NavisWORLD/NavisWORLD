@@ -90,6 +90,7 @@
     const t = document.createElement('div'); t.className = 'text'; t.textContent = text;
     d.append(m, t); log.append(d);
     d.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    if (cls.indexOf('him') === 0 && meta.indexOf('Zeref') === 0 && text) { try { window.dispatchEvent(new CustomEvent('zeref-reply', { detail: { text: text } })); } catch (e) { /* voice is optional */ } }
     return d;
   }
   function note(text) {
@@ -1142,7 +1143,7 @@
         if (!card) return;
         var on = card.hidden;
         apply(card.id, on, true);
-        if (on && n.classList.contains('status-chip')) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        if (on && n.classList.contains('status-chip')) { var infoTab = $('tab-info'); if (infoTab) infoTab.click(); card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
       });
     });
   })();
@@ -1300,5 +1301,164 @@
       paint();
     });
     paint();
+  })();
+
+  // Voice and call, Live Math parity. Device speech is a borrowed mouth,
+  // labelled as such. Mic dictation is used only where this browser truly
+  // offers it; otherwise the page says Unavailable plainly. Camera numbers
+  // are MEASURED on this device only after a tap, and feed off is silence.
+  (function voiceAndCall() {
+    var KEY = 'zeref-voice-v1';
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+    var voice = { on: saved.on === true, uri: saved.uri || '', rate: Number(saved.rate) || 0.98, pitch: Number(saved.pitch) || 1.05 };
+    var toggle = $('voice-toggle'), picker = $('voice-picker'), rate = $('voice-rate'), pitch = $('voice-pitch');
+    var statusNode = $('voice-status'), micStatus = $('mic-status');
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    var recognition = null, listening = false, callOpen = false;
+    var cameraStream = null, cameraTimer = null, lastBrightness = null;
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(voice)); } catch (e) { /* visit only */ } }
+    function setCallState(text, mode) {
+      var n = $('call-state'); if (n) n.textContent = text;
+      var w = $('call-wave'); if (w) w.className = 'call-wave' + (mode ? ' is-' + mode : '');
+      var p = $('chat-presence'); if (p && callOpen) p.textContent = text;
+    }
+    function paintVoice() {
+      if (toggle) { toggle.textContent = 'Speak her replies: ' + (voice.on ? 'on' : 'off'); toggle.setAttribute('aria-pressed', String(voice.on)); }
+      if (rate) rate.value = String(voice.rate);
+      if (pitch) pitch.value = String(voice.pitch);
+      if (statusNode) statusNode.textContent = !('speechSynthesis' in window)
+        ? 'Device speech is Unavailable in this browser. Her written replies still work.'
+        : voice.on ? 'On. Her written replies will also be spoken by this device voice, a borrowed mouth.' : 'Voice is off. Nothing speaks until you turn it on.';
+      if (micStatus) micStatus.textContent = SR
+        ? 'Mic dictation is available in this browser. It starts only when you tap Mic or Listen.'
+        : 'Mic dictation is Unavailable in this browser. Type instead, or use Call camera numbers. Nothing is listening.';
+      var mic = $('mic'); if (mic) mic.disabled = !SR;
+    }
+    function fillVoices() {
+      if (!picker || !('speechSynthesis' in window)) return;
+      var list = speechSynthesis.getVoices() || [];
+      picker.textContent = '';
+      var first = document.createElement('option'); first.value = ''; first.textContent = 'Device default voice'; picker.append(first);
+      list.forEach(function (v) {
+        var o = document.createElement('option'); o.value = v.voiceURI; o.textContent = v.name + (v.lang ? ' (' + v.lang + ')' : ''); picker.append(o);
+      });
+      picker.value = voice.uri || '';
+    }
+    function speak(text) {
+      if (!voice.on || !('speechSynthesis' in window) || !text) return;
+      try {
+        speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(String(text).slice(0, 340));
+        u.rate = voice.rate; u.pitch = voice.pitch;
+        var list = speechSynthesis.getVoices() || [];
+        var chosen = list.filter(function (v) { return v.voiceURI === voice.uri; })[0];
+        if (chosen) u.voice = chosen;
+        u.onstart = function () { if (callOpen) setCallState('Speaking, device voice (borrowed mouth).', 'speaking'); };
+        u.onend = function () { if (callOpen) setCallState('Listening is off. Tap Listen to talk again.', ''); };
+        speechSynthesis.speak(u);
+      } catch (e) { if (statusNode) statusNode.textContent = 'Device speech could not start here. Her written reply is still in Talk.'; }
+    }
+    window.addEventListener('zeref-reply', function (e) {
+      var text = e && e.detail && e.detail.text;
+      var line = $('call-line'); if (line && text) line.textContent = text;
+      if (callOpen) setCallState(voice.on ? 'Speaking, device voice (borrowed mouth).' : 'She replied in writing. Voice is off in Settings.', voice.on ? 'speaking' : '');
+      speak(text);
+    });
+    if (toggle) toggle.addEventListener('click', function () {
+      voice.on = !voice.on; save(); paintVoice();
+      if (!voice.on && 'speechSynthesis' in window) speechSynthesis.cancel();
+    });
+    if (picker) picker.addEventListener('change', function () { voice.uri = picker.value; save(); });
+    if (rate) rate.addEventListener('input', function () { voice.rate = Number(rate.value) || 0.98; save(); });
+    if (pitch) pitch.addEventListener('input', function () { voice.pitch = Number(pitch.value) || 1.05; save(); });
+    var test = $('voice-test'); if (test) test.addEventListener('click', function () { var was = voice.on; voice.on = true; speak('Hello Cory. This is the device voice, a borrowed mouth. Zeref writes her own words.'); voice.on = was; });
+    var stop = $('voice-stop'); if (stop) stop.addEventListener('click', function () { if ('speechSynthesis' in window) speechSynthesis.cancel(); });
+    if ('speechSynthesis' in window) { fillVoices(); try { speechSynthesis.addEventListener('voiceschanged', fillVoices); } catch (e) { speechSynthesis.onvoiceschanged = fillVoices; } }
+    function stopListening() {
+      listening = false;
+      var mic = $('mic'); if (mic) mic.setAttribute('aria-pressed', 'false');
+      var listen = $('call-listen'); if (listen) { listen.setAttribute('aria-pressed', 'false'); listen.textContent = 'Listen'; }
+      if (recognition) { try { recognition.stop(); } catch (e) { /* already stopped */ } recognition = null; }
+    }
+    function startListening() {
+      if (!SR) { setCallState('Mic dictation is Unavailable in this browser. Type in Talk instead.', ''); if (micStatus) micStatus.textContent = 'Mic dictation is Unavailable in this browser. Nothing is listening.'; return; }
+      if (listening) { stopListening(); if (callOpen) setCallState('Listening stopped. Feed off means silence.', ''); return; }
+      recognition = new SR();
+      recognition.lang = 'en-US'; recognition.interimResults = true; recognition.continuous = false;
+      recognition.onresult = function (e) {
+        var text = '';
+        for (var i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
+        msg.value = text; msg.dispatchEvent(new Event('input', { bubbles: true }));
+        var line = $('call-line'); if (line) line.textContent = text;
+        if (e.results[e.results.length - 1].isFinal) {
+          stopListening();
+          if (callOpen) setCallState('Thinking on this device.', 'thinking');
+          submitMessage();
+        }
+      };
+      recognition.onerror = function (e) { stopListening(); setCallState('Mic stopped: ' + (e && e.error ? e.error : 'unavailable') + '. Nothing was sent.', ''); };
+      recognition.onend = function () { if (listening) stopListening(); };
+      try {
+        recognition.start(); listening = true;
+        var mic = $('mic'); if (mic) mic.setAttribute('aria-pressed', 'true');
+        var listen = $('call-listen'); if (listen) { listen.setAttribute('aria-pressed', 'true'); listen.textContent = 'Stop listening'; }
+        setCallState('Listening. Speak now. MEASURED mic input, only while this is on.', 'listening');
+      } catch (e) { stopListening(); setCallState('Mic could not start here. Nothing is listening.', ''); }
+    }
+    var micBtn = $('mic'); if (micBtn) micBtn.addEventListener('click', startListening);
+    var listenBtn = $('call-listen'); if (listenBtn) listenBtn.addEventListener('click', startListening);
+    function stopCamera() {
+      if (cameraTimer) { clearInterval(cameraTimer); cameraTimer = null; }
+      if (cameraStream) { cameraStream.getTracks().forEach(function (t) { t.stop(); }); cameraStream = null; }
+      lastBrightness = null;
+      var v = $('call-preview'); if (v) { v.hidden = true; v.srcObject = null; }
+      var b = $('call-camera'); if (b) { b.setAttribute('aria-pressed', 'false'); b.textContent = 'Camera numbers: off'; }
+      var m = $('call-measured'); if (m) m.textContent = 'Camera and mic numbers: off. Feed off means silence, no numbers are made.';
+    }
+    var cameraBtn = $('call-camera');
+    if (cameraBtn) cameraBtn.addEventListener('click', async function () {
+      if (cameraStream) { stopCamera(); return; }
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+        var m0 = $('call-measured'); if (m0) m0.textContent = 'Camera is Unavailable in this browser. Sight stays off and labelled. Nothing was captured.';
+        return;
+      }
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        var v = $('call-preview'); v.srcObject = cameraStream; v.hidden = false; await v.play();
+        cameraBtn.setAttribute('aria-pressed', 'true'); cameraBtn.textContent = 'Camera numbers: on';
+        var canvas = document.createElement('canvas'); canvas.width = 32; canvas.height = 24;
+        var ctx = canvas.getContext('2d', { willReadFrequently: true });
+        var sample = function () {
+          if (!cameraStream || !ctx || v.readyState < 2) return;
+          ctx.drawImage(v, 0, 0, 32, 24);
+          var data = ctx.getImageData(0, 0, 32, 24).data, sum = 0, n = 0;
+          for (var i = 0; i < data.length; i += 16) { sum += (data[i] + data[i + 1] + data[i + 2]) / 765; n++; }
+          var brightness = n ? sum / n : 0;
+          var motion = lastBrightness === null ? 0 : Math.min(1, Math.abs(brightness - lastBrightness) * 4);
+          lastBrightness = brightness;
+          var m = $('call-measured');
+          if (m) m.textContent = 'MEASURED on this device: light ' + brightness.toFixed(3) + ', motion ' + motion.toFixed(3) + '. Numbers only, no image saved or sent.';
+        };
+        sample(); cameraTimer = setInterval(sample, 1000);
+      } catch (e) {
+        stopCamera();
+        var m1 = $('call-measured'); if (m1) m1.textContent = 'Camera permission was not given. Sight stays off. Nothing was captured.';
+      }
+    });
+    var openBtn = $('call-open'), screen = $('call-screen'), endBtn = $('call-end');
+    if (openBtn && screen) openBtn.addEventListener('click', function () {
+      callOpen = true; screen.hidden = false;
+      setCallState(SR ? 'Ready. Tap Listen to talk, or type in Talk.' : 'Ready. Mic dictation is Unavailable here, type in Talk or use camera numbers.', '');
+      if (endBtn) endBtn.focus();
+    });
+    if (endBtn && screen) endBtn.addEventListener('click', function () {
+      callOpen = false; stopListening(); stopCamera();
+      if ('speechSynthesis' in window) speechSynthesis.cancel();
+      screen.hidden = true;
+      var p = $('chat-presence'); if (p) p.textContent = 'pinned brain, on this device';
+      msg.focus();
+    });
+    paintVoice();
   })();
 })();
