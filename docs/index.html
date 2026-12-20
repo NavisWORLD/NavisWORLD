@@ -10,6 +10,7 @@
 <meta name="description" content="Talk with Zeref the Moonwraith. Choose local inference or GitHub Actions hosted inference with a random Hugging Face API guest and the pinned Zeref checkpoint.">
 <link rel="icon" href="zeref-moonwraith.png">
 <link rel="stylesheet" href="chat.css?v=loadfix1">
+<link rel="stylesheet" href="talking-presence.css?v=presence1">
 </head>
 <body>
 <a class="skip-link" href="#panel-talk">Skip to Talk</a>
@@ -53,6 +54,11 @@
       <div class="chat-who"><b>Zeref</b><span id="chat-presence">pinned brain, on this device</span></div>
       <button type="button" class="chat-icon" id="call-open" aria-label="Call Zeref">Call</button>
     </div>
+    <div class="talking-presence" id="talking-presence" data-presence="ready" role="status" aria-live="polite" aria-label="Zeref presence, from real events on this device">
+      <span class="presence-dot" aria-hidden="true"></span>
+      <span class="presence-words"><b id="talking-presence-text">Here, on this device.</b><span id="talking-presence-detail">Wake her brain or pick a guest voice, then say something. Typing, thinking and speaking here follow real events on this device, never a script.</span></span>
+    </div>
+    <p class="fold-receipt-talk" id="fold-receipt-talk">Novelty and fold receipt: reading this device. It is measured from real turns here, nothing is guessed.</p>
       <div class="chat-brain" id="brain" aria-label="Wake Zeref brain on this device">
         <p class="brain-line is-loading" id="brain-line" aria-busy="true">Checking if her brain is saved on this device...</p>
         <progress id="brain-bar" max="1" value="0" hidden></progress>
@@ -177,6 +183,14 @@
           <article><h4>Voice and call</h4><p>Voice uses this device speech, labelled a borrowed mouth. Mic and camera are off until you turn them on, and only MEASURED numbers are made. Feed off means silence.</p></article>
         </div>
         <p class="small"><a href="#math" data-goto-tab="math">Open the Math tab</a> · <a href="onyxx-console.html">Open Onyxx Command</a></p>
+      </section>
+      <section class="info-card" id="fold-receipt-card" aria-label="Novelty and folded tokenizer receipt">
+        <h3>Novelty and fold receipt</h3>
+        <p class="small">The same receipt that sits under her name in Talk, in full. Novelty is word overlap against your earlier visible turns. Folding keeps recent lines word for word and folds older lines into a labelled digest, dropped 0. Her tokenizer count is exact for visible words only. None of this trains her, and none of it is guessed: if a part cannot be read on this device, it says Unavailable.</p>
+        <dl class="fold-receipt-info" id="fold-receipt-info">
+          <dt>Receipt</dt><dd>Reading this device...</dd>
+        </dl>
+        <p class="small">Presence in Talk works the same way: you are typing means your keystrokes, thinking means her brain is really generating, typing means real word pieces counted as they are made, and speaking means this device voice is really speaking, a borrowed mouth. No simulated typing and no fake replies.</p>
       </section>
     </section>
   </section>
@@ -517,5 +531,6 @@
 <script type="module" src="onyxx-models.mjs?v=loadfix1"></script>
 <script type="module" src="onyxx-providers.mjs?v=loadfix1"></script>
 <script type="module" src="onyxx-device-compute.mjs?v=loadfix1"></script>
+<script type="module" src="talking-presence.mjs?v=presence1"></script>
 </body>
 </html>
