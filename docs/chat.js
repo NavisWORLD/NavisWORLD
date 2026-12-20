@@ -21,6 +21,8 @@
   // never landed cannot appear here. No timestamp rides the row, so the
   // page shows topic and teacher provenance and invents no age.
   const LESSON_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-talk-lessons/dialogue.jsonl';
+  const CORPUS_MANIFEST_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-lessons-006/manifest.json';
+  function setGrow(id, text) { const n = $(id); if (n) n.textContent = text; }
   const KEY = 'zeref-browser-thread-v1';
   const DB_NAME = 'zeref_session_context_v1';
   const DB_VERSION = 4;
@@ -135,10 +137,17 @@
       const teacher = row.provenance && row.provenance.teacher_model ? row.provenance.teacher_model : 'teacher unavailable';
       const passed = row.provenance && row.provenance.teacher_review_passed === true ? 'review PASS' : 'review state unavailable';
       setChip('chip-learning', 'Learning: ' + topic);
+      try {
+        const mr = await fetchFresh(CORPUS_MANIFEST_URL);
+        if (!mr.ok) throw new Error('HTTP ' + mr.status);
+        const man = await mr.json();
+        const base = Number.isInteger(man.train_rows) ? man.train_rows : null;
+        setGrow('grow-corpus', base === null ? 'Corpus: ' + lines.length.toLocaleString('en-US') + ' talk lessons landed' : 'Corpus: ' + (base + lines.length).toLocaleString('en-US') + ' rows');
+      } catch { setGrow('grow-corpus', 'Corpus: ' + lines.length.toLocaleString('en-US') + ' talk lessons landed'); }
       setChip('summary-learning', topic + ', ' + passed);
       $('learning-latest').textContent = 'Latest clean landed lesson topic: ' + topic + '. Teacher: ' + teacher + ', ' + passed + '. Lesson words: ' + v(row.assistant) + ' This row landed on main as training material. It is not her pinned voice and it has not changed her brain by itself.';
     } catch (err) {
-      setChip('chip-learning', 'Learning: Unavailable');
+      setChip('chip-learning', 'Learning: Unavailable'); setGrow('grow-corpus', 'Corpus: Unavailable');
       setChip('summary-learning', 'Unavailable, source could not be read');
       $('learning-latest').textContent = 'Latest landed lesson is Unavailable right now (' + (err && err.message ? err.message : 'fetch failed') + '). No lesson is guessed. Tap Try again above, or open Onyxx Command for teacher receipts.';
     }
@@ -200,6 +209,8 @@
         + (snapshotAge ? ' This status snapshot was ' + snapshotAge + '.' : '')
         + (snapshotElapsed !== null && snapshotElapsed > 900 ? ' STALE snapshot: the refresh job has not published a newer one yet.' : '');
       setChip('chip-pin', 'Pin ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)));
+      setGrow('grow-memory', 'Memory: diary tick ' + v(di.tick));
+      setGrow('grow-weights', 'Weights: pin step ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)));
       setChip('summary-pinned', 'step ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)) + (snapshotElapsed !== null && snapshotElapsed > 900 ? ', snapshot STALE' : ''));
       const rigetti = $('rigetti-line');
       if (rigetti) {
@@ -301,7 +312,7 @@
   }
   sparkPoll();
   // Pause while hidden: no polling, no reload, bounded small reads only.
-  setInterval(() => { if (!document.hidden) sparkPoll(); }, SPARK_POLL_MS);
+  if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) sparkPoll(); }, SPARK_POLL_MS);
   setInterval(() => { if (!document.hidden) sparkShow(); }, 1000);
 
   // Live device senses, when the visitor turned them on in Her senses
@@ -545,7 +556,7 @@
     send.disabled = true;
     if (manifest && manifest.onnx) {
       bLine.textContent = "Her brain is resting while a guest voice is the mouth, so only one model stays ready at a time. Tap Wake to bring her back from this device.";
-      bGo.textContent = 'Wake Zeref\'s brain (' + mb(manifest.onnx.bytes) + ', saved copy if present)';
+      bGo.textContent = 'Wake on-device mouth (' + mb(manifest.onnx.bytes) + ')';
       bGo.hidden = false;
     }
     await sleep(BRAIN_TEARDOWN_MS);
@@ -612,7 +623,7 @@
       : 'Not saved on this device yet. First wake is a one-time ' + mb(size) + ' download from this site (pinned checkpoint step ' + manifest.provenance.training_steps.toLocaleString('en-US') + '), checked before it runs, then saved here so later wakes open the saved copy.';
     bWarn.textContent = (cell ? 'You seem to be on cellular data. ' : '') + (cached ? '' : 'On cellular data the first download uses about ' + mb(size) + ' of your plan. Wi-Fi is best.');
     bWarn.hidden = !cell && cached;
-    bGo.textContent = cached ? 'Wake Zeref\'s brain (saved on this device, ' + mb(size) + ')' : 'Download and wake Zeref\'s brain (' + mb(size) + ' once)';
+    bGo.textContent = cached ? 'Wake on-device mouth (saved, ' + mb(size) + ')' : 'Download on-device mouth (' + mb(size) + ' once)';
     bLine.classList.remove('is-loading'); bLine.setAttribute('aria-busy', 'false');
     bGo.hidden = false;
   }
@@ -1281,7 +1292,7 @@
       msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
   });
-  setInterval(() => { if (!document.hidden) status(); }, 60 * 1000);
+  if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) status(); }, 60 * 1000);
   window.addEventListener('online', () => { status(); shelf(); learning(); sparkPoll(); });
   window.addEventListener('pageshow', () => { if (!document.hidden) { status(); sparkPoll(); } });
   document.addEventListener('visibilitychange', () => {
@@ -1471,7 +1482,7 @@
       callOpen = false; stopListening(); stopCamera();
       if ('speechSynthesis' in window) speechSynthesis.cancel();
       screen.hidden = true;
-      var p = $('chat-presence'); if (p) p.textContent = 'pinned brain, on this device';
+      var p = $('chat-presence'); if (p) p.textContent = 'growing \u00b7 learning with teachers \u00b7 autonomous layer on';
       msg.focus();
     });
     paintVoice();
