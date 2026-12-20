@@ -2,38 +2,38 @@
  "schema": "navisworld-zeref-spark-motion-seed/v1",
  "source": "zeref/live.json",
  "label": "moves chosen from Zeref's recorded state · SIMULATED motion",
- "fetched_at": "2026-12-20T14:40:52Z",
+ "fetched_at": "2026-12-20T18:53:21Z",
  "heartbeat": {
   "state": "STALE",
   "label": "SIMULATED per-second tick, deterministic",
-  "recorded_tick": 2135,
-  "xp_live": 26170.5498,
+  "recorded_tick": 2141,
+  "xp_live": 26249.5261,
   "signals": {
-   "energy": 91.53,
-   "signal": 50.28,
-   "memory": 100,
-   "resonance": 90.55
+   "energy": 78.93,
+   "signal": 50.82,
+   "memory": 98.73,
+   "resonance": 85.44
   },
-  "batch_age_seconds": 1529.0,
-  "record_age_seconds": 1529.0,
-  "head_age_seconds": 493.1272430419922,
-  "lag_ticks": 0
+  "batch_age_seconds": 2770.0,
+  "record_age_seconds": 2770.0,
+  "head_age_seconds": 28.058475017547607,
+  "lag_ticks": 1
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 2135,
+  "tick": 2142,
   "stage_name": "Crescent Sovereign",
   "mood": "content",
-  "place": "Echo Prism",
-  "last_tick_at": "2026-12-20T14:07:10.721Z",
+  "place": "Rift Gate",
+  "last_tick_at": "2026-12-20T18:46:42.544Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 79757, 57.0s old",
-  "tick": 79757,
-  "source_updated_at": "2026-12-20T14:39:56Z"
+  "label": "Rigetti SIMULATED tick 80005, 67.9s old",
+  "tick": 80005,
+  "source_updated_at": "2026-12-20T18:52:14Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
