@@ -22,7 +22,7 @@ async function sha256Hex(buf) {
 }
 
 export async function readManifest(name = 'manifest.json') {
-  const r = await fetch(new URL(name + '?v=' + Date.now(), BASE), { cache: 'no-store', signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined });
+  const r = await fetch(new URL(name, BASE), { cache: 'no-cache' });
   if (!r.ok) throw new Error('manifest HTTP ' + r.status);
   return r.json();
 }
