@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://raw.githubusercontent.com https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; child-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://raw.githubusercontent.com https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#080b16">
 <title>Onyxx Command · BEAST BOX</title>
 <meta name="description" content="Verified Onyxx, HER54, Appetite, learning ledger and teacher-routing status for BEAST BOX.">
-<link rel="stylesheet" href="onyxx-console.css">
+<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+<link rel="stylesheet" href="onyxx-console.css?v=loadfix1">
 </head>
 <body>
 <canvas id="starfield" aria-hidden="true"></canvas>
@@ -218,6 +219,6 @@
   </main>
   <footer><span>BEAST BOX / ONYXX COMMAND</span><span id="updated">Last checked: not yet</span><button id="refresh" type="button">Refresh feeds</button></footer>
 </div>
-<script src="onyxx-console.js"></script>
+<script src="onyxx-console.js?v=loadfix1"></script>
 </body>
 </html>
