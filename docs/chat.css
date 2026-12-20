@@ -456,3 +456,39 @@ html.reduced-motion .panel,html.reduced-motion .is-loading{animation:none!import
 /* Model loading calm: while a guest loads in its worker, page animation
    pauses so memory and thread stay for the load. The page never refreshes. */
 body.model-loading .avatar,body.model-loading .mw .portrait,body.model-loading .bars i{animation-play-state:paused!important}
+
+/* Real chat separation: Talk is header, bubbles, starters, composer.
+   Explanation lives in Info and Settings. */
+.chat-head{display:flex;align-items:center;gap:10px;padding:10px 4px 6px}
+.chat-avatar{border-radius:50%;border:2px solid var(--gold);box-shadow:0 0 18px rgba(167,139,250,.55)}
+.chat-who{flex:1;display:flex;flex-direction:column;line-height:1.25}
+.chat-who b{font-size:19px}.chat-who span{color:var(--dim);font-size:13px}
+.chat-icon,.bar #mic{min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font:inherit;font-weight:700;padding:9px 14px;cursor:pointer}
+.chat-brain{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 4px 2px}
+.chat-brain .brain-line{flex:1 1 220px;margin:0;font-size:13px;color:var(--dim)}
+.chat-brain .wake-compact{margin:0;min-height:44px;padding:8px 16px}
+.chat-brain #mouth-line{margin:0;font-size:12px;color:var(--dim)}
+.chat-brain progress{flex:1 1 100%}
+#panel-talk .log{min-height:42vh}
+.starter-wrap{margin:8px 2px 0;border:1px solid var(--line);border-radius:16px;padding:8px 12px;background:rgba(15,23,42,.55)}
+.starter-wrap summary{cursor:pointer;font-weight:700;min-height:32px}
+.bar #mic[aria-pressed="true"]{background:var(--gold);color:#171205}
+.bar #mic:disabled{opacity:.45}
+.info,.info-card{background:rgba(15,23,42,.62);border:1px solid var(--line);border-radius:20px;padding:16px;margin:12px 0}
+.info-card .intro,.info-card .start-here,.info-card .brain{margin:10px 0}
+.novelty-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.novelty-grid article{border:1px solid var(--line);border-radius:16px;padding:12px;background:rgba(7,11,23,.55)}
+.novelty-grid h4{margin:0 0 6px;color:var(--gold)}
+.call-screen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);background:radial-gradient(circle at 50% 28%,rgba(167,139,250,.38),transparent 42%),#0b1020}
+.call-screen[hidden]{display:none}
+.call-avatar{border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 44px rgba(103,232,249,.45)}
+.call-state{font-size:18px;margin:0}.call-line{max-width:640px;color:var(--dim);min-height:24px}
+.call-wave{display:flex;gap:5px;align-items:center;height:34px}
+.call-wave i{width:5px;height:10px;border-radius:99px;background:linear-gradient(var(--teal),#a78bfa)}
+.call-wave.is-listening i,.call-wave.is-speaking i,.call-wave.is-thinking i{animation:bar .9s ease-in-out infinite}
+.call-wave i:nth-child(2n){animation-delay:.15s}.call-wave i:nth-child(3n){animation-delay:.3s}
+.call-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.call-end{background:linear-gradient(90deg,#fb7185,#f59e0b)!important}
+#call-preview{border-radius:16px;border:1px solid var(--line)}
+@media(max-width:640px){.novelty-grid{grid-template-columns:1fr}.chat-who span{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.call-wave i{animation:none!important}}

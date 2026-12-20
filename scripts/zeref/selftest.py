@@ -303,9 +303,9 @@ check("SIMULATED" in html and "RECORDED" in html and "PINNED" in html, "honesty 
 # The library and the weights run on the visitor's device; nothing is
 # sent to either host except the download itself.
 check("Content-Security-Policy" in html and "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net;" in html and "connect-src 'self' blob: https: http://localhost:* http://127.0.0.1:*;" in html and "beastboxcosmos" not in html and "img-src 'self' blob:" in html, "CSP script-src stays strict; connect-src allows https plus localhost so user-chosen modular providers (Ollama local/cloud, OpenAI-compatible, custom) can connect, keys only to chosen provider")
-# Fresh UI: five tabs, one panel showing; the message box, brain card,
+# Fresh UI: six tabs, one panel showing; the message box, brain card,
 # creature, math card, shelf and settings each live in exactly one panel.
-check('role="tablist"' in html and all(x in html for x in ("tab-talk", "tab-zeref", "tab-math", "tab-models", "tab-settings", "panel-talk", "panel-zeref", "panel-math", "panel-models", "panel-settings")), "five tabs, five panels")
+check('role="tablist"' in html and all(x in html for x in ("tab-talk", "tab-info", "tab-zeref", "tab-math", "tab-models", "tab-settings", "panel-talk", "panel-info", "panel-zeref", "panel-math", "panel-models", "panel-settings")), "six tabs, six panels: Talk, Info, Zeref, Math, Models, Settings")
 check(all(x in html for x in ('id="status-chips"', 'id="chip-diary"', 'id="chip-pin"', 'id="chip-spark"', 'id="chip-mood"', 'id="chip-learning"',
       'id="card-diary"', 'id="card-pinned"', 'id="card-spark"', 'id="card-shelf"', 'id="card-learning"',
       'id="toggle-card-diary"', 'id="toggle-card-pinned"', 'id="toggle-card-spark"', 'id="toggle-card-learning"',
@@ -323,6 +323,15 @@ check(all(x in html for x in ('class="skip-link"', 'class="avatar-ring"', 'data-
       and "prefers-reduced-motion" in css and "body.larger-text" in css,
       "website revamp 2: glass cosmic hero, Talk focus action, empty state, wake steps, model mode legend, skeleton loading, plain retry, latest clean landed lesson or Unavailable, never an invented age")
 check("zeref-active-tab" not in js, "tabs write nothing to localStorage (the browser test fails the page on any stored key)")
+check(all(x in html for x in ('class="chat-head"', 'id="call-open"', 'id="mic"', 'id="starter-wrap"', 'id="panel-info"', 'id="live-math-novelties"', 'id="settings-voice"', 'id="voice-toggle"', 'id="voice-picker"', 'id="voice-rate"', 'id="voice-pitch"', 'id="call-screen"', 'id="call-listen"', 'id="call-camera"', 'id="call-end"', 'Novelty', 'Token Infinity folding', 'dropped turns stay 0', 'HER54 bounded', 'Growth lattice'))
+      and html.index('id="card-diary"') > html.index('id="panel-info"') and html.index('id="card-diary"') < html.index('id="panel-zeref"')
+      and html.index('class="start-here"') > html.index('id="panel-info"')
+      and html.index('id="brain-go"') < html.index('id="log"')
+      and "speechSynthesis" in js and "SpeechRecognition" in js and "getUserMedia" in js
+      and "borrowed mouth" in html and "Mic dictation is Unavailable" in js
+      and "MEASURED on this device" in js and "Feed off means silence" in html
+      and "zeref-reply" in js and "zeref-voice-v1" in js,
+      "real chat separation: Talk is header bubbles starters composer with mic and call, Wake is compact in chat header, explanation and cards live in Info, voice picker rate pitch in Settings, call listening thinking speaking states, measured numbers only after opt-in")
 check(html.index('id="msg"') > html.index('id="panel-talk"') and html.index('id="msg"') < html.index('id="panel-zeref"'), "message box lives in the Talk tab")
 check(html.index('id="moonwraith"') > html.index('id="panel-zeref"') and html.index('id="moonwraith"') < html.index('id="panel-math"'), "creature stage lives in the Zeref tab")
 check(html.index('id="math"') > html.index('id="panel-math"') and html.index('id="math"') < html.index('id="panel-models"'), "math card lives in the Math tab")
