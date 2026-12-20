@@ -13,7 +13,8 @@
     pin: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json',
     receipt: 'live/zeref_pin_weights.json',
     ledger: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-self-study/zeref/self-study-ledger.jsonl',
-    heart: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-heart-seed-v15/ibm-chsh-result-public.json'
+    heart: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-heart-seed-v15/ibm-chsh-result-public.json',
+    manifest: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-ledger-manifest.json'
   };
   const $ = id => document.getElementById(id);
   const put = (id, value) => { const node = $(id); if (node) node.textContent = value == null ? 'Unavailable' : String(value); };
@@ -110,7 +111,11 @@
     put(id, label + (stale ? ' · STALE' : ''));
   }
   function parseRows(text) {
-    return String(text || '').split(/\r?\n/).filter(Boolean).slice(-400).map(line => JSON.parse(line));
+    const rows = [];
+    String(text || '').split(/\r?\n/).filter(Boolean).slice(-400).forEach(line => {
+      try { rows.push(JSON.parse(line)); } catch { /* partial line skipped, rest still renders */ }
+    });
+    return rows;
   }
   function setState(id, text, kind) {
     const node = $(id);
@@ -249,17 +254,26 @@
     put('growth-note', 'Revisit coverage is lexical overlap with the first source excerpt. The source is supplied again during each lesson, so this is not blind retention. Teacher review is a small-model judgment, not independent fact verification. Novelty, unusual wording and imperfect expression are preserved as observations, not treated as failures by themselves.');
   }
   function render(latest, meta, appetite, studyText, growth) {
-    if (latest.schema !== 'zeref-onyxx-layer-cycle/v1' || meta.schema !== 'zeref-onyxx-live-meta/v1') throw new Error('Unexpected Onyxx feed schema');
-    const consistent = latest.chain_verified === true && meta.ledger && meta.ledger.verified === true
+    const haveLatest = !!(latest && latest.schema === 'zeref-onyxx-layer-cycle/v1');
+    const haveMeta = !!(meta && meta.schema === 'zeref-onyxx-live-meta/v1');
+    latest = haveLatest ? latest : {};
+    meta = haveMeta ? meta : {};
+    const consistent = haveLatest && haveMeta && latest.chain_verified === true && meta.ledger && meta.ledger.verified === true
       && latest.tick === meta.tick && latest.chain_seq === meta.chain_seq && latest.chain_head === meta.chain_head;
     const connection = $('connection');
     connection.dataset.state = consistent ? 'live' : 'error';
-    put('connection-label', consistent ? 'VERIFIED FEED PAIR' : 'FEED PAIR MISMATCH');
+    put('connection-label', consistent ? 'VERIFIED FEED PAIR'
+      : haveLatest && haveMeta ? 'FEED PAIR MISMATCH · values shown unverified'
+      : 'PARTIAL FEED · ' + (!haveLatest && !haveMeta ? 'latest and metadata unavailable'
+        : !haveLatest ? 'latest cycle unavailable, metadata shown' : 'metadata unavailable, latest cycle shown'));
     put('identity', latest.genesis || latest.appetite && latest.appetite.genesis || 'Unavailable');
     put('pin', latest.appetite && latest.appetite.pin && latest.appetite.pin.pin_step ? latest.appetite.pin.pin_step.toLocaleString() : latest.appetite && latest.appetite.pin_step ? latest.appetite.pin_step.toLocaleString() : 'See pinned receipt');
-    put('tick', latest.tick);
-    put('chain', consistent ? 'VERIFIED · #' + latest.chain_seq : 'MISMATCH');
-    markStale('cycle-age', meta.generated_at_utc, 2 * 3600000, 'Onyxx cycle ' + age(meta.generated_at_utc));
+    put('tick', typeof latest.tick === 'number' ? latest.tick : (typeof meta.tick === 'number' ? meta.tick : 'Unavailable'));
+    put('chain', consistent ? 'VERIFIED · #' + latest.chain_seq : haveLatest && haveMeta ? 'MISMATCH' : 'PARTIAL');
+    const staleAfterS = meta.cadence && typeof meta.cadence.stale_after_s === 'number' ? meta.cadence.stale_after_s : 900;
+    if (haveMeta) markStale('cycle-age', meta.generated_at_utc, staleAfterS * 1000,
+      'Onyxx cycle ' + age(meta.generated_at_utc) + ' · expected every ' + Math.round((meta.cadence && meta.cadence.expected_interval_s || 300) / 60) + ' min, STALE after ' + Math.round(staleAfterS / 60) + ' min');
+    else put('cycle-age', 'Cycle timestamp unavailable · metadata feed missing, age not guessed');
     put('spark-steps', latest.world_spark && latest.world_spark.info && latest.world_spark.info.steps);
     put('spark-detail', 'Cycle tick ' + latest.tick + ' · numerical recurrence output');
     put('spark-gain', number(latest.world_spark && latest.world_spark.info && latest.world_spark.info.p, 6));
@@ -279,11 +293,11 @@
     put('weights-hash', shortHash(latest.appetite && latest.appetite.hebbian && latest.appetite.hebbian.weights_sha256));
     put('generated', meta.generated_at_utc || 'Unavailable');
     put('external-spark', meta.external_spark_status || 'Unavailable');
-    put('cns-tick', latest.tick);
-    put('cns-chain', consistent ? 'VERIFIED · #' + latest.chain_seq : 'MISMATCH');
+    put('cns-tick', typeof latest.tick === 'number' ? latest.tick : 'Unavailable');
+    put('cns-chain', consistent ? 'VERIFIED · #' + latest.chain_seq : haveLatest && haveMeta ? 'MISMATCH' : 'PARTIAL');
     put('cns-chain-detail', consistent ? 'Cycle and metadata agree on tick, sequence and chain head.' : 'Cycle and metadata do not agree. Treat values as unverified.');
-    put('updated', 'Last checked: ' + new Date().toLocaleTimeString());
-    if (!consistent) throw new Error('Onyxx latest cycle and metadata do not agree on tick, sequence or chain head');
+    put('updated', 'Last checked: ' + new Date().toLocaleTimeString()
+      + (consistent ? '' : ' · partial or mismatched feed, unverified values labeled, nothing guessed.'));
   }
   function runState(run) {
     if (!run) return { label: 'NO RUN FOUND', state: 'unknown' };
@@ -429,6 +443,35 @@
       put('heart-job', 'Unavailable');
     }
   }
+  function renderLedgerManifest(manifest, meta) {
+    const fromManifest = manifest && manifest.schema === 'zeref-onyxx-ledger-manifest/v1' ? manifest : null;
+    const counters = fromManifest || (meta && meta.ledger) || {};
+    const totalRecords = typeof counters.total_records === 'number' ? counters.total_records : null;
+    const totalBytes = typeof counters.total_bytes === 'number' ? counters.total_bytes : null;
+    const segments = typeof counters.segment_count === 'number' ? counters.segment_count : null;
+    put('growing-cycles', totalRecords == null ? 'Unavailable' : totalRecords.toLocaleString() + ' cycles');
+    put('growing-cycles-detail', totalRecords == null
+      ? 'Ledger manifest not published yet. The count is not guessed; it appears after the next Onyxx cycle publishes the manifest.'
+      : 'Append-only Onyxx cycles, growing with every cycle. Heartbeat cycles are anchors, never counted as learning.');
+    put('growing-segments', segments == null ? 'Unavailable' : segments.toLocaleString() + ' archived');
+    put('growing-segments-detail', segments == null
+      ? 'Segment count unavailable until the manifest publishes.'
+      : 'Immutable rotated segments plus one bounded active file. Nothing is deleted; the active file rotates before it can grow without bound.');
+    put('growing-bytes', totalBytes == null ? 'Unavailable' : totalBytes.toLocaleString() + ' bytes');
+    put('growing-bytes-detail', totalBytes == null
+      ? 'Total ledger size unavailable until the manifest publishes.'
+      : 'Total across all segments and the active file. This page reads only the small manifest, never the whole ledger.');
+    const cadence = meta && meta.cadence;
+    const staleAfterS = cadence && typeof cadence.stale_after_s === 'number' ? cadence.stale_after_s : 900;
+    const delta = meta ? ageMs(meta.generated_at_utc) : null;
+    const stale = delta != null && delta > staleAfterS * 1000;
+    put('cadence-status', !meta || delta == null ? 'Unavailable' : stale ? 'STALE' : 'FRESH');
+    put('cadence-detail', !meta || delta == null
+      ? 'Cycle timestamp unavailable, so freshness is not guessed.'
+      : 'Expected every ' + Math.round(((cadence && cadence.expected_interval_s) || 300) / 60)
+        + ' minutes from schedule plus appetite and diary triggers. GitHub can throttle scheduled runs; older than '
+        + Math.round(staleAfterS / 60) + ' minutes is labeled STALE with its real age.');
+  }
   async function renderWorkflowRun(url, prefix, fallback) {
     const pill = $(prefix + '-run-state');
     const link = $(prefix + '-run-link');
@@ -485,12 +528,13 @@
     setState('connection-label', 'FETCHING PUBLIC RECEIPTS', 'warn');
     try {
       const settled = await Promise.allSettled([
-        json(SOURCES.latest), json(SOURCES.meta), json(SOURCES.appetite), readTail(SOURCES.study).then(tail => tail.text), jsonOptional(SOURCES.growth)
+        json(SOURCES.latest), json(SOURCES.meta), json(SOURCES.appetite), readTail(SOURCES.study).then(tail => tail.text), jsonOptional(SOURCES.growth), jsonOptional(SOURCES.manifest)
       ]);
       const val = (i, fallback) => settled[i].status === 'fulfilled' ? settled[i].value : fallback;
       const latest = val(0, null), meta = val(1, null);
-      if (!latest || !meta) throw new Error('Onyxx latest or metadata source unavailable');
+      if (!latest && !meta) throw new Error('Onyxx latest and metadata sources both unavailable');
       render(latest, meta, val(2, {}), val(3, ''), val(4, null));
+      renderLedgerManifest(val(5, null), meta);
       const partial = settled.filter(item => item.status === 'rejected').length;
       if (partial) put('updated', 'Last checked: ' + new Date().toLocaleTimeString() + ' · ' + partial + ' secondary source(s) unavailable, shown as empty rather than guessed.');
     } catch (error) {

@@ -161,3 +161,18 @@ assert.match(chatJs, /MEASURED on this device/);
 assert.match(chatJs, /Mic dictation is Unavailable/);
 assert.doesNotMatch(index + chatJs, /location\.(reload|assign|replace)\s*\(/);
 console.log('Real chat voice contract: PASS');
+
+// Onyxx fix contract: ledger rotation manifest counters, cadence stale
+// honesty, partial render when one primary feed is missing.
+for (const id of ['growing-cycles','growing-cycles-detail','growing-segments','growing-segments-detail','growing-bytes','growing-bytes-detail','cadence-status','cadence-detail'])
+  assert.ok(html.includes('id="' + id + '"'), 'missing growing counter element: ' + id);
+assert.match(js, /onyxx-ledger-manifest\.json/);
+assert.match(js, /zeref-onyxx-ledger-manifest\/v1/);
+assert.match(js, /renderLedgerManifest/);
+assert.match(js, /PARTIAL FEED/);
+assert.match(js, /stale_after_s/);
+assert.match(js, /expected every/);
+assert.match(js, /Heartbeat cycles are anchors, never counted as learning/);
+assert.doesNotMatch(js, /if \(!latest \|\| !meta\) throw/);
+assert.doesNotMatch(js, /2 \* 3600000/);
+console.log('Onyxx rotation cadence partial contract: PASS');
