@@ -87,11 +87,15 @@ export async function modelBytes(man, onProgress = () => {}, { useCache = true }
     for (const ch of man.onnx.chunks) {
       const r = await fetch(new URL(ch.file, BASE), { cache: 'no-cache' });
       if (!r.ok) throw new Error(ch.file + ' HTTP ' + r.status);
-      const part = await r.blob();
-      if (part.size !== ch.bytes) throw new Error(ch.file + ' size mismatch');
-      const buf = new Uint8Array(await part.arrayBuffer());
+      // One resident copy per chunk: hash the buffer, then hand that same
+      // buffer to the Blob and drop our reference. The old path held the
+      // Blob part and its arrayBuffer copy at once, doubling a 47 MB chunk
+      // at the peak.
+      let buf = new Uint8Array(await r.arrayBuffer());
+      if (buf.byteLength !== ch.bytes) throw new Error(ch.file + ' size mismatch');
       if ((await sha256Hex(buf)) !== ch.sha256) throw new Error(ch.file + ' failed its sha256 check');
-      parts.push(part); off += part.size;
+      parts.push(new Blob([buf], { type: 'application/octet-stream' })); off += buf.byteLength;
+      buf = null;
       onProgress({ phase: 'downloading', loaded: off, total: man.onnx.bytes });
       await new Promise((resolve) => setTimeout(resolve, 0)); // yield, let GC and paint run
     }

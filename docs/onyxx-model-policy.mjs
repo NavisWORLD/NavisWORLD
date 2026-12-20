@@ -40,10 +40,26 @@ export function estimateModelMB(model) {
   return Infinity;
 }
 
+// Peak, not average: page base plus worker library plus session build
+// plus dequantized buffers and KV. The old size*1.35+64 undercounted the
+// worst moment and called a 563 MB screenshot peak comfortable.
+export const PAGE_BASE_MB = 70;
 export function estimatePeakMB(model) {
   const size = estimateModelMB(model);
   if (!Number.isFinite(size)) return Infinity;
-  return Math.ceil(size * 1.35 + 64);
+  return Math.ceil(size * 1.8 + 110);
+}
+export function peakPlanMB(model, profile = null) {
+  const budgetMB = peakBudgetMB(profile);
+  const peakMB = estimatePeakMB(model);
+  return Object.freeze({
+    schema: 'zeref-peak-plan/v1', budgetMB, peakMB,
+    pageBaseMB: PAGE_BASE_MB, modelsResident: 1,
+    decompressPagesResident: 1, dropped: 0,
+    headroomMB: Number.isFinite(peakMB) ? budgetMB - peakMB : null,
+    fitsWithoutWarning: Number.isFinite(peakMB) && peakMB <= budgetMB,
+    pollingPausedDuringPeak: true, lifetimeCeiling: null,
+  });
 }
 
 export function modelMode(model, profile = null) {
@@ -86,7 +102,7 @@ export function modelLoadWarning(model, profile) {
 // Attempts prefer the smallest published quantization. fp32 is the last
 // resort on every device, so a model that only publishes fp32 still gets
 // a real attempt instead of a silent block.
-export function modelLoadAttempts(model, profile, availableDtypes = null) {
+export function modelLoadAttempts(model, profile, availableDtypes = null, measuredBytes = null) {
   const attempts = [];
   const add = (dtype, device) => {
     if (!Array.isArray(availableDtypes) || availableDtypes.includes(dtype)) attempts.push({ dtype, device });
@@ -120,7 +136,17 @@ export function modelLoadAttempts(model, profile, availableDtypes = null) {
       }
     }
   }
-  if (profile && profile.isIOS && estimatePeakMB(model) > peakBudgetMB(profile)) return attempts.filter((a) => !['fp32','q8','int8','uint8','bnb4','auto'].includes(a.dtype)).slice(0, 3);
+  if (measuredBytes) {
+    attempts.sort((a, b) => (measuredBytes[a.dtype] || Infinity) - (measuredBytes[b.dtype] || Infinity));
+  }
+  if (profile && profile.isIOS) {
+    const filtered = attempts.filter((a) => !['fp32','q8','int8','uint8','bnb4','auto'].includes(a.dtype));
+    const lean = filtered.length ? filtered : attempts;
+    // Default iOS path fits the budget with ONE smallest-measured attempt.
+    // Retry storms rebuild sessions at the peak; extra attempts exist only
+    // behind the tap-twice warning for over-budget models.
+    return estimatePeakMB(model) > peakBudgetMB(profile) ? lean.slice(0, 3) : lean.slice(0, 1);
+  }
   return attempts;
 }
 
@@ -161,9 +187,13 @@ export function foldContextLines(lines, mode = 'resident') {
   const verbatim = [];
   let used = 0;
   for (let i = list.length - 1; i >= 0; i -= 1) {
-    const cost = estimateContextTokens(list[i]) + 4;
+    // Hard resident bound: even one huge line is folded to the cap, so a
+    // single injection line can never blow the peak by itself.
+    const line = list[i].length > caps.residentTokens * 4
+      ? list[i].slice(0, caps.residentTokens * 4) : list[i];
+    const cost = estimateContextTokens(line) + 4;
     if (verbatim.length && used + cost > caps.residentTokens) break;
-    verbatim.unshift(list[i]);
+    verbatim.unshift(line);
     used += cost;
   }
   const older = list.slice(0, list.length - verbatim.length);
@@ -206,7 +236,7 @@ export function memoryGovernorPlan(model, profile = null) {
     chunkCount: Number.isFinite(sizeMB) ? Math.max(1, Math.ceil(sizeMB * 1e6 / chunkBytes)) : null,
     residentTokens: caps.residentTokens, replyTokens: caps.replyTokens,
     decompressPagesResident: 1, modelsResident: 1,
-    peakMB: estimatePeakMB(model),
+    peakMB: estimatePeakMB(model), peakPlan: peakPlanMB(model, profile),
     checkpointPhases: Object.freeze(['planned', 'downloading', 'verifying', 'starting', 'ready']),
     dropped: 0, lifetimeCeiling: null,
   });

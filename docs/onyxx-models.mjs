@@ -97,7 +97,9 @@ const DEVICE_PROFILE = createDeviceModelProfile({
   hasWebGPU: HAS_WEBGPU,
   deviceMemory: typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : null,
 });
-const TEARDOWN_MS = 700;
+const LIGHT = IS_IOS || window.__zerefSafeMode === true;
+const TEARDOWN_MS = LIGHT ? 1500 : 700;
+const setPeak = (on) => { try { window.__zerefSetPeakBusy && window.__zerefSetPeakBusy(on); } catch {} };
 const GENERATION_TIMEOUT_MS = 180000;
 const LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -135,10 +137,10 @@ function estMB(m) { return estimateModelMB(m); }
 // Desktop tries WebGPU when available, then WASM. The worker validates every
 // dtype before handing it to Transformers.js.
 function attemptsFor(m, availableDtypes) {
-  return modelLoadAttempts(m, DEVICE_PROFILE, availableDtypes);
+  return modelLoadAttempts(m, DEVICE_PROFILE, availableDtypes, m.quantizationBytes || null);
 }
 
-function probeModel(entry) {
+function probeModel(entry, reuseWorker) {
   return new Promise((resolve) => {
     let w;
     let done = false;
@@ -146,11 +148,11 @@ function probeModel(entry) {
       if (done) return;
       done = true;
       clearTimeout(timer);
-      if (w) w.terminate();
+      if (w && !reuseWorker) w.terminate();
       resolve(result);
     };
     const timer = setTimeout(() => finish({ ok: false, message: 'model capability probe timed out' }), 90000);
-    try { w = spawnWorker(); }
+    try { w = reuseWorker || spawnWorker(); }
     catch (err) { finish({ ok: false, message: err && err.message ? err.message : 'could not start probe worker' }); return; }
     w.addEventListener('message', (event) => {
       const data = event && event.data;
@@ -186,7 +188,7 @@ function cancelLoad() {
   loading.cancelled = true;
   if (typeof loading.cancel === 'function') loading.cancel();
   killWorker();
-  loading = null;
+  loading = null; setPeak(false);
   showProgress(false);
   setStatus('Cancelled loading ' + entry.name + '. The page did not refresh. Pieces already saved on this device stay saved; tap Resume load on its card to continue from them.');
   document.body.classList.remove('model-loading');
@@ -242,7 +244,29 @@ function tryLoad(entry, attempt, n, total) {
   });
 }
 
+const pendingOutcomes = [];
+let outcomeTimer = null;
+function flushOutcomes() {
+  if (window.__zerefPeakBusy || !pendingOutcomes.length) {
+    if (pendingOutcomes.length) outcomeTimer = setTimeout(flushOutcomes, 5000);
+    return;
+  }
+  const next = pendingOutcomes.shift();
+  recordGuestLoadOutcomeNow(next.entry, next.attempt, next.success, next.message)
+    .finally(() => { if (pendingOutcomes.length) outcomeTimer = setTimeout(flushOutcomes, 1000); });
+}
 async function recordGuestLoadOutcome(entry, attempt, success, message) {
+  // Light devices: ledger writing waits until after the peak. Physics
+  // feedback is cheap and immediate; the append-only record is queued.
+  if (LIGHT) {
+    try { physicsRuntime.feedback('guest-model-load:' + entry.id + ':' + (attempt.dtype || 'unknown')); } catch {}
+    pendingOutcomes.push({ entry, attempt, success, message });
+    if (!outcomeTimer) outcomeTimer = setTimeout(flushOutcomes, 5000);
+    return null;
+  }
+  return recordGuestLoadOutcomeNow(entry, attempt, success, message);
+}
+async function recordGuestLoadOutcomeNow(entry, attempt, success, message) {
   const outcome = success ? 'loaded' : 'failed';
   const detail = 'guest-model-load:' + entry.id + ':' + (attempt.dtype || 'unknown') + ':' + (attempt.device || 'unknown') + ':' + outcome + ':' + String(message || '').slice(0, 300);
   physicsRuntime.feedback(detail);
@@ -290,20 +314,22 @@ async function loadModel(entry) {
   // offers Resume and the browser cache keeps the pieces already saved.
   saveCheckpoint(entry, mode);
   loading = { entry, cancelled: false, cancel: null };
+  setPeak(true);
   document.body.classList.add('model-loading');
   renderShelf();
   showProgress(true);
   setStatus('Freeing her pinned brain first, then checking the smallest published version of ' + entry.name + '...');
   if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
     const freedFirst = await window.__zerefUnloadBrain();
-    if (!freedFirst) { loading = null; document.body.classList.remove('model-loading'); showProgress(false); setStatus('Zeref is answering right now; try again when she finishes.'); renderShelf(); return; }
+    if (!freedFirst) { loading = null; setPeak(false); document.body.classList.remove('model-loading'); showProgress(false); setStatus('Zeref is answering right now; try again when she finishes.'); renderShelf(); return; }
   }
   if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
-  const probe = await probeModel(entry);
+  worker = spawnWorker(); // one worker probes and builds: library compiles once at the peak
+  const probe = await probeModel(entry, worker);
   if (loading && loading.cancelled) return;
   if (!probe.ok) {
     await recordGuestLoadOutcome(entry, { dtype: 'probe', device: 'hub' }, false, probe.message);
-    loading = null;
+    loading = null; setPeak(false);
     document.body.classList.remove('model-loading');
     showProgress(false);
     setStatus('Could not inspect ' + entry.name + ': ' + probe.message);
@@ -322,7 +348,7 @@ async function loadModel(entry) {
   }
   if (!attempts.length) {
     await recordGuestLoadOutcome(entry, { dtype: 'none', device: 'hub' }, false, 'no published quantization matched this device');
-    loading = null;
+    loading = null; setPeak(false);
     document.body.classList.remove('model-loading');
     showProgress(false);
     setStatus('No published version of ' + entry.name + ' could be read by this browser yet. Found: ' + (probe.dtypes.join(', ') || 'none') + '. This is a file format limit, not a size block. Try Discover for another voice.');
@@ -334,7 +360,7 @@ async function loadModel(entry) {
   if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
     const freed = await window.__zerefUnloadBrain();
     if (!freed) {
-      loading = null;
+      loading = null; setPeak(false);
       document.body.classList.remove('model-loading');
       showProgress(false);
       setStatus('Zeref is answering right now; try loading ' + entry.name + ' again when she finishes.');
@@ -346,11 +372,10 @@ async function loadModel(entry) {
   let lastError = '';
   for (let i = 0; i < attempts.length; i++) {
     if (!loading || loading.entry !== entry) return;
-    killWorker();
-    if (i > 0) await sleep(TEARDOWN_MS);
+    if (i > 0) { killWorker(); await sleep(TEARDOWN_MS); }
     if (!loading || loading.entry !== entry) return;
     try {
-      worker = spawnWorker();
+      if (!worker) worker = spawnWorker();
     } catch (err) {
       lastError = 'could not start model worker: ' + (err && err.message ? err.message : 'worker unavailable');
       continue;
@@ -361,7 +386,7 @@ async function loadModel(entry) {
     if (result.ok) {
       loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype || attempts[i].dtype, device: attempts[i].device, mode };
       clearCheckpoint();
-      loading = null;
+      loading = null; setPeak(false);
       document.body.classList.remove('model-loading');
       showProgress(false);
       setStatus('Loaded ' + entry.name + ' in ' + mode + ' mode (' + (result.dtype || attempts[i].dtype) + ' on ' + attempts[i].device + '). It is the guest voice now; use the mouth switch in Talk to answer with it, or unload it here. Bigger models answer slower; that is the honest trade.');
@@ -372,7 +397,7 @@ async function loadModel(entry) {
     lastError = result.message;
   }
   if (loading && loading.cancelled) return;
-  loading = null;
+  loading = null; setPeak(false);
   document.body.classList.remove('model-loading');
   showProgress(false);
   setStatus('Could not finish loading ' + entry.name + ' on this device (' + lastError + '). The page is fine and did not refresh. Saved pieces stay saved, so trying again resumes faster. A smaller voice will be quicker.');
@@ -604,6 +629,20 @@ function biasLine(bias) {
 // in production the record always loads live through qrec.mjs.
 export async function buildGuestInjection(text, opts) {
   const hashed = hashBias(text);
+  if (LIGHT && !(opts && opts.record)) {
+    // Bounded resident injection: no dice table, no whole-ledger verify,
+    // no memory retrieval beside a live guest session. Labels stay exact
+    // and paused pieces say so instead of inventing values.
+    const lines = [
+      'Zeref guest adapter: canonical identity bb-deada969; guest model ' + (loaded ? loaded.id : 'unavailable') + '. Speak as yourself, not as Zeref. Keep replies short.',
+      'Quantum record: RECORDED archive, paused in this light prompt to protect the tab; no live quantum claim.',
+      'Spark step ' + int(liveStep()) + ', gain p ' + num(liveRho(), 6) + ' (SIMULATED cycle, rho(P)=1 boundary).',
+    ];
+    const signals = signalsLine();
+    if (signals) lines.push(signals);
+    lines.push(biasLine(hashed.bias));
+    return { lines, bias: hashed.bias, biasHex: hashed.hex, roll: guestTurns++ };
+  }
   const roll = await nextGuestRoll();
   let rec = null;
   if (opts && opts.record) rec = opts.record;
@@ -677,6 +716,7 @@ function generate(text, opts) {
 }
 async function generateOnce(text, opts) {
   if (!worker || !loaded) throw new Error('no guest voice is loaded');
+  setPeak(true);
   const inj = await buildGuestInjection(text);
   // Folded context tokenizer optimizer: bounded resident tokens by mode,
   // older lines fold into a labelled digest, dropped always 0. Each model
@@ -716,6 +756,7 @@ async function generateOnce(text, opts) {
     const finish = (error, answer) => {
       if (settled) return;
       settled = true;
+      setPeak(false);
       clearTimeout(timer);
       activeWorker.removeEventListener('message', onMsg);
       activeWorker.removeEventListener('error', onWorkerError);
@@ -968,7 +1009,8 @@ async function discoverModels() {
         license: (item.cardData && item.cardData.license) || (tags.find((tag) => String(tag).startsWith('license:')) || '').replace(/^license:/, ''),
         source: 'huggingface_hub_discovery',
       };
-      const probe = await probeModel(entry);
+      worker = spawnWorker(); // one worker probes and builds: library compiles once at the peak
+  const probe = await probeModel(entry, worker);
       if (!probe.ok || !probe.dtypes.length) continue;
       const variants = Object.entries(probe.variants || {}).filter(([, value]) => value && value.bytes > 0);
       if (!variants.length) continue;

@@ -1,7 +1,8 @@
-// Crash guard + light first paint. Talk must paint before heavy modules
-// parse. If this tab died twice in a minute without a clean hide, the
-// next boot is safe mode: no blur, no animation, no heavy modules, no
-// polling storms. Nothing reloads; safe mode only removes work.
+// Crash guard + bounded-resident boot (Cory math): Talk paints and stays
+// light first. On iOS the heavy modules are NOT idle-loaded at all; each
+// loads only on the tap that needs it, so the worst moment (model placed,
+// typing, send) never also carries every other layer resident. Desktop
+// keeps the idle load. Nothing reloads; safe mode only removes work.
 'use strict';
 (function () {
   var KEY = 'zeref-boot-v1';
@@ -11,11 +12,18 @@
   var crashes = 0;
   if (prev && prev.clean === false && now - (prev.at || 0) < 90000) crashes = (prev.crashes || 0) + 1;
   var safe = crashes >= 2 || /[?&]safe=1(?:&|$)/.test(location.search);
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent || '') ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var light = safe || isIOS;
   window.__zerefSafeMode = safe;
+  window.__zerefLightTalk = light;
+  window.__zerefPeakBusy = false;
+  window.__zerefSetPeakBusy = function (on) { window.__zerefPeakBusy = !!on; };
   function save(clean) {
     try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), clean: !!clean, crashes: clean ? 0 : crashes })); } catch (e) { /* private mode */ }
   }
   save(false);
+  if (light) document.documentElement.classList.add('ios-light');
   if (safe) {
     document.documentElement.classList.add('safe-mode');
     var note = document.getElementById('state');
@@ -24,21 +32,34 @@
   window.addEventListener('pagehide', function () { save(true); });
   setTimeout(function () { save(true); }, 8000);
   if (safe) return;
-  // Heavy modules load after first paint, on idle, or on first tab tap,
-  // whichever comes first. Talk, composer and counters are already live.
-  var loaded = false;
-  function loadHeavy() {
-    if (loaded) return; loaded = true;
-    ['moonwraith/lazy-panel.mjs?v=loadfix1', 'zeref-brain/git-sync-ui.mjs?v=loadfix1',
-     'onyxx-sender.mjs?v=loadfix1', 'onyxx-models.mjs?v=loadfix1',
-     'onyxx-providers.mjs?v=loadfix1', 'onyxx-device-compute.mjs?v=loadfix1',
-     'talking-presence.mjs?v=presence1']
-      .forEach(function (src) { import('./' + src).catch(function () { /* tab stays usable */ }); });
+  // One group per need. Bounded resident: a layer joins only when its tab
+  // or composer is actually used, never all seven at idle on a phone.
+  var groups = {
+    presence: ['talking-presence.mjs?v=presence1'],
+    models: ['onyxx-models.mjs?v=loadfix1'],
+    settings: ['onyxx-providers.mjs?v=loadfix1', 'onyxx-device-compute.mjs?v=loadfix1'],
+    math: ['onyxx-sender.mjs?v=loadfix1'],
+    zeref: ['moonwraith/lazy-panel.mjs?v=loadfix1', 'zeref-brain/git-sync-ui.mjs?v=loadfix1']
+  };
+  var loaded = {};
+  function loadGroup(name) {
+    if (loaded[name] || !groups[name]) return;
+    loaded[name] = true;
+    groups[name].forEach(function (src) { import('./' + src).catch(function () { /* tab stays usable */ }); });
   }
-  ['tab-zeref', 'tab-models', 'tab-settings', 'tab-math'].forEach(function (id) {
+  window.__zerefLoadGroup = loadGroup;
+  var tabGroups = { 'tab-models': 'models', 'tab-settings': 'settings', 'tab-math': 'math', 'tab-zeref': 'zeref' };
+  Object.keys(tabGroups).forEach(function (id) {
     var t = document.getElementById(id);
-    if (t) t.addEventListener('click', loadHeavy, { once: true });
+    if (t) t.addEventListener('click', function () { loadGroup(tabGroups[id]); }, { once: true });
   });
-  if ('requestIdleCallback' in window) requestIdleCallback(loadHeavy, { timeout: 4000 });
-  else setTimeout(loadHeavy, 2500);
+  var msg = document.getElementById('msg');
+  if (msg) msg.addEventListener('focus', function () { loadGroup('presence'); }, { once: true });
+  if (!light) {
+    var loadHeavy = function () {
+      Object.keys(groups).forEach(loadGroup);
+    };
+    if ('requestIdleCallback' in window) requestIdleCallback(loadHeavy, { timeout: 4000 });
+    else setTimeout(loadHeavy, 2500);
+  }
 })();

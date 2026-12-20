@@ -13,7 +13,8 @@
   var RECEIPT_URL = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json';
   var LIVE_URL = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json';
   var BIO_PACKET_PUBLISHED = Date.parse('2026-11-09T20:03:55Z');
-  var POLL_MS = 60 * 1000;
+  var LIGHT = window.__zerefLightTalk === true;
+  var POLL_MS = LIGHT ? 5 * 60 * 1000 : 60 * 1000;
   var allowedSensorChannels = ['light_flux', 'acoustic_energy', 'flow_rate', 'thermal_gradient', 'magnetic_drift'];
 
   function $(id) { return document.getElementById(id); }
@@ -300,6 +301,7 @@
 
   var lastGood = null;
   function poll() {
+    if (window.__zerefPeakBusy) return; // peak governor: no poll beside a model
     fetchFresh(LATEST_URL)
       .then(function (response) { if (!response.ok) throw new Error('latest cycle unavailable'); return response.json(); })
       .then(function (cycle) {
@@ -329,8 +331,19 @@
       });
   }
 
-  poll();
+  // Light devices: first ledger read waits for Info/Math tap or 30s idle,
+  // so boot and first hello carry Talk only. Counters stay honest: the
+  // strip shows its loading/unavailable text until a real cycle lands.
+  if (LIGHT) {
+    var started = false;
+    var startLedger = function () { if (!started && !window.__zerefPeakBusy) { started = true; poll(); } };
+    ['tab-info', 'tab-math'].forEach(function (id) {
+      var t = document.getElementById(id);
+      if (t) t.addEventListener('click', startLedger, { once: true });
+    });
+    setTimeout(startLedger, 30000);
+  } else poll();
   if (!window.__zerefSafeMode) setInterval(function () { if (!document.hidden) poll(); }, POLL_MS);
-  window.addEventListener('online', poll);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+  window.addEventListener('online', function () { if (!LIGHT) poll(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !LIGHT) poll(); });
 })();
