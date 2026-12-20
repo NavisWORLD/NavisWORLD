@@ -502,3 +502,8 @@ body.model-loading .avatar,body.model-loading .mw .portrait,body.model-loading .
 .grow-counter b{display:block;font-size:14px}
 .grow-counter small{font-size:11px;opacity:.75}
 .chat-brain .wake-compact{background:transparent;color:inherit;border:1px solid currentColor;opacity:.85;font-size:13px;min-height:40px;padding:6px 12px}
+
+/* Safe mode after repeated iOS tab crashes: light paint, no blur storm. */
+html.safe-mode *{animation:none!important;transition:none!important;backdrop-filter:none!important}
+html.safe-mode body{background:#0b1020;background-attachment:scroll}
+html.safe-mode .grow-strip,html.safe-mode .chat-empty{box-shadow:none}
