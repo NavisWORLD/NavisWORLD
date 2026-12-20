@@ -120,7 +120,7 @@ export function modelLoadAttempts(model, profile, availableDtypes = null) {
       }
     }
   }
-  if (profile && profile.isIOS) return attempts.filter((a) => !['fp32','q8','int8','uint8','bnb4','auto'].includes(a.dtype)).slice(0, 3);
+  if (profile && profile.isIOS && estimatePeakMB(model) > peakBudgetMB(profile)) return attempts.filter((a) => !['fp32','q8','int8','uint8','bnb4','auto'].includes(a.dtype)).slice(0, 3);
   return attempts;
 }
 
