@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, modelMode, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, decompressFoldedPages } from '../docs/onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, modelMode, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, decompressFoldedPages, peakPlanMB } from '../docs/onyxx-model-policy.mjs';
 import { compareLedgerRows } from '../docs/zeref-brain/git-sync.mjs';
 
 const iphone = createDeviceModelProfile({ isIOS: true, hasWebGPU: false, deviceMemory: 6 });
@@ -29,19 +29,10 @@ const ordered = modelShelfOrder([
   { name: 'SmolLM2 135M Instruct', kind: 'chat', sizeMB: 182 },
 ], iphone).map((m) => m.name);
 assert.deepEqual(ordered.slice(0, 2), ['SmolLM2 135M Instruct', 'SmolLM2 360M']);
-assert.deepEqual(modelLoadAttempts(small, iphone), [
-  { dtype: 'q4', device: 'wasm' },
-  { dtype: 'q2', device: 'wasm' },
-  { dtype: 'q1', device: 'wasm' },
-  { dtype: 'q8', device: 'wasm' },
-  { dtype: 'int8', device: 'wasm' },
-  { dtype: 'uint8', device: 'wasm' },
-  { dtype: 'bnb4', device: 'wasm' },
-  { dtype: 'fp32', device: 'wasm' },
-  { dtype: 'auto', device: 'wasm' },
-]);
-// fp32 is a last resort everywhere, never a silent block.
-assert.equal(modelLoadAttempts(small, iphone).at(-2).dtype, 'fp32');
+// Default iOS path: ONE smallest attempt, no retry storm at the peak.
+assert.deepEqual(modelLoadAttempts(small, iphone), [{ dtype: 'q4', device: 'wasm' }]);
+assert.deepEqual(modelLoadAttempts(small, iphone, ['q4', 'q2'], { q4: 90000000, q2: 50000000 }),
+  [{ dtype: 'q2', device: 'wasm' }]);
 // Streaming tries the smallest published quantization first.
 assert.equal(modelLoadAttempts(smol360, iphone)[0].dtype, 'q1');
 
@@ -83,25 +74,7 @@ assert.deepEqual(modelLoadAttempts({ webgpuOnly: true }, desktopCpu), [
 assert.equal(modelLoadWarning({ params: 135e6, sizeMB: 182 }, iphone), '');
 
 const mobileGpu = createDeviceModelProfile({ isIOS: true, hasWebGPU: true, deviceMemory: null });
-assert.deepEqual(modelLoadAttempts(small, mobileGpu), [
-  { dtype: 'q4f16', device: 'webgpu' },
-  { dtype: 'q4', device: 'webgpu' },
-  { dtype: 'q2f16', device: 'webgpu' },
-  { dtype: 'q2', device: 'webgpu' },
-  { dtype: 'q1f16', device: 'webgpu' },
-  { dtype: 'q1', device: 'webgpu' },
-  { dtype: 'fp16', device: 'webgpu' },
-  { dtype: 'q4', device: 'wasm' },
-  { dtype: 'q2', device: 'wasm' },
-  { dtype: 'q1', device: 'wasm' },
-  { dtype: 'q8', device: 'wasm' },
-  { dtype: 'int8', device: 'wasm' },
-  { dtype: 'uint8', device: 'wasm' },
-  { dtype: 'bnb4', device: 'wasm' },
-  { dtype: 'fp32', device: 'webgpu' },
-  { dtype: 'fp32', device: 'wasm' },
-  { dtype: 'auto', device: 'wasm' },
-]);
+assert.deepEqual(modelLoadAttempts(small, mobileGpu), [{ dtype: 'q4f16', device: 'webgpu' }]);
 assert.deepEqual(modelLoadAttempts({}, desktop).slice(0, 2), [
   { dtype: 'q1f16', device: 'webgpu' },
   { dtype: 'q1', device: 'webgpu' },
@@ -109,13 +82,7 @@ assert.deepEqual(modelLoadAttempts({}, desktop).slice(0, 2), [
 
 assert.deepEqual(modelLoadAttempts(small, iphone, ['q8']), [{ dtype: 'q8', device: 'wasm' }]);
 assert.deepEqual(modelLoadAttempts(small, iphone, ['fp32']), [{ dtype: 'fp32', device: 'wasm' }]);
-assert.deepEqual(modelLoadAttempts(small, mobileGpu, ['q2f16', 'q1', 'fp32']), [
-  { dtype: 'q2f16', device: 'webgpu' },
-  { dtype: 'q1', device: 'webgpu' },
-  { dtype: 'q1', device: 'wasm' },
-  { dtype: 'fp32', device: 'webgpu' },
-  { dtype: 'fp32', device: 'wasm' },
-]);
+assert.deepEqual(modelLoadAttempts(small, mobileGpu, ['q2f16', 'q1', 'fp32']), [{ dtype: 'q2f16', device: 'webgpu' }]);
 assert.deepEqual(modelLoadAttempts(small, desktop, ['q4f16', 'q8']), [
   { dtype: 'q4f16', device: 'webgpu' },
   { dtype: 'q8', device: 'wasm' },
@@ -144,7 +111,14 @@ assert.equal(plan.decompressPagesResident, 1); assert.equal(plan.modelsResident,
 assert.equal(plan.dropped, 0); assert.equal(plan.lifetimeCeiling, null);
 assert.ok(plan.chunkCount > 700); assert.ok(plan.peakMB > 3043);
 assert.equal(peakBudgetMB(iphone), 450);
-assert.equal(needsPeakWarning(smol360, iphone), true); // peak about 563 MB, screenshot proof
+assert.equal(needsPeakWarning(smol360, iphone), true); // peak plan counts page plus session
+assert.equal(peakPlanMB(small, iphone).fitsWithoutWarning, true);
+assert.ok(peakPlanMB(small, iphone).headroomMB >= 0);
+assert.equal(peakPlanMB(small, iphone).modelsResident, 1);
+assert.equal(peakPlanMB(small, iphone).dropped, 0);
+const hugeLine = foldContextLines(['x'.repeat(100000)], 'slow');
+assert.ok(hugeLine.receipt.residentTokensEstimate <= CONTEXT_CAPS.slow.residentTokens + 8);
+assert.equal(hugeLine.receipt.dropped, 0);
 assert.equal(defaultResidentModel([smol360, small], iphone), small);
 assert.ok(modelLoadAttempts(smol360, iphone).length <= 3);
 assert.equal([...decompressFoldedPages(many, 'slow')].every((x) => x.dropped === 0 && x.residentPages === 1), true);
