@@ -7,13 +7,13 @@
   var KEY = 'zeref-boot-v1';
   var now = Date.now();
   var prev = null;
-  try { prev = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { prev = null; }
+  try { prev = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { prev = null; }
   var crashes = 0;
   if (prev && prev.clean === false && now - (prev.at || 0) < 90000) crashes = (prev.crashes || 0) + 1;
   var safe = crashes >= 2 || /[?&]safe=1(?:&|$)/.test(location.search);
   window.__zerefSafeMode = safe;
   function save(clean) {
-    try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), clean: !!clean, crashes: clean ? 0 : crashes })); } catch (e) { /* private mode */ }
+    try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), clean: !!clean, crashes: clean ? 0 : crashes })); } catch (e) { /* private mode */ }
   }
   save(false);
   if (safe) {
