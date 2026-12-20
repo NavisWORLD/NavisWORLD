@@ -84,7 +84,7 @@ for (const id of ['composer-hint','text-size-toggle'])
   assert.ok(index.includes('id="' + id + '"'), 'missing Talk revamp element: ' + id);
 assert.match(index, /Start here\./);
 assert.match(index, /data-starter=/);
-assert.match(index, /Press Enter to send/);
+assert.match(index, /Enter sends/);
 assert.match(index, /New here\? How talking, memory and labels work/);
 assert.match(chatJs, /data-starter/);
 assert.match(chatJs, /zeref-larger-text/);
@@ -139,3 +139,21 @@ assert.match(policyJs, /estimatePeakMB/);
 assert.match(workerJs, /generationQueue/);
 assert.doesNotMatch(index + chatJs + chatCss + modelsJs + policyJs + workerJs, /\u2014/);
 console.log('Whole page revamp contract: PASS');
+
+// Real chat separation contract: Talk is chat only, Info holds explanation,
+// Settings holds voice, call is full screen with measured opt-in numbers.
+for (const id of ['tab-info','panel-info','call-open','mic','starter-wrap','live-math-novelties','settings-voice','voice-toggle','voice-picker','voice-rate','voice-pitch','call-screen','call-listen','call-camera','call-end'])
+  assert.ok(index.includes('id="' + id + '"'), 'missing real chat element: ' + id);
+assert.ok(index.indexOf('id="card-diary"') > index.indexOf('id="panel-info"'));
+assert.ok(index.indexOf('class="start-here"') > index.indexOf('id="panel-info"'));
+assert.ok(index.indexOf('id="brain-go"') < index.indexOf('id="log"'));
+assert.match(index, /Token Infinity folding/);
+assert.match(index, /dropped turns stay 0/);
+assert.match(index, /borrowed mouth/);
+assert.match(chatJs, /speechSynthesis/);
+assert.match(chatJs, /SpeechRecognition/);
+assert.match(chatJs, /getUserMedia/);
+assert.match(chatJs, /MEASURED on this device/);
+assert.match(chatJs, /Mic dictation is Unavailable/);
+assert.doesNotMatch(index + chatJs, /location\.(reload|assign|replace)\s*\(/);
+console.log('Real chat voice contract: PASS');
