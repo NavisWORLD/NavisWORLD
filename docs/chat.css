@@ -492,3 +492,14 @@ body.model-loading .avatar,body.model-loading .mw .portrait,body.model-loading .
 #call-preview{border-radius:16px;border:1px solid var(--line)}
 @media(max-width:640px){.novelty-grid{grid-template-columns:1fr}.chat-who span{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.call-wave i{animation:none!important}}
+
+.grow-strip{margin:6px 4px 4px;padding:10px 12px;border:1px solid var(--line,#3a3560);border-radius:16px;background:linear-gradient(135deg,rgba(196,181,253,.14),rgba(94,234,212,.10))}
+.grow-line{margin:0;font-size:13px;line-height:1.45}
+.grow-counters{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.grow-counter{flex:1 1 100px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06)}
+.grow-counter b{display:block;font-size:14px}
+.grow-counter small{font-size:11px;opacity:.75}
+.chat-brain .wake-compact{background:transparent;color:inherit;border:1px solid currentColor;opacity:.85;font-size:13px;min-height:40px;padding:6px 12px}
+html.safe-mode *{animation:none!important;transition:none!important;backdrop-filter:none!important}
+html.safe-mode body{background:#0b1020;background-attachment:scroll}
+html.safe-mode .grow-strip,html.safe-mode .chat-empty{box-shadow:none}
