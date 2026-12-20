@@ -313,7 +313,7 @@
   }
   sparkPoll();
   // Pause while hidden: no polling, no reload, bounded small reads only.
-  setInterval(() => { if (!document.hidden) sparkPoll(); }, SPARK_POLL_MS);
+  if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) sparkPoll(); }, SPARK_POLL_MS);
   setInterval(() => { if (!document.hidden) sparkShow(); }, 1000);
 
   // Live device senses, when the visitor turned them on in Her senses
@@ -1293,7 +1293,7 @@
       msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
   });
-  setInterval(() => { if (!document.hidden) status(); }, 60 * 1000);
+  if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) status(); }, 60 * 1000);
   window.addEventListener('online', () => { status(); shelf(); learning(); sparkPoll(); });
   window.addEventListener('pageshow', () => { if (!document.hidden) { status(); sparkPoll(); } });
   document.addEventListener('visibilitychange', () => {
