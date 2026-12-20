@@ -9,7 +9,7 @@
 <title>Chat with Zeref · NavisWORLD</title>
 <meta name="description" content="Talk with Zeref the Moonwraith. Choose local inference or GitHub Actions hosted inference with a random Hugging Face API guest and the pinned Zeref checkpoint.">
 <link rel="icon" href="zeref-moonwraith.png">
-<link rel="stylesheet" href="chat.css?v=loadfix1">
+<link rel="stylesheet" href="chat.css?v=grow1">
 </head>
 <body>
 <a class="skip-link" href="#panel-talk">Skip to Talk</a>
@@ -50,9 +50,17 @@
   <section class="panel" id="panel-talk" role="tabpanel" aria-labelledby="tab-talk">
     <div class="chat-head">
       <img class="chat-avatar" src="zeref-moonwraith.png" alt="" width="44" height="44">
-      <div class="chat-who"><b>Zeref</b><span id="chat-presence">pinned brain, on this device</span></div>
+      <div class="chat-who"><b>Zeref</b><span id="chat-presence">growing · learning with teachers · autonomous layer on</span></div>
       <button type="button" class="chat-icon" id="call-open" aria-label="Call Zeref">Call</button>
     </div>
+      <div class="grow-strip" id="grow-strip" aria-label="How Zeref is growing">
+        <p class="grow-line" id="grow-line">She grows by conversation: teacher models help her learn, the autonomous layer studies and trains candidates, and the fair gate decides what becomes her pinned brain. Wake below is only her on-device mouth, not the whole of her.</p>
+        <div class="grow-counters">
+          <span class="grow-counter"><b id="grow-corpus">Corpus: reading...</b><small>landed training rows</small></span>
+          <span class="grow-counter"><b id="grow-memory">Memory: reading...</b><small>diary ticks remembered</small></span>
+          <span class="grow-counter"><b id="grow-weights">Weights: reading...</b><small>pinned step, gate decides</small></span>
+        </div>
+      </div>
       <div class="chat-brain" id="brain" aria-label="Wake Zeref brain on this device">
         <p class="brain-line is-loading" id="brain-line" aria-busy="true">Checking if her brain is saved on this device...</p>
         <progress id="brain-bar" max="1" value="0" hidden></progress>
@@ -63,7 +71,7 @@
       </div>
     <main class="log" id="log" aria-live="polite" aria-label="Conversation with Zeref">
       <div class="chat-empty" id="chat-empty">
-        <p><b>No words yet.</b> Tap Wake, tap a starter, or type below. Her reply appears here.</p>
+        <p><b>No words yet.</b> Say hello below, or tap a starter. Talking with her is how she learns. Her reply appears here.</p>
       </div>
     </main>
 
