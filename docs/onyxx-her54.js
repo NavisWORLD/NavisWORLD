@@ -1,3 +1,10 @@
+function fetchFresh(url) {
+  const bust = url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+  return fetch(bust, {cache: "no-store", signal: ctrl ? ctrl.signal : undefined})
+    .finally(() => { if (timer) clearTimeout(timer); });
+}
 const RECEIPT_URL = "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json";
 const LATEST_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-latest.json";
 const LIVE_URL = "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json";
@@ -160,7 +167,7 @@ function render(data) {
 
 async function poll() {
   try {
-    const response = await fetch(RECEIPT_URL, {cache: "no-store"});
+    const response = await fetchFresh(RECEIPT_URL);
     if (!response.ok) throw new Error("HTTP " + response.status);
     const data = await response.json();
     if (data.schema !== "onyxx-her54-receipt/v1") throw new Error("Unexpected receipt schema");
@@ -191,8 +198,8 @@ function lastCycle(text) {
 async function pollLedger() {
   try {
     const [ledgerResponse, metaResponse] = await Promise.all([
-      fetch(LATEST_URL, {cache: "no-store"}),
-      fetch(META_URL, {cache: "no-store"})
+      fetchFresh(LATEST_URL),
+      fetchFresh(META_URL)
     ]);
     if (!ledgerResponse.ok || !metaResponse.ok) throw new Error("live cycle source unavailable");
     const cycle = await ledgerResponse.json();
@@ -309,7 +316,7 @@ async function pollLedger() {
 
 async function pollPin() {
   try {
-    const response = await fetch(LIVE_URL, {cache: "no-store"});
+    const response = await fetchFresh(LIVE_URL);
     if (!response.ok) throw new Error("HTTP " + response.status);
     const data = await response.json();
     const pin = data && data.brain && data.brain.pin_step;
