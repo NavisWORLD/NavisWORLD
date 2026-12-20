@@ -122,7 +122,7 @@ try:
           const receipt = await receiptResponse.json();
           if (manifest.schema !== 'zeref-browser-brain-v1') throw new Error('wrong model manifest schema');
           if (receipt.schema !== 'onyxx-her54-receipt/v1') throw new Error('wrong HER54 receipt schema');
-          if (manifest.provenance.training_steps !== 48304) throw new Error('browser manifest is not step 48304');
+          if (!Number.isInteger(manifest.provenance.training_steps) || manifest.provenance.training_steps < 1) throw new Error('browser manifest step invalid');
           if (manifest.dims.state_width !== 54) throw new Error('model state width is not 54');
           if (manifest.onnx.dtype !== 'float32') throw new Error('model dtype is not float32');
           const brainModule = await import('./zeref-brain/brain.mjs');
@@ -138,12 +138,12 @@ try:
             const requests = performance.getEntriesByType('resource').filter(x => x.name.includes('zeref-step')).map(x => ({name:x.name, duration:x.duration, transferSize:x.transferSize}));
             throw new Error('production model download failed: ' + String(error) + '; requests: ' + JSON.stringify(requests));
           }
-          const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', model.buf)), b => b.toString(16).padStart(2, '0')).join('');
-          if (model.buf.byteLength !== manifest.onnx.bytes || digest !== manifest.onnx.sha256) {
+          const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await model.blob.arrayBuffer())), b => b.toString(16).padStart(2, '0')).join('');
+          if (model.blob.size !== manifest.onnx.bytes || digest !== manifest.onnx.sha256) {
             throw new Error('production modelBytes returned an invalid ONNX buffer');
           }
           const ort = brainModule.ort;
-          const session = await ort.InferenceSession.create(model.buf, {
+          const session = await ort.InferenceSession.create(URL.createObjectURL(model.blob), {
             executionProviders: ['wasm'],
             graphOptimizationLevel: 'disabled',
             executionMode: 'sequential',

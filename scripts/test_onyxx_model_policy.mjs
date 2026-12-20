@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, modelMode, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS } from '../docs/onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, modelMode, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, decompressFoldedPages } from '../docs/onyxx-model-policy.mjs';
 import { compareLedgerRows } from '../docs/zeref-brain/git-sync.mjs';
 
 const iphone = createDeviceModelProfile({ isIOS: true, hasWebGPU: false, deviceMemory: 6 });
@@ -138,4 +138,14 @@ const foldedResident = foldContextLines(['short line'], 'resident');
 assert.deepEqual(foldedResident.lines, ['short line']);
 assert.equal(foldedResident.receipt.foldedLines, 0);
 assert.equal(estimateContextTokens('12345678'), 2);
+const plan = memoryGovernorPlan({ sizeMB: 3043 }, iphone);
+assert.equal(plan.mode, 'slow'); assert.equal(plan.chunkBytes, 4*1024*1024);
+assert.equal(plan.decompressPagesResident, 1); assert.equal(plan.modelsResident, 1);
+assert.equal(plan.dropped, 0); assert.equal(plan.lifetimeCeiling, null);
+assert.ok(plan.chunkCount > 700); assert.ok(plan.peakMB > 3043);
+assert.equal(peakBudgetMB(iphone), 450);
+assert.equal(needsPeakWarning(smol360, iphone), true); // peak about 563 MB, screenshot proof
+assert.equal(defaultResidentModel([smol360, small], iphone), small);
+assert.ok(modelLoadAttempts(smol360, iphone).length <= 3);
+assert.equal([...decompressFoldedPages(many, 'slow')].every((x) => x.dropped === 0 && x.residentPages === 1), true);
 console.log('Onyxx model policy: no hard size block, resident/streaming/slow modes, governor peak, SmolLM2-first order, smallest-first streaming attempts, fp32 last resort passed. Git memory sync: append-only prefix and fork checks passed.');

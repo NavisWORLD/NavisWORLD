@@ -59,6 +59,9 @@
     } catch { /* checkpoint is best effort */ }
   }
   function clearPending() { savePending('', false); }
+  // Governor checkpoint: if iOS reclaims the tab, words and place survive.
+  window.addEventListener('pagehide', () => { try { if (msg && msg.value) savePending(msg.value, busy); } catch {} });
+  document.addEventListener('visibilitychange', () => { try { if (document.hidden && msg && msg.value) savePending(msg.value, busy); } catch {} });
 
   const v = (x) => (x === null || x === undefined || x === '' ? 'unavailable' : String(x));
   const short = (l) => v(l).split(' (')[0];

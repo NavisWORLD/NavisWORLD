@@ -27,12 +27,12 @@ export async function runReplay(onPhase = () => {}) {
   for (const b of await builds()) {
     if (!b.man) { result.runs.push({ build: b.name, published: false }); continue; }
     onPhase(b.name + ': downloading + sha256 check');
-    const { buf } = await modelBytes(b.man, (p) => onPhase(b.name + ': ' + p.phase), { useCache: false });
+    const { blob: buf } = await modelBytes(b.man, (p) => onPhase(b.name + ': ' + p.phase), { useCache: false });
     const tok = await verifiedTokenizer(b.man);
     if (ref.checkpoint_sha256 !== b.man.provenance.checkpoint_sha256) throw new Error(b.name + ' build is not the reference checkpoint');
     for (const setting of SETTINGS) {
       onPhase(b.name + ' / ' + setting + ': starting session');
-      const session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: setting });
+      const session = await ort.InferenceSession.create(URL.createObjectURL(buf), { executionProviders: ['wasm'], graphOptimizationLevel: setting });
       let ok = 0, pieces = 0, ms = 0; const diffs = [];
       for (const g of ref.greedy) {
         onPhase(b.name + ' / ' + setting + ': ' + JSON.stringify(g.text.slice(0, 32)));

@@ -120,6 +120,7 @@ export function modelLoadAttempts(model, profile, availableDtypes = null) {
       }
     }
   }
+  if (profile && profile.isIOS && estimatePeakMB(model) > peakBudgetMB(profile)) return attempts.filter((a) => !['fp32','q8','int8','uint8','bnb4','auto'].includes(a.dtype)).slice(0, 3);
   return attempts;
 }
 
@@ -186,4 +187,44 @@ export function foldContextLines(lines, mode = 'resident') {
       replyTokenCap: caps.replyTokens,
     },
   };
+}
+
+// Memory governor plan (Cory math): bounded resident, unbounded total.
+// A load is split into small verified chunks, only one chunk plus one
+// lean session is resident, context decompresses one folded page at a
+// time, and every phase checkpoints so a reclaimed tab resumes instead
+// of restarting. Peak is estimated before work starts, never blocked.
+export function memoryGovernorPlan(model, profile = null) {
+  const mode = modelMode(model, profile);
+  const caps = CONTEXT_CAPS[mode];
+  const ios = !!(profile && profile.isIOS);
+  const chunkBytes = ios ? 4 * 1024 * 1024 : 16 * 1024 * 1024;
+  const sizeMB = estimateModelMB(model);
+  return Object.freeze({
+    schema: 'zeref-memory-governor/v1', mode,
+    chunkBytes,
+    chunkCount: Number.isFinite(sizeMB) ? Math.max(1, Math.ceil(sizeMB * 1e6 / chunkBytes)) : null,
+    residentTokens: caps.residentTokens, replyTokens: caps.replyTokens,
+    decompressPagesResident: 1, modelsResident: 1,
+    peakMB: estimatePeakMB(model),
+    checkpointPhases: Object.freeze(['planned', 'downloading', 'verifying', 'starting', 'ready']),
+    dropped: 0, lifetimeCeiling: null,
+  });
+}
+
+export function peakBudgetMB(profile = null) {
+  const comfort = profile && Number.isFinite(profile.comfortableResidentMB) ? profile.comfortableResidentMB : 4096;
+  return Math.floor(comfort * 1.5);
+}
+export function needsPeakWarning(model, profile = null) {
+  return estimatePeakMB(model) > peakBudgetMB(profile) || modelMode(model, profile) === 'slow';
+}
+export function defaultResidentModel(models, profile = null) {
+  const resident = (models || []).filter((m) => modelMode(m, profile) === 'resident' && !needsPeakWarning(m, profile));
+  resident.sort((a, b) => ((b.kind === 'chat') - (a.kind === 'chat')) || estimatePeakMB(a) - estimatePeakMB(b));
+  return resident[0] || null;
+}
+export function* decompressFoldedPages(lines, mode = 'resident') {
+  const folded = foldContextLines(lines, mode);
+  for (const line of folded.lines) yield { line, receipt: folded.receipt, residentPages: 1, dropped: 0 };
 }

@@ -37,7 +37,7 @@
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines } from './onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel } from './onyxx-model-policy.mjs';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs';
 
 'use strict';
@@ -279,7 +279,7 @@ async function loadModel(entry) {
   const mode = modelMode(entry, DEVICE_PROFILE);
   // Warning gate before heavy work: slow streaming loads ask once, plainly.
   // The second tap is the go. Nothing is blocked.
-  if (mode === 'slow' && armedWarningId !== entry.id) {
+  if ((mode === 'slow' || needsPeakWarning(entry, DEVICE_PROFILE)) && armedWarningId !== entry.id) {
     armedWarningId = entry.id;
     setStatus(modelLoadWarning(entry, DEVICE_PROFILE) + ' Tap "Load anyway, slow streaming" on its card to start. Cancel stays available during the load, and saved pieces make a resume faster.');
     renderShelf();
@@ -293,7 +293,12 @@ async function loadModel(entry) {
   document.body.classList.add('model-loading');
   renderShelf();
   showProgress(true);
-  setStatus('Checking the published versions of ' + entry.name + ' so the smallest one loads first...');
+  setStatus('Freeing her pinned brain first, then checking the smallest published version of ' + entry.name + '...');
+  if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
+    const freedFirst = await window.__zerefUnloadBrain();
+    if (!freedFirst) { loading = null; document.body.classList.remove('model-loading'); showProgress(false); setStatus('Zeref is answering right now; try again when she finishes.'); renderShelf(); return; }
+  }
+  if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
   const probe = await probeModel(entry);
   if (loading && loading.cancelled) return;
   if (!probe.ok) {
@@ -992,7 +997,14 @@ function init() {
   if (cancel) cancel.addEventListener('click', cancelLoad);
   const checkpoint = readCheckpoint();
   if (checkpoint && checkpoint.name) {
-    setStatus('A load of ' + checkpoint.name + ' was interrupted last visit. Its card says Resume load, and saved pieces make the resume faster. Nothing was blocked.');
+    const resumeEntry = SHELF.find((m) => m.id === checkpoint.modelId);
+    if (resumeEntry && !needsPeakWarning(resumeEntry, DEVICE_PROFILE)) {
+      setStatus('Resuming interrupted load of ' + checkpoint.name + ' automatically from saved pieces. Cancel stays available.');
+      loadModel(resumeEntry);
+    } else {
+      if (resumeEntry) armedWarningId = null;
+      setStatus('A load of ' + checkpoint.name + ' was interrupted, likely by browser memory reclaim. Peak budget is ' + peakBudgetMB(DEVICE_PROFILE) + ' MB, so it will not auto restart heavy work. Tap its card twice to resume, or load the smallest resident voice first.');
+    }
   }
   const discover = $('models-discover');
   if (discover) discover.addEventListener('click', discoverModels);

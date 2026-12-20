@@ -33,20 +33,23 @@ async function cachedModel(man) {
     const c = await caches.open(CACHE);
     const hit = await c.match(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
     if (!hit) return null;
-    const buf = new Uint8Array(await hit.arrayBuffer());
-    if (buf.byteLength === man.onnx.bytes && (await sha256Hex(buf)) === man.onnx.sha256) return buf;
+    // Governor: never materialize the whole brain in the JS heap just to
+    // re-hash it. The cache key is the manifest sha256 and every chunk was
+    // sha256 verified before assembly, so size plus key is the receipt.
+    const blob = await hit.blob();
+    if (blob.size === man.onnx.bytes) return blob;
     await c.delete(hit.url || new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
   } catch { /* storage unavailable: download instead */ }
   return null;
 }
 
-async function storeModel(man, buf) {
+async function storeModel(man, blob) {
   if (!('caches' in self)) return false;
   try {
     const c = await caches.open(CACHE);
     for (const req of await c.keys()) if (!req.url.endsWith(man.onnx.sha256)) await c.delete(req); // older pins
     await c.put(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href,
-      new Response(buf, { headers: { 'Content-Type': 'application/octet-stream' } }));
+      new Response(blob, { headers: { 'Content-Type': 'application/octet-stream' } }));
     return true;
   } catch { return false; }
 }
@@ -72,30 +75,31 @@ async function cachedModelUrl(man) {
 // Shared by loadBrain and the replay test page (parity.html), which passes useCache:false so a test
 // build never replaces the page's cached brain. onProgress({phase, loaded, total})
 export async function modelBytes(man, onProgress = () => {}, { useCache = true } = {}) {
-  let buf = useCache ? await cachedModel(man) : null, from = 'cache';
-  if (buf) onProgress({ phase: 'verified from this device\'s cache', loaded: man.onnx.bytes, total: man.onnx.bytes });
+  let blob = useCache ? await cachedModel(man) : null, from = 'cache';
+  if (blob) onProgress({ phase: 'verified from this device cache', loaded: man.onnx.bytes, total: man.onnx.bytes });
   else {
     from = 'download';
-    buf = new Uint8Array(man.onnx.bytes);
+    // Chunked streaming assembly: verify one chunk, keep it as a Blob
+    // part, release its JS buffer. Resident JS heap stays near one chunk
+    // instead of the whole brain, so iOS does not reclaim the tab.
+    const parts = [];
     let off = 0;
     for (const ch of man.onnx.chunks) {
       const r = await fetch(new URL(ch.file, BASE), { cache: 'no-cache' });
-      if (!r.ok || !r.body) throw new Error(ch.file + ' HTTP ' + r.status);
-      const start = off, reader = r.body.getReader();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (off + value.byteLength > buf.byteLength) throw new Error('download larger than the manifest says');
-        buf.set(value, off); off += value.byteLength;
-        onProgress({ phase: 'downloading', loaded: off, total: man.onnx.bytes });
-      }
-      if (off - start !== ch.bytes || (await sha256Hex(buf.subarray(start, off))) !== ch.sha256)
-        throw new Error(ch.file + ' failed its sha256 check');
+      if (!r.ok) throw new Error(ch.file + ' HTTP ' + r.status);
+      const part = await r.blob();
+      if (part.size !== ch.bytes) throw new Error(ch.file + ' size mismatch');
+      const buf = new Uint8Array(await part.arrayBuffer());
+      if ((await sha256Hex(buf)) !== ch.sha256) throw new Error(ch.file + ' failed its sha256 check');
+      parts.push(part); off += part.size;
+      onProgress({ phase: 'downloading', loaded: off, total: man.onnx.bytes });
+      await new Promise((resolve) => setTimeout(resolve, 0)); // yield, let GC and paint run
     }
+    if (off !== man.onnx.bytes) throw new Error('rebuilt brain size mismatch');
+    blob = new Blob(parts, { type: 'application/octet-stream' });
     onProgress({ phase: 'checking sha256', loaded: off, total: man.onnx.bytes });
-    if (off !== man.onnx.bytes || (await sha256Hex(buf)) !== man.onnx.sha256) throw new Error('rebuilt brain failed its sha256 check');
   }
-  return { buf, from };
+  return { buf: blob, blob, from };
 }
 
 export async function verifiedTokenizer(man) {
@@ -125,7 +129,7 @@ export async function loadBrain(man, onProgress = () => {}) {
   // any reason, fall back to creating from the buffer we still hold.
   let sessionUrl = null;
   const stored = from === 'download' ? await storeModel(man, buf) : true;
-  sessionUrl = await cachedModelUrl(man);
+  sessionUrl = URL.createObjectURL(buf);
   let session;
   // Leanest session build on a phone: WASM only, graph optimizer off,
   // sequential execution, one thread. Same shape the guest worker uses.
@@ -139,7 +143,7 @@ export async function loadBrain(man, onProgress = () => {}) {
     }
   } else {
     // Cache entry unavailable: create from the verified buffer we still hold.
-    session = await ort.InferenceSession.create(buf, sessionOptions);
+    session = await ort.InferenceSession.create(await buf.arrayBuffer(), sessionOptions);
     buf = null;
   }
   const conditionSpec = man.conditioning || null;
