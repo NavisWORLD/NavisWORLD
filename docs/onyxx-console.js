@@ -57,7 +57,12 @@
   }
   loadSettings();
   async function read(url) {
-    const response = await fetch(url, { cache: 'no-store' });
+    const bust = url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+    let response;
+    try { response = await fetch(bust, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }); }
+    finally { if (timer) clearTimeout(timer); }
     if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
     return response.text();
   }
@@ -67,7 +72,12 @@
   async function readTail(url) {
     // Bounded read: stream the body and retain only the last TAIL_BYTES,
     // so a growing append-only ledger never loads whole into memory.
-    const response = await fetch(url, { cache: 'no-store' });
+    const bust = url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
+    let response;
+    try { response = await fetch(bust, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }); }
+    finally { if (timer) clearTimeout(timer); }
     if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
     if (!response.body || !response.body.getReader) {
       const text = await response.text();
@@ -474,10 +484,15 @@
     button.disabled = true;
     setState('connection-label', 'FETCHING PUBLIC RECEIPTS', 'warn');
     try {
-      const [latest, meta, appetite, studyText, growth] = await Promise.all([
+      const settled = await Promise.allSettled([
         json(SOURCES.latest), json(SOURCES.meta), json(SOURCES.appetite), readTail(SOURCES.study).then(tail => tail.text), jsonOptional(SOURCES.growth)
       ]);
-      render(latest, meta, appetite, studyText, growth);
+      const val = (i, fallback) => settled[i].status === 'fulfilled' ? settled[i].value : fallback;
+      const latest = val(0, null), meta = val(1, null);
+      if (!latest || !meta) throw new Error('Onyxx latest or metadata source unavailable');
+      render(latest, meta, val(2, {}), val(3, ''), val(4, null));
+      const partial = settled.filter(item => item.status === 'rejected').length;
+      if (partial) put('updated', 'Last checked: ' + new Date().toLocaleTimeString() + ' · ' + partial + ' secondary source(s) unavailable, shown as empty rather than guessed.');
     } catch (error) {
       $('connection').dataset.state = 'error';
       put('connection-label', 'FEED ERROR · ' + (error && error.message ? error.message : 'unknown'));

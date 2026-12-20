@@ -29,6 +29,16 @@
   let transcriptMigration = null;
   let transcriptVerifiedRoot = null, transcriptVerifiedPages = 0;
   const MAX = 1000;
+  // Fresh data loads: raw branch URLs sit behind a CDN cache, so a
+  // cache-busting query plus no-store keeps diary, pin, spark and lesson
+  // reads current. Every read times out instead of hanging the chips.
+  function fetchFresh(url) {
+    const bust = url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+    return fetch(bust, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .finally(() => { if (timer) clearTimeout(timer); });
+  }
   const $ = (id) => document.getElementById(id);
   const log = $('log'), msg = $('msg'), send = $('send'), state = $('state'), bar = $('bar');
   let busy = false;
@@ -99,7 +109,7 @@
   }
   async function shelf() {
     try {
-      const r = await fetch(FEED, { cache: 'no-store' });
+      const r = await fetchFresh(FEED);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const f = await r.json();
       setChip('chip-shelf', 'Shelf: ' + v(f.approved) + ' approved');
@@ -113,7 +123,7 @@
   }
   async function learning() {
     try {
-      const r = await fetch(LESSON_URL, { cache: 'no-store' });
+      const r = await fetchFresh(LESSON_URL);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const lines = (await r.text()).split('\n').map((x) => x.trim()).filter(Boolean);
       if (!lines.length) throw new Error('no landed lesson rows');
@@ -135,9 +145,9 @@
   async function status() {
     try {
       const settled = await Promise.allSettled([
-        fetch(LIVE, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
-        fetch(DIARY_URL, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
-        fetch(PIN_URL, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        fetchFresh(LIVE).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+        fetchFresh(DIARY_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+        fetchFresh(PIN_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       ]);
       const d = settled[0].status === 'fulfilled' ? settled[0].value : {};
       const diaryDirect = settled[1].status === 'fulfilled' ? settled[1].value : null;
@@ -258,8 +268,8 @@
     sparkBusy = true;
     try {
       const responses = await Promise.all([
-        fetch(LATEST_URL, {cache: 'no-store'}),
-        fetch(META_URL, {cache: 'no-store'})
+        fetchFresh(LATEST_URL),
+        fetchFresh(META_URL)
       ]);
       if (!responses[0].ok || !responses[1].ok) throw new Error('latest Onyxx cycle unavailable');
       const values = await Promise.all([responses[0].json(), responses[1].json()]);
@@ -1269,6 +1279,8 @@
     });
   });
   setInterval(() => { if (!document.hidden) status(); }, 60 * 1000);
+  window.addEventListener('online', () => { status(); shelf(); learning(); sparkPoll(); });
+  window.addEventListener('pageshow', () => { if (!document.hidden) { status(); sparkPoll(); } });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     status(); shelf(); learning(); sparkPoll();
