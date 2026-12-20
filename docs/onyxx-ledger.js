@@ -17,6 +17,13 @@
   var allowedSensorChannels = ['light_flux', 'acoustic_energy', 'flow_rate', 'thermal_gradient', 'magnetic_drift'];
 
   function $(id) { return document.getElementById(id); }
+  function fetchFresh(url) {
+    var bust = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now();
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+    return fetch(bust, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .finally(function () { if (timer) clearTimeout(timer); });
+  }
   function set(id, text) { var n = $(id); if (n) n.textContent = text; }
   function fmtInt(v) { return Number.isInteger(v) ? v.toLocaleString('en-US') : 'unavailable'; }
   function fmtFixed(v, digits) {
@@ -177,8 +184,8 @@
   function pollMeta() {
     if (!lastGood) return;
     Promise.all([
-      fetch(META_URL, { cache: 'no-store' }),
-      fetch(RECEIPT_URL, { cache: 'no-store' })
+      fetchFresh(META_URL),
+      fetchFresh(RECEIPT_URL)
     ]).then(function (responses) {
       if (!responses[0].ok || !responses[1].ok) throw new Error('live metadata unavailable');
       return Promise.all([responses[0].json(), responses[1].json()]);
@@ -256,7 +263,7 @@
   }
 
   function pollLiveCard() {
-    fetch(LIVE_URL, { cache: 'no-store' })
+    fetchFresh(LIVE_URL)
       .then(function (response) { if (!response.ok) throw new Error('live card unavailable'); return response.json(); })
       .then(function (data) {
         var diary = data && data.diary;
@@ -293,7 +300,7 @@
 
   var lastGood = null;
   function poll() {
-    fetch(LATEST_URL, { cache: 'no-store' })
+    fetchFresh(LATEST_URL)
       .then(function (response) { if (!response.ok) throw new Error('latest cycle unavailable'); return response.json(); })
       .then(function (cycle) {
         if (!cycle || cycle.schema !== 'zeref-onyxx-layer-cycle/v1' || cycle.chain_verified !== true) throw new Error('unexpected or unverified latest cycle schema');
@@ -323,5 +330,7 @@
   }
 
   poll();
-  setInterval(poll, POLL_MS);
+  setInterval(function () { if (!document.hidden) poll(); }, POLL_MS);
+  window.addEventListener('online', poll);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
 })();
