@@ -330,7 +330,7 @@
   }
 
   poll();
-  setInterval(function () { if (!document.hidden) poll(); }, POLL_MS);
+  if (!window.__zerefSafeMode) setInterval(function () { if (!document.hidden) poll(); }, POLL_MS);
   window.addEventListener('online', poll);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
 })();
