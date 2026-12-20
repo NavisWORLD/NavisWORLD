@@ -518,7 +518,7 @@ if (typeof document !== 'undefined') {
       const messages = visibleMessages();
       let novelty = null;
       let tok = null;
-      if (messages.length) {
+      if (messages.length && window.__zerefLightTalk !== true) {
         try { novelty = await loadNovelty(); } catch { novelty = null; }
         try { tok = await loadTokenizer(); } catch { tok = null; }
       }
@@ -542,7 +542,12 @@ if (typeof document !== 'undefined') {
 
     function scheduleReceipt(delay) {
       if (receiptTimer) clearTimeout(receiptTimer);
-      receiptTimer = setTimeout(() => { receiptTimer = null; refreshReceipt().catch(() => {}); }, delay || 300);
+      const wait = window.__zerefLightTalk === true ? Math.max(delay || 300, 5000) : (delay || 300);
+      receiptTimer = setTimeout(() => {
+        receiptTimer = null;
+        if (window.__zerefPeakBusy) { scheduleReceipt(5000); return; }
+        refreshReceipt().catch(() => {});
+      }, wait);
     }
 
     new MutationObserver((records) => {
