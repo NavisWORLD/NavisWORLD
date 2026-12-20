@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [html, loader, panel] = await Promise.all([
+const [html, loader, panel, boot] = await Promise.all([
   readFile(new URL('../docs/index.html', import.meta.url), 'utf8'),
   readFile(new URL('../docs/moonwraith/lazy-panel.mjs', import.meta.url), 'utf8'),
   readFile(new URL('../docs/moonwraith/panel.mjs', import.meta.url), 'utf8'),
+  readFile(new URL('../docs/boot-guard.js', import.meta.url), 'utf8'),
 ]);
 
-assert.match(html, /src="moonwraith\/lazy-panel\.mjs\?v=loadfix1"/);
+assert.match(boot, /moonwraith\/lazy-panel\.mjs\?v=loadfix1/);
+assert.match(html, /src="boot-guard\.js/);
 assert.doesNotMatch(html, /src="moonwraith\/panel\.mjs"/);
 assert.match(loader, /getElementById\('tab-zeref'\)/);
 assert.match(loader, /tab\.addEventListener\('click', loadWhenSelected\)/);
