@@ -161,7 +161,8 @@ for (const id of ['chat-presence', 'log', 'msg', 'send', 'state', 'call-open', '
   assert.ok(html.includes('id="' + id + '"'), 'kept id ' + id);
 }
 assert.match(html, /talking-presence\.css\?v=presence1/);
-assert.match(html, /talking-presence\.mjs\?v=presence1/);
+const boot = read('../docs/boot-guard.js');
+assert.match(boot, /talking-presence\.mjs\?v=presence1/);
 assert.match(mod, /from '\.\/onyxx-model-policy\.mjs'/);
 assert.match(mod, /onyxx-device-compute\.mjs\?v=loadfix1/);
 assert.match(mod, /zeref-brain\/tokenizer\.mjs/);
