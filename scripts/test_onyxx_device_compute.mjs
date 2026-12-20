@@ -89,7 +89,8 @@ assert.match(html, /only while this page is open/);
 assert.match(html, /battery and make the device warm/);
 assert.match(html, /Nothing runs in the background/);
 assert.match(html, /No data leaves this device/);
-assert.match(html, /onyxx-device-compute\.mjs/);
+const boot = readFileSync(new URL('../docs/boot-guard.js', import.meta.url), 'utf8');
+assert.match(boot, /onyxx-device-compute\.mjs/);
 const mod = readFileSync(new URL('../docs/onyxx-device-compute.mjs', import.meta.url), 'utf8');
 assert.doesNotMatch(mod, /location\.reload/);
 
