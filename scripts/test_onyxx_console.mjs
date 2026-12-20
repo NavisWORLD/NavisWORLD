@@ -58,6 +58,10 @@ assert.match(js, /TAIL_BYTES/);
 assert.match(js, /tab-hidden/);
 assert.doesNotMatch(html + css + js, /\u2014/);
 
+assert.match(js, /AbortController/);
+assert.match(js, /Promise\.allSettled/);
+assert.match(html, /worker-src 'self' blob:/);
+assert.match(index, /worker-src 'self' blob:/);
 console.log('Onyxx Command static contract: PASS');
 
 // Plain language revamp contract: help, god core/CNS, memory/storage,
