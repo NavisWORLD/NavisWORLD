@@ -1,4 +1,4 @@
-// Enrich the sculpted Moonwraith — do not replace him. Layered fur shells
+// Enrich the sculpted Moonwraith - do not replace him. Layered fur shells
 // and a few short tuft fins along the ears, tail and chest, plus follow-
 // through from the same spring-damper family as physics.mjs. The base fur
 // and eye shaders (AO, moon rim, cyan/violet sheen, iris gradient, wet
@@ -37,7 +37,7 @@ function strandTex(THREE) {
   c.height = 128;
   const g = c.getContext('2d');
   g.clearRect(0, 0, 64, 128);
-  // Deterministic filaments — a few dark-rooted, light-tipped strands.
+  // Deterministic filaments - a few dark-rooted, light-tipped strands.
   const rng = mulberry32(0x46555231); // 'FUR1'
   for (let i = 0; i < 18; i++) {
     const x = 4 + rng() * 56;
@@ -172,7 +172,7 @@ export function enrichFur(THREE, model, {
     }
   }
 
-  // Short tuft fins on ears, tail and chest — ride the bones, spring-sway.
+  // Short tuft fins on ears, tail and chest - ride the bones, spring-sway.
   const TUFT_SPEC = [
     { bone: 'ear1L', local: [0.012, 0.018, 0.000], len: 0.028, ang: 0.4 },
     { bone: 'ear1R', local: [-0.012, 0.018, 0.000], len: 0.028, ang: -0.4 },
