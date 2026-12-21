@@ -5,7 +5,7 @@
 // white / 365 nm UV / 940 nm IR (GPIO 1 / 2 / 21).
 // The limbs, head and ears are static in the design; any turn or wave they make here is
 // SIMULATED motion. The choice and order of every move (open/close, turns, head/arm/ear/leg
-// motions, pauses) is planned from a hash of Zeref's recorded state — see motion.mjs.
+// motions, pauses) is planned from a hash of Zeref's recorded state - see motion.mjs.
 // No Math.random, no fake liveness. The sequence always starts closed.
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
