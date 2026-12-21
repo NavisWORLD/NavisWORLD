@@ -4,15 +4,15 @@
 // Source (GPL-3.0-only, not vendored into this Apache-2.0 repo):
 //   NavisWORLD/infinite-adaptive-audio-12d-universe-engine
 //     COSMOS_MUSIC_SUITE/app/src/sensors.js
-//       — VoiceSensor energy, phrase flux, normalized autocorrelation pitch
+//       - VoiceSensor energy, phrase flux, normalized autocorrelation pitch
 //     COSMOS_MUSIC_SUITE/app/src/state.js
-//       — inferKey, PerformanceState leak integrator
+//       - inferKey, PerformanceState leak integrator
 //     COSMOS_MUSIC_SUITE/app/src/app.js
-//       — harmonicTension, tempoCoherence helpers
+//       - harmonicTension, tempoCoherence helpers
 //     COSMOS_MUSIC_SUITE/bindings/javascript/src/index.mjs
-//       — synapticStep (same leak, salience memory)
+//       - synapticStep (same leak, salience memory)
 //     COSMOS_MUSIC_SUITE/python/src/cosmos_music/pitch.py
-//       — first-peak subharmonic guard on the autocorrelation
+//       - first-peak subharmonic guard on the autocorrelation
 //
 // This file is original Apache-2.0 code that follows those algorithms and
 // constants (energy×7, flux×8, autocorr q>0.28, pcs when q>0.35, leak 0.82,
