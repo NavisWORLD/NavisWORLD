@@ -111,6 +111,13 @@ assert.equal(plan.decompressPagesResident, 1); assert.equal(plan.modelsResident,
 assert.equal(plan.dropped, 0); assert.equal(plan.lifetimeCeiling, null);
 assert.ok(plan.chunkCount > 700); assert.ok(plan.peakMB > 3043);
 assert.equal(peakBudgetMB(iphone), 450);
+// SmolLM2 135M shelf size 182 MB: peak plan 438 MB inside the 450 MB
+// iOS budget, 12 MB headroom, one model resident.
+const smol135 = { name: 'SmolLM2 135M Instruct', sizeMB: 182 };
+assert.equal(estimatePeakMB(smol135), 438);
+assert.equal(peakPlanMB(smol135, iphone).headroomMB, 12);
+assert.equal(peakPlanMB(smol135, iphone).fitsWithoutWarning, true);
+assert.equal(modelLoadAttempts(smol135, iphone).length, 1);
 assert.equal(needsPeakWarning(smol360, iphone), true); // peak plan counts page plus session
 assert.equal(peakPlanMB(small, iphone).fitsWithoutWarning, true);
 assert.ok(peakPlanMB(small, iphone).headroomMB >= 0);
