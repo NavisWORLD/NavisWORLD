@@ -201,3 +201,35 @@ assert.match(laneD['onyxx-sender.mjs'], /blocked the GitHub issue window/);
 assert.match(laneD['onyxx-her54.js'], /if \(!document\.hidden\) poll\(\)/);
 assert.match(laneD['onyxx-console.js'], /delta < -60000/);
 console.log('Lane D refresh and labels contract: PASS');
+
+// Lane 4 real growth contract 2026-12-21: source counters, dictionary
+// coverage, Rawrphos (QC67) pin vs browser manifest reconcile, sensor
+// values with labels, stale never green, bounded secondary fetch budget.
+for (const id of ['counter-total','counter-lessons','counter-clean','counter-dictionary','counter-hebbian','counter-vocab','growth-counters-age','model-name','model-pin-step','model-served-step','model-match','model-features','model-decoding','model-reconcile-state','model-note'])
+  assert.ok(html.includes('id="' + id + '"'), 'missing real growth element: ' + id);
+assert.match(html, /Rawrphos \(QC67\)/);
+assert.doesNotMatch(html, /RAWRPHØS/);
+assert.match(js, /evidence\/zeref-lessons-006\/manifest\.json/);
+assert.match(js, /evidence\/zeref-dictionary-shelf\/manifest\.json/);
+assert.match(js, /evidence\/zeref-talk-lessons\/dialogue\.jsonl/);
+assert.match(js, /zeref-brain\/manifest\.json/);
+assert.match(js, /countLines/);
+assert.match(js, /whole dictionary not ingested|Whole dictionary ingested/);
+assert.match(js, /MISMATCH/);
+assert.match(js, /old 14,000 step baseline/);
+assert.match(js, /Range: 'bytes=-'/);
+assert.match(js, /appetiteThrottled/);
+assert.match(js, /1800000/);
+assert.match(js, /due\('run-' \+ prefix, 900000\)/);
+assert.match(js, /consistent && cycleFresh \? 'live'/);
+assert.match(js, /SIMULATED heartbeat-derived, not physical/);
+assert.doesNotMatch(js, /his diary/);
+assert.match(css, /connection\[data-state=stale\]/);
+for (const id of ['grow-dictionary','grow-served'])
+  assert.ok(index.includes('id="' + id + '"'), 'missing Talk growth element: ' + id);
+assert.match(index, /Rawrphos \(QC67\)/);
+assert.doesNotMatch(index, /RAWRPHOS/);
+assert.match(chatJs, /zeref-dictionary-shelf\/manifest\.json/);
+assert.match(chatJs, /lessons-006 \+ /);
+assert.match(chatJs, /matches pin/);
+console.log('Lane 4 real growth and Rawrphos contract: PASS');
