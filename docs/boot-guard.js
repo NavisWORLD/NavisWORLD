@@ -18,7 +18,14 @@
   window.__zerefSafeMode = safe;
   window.__zerefLightTalk = light;
   window.__zerefPeakBusy = false;
-  window.__zerefSetPeakBusy = function (on) { window.__zerefPeakBusy = !!on; };
+  // Peak is a count, not a flag: Talk, a guest generation, and a load can
+  // nest inside one turn, and the first to finish must not unpause the
+  // pollers while the outer turn is still at its peak.
+  var peakCount = 0;
+  window.__zerefSetPeakBusy = function (on) {
+    peakCount = Math.max(0, peakCount + (on ? 1 : -1));
+    window.__zerefPeakBusy = peakCount > 0;
+  };
   function save(clean) {
     try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), clean: !!clean, crashes: clean ? 0 : crashes })); } catch (e) { /* private mode */ }
   }
@@ -36,10 +43,10 @@
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
     presence: ['talking-presence.mjs?v=presence1'],
-    models: ['onyxx-models.mjs?v=loadfix1'],
-    settings: ['onyxx-providers.mjs?v=loadfix1', 'onyxx-device-compute.mjs?v=loadfix1'],
-    math: ['onyxx-sender.mjs?v=loadfix1'],
-    zeref: ['moonwraith/lazy-panel.mjs?v=loadfix1', 'zeref-brain/git-sync-ui.mjs?v=loadfix1']
+    models: ['onyxx-models.mjs?v=peak2'],
+    settings: ['onyxx-providers.mjs?v=peak2', 'onyxx-device-compute.mjs?v=peak2'],
+    math: ['onyxx-sender.mjs?v=peak2'],
+    zeref: ['moonwraith/lazy-panel.mjs?v=peak2', 'zeref-brain/git-sync-ui.mjs?v=peak2']
   };
   var loaded = {};
   function loadGroup(name) {
