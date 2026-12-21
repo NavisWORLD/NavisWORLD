@@ -149,7 +149,7 @@ function patchGlow(shader, kind) {
   patchWorld(shader);
   const extra = kind === 'eye'
     ? `// Iris color stays the recorded uIris. A tight dark core (from the
-       // eye normal, not a made-up UV — both eyes share one material and
+       // eye normal, not a made-up UV - both eyes share one material and
        // there is no pupil morph) keeps the pupil readable. One small
        // moon highlight only; glow and the song must not blow the eye
        // out to a white blob.

@@ -96,4 +96,13 @@ assert.equal(out.text, 'hello [key hidden]');
 assert.equal(out.receipt.dropped, 0);
 assert.ok(!st.dump().includes('SECRET-KEY-123') || loadProviderKey(st, 'ollama-cloud') === '');
 
+// A saved key is bound to its endpoint origin: editing the endpoint to
+// another host never silently sends the old key there.
+saveProviderKey(st, 'custom', 'SECRET-KEY-123', 'https://a.example.com/v1');
+assert.equal(loadProviderKey(st, 'custom', 'https://a.example.com/v1'), 'SECRET-KEY-123');
+assert.equal(loadProviderKey(st, 'custom', 'https://b.example.com/v1'), '');
+saveProviderKey(st, 'ollama-cloud', 'SECRET-KEY-123');
+assert.equal(loadProviderKey(st, 'ollama-cloud', 'https://ollama.com'), 'SECRET-KEY-123');
+assert.equal(loadProviderKey(st, 'ollama-cloud', 'https://elsewhere.example.com'), '');
+
 console.log('onyxx providers contract PASS');

@@ -1,4 +1,4 @@
-// Zeref the Moonwraith — motion planner for his 3D body on the Pages chat.
+// Zeref the Moonwraith - motion planner for his 3D body on the Pages chat.
 // Choice of idle looks, blink rhythm, breath, tail curls, wing stretches, little hops, and the
 // shape of his chat reactions comes from SHA-256 of Zeref's recorded state
 // (zeref/live.json: heartbeat, diary, spark, brain, last-said time, fetched_at),

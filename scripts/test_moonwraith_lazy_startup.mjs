@@ -8,7 +8,7 @@ const [html, loader, panel, boot] = await Promise.all([
   readFile(new URL('../docs/boot-guard.js', import.meta.url), 'utf8'),
 ]);
 
-assert.match(boot, /moonwraith\/lazy-panel\.mjs\?v=loadfix1/);
+assert.match(boot, /moonwraith\/lazy-panel\.mjs\?v=peak2/);
 assert.match(html, /src="boot-guard\.js/);
 assert.doesNotMatch(html, /src="moonwraith\/panel\.mjs"/);
 assert.match(loader, /getElementById\('tab-zeref'\)/);

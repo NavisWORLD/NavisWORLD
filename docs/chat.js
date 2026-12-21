@@ -127,7 +127,10 @@
     const d = document.createElement('div'); d.className = 'err'; d.textContent = text; log.append(d);
     d.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }
+  let shelfBusy = false, learningBusy = false, statusBusy = false;
   async function shelf() {
+    if (shelfBusy || peakBusy()) return;
+    shelfBusy = true;
     try {
       const r = await fetchFresh(FEED);
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -139,9 +142,11 @@
       setChip('chip-shelf', 'Shelf: Unavailable');
       setChip('summary-shelf', 'Unavailable, feed could not be read');
       $('shelf').textContent = 'Shelf counts are unavailable right now. That is a feed problem, not an empty shelf.';
-    }
+    } finally { shelfBusy = false; }
   }
   async function learning() {
+    if (learningBusy || peakBusy()) return;
+    learningBusy = true;
     try {
       const r = await fetchFresh(LESSON_URL);
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -157,20 +162,21 @@
         if (!mr.ok) throw new Error('HTTP ' + mr.status);
         const man = await mr.json();
         const base = Number.isInteger(man.train_rows) ? man.train_rows : null;
-        setGrow('grow-corpus', base === null ? 'Corpus: ' + lines.length.toLocaleString('en-US') + ' talk lessons landed' : 'Corpus: ' + (base + lines.length).toLocaleString('en-US') + ' rows');
-      } catch { setGrow('grow-corpus', 'Corpus: ' + lines.length.toLocaleString('en-US') + ' talk lessons landed'); }
+        setGrow('grow-corpus', (base === null ? 'Corpus: ' + lines.length.toLocaleString('en-US') + ' talk lessons landed' : 'Corpus: ' + (base + lines.length).toLocaleString('en-US') + ' rows') + ' (source: landed lessons and corpus manifest on Beast main, read ' + hhmm(new Date()) + '; no source timestamp, age unavailable)');
+      } catch { setGrow('grow-corpus', 'Corpus: ' + lines.length.toLocaleString('en-US') + ' talk lessons landed (PARTIAL source: corpus manifest unavailable, read ' + hhmm(new Date()) + ')'); }
       setChip('summary-learning', topic + ', ' + passed);
       $('learning-latest').textContent = 'Latest clean landed lesson topic: ' + topic + '. Teacher: ' + teacher + ', ' + passed + '. Lesson words: ' + v(row.assistant) + ' This row landed on main as training material. It is not her pinned voice and it has not changed her brain by itself.';
     } catch (err) {
       setChip('chip-learning', 'Learning: Unavailable'); setGrow('grow-corpus', 'Corpus: Unavailable');
       setChip('summary-learning', 'Unavailable, source could not be read');
       $('learning-latest').textContent = 'Latest landed lesson is Unavailable right now (' + (err && err.message ? err.message : 'fetch failed') + '). No lesson is guessed. Tap Try again above, or open Onyxx Command for teacher receipts.';
-    }
+    } finally { learningBusy = false; }
   }
   function hhmm(d) { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
 
   async function status() {
-    if (peakBusy()) return;
+    if (statusBusy || peakBusy()) return;
+    statusBusy = true;
     try {
       const settled = await Promise.allSettled([
         fetchFresh(LIVE).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
@@ -225,8 +231,8 @@
         + (snapshotAge ? ' This status snapshot was ' + snapshotAge + '.' : '')
         + (snapshotElapsed !== null && snapshotElapsed > 900 ? ' STALE snapshot: the refresh job has not published a newer one yet.' : '');
       setChip('chip-pin', 'Pin ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)));
-      setGrow('grow-memory', 'Memory: diary tick ' + v(di.tick));
-      setGrow('grow-weights', 'Weights: pin step ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)));
+      setGrow('grow-memory', 'Memory: diary tick ' + v(di.tick) + (diaryAge ? ' (' + diaryAge + (diaryStale ? ', STALE' : '') + ', source: diary feed)' : ' (source: diary feed, age unavailable)'));
+      setGrow('grow-weights', 'Weights: pin step ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)) + (snapshotAge ? ' (snapshot ' + snapshotAge + (snapshotElapsed !== null && snapshotElapsed > 900 ? ', STALE' : '') + ')' : ' (snapshot age unavailable)'));
       setChip('summary-pinned', 'step ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)) + (snapshotElapsed !== null && snapshotElapsed > 900 ? ', snapshot STALE' : ''));
       const rigetti = $('rigetti-line');
       if (rigetti) {
@@ -244,7 +250,7 @@
       $('status').textContent = 'Live status is unavailable right now (' + (err && err.message ? err.message : 'fetch failed') + '). The cards keep their last honest labels; nothing is invented to fill the gap.';
       const chips = $('status-chips'); if (chips) { chips.classList.remove('is-loading'); chips.setAttribute('aria-busy', 'false'); }
       const retry = $('status-retry'); if (retry) retry.hidden = false;
-    }
+    } finally { statusBusy = false; }
   }
 
   // World Spark steps come from the compact, persisted GitHub Actions cycle.
@@ -329,7 +335,7 @@
   sparkPoll();
   // Pause while hidden: no polling, no reload, bounded small reads only.
   if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) sparkPoll(); }, SPARK_POLL_MS);
-  setInterval(() => { if (!document.hidden && !peakBusy()) sparkShow(); }, LIGHT_TALK ? 5000 : 1000);
+  if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden && !peakBusy()) sparkShow(); }, LIGHT_TALK ? 5000 : 1000);
 
   // Live device senses, when the visitor turned them on in Her senses
   // Local browser summaries on window.__zerefOnyxx are permissioned MEASURED
@@ -347,16 +353,25 @@
       return channels.length ? channels.join(', ') : '';
     } catch { return ''; }
   }
+  function freshSensorSummary() {
+    const box = window.__zerefOnyxx;
+    if (!box || !box.summary) return null;
+    const age = Date.now() - (box.updatedAt || 0);
+    // MEASURED means fresh. A summary older than 5 seconds is stale
+    // history, never live senses, and its numbers are not fed as now.
+    if (!Number.isFinite(age) || age < 0 || age > 5000) return null;
+    return box.summary;
+  }
   function sensorStatusText() {
     try {
-      const s = window.__zerefOnyxx && window.__zerefOnyxx.summary;
+      const s = freshSensorSummary();
       const simulated = simulatedSensorChannelsText();
       const simulatedText = simulated
         ? '; backend heartbeat sensorium SIMULATED channels: ' + simulated
         : '';
       if (!s) return 'text-only session; no live device sensors supplied' + simulatedText;
       const parts = [];
-      if (s.sight) parts.push('sight MEASURED brightness ' + s.sight.brightness + ', hue ' + s.sight.hue + ', motion ' + s.sight.motion + ', gaze ' + s.gazeX + ', ' + s.gazeY);
+      if (s.sight) parts.push('sight MEASURED brightness ' + s.sight.brightness + ', hue ' + s.sight.hue + ', motion ' + s.sight.motion + ', gaze ' + s.sight.gazeX + ', ' + s.sight.gazeY);
       if (s.sound) parts.push('sound MEASURED loudness ' + s.sound.loudness + ', pitch ' + s.sound.pitchHz + ' Hz');
       if (!parts.length) return 'text-only session; no live device sensors supplied' + simulatedText;
       const n = window.__zerefOnyxx.notice;
@@ -365,7 +380,7 @@
   }
   function sensorMetaText() {
     try {
-      const s = window.__zerefOnyxx && window.__zerefOnyxx.summary;
+      const s = freshSensorSummary();
       const simulated = simulatedSensorChannelsText();
       const on = [];
       if (s && s.sight) on.push('sight');
@@ -578,8 +593,12 @@
     await sleep(BRAIN_TEARDOWN_MS);
     return true;
   };
-  function load() {
+  function load(internal) {
     if (loading) return loading;
+    if (!internal && window.__zerefPeakBusy) {
+      bLine.textContent = 'Another model is loading or answering right now. One model at a time on this device; tap Wake again when it finishes.';
+      return Promise.resolve(null);
+    }
     if (busy) {
       bLine.textContent = 'She is answering right now; tap again when she finishes.';
       return Promise.resolve(null);
@@ -830,6 +849,9 @@
       state.textContent = '';
       busy = false;
       if (!teacherText) {
+        // Empty or failed guest turn ends the peak too. Leaving peak
+        // busy set would pause every poller for the rest of the visit.
+        busy = false; setPeak(false); clearPending();
         send.disabled = !(brain || guestMouth()); msg.focus();
         return;
       }
@@ -854,14 +876,16 @@
         return;
       }
       try {
-        const loadedBrain = await load();
+        const loadedBrain = await load(true);
         if (!loadedBrain || !brain) throw new Error('pinned Zeref brain did not become available');
         await talk(text, true);
       } catch (err) {
         pendingTeacherContext = null;
         note('The teacher contribution was recorded, but Zeref could not reload his pinned brain to write the final answer (' + (err && err.message ? err.message : 'load failed') + '). No teacher answer was presented as Zeref.');
+        busy = false; setPeak(false); clearPending();
         send.disabled = !(brain || guestMouth()); msg.focus();
       }
+      busy = false; setPeak(false); clearPending();
       return;
     }
     try {
@@ -1136,6 +1160,7 @@
 
   function submitMessage() {
     if (busy) return;
+    if (window.__zerefPeakBusy) { note('Another model is loading or answering right now. One model and one generation at a time on this device; your message is still in the box.'); return; }
     const text = msg.value.trim();
     if (!text) return;
     if (text.length > MAX) { longNote(text.length); return; }
@@ -1341,8 +1366,9 @@
     });
   });
   if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) status(); }, POLL_MS);
-  let lastWakeRefresh = 0;
+  let lastWakeRefresh = Date.now(); // boot already read once; pageshow must not repeat all 8 fetches
   const wakeRefresh = () => {
+    if (window.__zerefSafeMode) return; // safe mode only removes work
     if (document.hidden || peakBusy()) return;
     if (LIGHT_TALK && Date.now() - lastWakeRefresh < 60000) return;
     lastWakeRefresh = Date.now();

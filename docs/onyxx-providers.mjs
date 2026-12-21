@@ -84,18 +84,32 @@ export function saveProviderSettings(storage, settings) {
 }
 
 // Keys are stored apart from settings so settings exports never carry them.
-export function loadProviderKey(storage, providerId) {
+// A saved key is bound to the endpoint origin it was saved for. Editing
+// the endpoint to a different host never silently sends the old key
+// there; the user must paste it again for the new host on purpose.
+function keyOrigin(providerId, endpoint) {
+  const raw = String(endpoint || '').trim() || providerById(providerId).defaultEndpoint || '';
+  try { return new URL(raw).origin; } catch { return ''; }
+}
+export function loadProviderKey(storage, providerId, endpoint) {
   try {
     const all = JSON.parse(storage.getItem(PROVIDER_KEYS_KEY) || '{}');
     const v = all && typeof all === 'object' ? all[providerId] : '';
-    return typeof v === 'string' ? v : '';
+    if (typeof v === 'string') {
+      // Legacy plain key: only for the provider default origin.
+      return keyOrigin(providerId, endpoint) === keyOrigin(providerId, '') ? v : '';
+    }
+    if (v && typeof v === 'object' && typeof v.key === 'string') {
+      return v.origin && v.origin === keyOrigin(providerId, endpoint) ? v.key : '';
+    }
+    return '';
   } catch { return ''; }
 }
 
-export function saveProviderKey(storage, providerId, key) {
+export function saveProviderKey(storage, providerId, key, endpoint) {
   let all = {};
   try { all = JSON.parse(storage.getItem(PROVIDER_KEYS_KEY) || '{}') || {}; } catch { all = {}; }
-  if (key) all[providerId] = String(key).slice(0, 500);
+  if (key) all[providerId] = { key: String(key).slice(0, 500), origin: keyOrigin(providerId, endpoint) };
   else delete all[providerId];
   storage.setItem(PROVIDER_KEYS_KEY, JSON.stringify(all));
 }
@@ -347,7 +361,7 @@ if (typeof document !== 'undefined') {
       els.endpoint.value = settings.endpoint || p.defaultEndpoint;
       els.endpoint.disabled = p.kind === 'local';
       els.keyRow.hidden = !p.needsKey && p.id !== 'custom';
-      els.key.value = loadProviderKey(storage, p.id) ? 'saved-on-this-device' : '';
+      els.key.value = loadProviderKey(storage, p.id, settings.endpoint) ? 'saved-on-this-device' : '';
       els.key.placeholder = p.needsKey ? 'Paste your API key' : 'API key (optional)';
       els.note.textContent = p.note
         + ' Your key is stored only in this browser on this device, sent only to the provider you chose, never in a web address, never logged. Clear it any time.';
@@ -366,7 +380,7 @@ if (typeof document !== 'undefined') {
     els.key.addEventListener('change', () => {
       const v = els.key.value.trim();
       if (v && v !== 'saved-on-this-device') {
-        saveProviderKey(storage, settings.providerId, v);
+        saveProviderKey(storage, settings.providerId, v, settings.endpoint);
         els.status.textContent = 'Key saved on this device only.';
         render();
       }
@@ -386,7 +400,7 @@ if (typeof document !== 'undefined') {
       }
       els.status.textContent = 'Asking the provider for its model list...';
       try {
-        const models = await listModels(settings, loadProviderKey(storage, settings.providerId));
+        const models = await listModels(settings, loadProviderKey(storage, settings.providerId, settings.endpoint));
         els.status.textContent = models.length
           ? 'Connected. ' + models.length + ' models: ' + models.slice(0, 12).join(', ') + (models.length > 12 ? ', and more' : '')
           : 'Connected, but the provider listed no models.';
@@ -403,10 +417,12 @@ if (typeof document !== 'undefined') {
       if (!settings.model) { els.status.textContent = 'Add a model name first, or test the connection to list models.'; return; }
       const prompt = els.prompt.value.trim();
       if (!prompt) { els.status.textContent = 'Write a test prompt first.'; return; }
+      if (window.__zerefPeakBusy) { els.status.textContent = 'Another model is loading or answering right now. One generation at a time on this device; try again when it finishes.'; return; }
       els.reply.textContent = '';
       els.status.textContent = 'Generating, one reply at a time. Context is folded to a bounded resident set first.';
+      if (window.__zerefSetPeakBusy) window.__zerefSetPeakBusy(true);
       try {
-        const out = await generate(settings, loadProviderKey(storage, settings.providerId),
+        const out = await generate(settings, loadProviderKey(storage, settings.providerId, settings.endpoint),
           settings.model, [{ role: 'user', content: prompt }],
           { storage, onToken: (piece, full) => { els.reply.textContent = full; } });
         els.reply.textContent = out.text || '(empty reply)';
@@ -415,6 +431,8 @@ if (typeof document !== 'undefined') {
       } catch (e) {
         els.status.textContent = e.name === 'AbortError' ? 'Cancelled. The page did not refresh.'
           : 'Generation failed: ' + e.message;
+      } finally {
+        if (window.__zerefSetPeakBusy) window.__zerefSetPeakBusy(false);
       }
     });
     els.cancel.addEventListener('click', () => cancelGeneration());

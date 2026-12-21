@@ -356,7 +356,7 @@ models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
 policy_js = (docs / "onyxx-model-policy.mjs").read_text(encoding="utf-8")
 worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
 boot_js = (docs / "boot-guard.js").read_text(encoding="utf-8")
-check("onyxx-models.mjs?v=loadfix1" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
+check("onyxx-models.mjs?v=peak2" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
 check("__zerefSafeMode" in boot_js and "requestIdleCallback" in boot_js, "crash guard safe mode and idle heavy load")
 check(models_js.count("{ id: '") == 35, "curated shelf carries 35 named guest voices")
 check("onnx-community/Qwen3-0.6B-Instruct-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "HuggingFaceTB/SmolLM3-3B-ONNX" in models_js and "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
@@ -626,7 +626,7 @@ print("motion plan:", out)
 mw = docs / "moonwraith"
 mw_glb = (mw / "zeref.glb").read_bytes()
 check(mw_glb[:4] == b"glTF" and len(mw_glb) < 3_000_000, "Moonwraith GLB present and under 3 MB")
-# Meshopt needs a WASM decoder, which a strict Pages CSP would block — the Pages copy must not require it.
+# Meshopt needs a WASM decoder, which a strict Pages CSP would block - the Pages copy must not require it.
 import struct as _st
 _cl = _st.unpack_from("<I", mw_glb, 12)[0]
 _glb_json = _js.loads(mw_glb[20:20 + _cl].split(b"\x00")[0])
@@ -641,7 +641,7 @@ s3m = (mw / "moonwraith3d.mjs").read_text(encoding="utf-8")
 check("SIMULATED motion" in mot_m and "canonicalSeed" in mot_m and "mulberry32" in mot_m and "zeref-moonwraith-motion/v1" in mot_m, "Moonwraith motion is seeded and honest")
 check("zeref/live.json" in mot_m and "raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json" in mot_m, "Moonwraith plans moves from the recorded live card")
 check("../robot/motion-seed.json" in mot_m, "Moonwraith falls back to the committed live-card seed")
-check("canRun3D" in (mw / "panel.mjs").read_text(encoding="utf-8") and 'moonwraith/lazy-panel.mjs?v=loadfix1' in (docs / "boot-guard.js").read_text(encoding="utf-8") and "import('./panel.mjs')" in (mw / "lazy-panel.mjs").read_text(encoding="utf-8") and 'id="moonwraith"' in html, "chat page lazy-loads the Moonwraith stage")
+check("canRun3D" in (mw / "panel.mjs").read_text(encoding="utf-8") and 'moonwraith/lazy-panel.mjs?v=peak2' in (docs / "boot-guard.js").read_text(encoding="utf-8") and "import('./panel.mjs')" in (mw / "lazy-panel.mjs").read_text(encoding="utf-8") and 'id="moonwraith"' in html, "chat page lazy-loads the Moonwraith stage")
 check("zeref-moonwraith.png" in html and "2D portrait" in (mw / "panel.mjs").read_text(encoding="utf-8"), "canonical 2D Moonwraith art is the WebGL fallback")
 check("CustomEvent('zeref-chat'" in js and "signal('listen')" in js and "signal('think')" in js and "signal('reply')" in js and "signal('error')" in js, "chat signals listen/think/reply to the 3D creature")
 credits = (mw / "CREDITS.md").read_text(encoding="utf-8")
@@ -814,7 +814,7 @@ if (chromaHue(9) === chromaHue(0)) throw new Error('pitch classes should have di
 if (!/^#[0-9a-f]{6}$/.test(chromaHue(0))) throw new Error('hue hex');
 const empty = new Uint8Array(1024);
 const ch0 = chromaVector(empty, sr, fft);
-if (dominantPitchClass(ch0).name !== '—') throw new Error('silence has no pitch class');
+if (dominantPitchClass(ch0).name !== '-') throw new Error('silence has no pitch class');
 const binsC = new Uint8Array(1024);
 // C4 ≈ 261.6 Hz -> bin 261.6*2048/44100 ≈ 12.15
 binsC[12] = 220; binsC[13] = 160;

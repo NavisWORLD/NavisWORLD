@@ -3,7 +3,7 @@
 // crystals and plants, and firefly motes. Motion is SIMULATED. When the
 // song plays, sway and pulse come from the real cosmos-audio / dance
 // signals (beat, bands, harmonics) and a tiny spring-damper on each
-// tuft — no fake beat grid. At idle the same springs are driven by his
+// tuft - no fake beat grid. At idle the same springs are driven by his
 // recorded tick and heartbeat (SIMULATED). Seeded with mulberry32 from
 // the live-card digest. No Math.random. No new network calls.
 import { mulberry32 } from './motion.mjs';
@@ -48,7 +48,7 @@ function paintSky(rng) {
   sky.addColorStop(1, '#0a2a3a');
   g.fillStyle = sky;
   g.fillRect(0, 0, 512, 512);
-  // Nebula blotches — seeded, midnight cyan / violet.
+  // Nebula blotches - seeded, midnight cyan / violet.
   for (let i = 0; i < 7; i++) {
     const x = rng() * 512, y = rng() * 380 + 20;
     const r = 60 + rng() * 140;
@@ -116,7 +116,7 @@ export function makeWorld(THREE, {
   lip.rotation.x = Math.PI / 2;
   lip.position.y = 0.01;
   island.add(lip);
-  // Soft contact blob under the paws — does not depend on shadow maps.
+  // Soft contact blob under the paws - does not depend on shadow maps.
   const blobTex = softSprite(THREE, 'rgba(4,0,16,0.55)', 'rgba(4,0,16,0.22)', 'rgba(4,0,16,0)');
   const blob = new THREE.Mesh(
     new THREE.CircleGeometry(0.28, 24),
@@ -186,7 +186,7 @@ export function makeWorld(THREE, {
     size: 0.035, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.9, sizeAttenuation: true,
   }));
   skyGroup.add(stars);
-  // Soft moon disc (upper-right, behind him) — the rim light in the 3D
+  // Soft moon disc (upper-right, behind him) - the rim light in the 3D
   // scene is aimed from roughly this direction.
   const moonTex = softSprite(THREE, 'rgba(255,255,245,1)', 'rgba(200,220,255,0.65)', 'rgba(120,160,255,0)');
   const moon = new THREE.Mesh(
@@ -323,7 +323,7 @@ export function makeWorld(THREE, {
     stars.material.opacity = 0.75 + (playing ? high * 0.25 : 0.1 * Math.sin(t * 0.7 + idleTick * 0.01));
     stars.material.size = 0.032 + (playing ? high * 0.02 : 0);
 
-    // Tuft springs — audio forces when playing, tick/heartbeat at idle.
+    // Tuft springs - audio forces when playing, tick/heartbeat at idle.
     for (let i = 0; i < tufts.length; i++) {
       const tu = tufts[i];
       if (!tu.visible) continue;

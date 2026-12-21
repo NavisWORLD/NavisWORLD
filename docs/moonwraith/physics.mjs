@@ -9,7 +9,7 @@
 // body, with only a tiny droop on the tail and ears. A strong spring
 // restores root, spine and head to the upright/hover rest pose.
 // Chains are underdamped (zeta 0.35–0.5) so waves overshoot. Head roll
-// is clamped to 15 degrees. Scale squash is not applied here — the
+// is clamped to 15 degrees. Scale squash is not applied here - the
 // renderer clamps total scale to 0.9–1.1 and must not stack the old
 // pose-target squash on top of this simulation.
 

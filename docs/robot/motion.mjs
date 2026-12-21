@@ -249,7 +249,7 @@ export function planFromHex(hex, live = {}) {
 
   // If the bag happened to skip a whole kind of move, add one of each missing
   // kind from the same seed so the creature still looks around, twitches and
-  // waves — timing and direction stay unpredictable, not a fixed loop.
+  // waves - timing and direction stay unpredictable, not a fixed loop.
   const kinds = new Set(acts.map((a) => a.type));
   if (![...kinds].some((k) => k === 'arm' || k === 'wave')) {
     const next = copyPose(pose);

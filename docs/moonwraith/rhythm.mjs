@@ -98,13 +98,13 @@ export function chromaVector(bins, sampleRate, fftSize) {
 
 export function dominantPitchClass(chroma, minShare = 0.11) {
   let best = 0, v = -1, second = 0;
-  if (!chroma) return { pc: -1, name: '—', conf: 0, value: 0 };
+  if (!chroma) return { pc: -1, name: '-', conf: 0, value: 0 };
   for (let i = 0; i < 12; i++) {
     const x = chroma[i] || 0;
     if (x > v) { second = v; v = x; best = i; }
     else if (x > second) second = x;
   }
-  if (v < minShare) return { pc: -1, name: '—', conf: 0, value: v < 0 ? 0 : v };
+  if (v < minShare) return { pc: -1, name: '-', conf: 0, value: v < 0 ? 0 : v };
   const conf = v > 0 ? (v - Math.max(0, second)) / v : 0;
   return { pc: best, name: PITCH_CLASSES[best], conf, value: v };
 }

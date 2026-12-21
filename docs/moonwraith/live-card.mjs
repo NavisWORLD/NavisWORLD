@@ -198,7 +198,7 @@ export function applyLiveCardDom(doc, live, badge, source) {
   const grow = renderGrowth(live, badge);
   if (status) {
     status.textContent = line;
-    status.title = (source === 'github' ? 'from public GitHub feeds (live.json + RECORDED diary)' : source === 'liveness' ? 'from public liveness' : 'fallback: committed zeref/ files') + ' — ' + line;
+    status.title = (source === 'github' ? 'from public GitHub feeds (live.json + RECORDED diary)' : source === 'liveness' ? 'from public liveness' : 'fallback: committed zeref/ files') + ' - ' + line;
   }
   if (growth) {
     growth.textContent = grow;

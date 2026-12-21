@@ -382,7 +382,7 @@ export function ensureExpressionLegend(host, expr) {
       li.appendChild(b);
       li.appendChild(document.createTextNode(' · ' + row.value));
       if (row.source) {
-        li.title = row.label + ' — ' + row.source;
+        li.title = row.label + ' - ' + row.source;
         const src = document.createElement('span');
         src.className = 'src';
         src.textContent = ' (' + row.source + ')';

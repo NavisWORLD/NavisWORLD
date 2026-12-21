@@ -299,6 +299,7 @@ async function recordGuestLoadOutcomeNow(entry, attempt, success, message) {
 
 async function loadModel(entry) {
   if (loading) return;
+  if (window.__zerefPeakBusy) { setStatus('Another model is loading or answering right now. One model at a time on this device; try again when it finishes.'); return; }
   if (loaded && loaded.id === entry.id) { setMouth('guest'); return; }
   const mode = modelMode(entry, DEVICE_PROFILE);
   // Warning gate before heavy work: slow streaming loads ask once, plainly.
@@ -313,7 +314,9 @@ async function loadModel(entry) {
   // Checkpoint before heavy work: if the tab dies mid load, the next visit
   // offers Resume and the browser cache keeps the pieces already saved.
   saveCheckpoint(entry, mode);
-  loading = { entry, cancelled: false, cancel: null };
+  const myLoad = { entry, cancelled: false, cancel: null };
+  loading = myLoad;
+  const cancelled = () => loading !== myLoad || myLoad.cancelled;
   setPeak(true);
   document.body.classList.add('model-loading');
   renderShelf();
@@ -326,7 +329,7 @@ async function loadModel(entry) {
   if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
   worker = spawnWorker(); // one worker probes and builds: library compiles once at the peak
   const probe = await probeModel(entry, worker);
-  if (loading && loading.cancelled) return;
+  if (cancelled()) return;
   if (!probe.ok) {
     await recordGuestLoadOutcome(entry, { dtype: 'probe', device: 'hub' }, false, probe.message);
     loading = null; setPeak(false);
@@ -371,9 +374,9 @@ async function loadModel(entry) {
   if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
   let lastError = '';
   for (let i = 0; i < attempts.length; i++) {
-    if (!loading || loading.entry !== entry) return;
+    if (cancelled() || loading.entry !== entry) return;
     if (i > 0) { killWorker(); await sleep(TEARDOWN_MS); }
-    if (!loading || loading.entry !== entry) return;
+    if (cancelled() || loading.entry !== entry) return;
     try {
       if (!worker) worker = spawnWorker();
     } catch (err) {
@@ -382,7 +385,7 @@ async function loadModel(entry) {
     }
     const result = await tryLoad(entry, attempts[i], i + 1, attempts.length);
     await recordGuestLoadOutcome(entry, attempts[i], result.ok, result.message);
-    if (loading && loading.cancelled) return;
+    if (cancelled()) return;
     if (result.ok) {
       loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype || attempts[i].dtype, device: attempts[i].device, mode };
       clearCheckpoint();
@@ -396,7 +399,7 @@ async function loadModel(entry) {
     }
     lastError = result.message;
   }
-  if (loading && loading.cancelled) return;
+  if (cancelled()) return;
   loading = null; setPeak(false);
   document.body.classList.remove('model-loading');
   showProgress(false);
@@ -609,7 +612,12 @@ function mathLine() {
 // numbers only; there is no DERIVED engine-sky feed here.
 function signalsLine() {
   let s = null;
-  try { s = window.__zerefOnyxx && window.__zerefOnyxx.summary; } catch { return null; }
+  try {
+    const box = window.__zerefOnyxx;
+    const age = box ? Date.now() - (box.updatedAt || 0) : Infinity;
+    // MEASURED means fresh: stale summaries are never fed as live.
+    s = box && Number.isFinite(age) && age >= 0 && age <= 5000 ? box.summary : null;
+  } catch { return null; }
   if (!s) return null;
   const parts = [];
   if (s.sight) parts.push('sight MEASURED brightness ' + s.sight.brightness + ', hue ' + s.sight.hue + ', motion ' + s.sight.motion + ', gaze ' + s.sight.gazeX + ', ' + s.sight.gazeY);
@@ -717,30 +725,35 @@ function generate(text, opts) {
 async function generateOnce(text, opts) {
   if (!worker || !loaded) throw new Error('no guest voice is loaded');
   setPeak(true);
-  const inj = await buildGuestInjection(text);
+  let inj;
+  try { inj = await buildGuestInjection(text); }
+  catch (err) { setPeak(false); throw err; }
   // Folded context tokenizer optimizer: bounded resident tokens by mode,
   // older lines fold into a labelled digest, dropped always 0. Each model
   // still tokenizes with its own tokenizer in the worker; the estimate
   // only bounds the resident set so generation cannot spike memory.
-  const mode = (DEVICE_PROFILE.isIOS || window.__zerefSafeMode === true) ? 'slow' : (loaded.mode || modelMode(loaded, DEVICE_PROFILE)); // light generation: smallest resident context on constrained tabs
-  const folded = foldContextLines(inj.lines, mode);
-  inj.lines = folded.lines;
-  inj.foldReceipt = folded.receipt;
-  const useChatTemplate = loaded.kind === 'chat' && loaded.chatTemplate;
-  const codec = resolveModelCodec({
-    modelId: loaded.id,
-    kind: loaded.kind,
-    chatTemplate: useChatTemplate,
-  });
-  const snapshot = physicsRuntime.snapshot();
-  const translated = encodeModelInput({
-    codec,
-    modelName: loaded.name,
-    state: snapshot.state,
-    contextLines: inj.lines,
-    userText: text,
-  });
-  lastTransfer = null;
+  let mode, folded, codec, snapshot, translated;
+  try {
+    mode = (DEVICE_PROFILE.isIOS || window.__zerefSafeMode === true) ? 'slow' : (loaded.mode || modelMode(loaded, DEVICE_PROFILE)); // light generation: smallest resident context on constrained tabs
+    folded = foldContextLines(inj.lines, mode);
+    inj.lines = folded.lines;
+    inj.foldReceipt = folded.receipt;
+    const useChatTemplate = loaded.kind === 'chat' && loaded.chatTemplate;
+    codec = resolveModelCodec({
+      modelId: loaded.id,
+      kind: loaded.kind,
+      chatTemplate: useChatTemplate,
+    });
+    snapshot = physicsRuntime.snapshot();
+    translated = encodeModelInput({
+      codec,
+      modelName: loaded.name,
+      state: snapshot.state,
+      contextLines: inj.lines,
+      userText: text,
+    });
+    lastTransfer = null;
+  } catch (err) { setPeak(false); throw err; }
   return new Promise((resolve, reject) => {
     const activeWorker = worker;
     const id = nextId++;
