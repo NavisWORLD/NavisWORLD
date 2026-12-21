@@ -106,7 +106,7 @@
     const node = $(id);
     if (!node) return;
     const delta = ageMs(value);
-    const stale = delta != null && delta > limitMs;
+    const stale = delta != null && (delta > limitMs || delta < -60000); // future stamp is a feed or clock mismatch, never fresh
     node.classList.toggle('stale', stale);
     put(id, label + (stale ? ' · STALE' : ''));
   }
