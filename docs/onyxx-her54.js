@@ -359,7 +359,8 @@ async function pollPin() {
 poll();
 pollLedger();
 pollPin();
-setInterval(poll, POLL_MS);
-setInterval(pollLedger, 60 * 1000);
-setInterval(pollPin, 60 * 1000);
-setInterval(sparkRender, 1000);
+// Pollers pause while hidden: no background fetches, no reload.
+setInterval(() => { if (!document.hidden) poll(); }, POLL_MS);
+setInterval(() => { if (!document.hidden) pollLedger(); }, 60 * 1000);
+setInterval(() => { if (!document.hidden) pollPin(); }, 60 * 1000);
+setInterval(() => { if (!document.hidden) sparkRender(); }, 1000);
