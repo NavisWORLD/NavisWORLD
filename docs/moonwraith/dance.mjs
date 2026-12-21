@@ -21,7 +21,7 @@
 //
 // While the song is playing, EVERY animated bone and morph is driven by
 // those live features (plus a music clock that advances only as loudness
-// and flux move — not a wall-clock idle, not a fake metronome). Recorded
+// and flux move - not a wall-clock idle, not a fake metronome). Recorded
 // mood from the live card only scales style and amplitude, never timing.
 // Quiet passages get a smaller amplitude; motion does not stop. When the
 // song pauses or ends, the seeded idle plan takes over again.
@@ -35,7 +35,7 @@
 //
 // The continuous river of features is Cory's COSMOS Music 12-channel
 // performance state (ported from infinite-adaptive-audio-12d-universe-engine,
-// leak 0.82). Those signals — plus the live rhythm onsets — are applied as
+// leak 0.82). Those signals - plus the live rhythm onsets - are applied as
 // forces and torques on a spring-damper bone chain (physics.mjs). The body
 // is not posed to a target; motion has mass, stiffness, damping and gravity,
 // so a kick on the spine travels into the neck, head, wings and tail.
@@ -134,7 +134,7 @@ export function spectralCentroid(bins, sampleRate, fftSize) {
 }
 
 /**
- * A drop is a large rise in loudness after a stretch of quiet — a real
+ * A drop is a large rise in loudness after a stretch of quiet - a real
  * spectral-flux jump, not a metronome. Returns 1 on a hit.
  */
 export function detectDrop(state, loudEnv, dt, minGap = 1.1) {
@@ -182,7 +182,7 @@ const ZERO_SIG = Object.freeze({
   kick: 0, snare: 0, hat: 0, kickHit: 0, snareHit: 0, hatHit: 0,
   kickFollow: 0, snareFollow: 0, hatFollow: 0,
   bpm: 0, beatConf: 0, beatPhase: 0, barBeat: 0, downbeat: 0, anticip: 0, useGrid: false,
-  chromaPc: -1, chromaName: '—', chromaHue: '#a78bfa', chromaConf: 0,
+  chromaPc: -1, chromaName: '-', chromaHue: '#a78bfa', chromaConf: 0,
   harmonic: 0, percussive: 0, chordChange: 0, beatPulse: 0,
   musicPhase: 0, blinkEnv: 0, squint: 0, flux: 0,
 });
@@ -668,8 +668,8 @@ export function applyDanceCSS(el, sig) {
       if (sig && sig.bpm && sig.useGrid) bits.push(Math.round(sig.bpm) + ' BPM · conf ' + sig.beatConf.toFixed(2));
       else if (sig && sig.bpm) bits.push('~' + Math.round(sig.bpm) + ' BPM · conf ' + (sig.beatConf || 0).toFixed(2) + ' · onsets only');
       else if (playing) bits.push('tempo reading…');
-      if (sig && sig.chromaName && sig.chromaName !== '—') bits.push(sig.chromaName);
-      else if (playing) bits.push('pitch —');
+      if (sig && sig.chromaName && sig.chromaName !== '-') bits.push(sig.chromaName);
+      else if (playing) bits.push('pitch -');
       label.textContent = bits.join(' · ');
     }
   }
