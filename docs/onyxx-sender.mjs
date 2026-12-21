@@ -85,6 +85,7 @@ const sound = {
 };
 
 let latestSummary = null;
+let latestSummaryAt = 0;
 let latestNotice = '';
 let prevPerception = null;
 // The opt-in receipt the feeds are actually following right now. It is
@@ -106,6 +107,7 @@ function publish() {
   });
   if (!isNumericOnyxxSummary(summary)) return;
   latestSummary = summary;
+  latestSummaryAt = Date.now();
   try {
     window.__zerefOnyxx = { summary, notice: latestNotice, updatedAt: Date.now() };
     window.dispatchEvent(new CustomEvent('zeref-onyxx-summary', { detail: summary }));
@@ -326,16 +328,23 @@ const INBOX_ISSUE_URL = 'https://github.com/NavisWORLD/The-beast-box-/issues/new
 
 function sendSummary() {
   if (!latestSummary || (!latestSummary.sight && !latestSummary.sound)) return;
+  const note0 = $('senses-export-note');
+  if (Date.now() - latestSummaryAt > 15000) {
+    if (note0) note0.textContent = 'That summary is stale, so it was not sent. MEASURED means fresh; turn the feed on and send a fresh summary.';
+    return;
+  }
   if (!isNumericOnyxxSummary(latestSummary)) return;
   const body = 'Measured browser sense summary, numbers only, sent with my consent.\n\n```json\n'
     + JSON.stringify(latestSummary) + '\n```\n';
   if (body.length > 4096) return;
   const url = INBOX_ISSUE_URL + '?title=' + encodeURIComponent('zeref-sensors: measured summary')
     + '&body=' + encodeURIComponent(body);
-  window.open(url, '_blank', 'noopener');
+  const opened = window.open(url, '_blank', 'noopener');
   const noteEl = $('senses-export-note');
   if (noteEl) {
-    noteEl.textContent = 'A GitHub issue opened with your numbers only. Submit it and the next Onyxx cycle within 15 minutes reads them once, labeled MEASURED.';
+    noteEl.textContent = opened
+      ? 'A GitHub issue opened with your numbers only. Nothing is submitted yet. Submit it and the next Onyxx cycle within 15 minutes reads them once, labeled MEASURED.'
+      : 'The browser blocked the GitHub issue window, so nothing was opened or submitted. Allow popups for this page, then tap Send again.';
   }
 }
 
