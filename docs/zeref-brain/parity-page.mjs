@@ -56,10 +56,10 @@ $('go').addEventListener('click', async () => {
   try {
     const res = await runReplay((t) => { $('phase').textContent = t + '…'; });
     for (const r of res.runs) {
-      if (!r.published) { row([r.build, '—', 'not published on this site', '—', '—']); continue; }
+      if (!r.published) { row([r.build, '-', 'not published on this site', '-', '-']); continue; }
       const full = r.match.split('/')[0] === r.match.split('/')[1];
       row([r.build + ' (' + (r.bytes / 1e6).toFixed(1) + ' MB)', 'wasm · opt ' + r.setting + ' · 1 thread', r.match, String(r.ms_per_piece),
-        r.diffs.length ? r.diffs[0].text + ' @ piece ' + r.diffs[0].at : '—'], full ? 'ok' : 'bad');
+        r.diffs.length ? r.diffs[0].text + ' @ piece ' + r.diffs[0].at : '-'], full ? 'ok' : 'bad');
     }
     $('phase').textContent = 'done';
     $('result').textContent = JSON.stringify(res, null, 1);
