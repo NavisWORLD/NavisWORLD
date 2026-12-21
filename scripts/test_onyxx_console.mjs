@@ -176,3 +176,28 @@ assert.match(js, /Heartbeat cycles are anchors, never counted as learning/);
 assert.doesNotMatch(js, /if \(!latest \|\| !meta\) throw/);
 assert.doesNotMatch(js, /2 \* 3600000/);
 console.log('Onyxx rotation cadence partial contract: PASS');
+
+// Lane D refresh contract: zero reload calls in shipped page code,
+// peak count, boot dedupe, stale MEASURED guard, counter source labels,
+// pollers pause hidden, sender never fakes a submission.
+import { readFileSync as readLaneD } from 'node:fs';
+const laneD = {};
+for (const name of ['chat.js','boot-guard.js','onyxx-models.mjs','onyxx-providers.mjs','onyxx-sender.mjs','onyxx-her54.js','onyxx-console.js','index.html'])
+  laneD[name] = readLaneD(new URL('../docs/' + name, import.meta.url), 'utf8');
+for (const [name, text] of Object.entries(laneD)) {
+  assert.doesNotMatch(text, /location\.(reload|assign|replace)\s*\(/, name + ' must never reload');
+  assert.ok(!text.includes('\u2014'), name + ' must not contain em dashes');
+}
+assert.match(laneD['boot-guard.js'], /peakCount/);
+assert.match(laneD['chat.js'], /freshSensorSummary/);
+assert.match(laneD['chat.js'], /age > 5000/);
+assert.match(laneD['chat.js'], /s\.sight\.gazeX/);
+assert.doesNotMatch(laneD['chat.js'], /gaze ' \+ s\.gazeX/);
+assert.match(laneD['chat.js'], /PARTIAL source: corpus manifest unavailable/);
+assert.match(laneD['chat.js'], /let lastWakeRefresh = Date\.now\(\)/);
+assert.match(laneD['onyxx-models.mjs'], /cancelled\(\)/);
+assert.match(laneD['onyxx-sender.mjs'], /Nothing is submitted yet/);
+assert.match(laneD['onyxx-sender.mjs'], /blocked the GitHub issue window/);
+assert.match(laneD['onyxx-her54.js'], /if \(!document\.hidden\) poll\(\)/);
+assert.match(laneD['onyxx-console.js'], /delta < -60000/);
+console.log('Lane D refresh and labels contract: PASS');
