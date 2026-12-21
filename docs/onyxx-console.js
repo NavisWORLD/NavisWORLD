@@ -14,7 +14,11 @@
     receipt: 'live/zeref_pin_weights.json',
     ledger: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-self-study/zeref/self-study-ledger.jsonl',
     heart: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-heart-seed-v15/ibm-chsh-result-public.json',
-    manifest: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-ledger-manifest.json'
+    manifest: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-ledger-manifest.json',
+    lessons: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-lessons-006/manifest.json',
+    dictionary: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-dictionary-shelf/manifest.json',
+    cleanTalk: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-talk-lessons/dialogue.jsonl',
+    browserManifest: 'zeref-brain/manifest.json'
   };
   const $ = id => document.getElementById(id);
   const put = (id, value) => { const node = $(id); if (node) node.textContent = value == null ? 'Unavailable' : String(value); };
@@ -26,9 +30,9 @@
     const delta = Date.now() - stamp;
     if (delta < 0) return 'source timestamp is ahead of this device clock';
     if (delta < 60000) return 'updated less than a minute ago';
-    if (delta < 3600000) return 'updated ' + Math.floor(delta / 60000) + ' minutes ago';
-    if (delta < 86400000) return 'updated ' + Math.floor(delta / 3600000) + ' hours ago';
-    return 'updated ' + Math.floor(delta / 86400000) + ' days ago';
+    if (delta < 3600000) { const m = Math.floor(delta / 60000); return 'updated ' + m + (m === 1 ? ' minute ago' : ' minutes ago'); }
+    if (delta < 86400000) { const h = Math.floor(delta / 3600000); return 'updated ' + h + (h === 1 ? ' hour ago' : ' hours ago'); }
+    const d = Math.floor(delta / 86400000); return 'updated ' + d + (d === 1 ? ' day ago' : ' days ago');
   };
   let refreshTimer = null;
   let refreshBusy = false;
@@ -58,7 +62,7 @@
   }
   loadSettings();
   async function read(url) {
-    const bust = url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+    const bust = url + (url.includes('?') ? '&' : '?') + 'v=' + Math.floor(Date.now() / 60000);
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
     let response;
@@ -71,18 +75,29 @@
   async function jsonOptional(url) { try { return await json(url); } catch { return null; } }
   const TAIL_BYTES = 131072;
   async function readTail(url) {
-    // Bounded read: stream the body and retain only the last TAIL_BYTES,
-    // so a growing append-only ledger never loads whole into memory.
-    const bust = url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+    // Bounded read: ask the server for only the last TAIL_BYTES with a
+    // Range request, and retain only that tail, so a growing append-only
+    // ledger is neither downloaded nor loaded whole on a phone. If the
+    // file is smaller than the range the server answers 416 and we read
+    // it whole once; it is smaller than the cap by definition then.
+    const bust = url + (url.includes('?') ? '&' : '?') + 'v=' + Math.floor(Date.now() / 60000);
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
     let response;
-    try { response = await fetch(bust, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }); }
+    try { response = await fetch(bust, { cache: 'no-store', headers: { Range: 'bytes=-' + TAIL_BYTES }, signal: ctrl ? ctrl.signal : undefined }); }
     finally { if (timer) clearTimeout(timer); }
+    if (response.status === 416) {
+      const ctrl2 = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer2 = ctrl2 ? setTimeout(() => ctrl2.abort(), 20000) : null;
+      try { response = await fetch(bust, { cache: 'no-store', signal: ctrl2 ? ctrl2.signal : undefined }); }
+      finally { if (timer2) clearTimeout(timer2); }
+    }
     if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
+    const ranged = response.status === 206;
+    const rangeTotal = (() => { const m = /\/(\d+)\s*$/.exec(response.headers.get('content-range') || ''); return m ? Number(m[1]) : null; })();
     if (!response.body || !response.body.getReader) {
       const text = await response.text();
-      return { text: text.slice(-TAIL_BYTES), totalBytes: text.length, truncated: text.length > TAIL_BYTES };
+      return { text: text.slice(-TAIL_BYTES), totalBytes: ranged ? rangeTotal : text.length, truncated: ranged || text.length > TAIL_BYTES };
     }
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -96,7 +111,56 @@
       if (kept.length > TAIL_BYTES * 2) kept = kept.slice(-TAIL_BYTES);
     }
     kept += decoder.decode();
-    return { text: kept.slice(-TAIL_BYTES), totalBytes, truncated: totalBytes > TAIL_BYTES };
+    return { text: kept.slice(-TAIL_BYTES), totalBytes: ranged ? rangeTotal : totalBytes, truncated: ranged || totalBytes > TAIL_BYTES };
+  }
+  async function countLines(url) {
+    // Count landed rows by streaming and counting newlines. Rows are
+    // never retained, so the counter stays light as the file grows.
+    const bust = url + (url.includes('?') ? '&' : '?') + 'v=' + Math.floor(Date.now() / 60000);
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
+    let response;
+    try { response = await fetch(bust, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }); }
+    finally { if (timer) clearTimeout(timer); }
+    if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
+    if (!response.body || !response.body.getReader) {
+      const text = await response.text();
+      return text.split(/\r?\n/).filter(line => line.trim()).length;
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let count = 0;
+    let pending = '';
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      pending += decoder.decode(chunk.value, { stream: true });
+      const parts = pending.split('\n');
+      pending = parts.pop();
+      count += parts.filter(line => line.trim()).length;
+    }
+    pending += decoder.decode();
+    if (pending.trim()) count += 1;
+    return count;
+  }
+  // Secondary feeds change slowly and some are large or rate limited
+  // (the Appetite state is hundreds of KB; api.github.com allows about
+  // 60 unauthenticated calls an hour). They are re-read at most every
+  // few minutes no matter how fast the main refresh is set, and the
+  // cards keep their real source timestamps while they wait.
+  const secondaryAt = {};
+  function due(key, ms) {
+    const now = Date.now();
+    if (secondaryAt[key] && now - secondaryAt[key] < ms) return false;
+    secondaryAt[key] = now;
+    return true;
+  }
+  let appetiteCache = null;
+  async function appetiteThrottled() {
+    if (appetiteCache && Date.now() - appetiteCache.at < 1800000) return appetiteCache.value;
+    const value = await json(SOURCES.appetite);
+    appetiteCache = { at: Date.now(), value };
+    return value;
   }
   function ageMs(value) {
     const stamp = Date.parse(value || '');
@@ -121,7 +185,7 @@
     const node = $(id);
     if (!node) return;
     node.textContent = text;
-    node.style.color = kind === 'good' ? 'var(--green)' : kind === 'bad' ? 'var(--red)' : 'var(--amber)';
+    node.style.color = kind === 'good' ? 'var(--green)' : kind === 'bad' ? 'var(--red)' : kind === 'info' ? '' : 'var(--amber)';
   }
   function renderSensors(latest, meta) {
     const sensor = latest.sensor_simulation || latest.onyxx_sensors || meta.sensor_simulation || {};
@@ -132,6 +196,9 @@
       thermal_gradient: 'thermal', magnetic_drift: 'magnetic'
     };
     const channels = new Set(raw.map(value => aliases[value]).filter(Boolean));
+    const values = sensor.values && typeof sensor.values === 'object' ? sensor.values : {};
+    const byCard = {};
+    Object.entries(aliases).forEach(([source, card]) => { if (typeof values[source] === 'number') byCard[card] = values[source]; });
     put('sensor-mode', simulated ? 'SIMULATED HEARTBEAT' : sensor.device_measurements ? 'DEVICE MEASUREMENTS' : 'SENSOR STATUS');
     put('sensor-title', simulated ? 'Five channels derived from the heartbeat simulation' : sensor.device_measurements ? 'Device measurements reported' : 'Sensor source not identified');
     put('sensor-detail', simulated
@@ -151,7 +218,9 @@
       const detail = card.querySelector('p');
       if (state) state.textContent = present ? (simulated ? 'SIMULATED' : 'REPORTED') : 'NO RECEIPT';
       if (detail) detail.textContent = present
-        ? (simulated ? 'Heartbeat-derived input · not physical' : 'Source reports a measurement')
+        ? ((typeof byCard[card.dataset.channel] === 'number' ? byCard[card.dataset.channel].toFixed(6) + ' · ' : 'value not published · ')
+          + (simulated ? 'SIMULATED heartbeat-derived, not physical' : 'source reports a measurement')
+          + (typeof sensor.tick === 'number' ? ' · tick ' + sensor.tick : ''))
         : 'No published channel value';
       card.dataset.state = present ? (simulated ? 'simulated' : 'reported') : 'missing';
     });
@@ -204,13 +273,15 @@
     const repeated = fingerprints.length - unique.size;
     put('study-count', taught.length + ' TAUGHT rows');
     put('study-detail', 'Published self-study records. Admission quality is evaluated by the backend, not inferred from this count.');
-    setState('study-state', taught.length ? 'ROWS FOUND' : 'NO ROWS', taught.length ? 'good' : 'warn');
+    setState('study-state', taught.length ? 'ROWS FOUND' : 'NO ROWS', taught.length ? 'info' : 'warn');
     put('appetite-count', ledger.length + ' cycles');
-    put('appetite-detail', studyCycles.length + ' historical study cycles in the persisted state ledger.');
-    setState('appetite-state', ledger.length ? 'HISTORY FOUND' : 'NO HISTORY', ledger.length ? 'good' : 'warn');
+    put('appetite-detail', studyCycles.length + ' historical study cycles in the persisted state ledger. Last Appetite cycle ' + (appetite.last_cycle_ts ? appetite.last_cycle_ts + ' · ' + age(appetite.last_cycle_ts) : 'timestamp unavailable') + '. This large state file is re-read at most every 30 minutes on this page.');
+    setState('appetite-state', ledger.length ? 'HISTORY FOUND' : 'NO HISTORY', ledger.length ? 'info' : 'warn');
     put('updates-count', updates.length + ' applied');
-    put('updates-detail', unique.size + ' unique study fingerprints across ' + fingerprints.length + ' study-cycle references.');
-    setState('updates-state', updates.length ? 'RECORDED' : 'NONE', updates.length ? 'good' : 'warn');
+    put('updates-detail', unique.size + ' unique study fingerprints across ' + fingerprints.length + ' study-cycle references. Latest cycle applied: ' + (latest.appetite && latest.appetite.hebbian && latest.appetite.hebbian.applied === true ? 'yes' : 'no') + '.');
+    put('counter-hebbian', updates.length.toLocaleString() + ' applied');
+    put('counter-hebbian-detail', 'Applied Hebbian updates in the persisted Appetite ledger, last cycle ' + (appetite.last_cycle_ts || 'timestamp unavailable') + (appetite.last_cycle_ts ? ' · ' + age(appetite.last_cycle_ts) : '') + '. Heartbeat cycles never count.');
+    setState('updates-state', updates.length ? 'RECORDED' : 'NONE', updates.length ? 'info' : 'warn');
     const last = latest.appetite || {};
     const currentApplied = !!(last.hebbian && last.hebbian.applied === true);
     const messages = [];
@@ -250,7 +321,9 @@
     put('growth-trajectories', counts.comparable_topic_trajectories ?? 0);
     put('growth-source-coverage', averageRevisitCoverage == null ? 'Baseline needed' : (averageRevisitCoverage * 100).toFixed(1) + '%');
     put('growth-diversity', diversity == null ? 'Unavailable' : diversity.toFixed(1) + '%');
-    put('growth-status', trajectories.length ? 'COMPARABLE REVISITS FOUND' : 'BASELINE / EARLY DATA');
+    const latestTs = latest && latest.timestamp;
+    const growthStale = latestTs ? (Date.now() - Date.parse(latestTs) > 86400000) : false;
+    put('growth-status', (trajectories.length ? 'COMPARABLE REVISITS FOUND' : 'BASELINE / EARLY DATA') + (latestTs ? ' · latest attempt ' + age(latestTs) : ' · attempt timestamp unavailable') + (growthStale ? ' · STALE' : ''));
     put('growth-note', 'Revisit coverage is lexical overlap with the first source excerpt. The source is supplied again during each lesson, so this is not blind retention. Teacher review is a small-model judgment, not independent fact verification. Novelty, unusual wording and imperfect expression are preserved as observations, not treated as failures by themselves.');
   }
   function render(latest, meta, appetite, studyText, growth) {
@@ -261,8 +334,12 @@
     const consistent = haveLatest && haveMeta && latest.chain_verified === true && meta.ledger && meta.ledger.verified === true
       && latest.tick === meta.tick && latest.chain_seq === meta.chain_seq && latest.chain_head === meta.chain_head;
     const connection = $('connection');
-    connection.dataset.state = consistent ? 'live' : 'error';
-    put('connection-label', consistent ? 'VERIFIED FEED PAIR'
+    const cycleDelta = haveMeta ? ageMs(meta.generated_at_utc) : null;
+    const cycleStaleLimit = (meta.cadence && typeof meta.cadence.stale_after_s === 'number' ? meta.cadence.stale_after_s : 900) * 1000;
+    const cycleFresh = cycleDelta != null && cycleDelta >= -60000 && cycleDelta <= cycleStaleLimit;
+    connection.dataset.state = consistent && cycleFresh ? 'live' : consistent ? 'stale' : 'error';
+    put('connection-label', consistent && cycleFresh ? 'VERIFIED FEED PAIR'
+      : consistent ? 'VERIFIED FEED PAIR · STALE, shown with its real age'
       : haveLatest && haveMeta ? 'FEED PAIR MISMATCH · values shown unverified'
       : 'PARTIAL FEED · ' + (!haveLatest && !haveMeta ? 'latest and metadata unavailable'
         : !haveLatest ? 'latest cycle unavailable, metadata shown' : 'metadata unavailable, latest cycle shown'));
@@ -357,13 +434,86 @@
         ? 'Candidate ' + candidate.toFixed(4) + ' versus baseline ' + baseline.toFixed(4) + ' · leaks ' + (promotion.candidate_leaks ?? 'unavailable') + ' · chat not worse: ' + (promotion.chat_not_worse === true ? 'yes' : 'not stated')
         : 'Promotion eval values unavailable in the pin file.');
       put('pin-source', 'Pin source: Beast Box main · rawrphos-public-pin.json');
+      return pin;
     } catch {
       put('pin-steps', 'Unavailable');
       put('pin-release', 'Pin file could not be fetched from Beast Box main. No pin value is inferred.');
       put('pin-checkpoint', 'Unavailable');
       put('pin-nll', 'Unavailable');
       put('pin-source', 'Pin source unavailable');
+      return null;
     }
+  }
+  async function renderGrowthCounters() {
+    if (!due('counters', 300000)) return;
+    const settled = await Promise.allSettled([json(SOURCES.lessons), json(SOURCES.dictionary), countLines(SOURCES.cleanTalk)]);
+    const lessons = settled[0].status === 'fulfilled' ? settled[0].value : null;
+    const dictionary = settled[1].status === 'fulfilled' ? settled[1].value : null;
+    const clean = settled[2].status === 'fulfilled' ? settled[2].value : null;
+    const trainRows = lessons && Number.isInteger(lessons.train_rows) ? lessons.train_rows : null;
+    put('counter-lessons', trainRows == null ? 'Unavailable' : trainRows.toLocaleString());
+    put('counter-lessons-detail', trainRows == null
+      ? 'Lessons-006 manifest could not be read. No count is guessed.'
+      : 'Landed authored train rows, manifest dated ' + (lessons.date || 'date unavailable') + ', heldout ' + (lessons.heldout_rows ?? 'unavailable') + ' rows kept out of training. Read ' + new Date().toLocaleTimeString() + '.');
+    put('counter-clean', clean == null ? 'Unavailable' : clean.toLocaleString());
+    put('counter-clean-detail', clean == null
+      ? 'Clean talk dialogue could not be counted. No count is guessed.'
+      : 'Clean landed talk rows counted from the dialogue file on Beast Box main, read ' + new Date().toLocaleTimeString() + '. The file carries no source timestamp, so no age is invented.');
+    put('counter-total', trainRows != null && clean != null ? (trainRows + clean).toLocaleString() : 'Unavailable');
+    put('counter-total-detail', trainRows != null && clean != null
+      ? trainRows.toLocaleString() + ' lessons-006 rows plus ' + clean.toLocaleString() + ' clean talk rows. This is the page counter. Training rows are not the pinned brain until the gate promotes a candidate.'
+      : 'Page counter needs both sources. One source is unavailable, so no total is guessed.');
+    const entries = dictionary && Number.isInteger(dictionary.entries) ? dictionary.entries : null;
+    const coverage = dictionary && dictionary.coverage ? dictionary.coverage : {};
+    const wholeTotal = Number.isInteger(coverage.whole_set_total) ? coverage.whole_set_total : null;
+    const landedWhole = Number.isInteger(coverage.landed_in_whole_set) ? coverage.landed_in_whole_set : null;
+    put('counter-dictionary', entries != null && wholeTotal != null ? entries.toLocaleString() + ' / ' + wholeTotal.toLocaleString() : 'Unavailable');
+    put('counter-dictionary-detail', entries == null
+      ? 'Dictionary shelf manifest could not be read. No coverage is guessed.'
+      : 'Shelf entries with meanings, tranche ' + (dictionary.tranche ?? 'unavailable') + '. ' + (landedWhole != null ? landedWhole.toLocaleString() + ' of them are inside the named whole set' : 'Whole set overlap unavailable') + (typeof coverage.coverage_percent === 'number' ? ', coverage ' + coverage.coverage_percent.toFixed(2) + '%' : '') + '. Whole dictionary ingested: ' + (dictionary.whole_dictionary_ingested === true ? 'yes' : 'no, not yet') + '. Read ' + new Date().toLocaleTimeString() + '; the manifest carries no timestamp.');
+    const vocab = dictionary && dictionary.vocab_gap ? dictionary.vocab_gap : {};
+    put('counter-vocab', Number.isInteger(vocab.single_token) && Number.isInteger(vocab.shelf_words) ? vocab.single_token.toLocaleString() + ' / ' + vocab.shelf_words.toLocaleString() : 'Unavailable');
+    put('counter-vocab-detail', Number.isInteger(vocab.not_single_token)
+      ? vocab.not_single_token.toLocaleString() + ' shelf words are not one token yet in the pinned ' + (vocab.pinned_vocab_size ?? 'unavailable') + ' word vocabulary. They queue for vocabulary growth, they are not dropped.'
+      : 'Vocabulary fit unavailable in the dictionary manifest.');
+    put('growth-counters-age', 'Sources read ' + new Date().toLocaleTimeString() + ' · lessons manifest dated ' + (lessons && lessons.date ? lessons.date : 'unavailable'));
+  }
+  async function renderModel(pin) {
+    if (!due('model', 300000)) return;
+    let manifest = null;
+    try { manifest = await json(SOURCES.browserManifest); } catch { manifest = null; }
+    const prov = manifest && manifest.provenance ? manifest.provenance : {};
+    const dims = manifest && manifest.dims ? manifest.dims : {};
+    const pinStep = pin && Number.isInteger(pin.training_steps) ? pin.training_steps : null;
+    const servedStep = Number.isInteger(prov.training_steps) ? prov.training_steps : null;
+    put('model-name-detail', 'Pin model id ' + (pin && pin.model_id ? pin.model_id : 'unavailable') + ' · browser schema ' + (manifest && manifest.schema ? manifest.schema : 'unavailable') + ' · classification ' + (manifest && manifest.classification ? manifest.classification : 'unavailable') + '.');
+    put('model-pin-step', pinStep == null ? 'Unavailable' : pinStep.toLocaleString());
+    put('model-pin-detail', pinStep == null ? 'Pin file could not be read.' : 'Approved checkpoint, release ' + ((pin.promotion || {}).release_tag || 'unavailable') + '. The old 14,000 step baseline in the pin rule text is history, not the served model.');
+    put('model-served-step', servedStep == null ? 'Unavailable' : servedStep.toLocaleString());
+    put('model-served-detail', servedStep == null
+      ? 'Browser manifest could not be read. No served step is guessed.'
+      : 'Browser copy exported ' + (prov.exported_at || 'date unavailable') + (prov.exported_at ? ' · ' + age(prov.exported_at) : '') + ', model file ' + (manifest.onnx && manifest.onnx.bytes ? (manifest.onnx.bytes / 1e6).toFixed(1) + ' MB in ' + ((manifest.onnx.chunks || []).length) + ' chunks' : 'size unavailable') + '. Export age alone is not staleness when the checkpoint still matches the pin.');
+    const stepMatch = pinStep != null && servedStep != null && pinStep === servedStep;
+    const shaMatch = !!(pin && prov.checkpoint_sha256 && pin.checkpoint_sha256 === prov.checkpoint_sha256);
+    const releaseMatch = !!(pin && pin.promotion && prov.release_tag && pin.promotion.release_tag === prov.release_tag);
+    const allMatch = stepMatch && shaMatch && releaseMatch;
+    put('model-match', pinStep == null || servedStep == null ? 'Unavailable' : allMatch ? 'MATCH' : 'MISMATCH');
+    put('model-match-detail', pinStep == null || servedStep == null
+      ? 'Both sources are needed to compare. Nothing is assumed.'
+      : 'Step ' + (stepMatch ? 'agrees' : 'differs') + ' · checkpoint sha256 ' + (shaMatch ? 'agrees' : 'differs') + ' · release tag ' + (releaseMatch ? 'agrees' : 'differs') + '.');
+    put('model-reconcile-state', pinStep == null || servedStep == null ? 'Pin or browser manifest unavailable' : allMatch ? 'Pin and browser copy agree at step ' + pinStep.toLocaleString() : 'MISMATCH shown plainly, Talk keeps its verified copy');
+    put('model-features', Number.isInteger(dims.state_width) ? dims.state_width + 'D state · ' + (dims.n_layers ?? '?') + ' layers' : 'Unavailable');
+    put('model-features-detail', manifest
+      ? 'Vocabulary ' + (dims.vocab_size ?? 'unavailable') + ' · heads ' + (dims.n_heads ?? 'unavailable') + ' x ' + (dims.head_dim ?? 'unavailable') + ' · Hebbian width ' + (dims.hebbian_dim ?? 'unavailable') + ' · max sequence ' + (dims.max_seq_len ?? 'unavailable') + ' · senses in browser copy: ' + (manifest.senses || 'unavailable') + '.'
+      : 'Feature dimensions unavailable without the browser manifest.');
+    const decoding = manifest && manifest.decoding ? manifest.decoding : {};
+    put('model-decoding', decoding.mode ? String(decoding.mode).split(' (')[0] : 'Unavailable');
+    put('model-decoding-detail', manifest
+      ? 'Max new tokens ' + (decoding.max_new_tokens ?? 'unavailable') + ' · repetition penalty ' + (decoding.repetition_penalty ?? 'unavailable') + ' · parity ' + ((manifest.parity || {}).onnxruntime_python_vs_torch_greedy || 'unavailable') + ' token for token. Serve time upgrades: ' + (prov.serve_time_upgrades || 'unavailable') + '.'
+      : 'Decoding receipt unavailable without the browser manifest.');
+    put('model-note', allMatch
+      ? 'Pin and browser copy agree. One model at a time on Talk, woken only on a tap. This console never loads the model, so it adds no model memory peak.'
+      : 'One model at a time on Talk, woken only on a tap. This console never loads the model. If the copies differ, the mismatch above is the truth until a new browser export lands.');
   }
   async function renderReceipt() {
     try {
@@ -417,9 +567,9 @@
         item.append(pill, topic, when);
         list.append(item);
       });
-      put('memory-ledger', tail.totalBytes.toLocaleString() + ' bytes');
+      put('memory-ledger', tail.totalBytes == null ? 'Tail read only' : tail.totalBytes.toLocaleString() + ' bytes');
       put('memory-ledger-detail', 'This page read only the last ' + Math.round(TAIL_BYTES / 1024) + ' KB' + (tail.truncated ? '; older entries stayed unloaded.' : '; the whole ledger fits the cap.'));
-      put('ledger-status', 'Tail read capped at ' + Math.round(TAIL_BYTES / 1024) + ' KB · ledger ' + tail.totalBytes.toLocaleString() + ' bytes' + (tail.truncated ? ' · older entries not loaded' : ' · whole ledger fits the cap'));
+      put('ledger-status', 'Range tail read capped at ' + Math.round(TAIL_BYTES / 1024) + ' KB' + (tail.totalBytes == null ? ' · total size not exposed by the server to this page, not guessed' : ' · ledger ' + tail.totalBytes.toLocaleString() + ' bytes') + (tail.truncated ? ' · older entries not downloaded' : ' · whole ledger fits the cap'));
     } catch {
       list.replaceChildren();
       const item = document.createElement('li');
@@ -473,6 +623,7 @@
         + Math.round(staleAfterS / 60) + ' minutes is labeled STALE with its real age.');
   }
   async function renderWorkflowRun(url, prefix, fallback) {
+    if (!due('run-' + prefix, 900000)) return;
     const pill = $(prefix + '-run-state');
     const link = $(prefix + '-run-link');
     if (!pill || !link) return;
@@ -491,7 +642,7 @@
       pill.textContent = state.label;
       pill.dataset.state = state.state;
       put(prefix + '-run-title', run.display_title || run.name || fallback);
-      put(prefix + '-run-detail', 'Run #' + (run.run_number || run.id) + ' · ' + (run.event || 'event unavailable') + ' · ' + new Date(run.created_at).toLocaleString());
+      put(prefix + '-run-detail', 'Run #' + (run.run_number || run.id) + ' · ' + (run.event || 'event unavailable') + ' · ' + new Date(run.created_at).toLocaleString() + ' · ' + age(run.created_at) + '. Run status is re-read at most every 15 minutes to respect the GitHub API budget.');
       link.href = run.html_url || url.split('/runs?')[0];
     } catch {
       pill.textContent = 'UNAVAILABLE';
@@ -501,13 +652,15 @@
     }
   }
   async function renderTeacher() {
+    const prDue = due('teacher-pr', 3600000);
     const results = await Promise.allSettled([
-      json(SOURCES.teacherPR),
+      prDue ? json(SOURCES.teacherPR) : Promise.reject(new Error('throttled')),
       renderWorkflowRun(SOURCES.teacherRuns, 'teacher', 'Idle teacher workflow'),
       renderWorkflowRun(SOURCES.trainingRuns, 'training', 'Continuous learning workflow')
     ]);
     const prResult = results[0];
-    if (prResult.status === 'fulfilled') {
+    if (!prDue) { /* keep the last rendered routing state and its age */ }
+    else if (prResult.status === 'fulfilled') {
       const pr = prResult.value;
       const merged = pr.merged === true;
       put('teacher-status', merged ? 'SmolLM2 routing merged' : 'Routing PR ' + (pr.state || 'unknown'));
@@ -528,7 +681,7 @@
     setState('connection-label', 'FETCHING PUBLIC RECEIPTS', 'warn');
     try {
       const settled = await Promise.allSettled([
-        json(SOURCES.latest), json(SOURCES.meta), json(SOURCES.appetite), readTail(SOURCES.study).then(tail => tail.text), jsonOptional(SOURCES.growth), jsonOptional(SOURCES.manifest)
+        json(SOURCES.latest), json(SOURCES.meta), appetiteThrottled(), readTail(SOURCES.study).then(tail => tail.text), jsonOptional(SOURCES.growth), jsonOptional(SOURCES.manifest)
       ]);
       const val = (i, fallback) => settled[i].status === 'fulfilled' ? settled[i].value : fallback;
       const latest = val(0, null), meta = val(1, null);
@@ -544,7 +697,7 @@
     } finally {
       button.disabled = false;
       refreshBusy = false;
-      await Promise.allSettled([renderTeacher(), renderPin(), renderReceipt(), renderLedger(), renderHeart(), renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]);
+      await Promise.allSettled([renderTeacher(), (async () => { const pin = await renderPin(); await renderModel(pin); })(), renderGrowthCounters(), due('receipt', 300000) ? renderReceipt() : Promise.resolve(), due('ledger', 300000) ? renderLedger() : Promise.resolve(), due('heart', 3600000) ? renderHeart() : Promise.resolve(), renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]);
     }
   }
   function scheduleRefresh() {
@@ -623,7 +776,7 @@
     function resize() {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
-      const count = Math.min(220, Math.floor(canvas.width * canvas.height / 9000));
+      const count = Math.min(120, Math.floor(canvas.width * canvas.height / 14000));
       stars = Array.from({ length: count }, () => ({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
