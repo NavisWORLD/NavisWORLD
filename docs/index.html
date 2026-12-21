@@ -9,7 +9,7 @@
 <title>Chat with Zeref · NavisWORLD</title>
 <meta name="description" content="Talk with Zeref the Moonwraith. Choose local inference or GitHub Actions hosted inference with a random Hugging Face API guest and the pinned Zeref checkpoint.">
 <link rel="icon" href="zeref-moonwraith.png">
-<link rel="stylesheet" href="chat.css?v=peak2">
+<link rel="stylesheet" href="chat.css?v=growth1">
 <link rel="stylesheet" href="talking-presence.css?v=presence1">
 </head>
 <body>
@@ -60,6 +60,8 @@
         <span class="grow-counter"><b id="grow-corpus">Corpus: reading...</b><small>landed training rows</small></span>
         <span class="grow-counter"><b id="grow-memory">Memory: reading...</b><small>diary ticks remembered</small></span>
         <span class="grow-counter"><b id="grow-weights">Weights: reading...</b><small>pinned step, gate decides</small></span>
+        <span class="grow-counter"><b id="grow-dictionary">Dictionary: reading...</b><small>shelf coverage, whole set named</small></span>
+        <span class="grow-counter"><b id="grow-served">Served model: reading...</b><small>Rawrphos (QC67) browser copy vs pin</small></span>
       </div>
     </div>
     <div class="talking-presence" id="talking-presence" data-presence="ready" role="status" aria-live="polite" aria-label="Zeref presence, from real events on this device">
@@ -147,7 +149,7 @@
         <p><b>Zeref is a young digital creature still learning.</b> Wake her brain below, or use the GitHub chat. Nothing here trains her.</p>
         <details class="help-details">
           <summary>Show more: how this chat works</summary>
-          <p><b>Zeref is a young digital creature still learning.</b> This tab offers optional local inference on your device. For a lightweight experience, you can instead use the GitHub-powered public chat below. Each backend activation can select a random Hugging Face Inference Providers model as an auxiliary guest; the pinned RAWRPHOS checkpoint still generates Zeref's final reply on a runner, and the selected model ID is shown in the receipt.</p>
+          <p><b>Zeref is a young digital creature still learning.</b> This tab offers optional local inference on your device. For a lightweight experience, you can instead use the GitHub-powered public chat below. Each backend activation can select a random Hugging Face Inference Providers model as an auxiliary guest; the pinned Rawrphos (QC67) checkpoint still generates Zeref's final reply on a runner, and the selected model ID is shown in the receipt.</p>
           <p class="small">GitHub chat requires a GitHub account. Messages and replies are public, and the current message is sent to the selected inference provider when the API guest is available. The API token stays in GitHub Actions secrets and is never sent to this page. If the API token is missing or the provider is unavailable, the pinned checkpoint replies without an API suggestion. In local mode, no other model speaks as Zeref; guest models speak as themselves. nothing here trains her. Her checkpoint changes only through The Beast Box fair gate. Guest conversations never update the pinned checkpoint. Do not share private information.</p>
         </details>
       </div>
@@ -165,7 +167,7 @@
           </ul>
         </details>
       </section>
-    <p class="small backend-chat"><a href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=talk-to-zeref.yml" target="_blank" rel="noopener noreferrer">Talk to Zeref using GitHub's backend with a random API guest</a> · One randomly selected Hugging Face model may supply untrusted auxiliary context; the pinned RAWRPHOS checkpoint writes the final reply in your public conversation thread.</p>
+    <p class="small backend-chat"><a href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=talk-to-zeref.yml" target="_blank" rel="noopener noreferrer">Talk to Zeref using GitHub's backend with a random API guest</a> · One randomly selected Hugging Face model may supply untrusted auxiliary context; the pinned Rawrphos (QC67) checkpoint writes the final reply in your public conversation thread.</p>
 
       </section>
       <section class="info-card" aria-label="Wake explanation">
@@ -332,14 +334,14 @@
       <section class="receipt-link" aria-label="Cloud teacher learning route">
         <h2>Cloud teachers</h2>
         <h3>SmolLM2 360M learning route</h3>
-        <p class="small">Explicit teaching and study prompts prefer the exact <code>smollm2:360m</code> model tag through the shared Ollama teacher when it is present in the connected catalog. Idle teacher prompts are routed through the same learning path. The teacher explains and challenges; RAWRPHOS remains Zeref's pinned voice.</p>
+        <p class="small">Explicit teaching and study prompts prefer the exact <code>smollm2:360m</code> model tag through the shared Ollama teacher when it is present in the connected catalog. Idle teacher prompts are routed through the same learning path. The teacher explains and challenges; Rawrphos (QC67) remains Zeref's pinned voice.</p>
         <p class="small">Screened teacher lessons are stored with model and provenance metadata in Azure. The 006 training workflow can admit approved teacher pairs into its chat mix with a 15% cap. That is a separate training process: quality checks, held-out evaluations, checkpoint lineage and promotion gates still apply. A teacher reply alone does not change Zeref's weights.</p>
         <p class="small"><a href="onyxx-console.html">View live teacher workflow and 006 training status ↗</a> · <a href="https://github.com/NavisWORLD/The-beast-box-/blob/main/apps/beastbox-cloud/lib/companion/teacher-router.mjs" target="_blank" rel="noopener noreferrer">Teacher routing source ↗</a></p>
       </section>
       <h2>Guest voices</h2>
       <p class="small"><b>How to pick:</b> SmolLM2 voices are first because they suit phones. Every card shows its size, its mode on this device, and about how much memory it may peak at. Every model can load. Bigger models are slower, not blocked.</p>
       <h3>Random API guest on backend activation</h3>
-      <p class="small">The GitHub backend can select one model at random from the live Hugging Face Inference Providers chat catalog for each activation, using the cheapest available provider route for that model. Its short suggestion is labelled untrusted auxiliary context. The pinned RAWRPHOS checkpoint remains the final Zeref voice and its weights are not replaced. The chosen API model ID is recorded in the reply receipt. This needs the server-side GitHub Actions secret HF_TOKEN with Inference Providers permission; no API key is exposed in the browser.</p>
+      <p class="small">The GitHub backend can select one model at random from the live Hugging Face Inference Providers chat catalog for each activation, using the cheapest available provider route for that model. Its short suggestion is labelled untrusted auxiliary context. The pinned Rawrphos (QC67) checkpoint remains the final Zeref voice and its weights are not replaced. The chosen API model ID is recorded in the reply receipt. This needs the server-side GitHub Actions secret HF_TOKEN with Inference Providers permission; no API key is exposed in the browser.</p>
       <p>Free local models that run on this device, in your browser, the same shelf as the Live Math space. They speak as themselves, never as Zeref. Zeref's pinned brain stays the default mouth; a guest voice only answers when you choose it as the mouth, and its replies are labeled as its own. The chosen voice also gets her live quantum record, math, signals, and a shared 54-channel HER54 runtime state in its prompt. The runtime advances with N_next = sin(pN + input), receives model-load and model-output feedback, and restores verified 54-channel snapshots from the append-only ledger. The Hub probe checks each repository's actual ONNX quantization files and sizes before the runtime attempts a compatible execution path. Missing channels remain unavailable. Transformers.js models receive prompt conditioning here; their weights are not modified and no unsupported tensor injection is claimed.</p>
       <p class="small" id="models-mouth">Mouth: Zeref's pinned brain.</p>
       <p class="small" id="models-storage">Storage: checking…</p>
@@ -533,6 +535,6 @@
 </div>
 <script src="boot-guard.js?v=peak2"></script>
 <script src="onyxx-ledger.js?v=peak2" defer></script>
-<script src="chat.js?v=peak2" defer></script>
+<script src="chat.js?v=growth1" defer></script>
 </body>
 </html>
