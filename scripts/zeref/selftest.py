@@ -626,7 +626,7 @@ print("motion plan:", out)
 mw = docs / "moonwraith"
 mw_glb = (mw / "zeref.glb").read_bytes()
 check(mw_glb[:4] == b"glTF" and len(mw_glb) < 3_000_000, "Moonwraith GLB present and under 3 MB")
-# Meshopt needs a WASM decoder, which a strict Pages CSP would block — the Pages copy must not require it.
+# Meshopt needs a WASM decoder, which a strict Pages CSP would block - the Pages copy must not require it.
 import struct as _st
 _cl = _st.unpack_from("<I", mw_glb, 12)[0]
 _glb_json = _js.loads(mw_glb[20:20 + _cl].split(b"\x00")[0])
@@ -814,7 +814,7 @@ if (chromaHue(9) === chromaHue(0)) throw new Error('pitch classes should have di
 if (!/^#[0-9a-f]{6}$/.test(chromaHue(0))) throw new Error('hue hex');
 const empty = new Uint8Array(1024);
 const ch0 = chromaVector(empty, sr, fft);
-if (dominantPitchClass(ch0).name !== '—') throw new Error('silence has no pitch class');
+if (dominantPitchClass(ch0).name !== '-') throw new Error('silence has no pitch class');
 const binsC = new Uint8Array(1024);
 // C4 ≈ 261.6 Hz -> bin 261.6*2048/44100 ≈ 12.15
 binsC[12] = 220; binsC[13] = 160;
