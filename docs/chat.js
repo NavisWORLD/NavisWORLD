@@ -22,6 +22,7 @@
   // page shows topic and teacher provenance and invents no age.
   const LESSON_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-talk-lessons/dialogue.jsonl';
   const CORPUS_MANIFEST_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-lessons-006/manifest.json';
+  const DICTIONARY_MANIFEST_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-dictionary-shelf/manifest.json';
   function setGrow(id, text) { const n = $(id); if (n) n.textContent = text; }
   const KEY = 'zeref-browser-thread-v1';
   const DB_NAME = 'zeref_session_context_v1';
@@ -162,12 +163,21 @@
         if (!mr.ok) throw new Error('HTTP ' + mr.status);
         const man = await mr.json();
         const base = Number.isInteger(man.train_rows) ? man.train_rows : null;
-        setGrow('grow-corpus', (base === null ? 'Corpus: ' + lines.length.toLocaleString('en-US') + ' talk lessons landed' : 'Corpus: ' + (base + lines.length).toLocaleString('en-US') + ' rows') + ' (source: landed lessons and corpus manifest on Beast main, read ' + hhmm(new Date()) + '; no source timestamp, age unavailable)');
+        setGrow('grow-corpus', (base === null ? 'Corpus: ' + lines.length.toLocaleString('en-US') + ' clean talk rows landed' : 'Corpus: ' + (base + lines.length).toLocaleString('en-US') + ' rows (' + base.toLocaleString('en-US') + ' lessons-006 + ' + lines.length.toLocaleString('en-US') + ' clean talk)') + ' (source: landed manifests on Beast main, lessons manifest dated ' + (man.date || 'unavailable') + ', read ' + hhmm(new Date()) + ')');
       } catch { setGrow('grow-corpus', 'Corpus: ' + lines.length.toLocaleString('en-US') + ' talk lessons landed (PARTIAL source: corpus manifest unavailable, read ' + hhmm(new Date()) + ')'); }
+      try {
+        const dr = await fetchFresh(DICTIONARY_MANIFEST_URL);
+        if (!dr.ok) throw new Error('HTTP ' + dr.status);
+        const dict = await dr.json();
+        const cov = dict.coverage || {};
+        if (Number.isInteger(dict.entries) && Number.isInteger(cov.whole_set_total)) {
+          setGrow('grow-dictionary', 'Dictionary: ' + dict.entries.toLocaleString('en-US') + ' / ' + cov.whole_set_total.toLocaleString('en-US') + ' shelf words' + (typeof cov.coverage_percent === 'number' ? ' (' + cov.coverage_percent.toFixed(2) + '% coverage)' : '') + ' (source: dictionary shelf manifest on Beast main, read ' + hhmm(new Date()) + '; whole dictionary not ingested yet)');
+        } else setGrow('grow-dictionary', 'Dictionary: Unavailable (manifest counts missing, nothing guessed)');
+      } catch { setGrow('grow-dictionary', 'Dictionary: Unavailable (shelf manifest could not be read, nothing guessed)'); }
       setChip('summary-learning', topic + ', ' + passed);
       $('learning-latest').textContent = 'Latest clean landed lesson topic: ' + topic + '. Teacher: ' + teacher + ', ' + passed + '. Lesson words: ' + v(row.assistant) + ' This row landed on main as training material. It is not her pinned voice and it has not changed her brain by itself.';
     } catch (err) {
-      setChip('chip-learning', 'Learning: Unavailable'); setGrow('grow-corpus', 'Corpus: Unavailable');
+      setChip('chip-learning', 'Learning: Unavailable'); setGrow('grow-corpus', 'Corpus: Unavailable'); setGrow('grow-dictionary', 'Dictionary: Unavailable');
       setChip('summary-learning', 'Unavailable, source could not be read');
       $('learning-latest').textContent = 'Latest landed lesson is Unavailable right now (' + (err && err.message ? err.message : 'fetch failed') + '). No lesson is guessed. Tap Try again above, or open Onyxx Command for teacher receipts.';
     } finally { learningBusy = false; }
@@ -224,10 +234,12 @@
       liveStep = Number.isInteger(br.pin_step) ? br.pin_step : (Number.isInteger(br.live_step) ? br.live_step : null);
       const servedStep = manifest && manifest.provenance ? manifest.provenance.training_steps : null;
       const snapshotAge = plainAge(d.fetched_at);
-      $('growth').textContent = 'Approved pinned step ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)) + ' (PINNED). '
+      const servedMatch = Number.isInteger(br.pin_step) && Number.isInteger(servedStep) ? br.pin_step === servedStep : null;
+      setGrow('grow-served', 'Served model: Rawrphos (QC67) ' + (Number.isInteger(servedStep) ? 'browser step ' + servedStep.toLocaleString('en-US') : 'browser copy reading') + (servedMatch === true ? ', matches pin' : servedMatch === false ? ', MISMATCH with pin ' + br.pin_step.toLocaleString('en-US') : '') + ' (one model at a time, wakes only on your tap)');
+      $('growth').textContent = 'Rawrphos (QC67), approved pinned step ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)) + ' (PINNED). '
         + (servedStep === null || servedStep === undefined
-          ? 'Browser brain: not woken on this device yet, so no checkpoint is loaded here. That is normal until you tap Wake.'
-          : 'Browser brain checkpoint step ' + servedStep.toLocaleString('en-US') + ' is the copy this page can wake.')
+          ? 'Browser copy: manifest still reading, and no checkpoint is loaded here until you tap Wake. That is normal.'
+          : 'Browser copy checkpoint step ' + servedStep.toLocaleString('en-US') + ' is the copy this page can wake' + (servedMatch === true ? ', matching the pin.' : servedMatch === false ? ', which MISMATCHES the pin and is shown as a mismatch.' : '.'))
         + (snapshotAge ? ' This status snapshot was ' + snapshotAge + '.' : '')
         + (snapshotElapsed !== null && snapshotElapsed > 900 ? ' STALE snapshot: the refresh job has not published a newer one yet.' : '');
       setChip('chip-pin', 'Pin ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)));
@@ -646,6 +658,7 @@
       return;
     }
     const size = manifest.onnx.bytes;
+    setGrow('grow-served', 'Served model: Rawrphos (QC67) browser step ' + manifest.provenance.training_steps.toLocaleString('en-US') + ' (manifest read on this device; pin comparison in Info, one model at a time)');
     // Crash fix (2026-12-04): the brain NEVER loads on its own. On a phone the
     // cached 96.7 MB model auto-loading at page load, at the same time as the
     // 3D scene mounts, pushed iOS Safari past its per-tab memory limit and the
