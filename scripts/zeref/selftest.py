@@ -356,7 +356,7 @@ models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
 policy_js = (docs / "onyxx-model-policy.mjs").read_text(encoding="utf-8")
 worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
 boot_js = (docs / "boot-guard.js").read_text(encoding="utf-8")
-check("onyxx-models.mjs?v=peak2" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
+check("onyxx-models.mjs?v=peak3" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
 check("__zerefSafeMode" in boot_js and "requestIdleCallback" in boot_js, "crash guard safe mode and idle heavy load")
 check(models_js.count("{ id: '") == 35, "curated shelf carries 35 named guest voices")
 check("onnx-community/Qwen3-0.6B-Instruct-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "HuggingFaceTB/SmolLM3-3B-ONNX" in models_js and "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
@@ -377,19 +377,22 @@ check(not re.search(r"location\.(reload|assign|replace)\s*\(", _no_reload_source
       "no auto reload anywhere: no location reload or assign, no form element to submit, no service worker; pending turn checkpoint restores words if the phone reclaims the tab, folded context bounds resident tokens")
 check("__zerefLocalModel" in js and "zeref-mouth-changed" in js and "talkGuest" in js and "mouth-line" in html and "mouth-switch" in html, "guest voice answers only as the chosen mouth, labeled as itself")
 her54_js = (docs / "onyxx-her54.js").read_text(encoding="utf-8")
-check("loadRecord" in models_js and "turnSeed" in models_js and "buildGuestInjection" in models_js and "hashBias" in models_js
-      and "Latest recorded draw" in models_js and "Spark gain" in models_js and "bias number" in models_js
-      and "__zerefLiveLedger" in models_js and "__zerefLiveReceipt" in models_js and "__zerefLiveCard" in models_js
+host_js = (docs / "her54-runtime-host.mjs").read_text(encoding="utf-8")
+check("loadRecord" in models_js and "turnSeed" in models_js and "buildGuestInjection" in models_js and "hashBias" in host_js
+      and "Latest recorded draw" in models_js and "Spark gain" in models_js and "bias number" in host_js
+      and "__zerefLiveLedger" in host_js and "__zerefLiveReceipt" in host_js and "__zerefLiveCard" in host_js
       and "quantum record is unavailable" in models_js
       and "RECORDED archive shots" in models_js and "legacy unlabelled" in models_js
       and "RECORDED IBM hardware shots" not in models_js,
       "guest prompt carries her live quantum, math, signals, and message-hash bias, all from live page sources")
-check("createOnyxxRuntime" in models_js and "physicsRuntime.observe" in models_js
-      and "physicsRuntime.feedback" in models_js and "physicsRuntime.context()" in models_js
-      and "onyxx-physics-runtime.mjs" in models_js,
+check("createOnyxxRuntime" in host_js and "physicsRuntime.observe" in host_js
+      and "physicsRuntime.feedback" in models_js and "physicsRuntime.context()" in host_js
+      and "onyxx-physics-runtime.mjs" in host_js and "her54-runtime-host.mjs" in models_js,
       "guest model turns advance shared HER54 state and feed model output back through the runtime")
-check("__onyxxPhysicsRuntime" in models_js and "restorePhysicsRuntime" in models_js
-      and "verifyMemoryLedger" in models_js and "physicsRuntime" in js
+check("__onyxxPhysicsRuntime" in host_js and "restorePhysicsRuntime" in host_js
+      and "verifyMemoryLedger" in host_js and "physicsRuntime" in js
+      and "import('./her54-runtime-host.mjs')" in js
+      and "useChatTemplate = false" in models_js and "const useChatTemplate" not in models_js
       and "physicsRuntime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js
       and "physicsRuntime.feedback(answer)" in models_js and "content.physicsRuntime" in models_js
       and "runtime.feedback(clean)" not in js,
