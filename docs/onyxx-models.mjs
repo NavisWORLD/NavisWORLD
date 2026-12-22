@@ -36,7 +36,7 @@
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
-import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
+import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs';
 import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel } from './onyxx-model-policy.mjs';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs';
 
@@ -461,85 +461,6 @@ async function nextGuestRoll() {
   } catch { /* keep guest inference available if local memory is unavailable */ }
   return guestTurns++;
 }
-const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
-
-let physicsRestorePromise = null;
-
-async function restorePhysicsRuntime() {
-  if (!physicsRestorePromise) {
-    physicsRestorePromise = (async () => {
-      try {
-        const memory = await import('./zeref-brain/git-memory.mjs');
-        const events = await memory.readMemoryEvents();
-        const verified = await memory.verifyMemoryLedger(events);
-        if (!verified.valid) return false;
-        for (let i = events.length - 1; i >= 0; i--) {
-          const event = events[i];
-          let content = {};
-          try { content = event && typeof event.content === 'string' ? JSON.parse(event.content) : {}; } catch { content = {}; }
-          const saved = content.physicsRuntime || (event && event.metadata && event.metadata.physicsRuntime);
-          if (saved && physicsRuntime.restore(saved)) return true;
-        }
-      } catch { /* runtime starts clean when no verified ledger is available */ }
-      return false;
-    })();
-  }
-  return physicsRestorePromise;
-}
-
-async function prepareRuntimeTurn(text, messageBias) {
-  await restorePhysicsRuntime();
-  const observation = {
-    ledger: liveLedger(),
-    receipt: liveReceipt(),
-    card: liveCard(),
-    rho: liveRho(),
-    sparkStep: liveStep(),
-    senses: (() => { try { return window.__zerefOnyxx && window.__zerefOnyxx.summary || null; } catch { return null; } })(),
-    messageBias: Number.isFinite(messageBias) ? messageBias : null,
-  };
-  physicsRuntime.observe(observation, text);
-  return physicsRuntime.context();
-}
-
-// A message hashed to one bias number, bounded [-1, 1], the way the
-// Live Math space hashes each message into her Spark as bias. FNV-1a,
-// deterministic: the same words always give the same number, and no
-// randomness is ever used here.
-function hashBias(text) {
-  const bytes = new TextEncoder().encode(String(text || ''));
-  let h = 0x811c9dc5;
-  for (let i = 0; i < bytes.length; i++) {
-    h ^= bytes[i];
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  const hex = ('0000000' + h.toString(16)).slice(-8);
-  const bias = (h / 4294967296) * 2 - 1;
-  return { hex, bias: Math.round(bias * 1e6) / 1e6 };
-}
-
-// Live readers. Every value comes from a poller the page already runs:
-// the ledger strip (onyxx-ledger.js), the HER54 receipt (onyxx-her54.js),
-// the live card (onyxx-her54.js), the Spark timer (chat.js), and the
-// opted-in senses summary (onyxx-sender.mjs). Nothing is fetched here,
-// and a value the page does not have stays unavailable.
-function liveLedger() { try { return window.__zerefLiveLedger || null; } catch { return null; } }
-function liveReceipt() { try { return window.__zerefLiveReceipt || null; } catch { return null; } }
-function liveCard() { try { return window.__zerefLiveCard || null; } catch { return null; } }
-function liveStep() {
-  try { if (Number.isInteger(window.__zerefWorldSparkStep)) return window.__zerefWorldSparkStep; } catch { /* fall through */ }
-  const r = liveReceipt();
-  if (r && Number.isInteger(r.sparkStep)) return r.sparkStep;
-  const l = liveLedger();
-  if (l && Number.isInteger(l.sparkStep)) return l.sparkStep;
-  try { if (Number.isInteger(window.__zerefSparkStep)) return window.__zerefSparkStep; } catch { /* fall through */ }
-  return null;
-}
-function liveRho() {
-  try { if (typeof window.__zerefRho === 'number' && isFinite(window.__zerefRho)) return window.__zerefRho; } catch { /* fall through */ }
-  const l = liveLedger();
-  return l && typeof l.rho === 'number' ? l.rho : null;
-}
 function num(v, digits) { return (typeof v === 'number' && isFinite(v)) ? v.toFixed(digits) : 'unavailable'; }
 function int(v) { return Number.isInteger(v) ? v.toLocaleString('en-US') : 'unavailable'; }
 
@@ -732,13 +653,13 @@ async function generateOnce(text, opts) {
   // older lines fold into a labelled digest, dropped always 0. Each model
   // still tokenizes with its own tokenizer in the worker; the estimate
   // only bounds the resident set so generation cannot spike memory.
-  let mode, folded, codec, snapshot, translated;
+  let mode, folded, codec, snapshot, translated, useChatTemplate = false;
   try {
     mode = (DEVICE_PROFILE.isIOS || window.__zerefSafeMode === true) ? 'slow' : (loaded.mode || modelMode(loaded, DEVICE_PROFILE)); // light generation: smallest resident context on constrained tabs
     folded = foldContextLines(inj.lines, mode);
     inj.lines = folded.lines;
     inj.foldReceipt = folded.receipt;
-    const useChatTemplate = loaded.kind === 'chat' && loaded.chatTemplate;
+    useChatTemplate = loaded.kind === 'chat' && loaded.chatTemplate;
     codec = resolveModelCodec({
       modelId: loaded.id,
       kind: loaded.kind,
@@ -951,22 +872,8 @@ async function renderStorage() {
 }
 
 // The mouth the chat script reads. `active` is true only when a guest
-// voice is loaded AND chosen as the mouth.
-window.__onyxxPhysicsRuntime = {
-  prepareTurn(text) {
-    const hashed = hashBias(text);
-    return prepareRuntimeTurn(text, hashed.bias);
-  },
-  feedback(text) {
-    physicsRuntime.feedback(text);
-    return physicsRuntime.context();
-  },
-  feedbackToken(tokenText) {
-    return physicsRuntime.feedbackToken(tokenText);
-  },
-  snapshot() { return physicsRuntime.snapshot(); },
-};
-
+// voice is loaded AND chosen as the mouth. The HER54 runtime host
+// (her54-runtime-host.mjs) installs window.__onyxxPhysicsRuntime.
 window.__zerefLocalModel = {
   get active() { return mouth === 'guest' && !!loaded; },
   get name() { return loaded ? loaded.name : ''; },
