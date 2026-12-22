@@ -2,40 +2,40 @@
  "schema": "zeref-browser-brain-v1",
  "provenance": {
   "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-  "training_steps": 50864,
-  "checkpoint_sha256": "8eec342bd24df2af37ec4ebabc237a6680cd1523259219659717ebe69a5b9134",
-  "release_tag": "zeref-006-cycle-102-8eec342bd24d",
-  "release_asset_sha256": "f83ec636a5869dad2a834d868a249b751e80a551f97ef8c2c0bda91378c41b00",
+  "training_steps": 51504,
+  "checkpoint_sha256": "59d06f8eec677d54bdbcccd42cbcb6ea3403944784b7aff423dd9ea376a6f01e",
+  "release_tag": "zeref-006-cycle-104-59d06f8eec67",
+  "release_asset_sha256": "0f789f8d63386182306aeadbb60004d85e3487d3a27c681695ed156c0337ef9f",
   "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
   "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
   "torch": "2.6.0+cpu",
   "onnxruntime": "1.32.0",
-  "onnx": "1.23.2",
-  "onnxslim": "0.1.99",
+  "onnx": "1.24.0",
+  "onnxslim": "0.1.101",
   "python": "3.11.18",
-  "exported_at": "2026-12-07T02:15:56+0000"
+  "exported_at": "2026-12-22T17:25:58+0000"
  },
  "onnx": {
   "file": "zeref-step.onnx",
-  "bytes": 96773022,
-  "sha256": "e70edb26109dbca088a49becad43f95f40cce1c35fa6c796d93c2b1087b36f92",
+  "bytes": 100841926,
+  "sha256": "1cab6342c976aed90fe9a66d1bc6c78a19b36fcbd030e23aa4d61e75f08f45cb",
   "dtype": "float32",
   "opset": 17,
   "chunks": [
    {
     "file": "zeref-step.onnx.part00",
     "bytes": 47185920,
-    "sha256": "816e6498b18af68ec3419e92fdeb651dc38b67be3e1ed5472c784d99d6baed14"
+    "sha256": "7f285f659bbddda0beabce2cc8a9ed24b43efd5ab1c04bd87c3253ee704da243"
    },
    {
     "file": "zeref-step.onnx.part01",
     "bytes": 47185920,
-    "sha256": "e21e736bfc47b7f86444896fdbd2378573f13b93bc13982aefe2e3defbae2089"
+    "sha256": "b6284b437acb2e2a13cadaaec005a8f9479e1a8212cfbe9d003242139b7c3aa8"
    },
    {
     "file": "zeref-step.onnx.part02",
-    "bytes": 2401182,
-    "sha256": "a97265ab79de0d573c86c1263932c121c2ae142546f55a5de45b07d55a4764f5"
+    "bytes": 6470086,
+    "sha256": "d8724107e55c3dc2113f6778e1985d636e411684072ab9aae3ee6ef44177e132"
    }
   ]
  },
@@ -52,7 +52,7 @@
   ]
  },
  "dims": {
-  "n_layers": 44,
+  "n_layers": 46,
   "n_heads": 4,
   "head_dim": 64,
   "state_width": 54,
@@ -61,6 +61,38 @@
   "max_seq_len": 2048,
   "bos_id": 1,
   "eos_id": 2
+ },
+ "conditioning": {
+  "input": "condition54",
+  "dimensions": 54,
+  "path": "cond54_direct",
+  "trained_steps": 51504,
+  "direct_optimizer_member": "cond_in.weight",
+  "direct_cycle_optimizer_updates": 320,
+  "direct_kept_training_steps_total": 3920,
+  "direct_optimizer_provenance": "passed",
+  "direct_weight_l2": 0.2596276104450226,
+  "direct_weight_std": 0.002208139980211854,
+  "direct_weight_spectral_norm": 0.1604427844285965,
+  "weight_gate": "passed",
+  "nonzero_input_logit_max_abs_delta": 2.171773910522461,
+  "onnx_vs_torch_nonzero_input_max_abs_diff": 1.1920928955078125e-05,
+  "step_receipts": [
+   {
+    "stage": "prefill_seq_gt_1",
+    "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
+    "max_logit_shift": 2.1717779636383057
+   },
+   {
+    "stage": "decode_step_1",
+    "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
+    "max_logit_shift": 1.097646713256836
+   }
+  ],
+  "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
+  "per_token_dynamic": true,
+  "state_update_contract": "browser provider supplies the current bounded HER54 state at prefill and before every decode step",
+  "unobserved_channels": "zero-filled by browser adapter"
  },
  "decoding": {
   "mode": "greedy (temperature 0, argmax)",
@@ -88,11 +120,11 @@
  "classification": "chainborn continuant",
  "ledger_accounting": {
   "S_lived": 1603,
-  "S_taught_lessons": 2537,
+  "S_taught_lessons": 3471,
   "S_taught_self_study": 0,
-  "R_pin": 50864,
-  "S_world_ticks": 10,
-  "world_chain_tail_sha256": "2eb70414fc33938d068e0ff950d080ac4c392de781a7b4cb205c4a40e6602475"
+  "R_pin": 51504,
+  "S_world_ticks": 105,
+  "world_chain_tail_sha256": "842959b7959091d29ff7b5e8b5cbadb51d77fbb3b0e96a80012c82099fec6477"
  },
- "ledger_sha256": "60e6a05f05733b6276a5c232cf24221fa49400030c0b59e1cee46ef28a0edba7"
+ "ledger_sha256": "c8b09305616a08d723e69cb422871be79d318235bc46ff45b05ec15e9a1defae"
 }
