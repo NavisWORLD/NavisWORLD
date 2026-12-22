@@ -18,7 +18,8 @@
     lessons: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-lessons-006/manifest.json',
     dictionary: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-dictionary-shelf/manifest.json',
     cleanTalk: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-talk-lessons/dialogue.jsonl',
-    browserManifest: 'zeref-brain/manifest.json'
+    browserManifest: 'zeref-brain/manifest.json',
+    registry: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/models/qc67/guidelines/registry.json'
   };
   const $ = id => document.getElementById(id);
   const put = (id, value) => { const node = $(id); if (node) node.textContent = value == null ? 'Unavailable' : String(value); };
@@ -515,6 +516,37 @@
       ? 'Pin and browser copy agree. One model at a time on Talk, woken only on a tap. This console never loads the model, so it adds no model memory peak.'
       : 'One model at a time on Talk, woken only on a tap. This console never loads the model. If the copies differ, the mismatch above is the truth until a new browser export lands.');
   }
+async function renderRegistry() {
+    if (!due('registry', 300000)) return;
+    const readAt = new Date();
+    let registry = null;
+    try { registry = await json(SOURCES.registry); } catch { registry = null; }
+    const guidelines = registry && Array.isArray(registry.guidelines) ? registry.guidelines : null;
+    if (!guidelines) {
+      ['registry-total','registry-implemented','registry-partial','registry-null','registry-dead','registry-revision'].forEach(id => put(id, 'Unavailable'));
+      put('registry-age', 'Registry source unavailable');
+      put('registry-list', 'The HF guideline registry could not be read from Beast Box main. No count is guessed and nothing is shown green.');
+      return;
+    }
+    const counted = { implemented: 0, partial: 0, null: 0, dead: 0, other: 0 };
+    guidelines.forEach(g => { if (Object.hasOwn(counted, g && g.status)) counted[g.status] += 1; else counted.other += 1; });
+    const summary = registry.summary && registry.summary.by_status ? registry.summary.by_status : {};
+    const summaryAgrees = registry.summary && registry.summary.total === guidelines.length
+      && ['implemented','partial','null','dead'].every(k => summary[k] === counted[k]);
+    put('registry-total', guidelines.length.toLocaleString());
+    put('registry-total-detail', 'Guidelines counted on this page from the registry array, schema ' + (registry.schema || 'unavailable') + '. Source summary ' + (summaryAgrees ? 'agrees with the counted array.' : 'DISAGREES with the counted array, the counted array is shown.'));
+    put('registry-implemented', counted.implemented.toLocaleString());
+    put('registry-partial', counted.partial.toLocaleString());
+    put('registry-null', counted.null.toLocaleString());
+    put('registry-dead', counted.dead.toLocaleString() + (counted.other ? ' (+' + counted.other + ' other status)' : ''));
+    put('registry-revision', typeof registry.hf_revision === 'string' ? registry.hf_revision.slice(0, 12) : 'Unavailable');
+    put('registry-revision-detail', 'Kit ' + (registry.hf_guideline_repository || 'unavailable') + ' at revision ' + (registry.hf_revision || 'unavailable') + ', canonical pin repository ' + (registry.hf_canonical_pin_repository || 'unavailable') + '. Hugging Face is the guideline source, GitHub main is the implementation and receipts source.');
+    // The registry file carries no source timestamp, so its age is
+    // unknown. It is labeled with the read time and never shown fresh.
+    put('registry-age', 'Read ' + readAt.toLocaleTimeString() + ' · source has no timestamp, age unknown, not shown fresh');
+    const lines = guidelines.map(g => (g.id || '?') + ' [' + (g.status || 'unknown') + (g.label ? ' / ' + g.label : '') + '] ' + (g.title || ''));
+    put('registry-list', 'All ' + guidelines.length + ' guidelines from the source, read ' + readAt.toLocaleString() + ': ' + lines.join(' · '));
+  }
   async function renderReceipt() {
     try {
       const receipt = await json(SOURCES.receipt);
@@ -697,7 +729,7 @@
     } finally {
       button.disabled = false;
       refreshBusy = false;
-      await Promise.allSettled([renderTeacher(), (async () => { const pin = await renderPin(); await renderModel(pin); })(), renderGrowthCounters(), due('receipt', 300000) ? renderReceipt() : Promise.resolve(), due('ledger', 300000) ? renderLedger() : Promise.resolve(), due('heart', 3600000) ? renderHeart() : Promise.resolve(), renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]);
+      await Promise.allSettled([renderTeacher(), (async () => { const pin = await renderPin(); await renderModel(pin); })(), renderGrowthCounters(), renderRegistry(), due('receipt', 300000) ? renderReceipt() : Promise.resolve(), due('ledger', 300000) ? renderLedger() : Promise.resolve(), due('heart', 3600000) ? renderHeart() : Promise.resolve(), renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]);
     }
   }
   function scheduleRefresh() {

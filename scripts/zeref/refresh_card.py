@@ -309,7 +309,12 @@ def collect(token: str | None) -> dict:
             "signals": None,
         }
         live_tick_err = live_tick_err or live_head_err or "live tick failed schema, identity, or head validation"
-    recent = (dig(diary, "recent") or [None])[0] or {}
+    recent_list = [r for r in (dig(diary, "recent") or []) if isinstance(r, dict)]
+    recent = recent_list[0] if recent_list else {}
+    # A diary tick can record no place. Never invent one: fall back to the
+    # newest entry that records a place and name its tick, so the snapshot
+    # stays honest about where the place came from.
+    placed = next((r for r in recent_list if isinstance(r.get("place"), str) and r.get("place")), {})
     # The approved model pin is read from the public GitHub pin artifact.
     # A separate live-serving step is unavailable without a live inference service.
     live_step = None
@@ -334,7 +339,8 @@ def collect(token: str | None) -> dict:
             "tick": dig(diary, "tick"),
             "stage_name": dig(diary, "stage_name"),
             "mood": recent.get("mood"),
-            "place": recent.get("place"),
+            "place": placed.get("place"),
+            "place_tick": placed.get("tick"),
             "last_tick_at": dig(diary, "last_tick_at"),
             "seed_label": dig(diary, "labels", "seed"),
         },

@@ -594,7 +594,13 @@ check(seed_diary.get("tick", 0) > 0 and seed_diary.get("tick", 0) <= live_diary.
 # Zeref's diary moves places as she lives, so the seed's place need not equal
 # the live one. The snapshot is verified by tick validity above and the brain
 # check below; here it only has to record a stage and a place.
-check(isinstance(seed_diary.get("stage_name"), str) and seed_diary.get("stage_name") and isinstance(seed_diary.get("place"), str) and seed_diary.get("place"), "motion-seed records a diary location/stage")
+# Place may honestly be null when the diary tick recorded none; a snapshot
+# must never invent a place. Stage stays required, place is string-or-null,
+# and a recorded place_tick must not be ahead of the snapshot tick.
+check(isinstance(seed_diary.get("stage_name"), str) and seed_diary.get("stage_name")
+      and (seed_diary.get("place") is None or (isinstance(seed_diary.get("place"), str) and seed_diary.get("place")))
+      and (seed_diary.get("place_tick") is None or (isinstance(seed_diary.get("place_tick"), int) and 0 < seed_diary.get("place_tick") <= seed_diary.get("tick", 0))),
+      "motion-seed records a diary stage and an honest place (string or null, never invented)")
 # Same staleness as the diary check above: the pin moves, so the seed's pin
 # need not equal the live one. It must be a recorded pin, not from the future.
 check(isinstance(seed_brain.get("pin_step"), int) and 0 < seed_brain.get("pin_step") <= live_brain.get("pin_step", 0) and isinstance(seed_brain.get("pin_sha_prefix"), str) and len(seed_brain.get("pin_sha_prefix")) >= 8, "motion-seed brain pin is recorded and not ahead of live card")

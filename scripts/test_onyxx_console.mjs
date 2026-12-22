@@ -233,3 +233,16 @@ assert.match(chatJs, /zeref-dictionary-shelf\/manifest\.json/);
 assert.match(chatJs, /lessons-006 \+ /);
 assert.match(chatJs, /matches pin/);
 console.log('Lane 4 real growth and Rawrphos contract: PASS');
+
+// HF registry contract 2026-12-21 night: counts rendered from the Beast
+// main registry source with read timestamp, summary cross-check, no
+// hardcoded green, source age unknown stated plainly.
+for (const id of ['registry-total','registry-implemented','registry-partial','registry-null','registry-dead','registry-revision','registry-age','registry-list'])
+  assert.ok(html.includes('id="' + id + '"'), 'missing registry element: ' + id);
+assert.match(js, /models\/qc67\/guidelines\/registry\.json/);
+assert.match(js, /renderRegistry/);
+assert.match(js, /summaryAgrees/);
+assert.match(js, /source has no timestamp, age unknown, not shown fresh/);
+assert.match(js, /No count is guessed and nothing is shown green/);
+assert.doesNotMatch(js, /registry-(total|implemented|partial|null|dead)'[^)]*'\d/);
+console.log('HF registry render contract: PASS');
