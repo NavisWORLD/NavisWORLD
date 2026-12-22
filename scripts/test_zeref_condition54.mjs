@@ -114,7 +114,9 @@ await assert.rejects(
 const browserSource = readFileSync(new URL('../docs/zeref-brain/brain.mjs', import.meta.url), 'utf8');
 const chatSource = readFileSync(new URL('../docs/chat.js', import.meta.url), 'utf8');
 const physicsSource = readFileSync(new URL('../docs/onyxx-physics-runtime.mjs', import.meta.url), 'utf8');
-const modelAdapterSource = readFileSync(new URL('../docs/onyxx-models.mjs', import.meta.url), 'utf8');
+const modelAdapterSource = readFileSync(new URL('../docs/her54-runtime-host.mjs', import.meta.url), 'utf8');
+const guestShelfSource = readFileSync(new URL('../docs/onyxx-models.mjs', import.meta.url), 'utf8');
+assert.ok(guestShelfSource.includes("from './her54-runtime-host.mjs'"));
 assert.ok(browserSource.includes("conditionSpec.per_token_dynamic !== true"));
 assert.ok(browserSource.includes("conditionSpec.direct_weight_std"));
 assert.ok(browserSource.includes("conditionSpec.direct_weight_spectral_norm"));
