@@ -2,10 +2,10 @@
  "schema": "zeref-browser-brain-v1",
  "provenance": {
   "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-  "training_steps": 51504,
-  "checkpoint_sha256": "59d06f8eec677d54bdbcccd42cbcb6ea3403944784b7aff423dd9ea376a6f01e",
-  "release_tag": "zeref-006-cycle-104-59d06f8eec67",
-  "release_asset_sha256": "0f789f8d63386182306aeadbb60004d85e3487d3a27c681695ed156c0337ef9f",
+  "training_steps": 51824,
+  "checkpoint_sha256": "539499877582915d78c7b6bc98b84e64fcdc3c211a1ad7debe6a0e6674dbe435",
+  "release_tag": "zeref-006-cycle-105-539499877582",
+  "release_asset_sha256": "7d858ea675a77e02abfb281fbfa4e0c43efd0e0938574db4358cd845176f5ed6",
   "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
   "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
   "torch": "2.6.0+cpu",
@@ -13,29 +13,29 @@
   "onnx": "1.24.0",
   "onnxslim": "0.1.101",
   "python": "3.11.18",
-  "exported_at": "2026-12-22T17:25:58+0000"
+  "exported_at": "2026-12-22T19:09:08+0000"
  },
  "onnx": {
   "file": "zeref-step.onnx",
   "bytes": 100841926,
-  "sha256": "1cab6342c976aed90fe9a66d1bc6c78a19b36fcbd030e23aa4d61e75f08f45cb",
+  "sha256": "38ae696bc3e61bdd93fb7bbcd4c87caf7c033d122622003897c517e267369044",
   "dtype": "float32",
   "opset": 17,
   "chunks": [
    {
     "file": "zeref-step.onnx.part00",
     "bytes": 47185920,
-    "sha256": "7f285f659bbddda0beabce2cc8a9ed24b43efd5ab1c04bd87c3253ee704da243"
+    "sha256": "4624810bb5e027040b34b38f59f8deec2130ecbe2cedca934d3b42e87a423f0f"
    },
    {
     "file": "zeref-step.onnx.part01",
     "bytes": 47185920,
-    "sha256": "b6284b437acb2e2a13cadaaec005a8f9479e1a8212cfbe9d003242139b7c3aa8"
+    "sha256": "81454efabd0e8dfc1274e5ae6a8aef77b6d0780fc85c725b47f07c6e3a253cee"
    },
    {
     "file": "zeref-step.onnx.part02",
     "bytes": 6470086,
-    "sha256": "d8724107e55c3dc2113f6778e1985d636e411684072ab9aae3ee6ef44177e132"
+    "sha256": "0788e79f8049692c01e480d09a2b27aea036b9575ce590f2257e2ca7b1812d31"
    }
   ]
  },
@@ -66,27 +66,27 @@
   "input": "condition54",
   "dimensions": 54,
   "path": "cond54_direct",
-  "trained_steps": 51504,
+  "trained_steps": 51824,
   "direct_optimizer_member": "cond_in.weight",
   "direct_cycle_optimizer_updates": 320,
-  "direct_kept_training_steps_total": 3920,
+  "direct_kept_training_steps_total": 3936,
   "direct_optimizer_provenance": "passed",
-  "direct_weight_l2": 0.2596276104450226,
-  "direct_weight_std": 0.002208139980211854,
-  "direct_weight_spectral_norm": 0.1604427844285965,
+  "direct_weight_l2": 0.25952669978141785,
+  "direct_weight_std": 0.002207280835136771,
+  "direct_weight_spectral_norm": 0.16041556000709534,
   "weight_gate": "passed",
-  "nonzero_input_logit_max_abs_delta": 2.171773910522461,
-  "onnx_vs_torch_nonzero_input_max_abs_diff": 1.1920928955078125e-05,
+  "nonzero_input_logit_max_abs_delta": 2.1762843132019043,
+  "onnx_vs_torch_nonzero_input_max_abs_diff": 1.0967254638671875e-05,
   "step_receipts": [
    {
     "stage": "prefill_seq_gt_1",
     "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
-    "max_logit_shift": 2.1717779636383057
+    "max_logit_shift": 2.1762821674346924
    },
    {
     "stage": "decode_step_1",
     "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
-    "max_logit_shift": 1.097646713256836
+    "max_logit_shift": 1.0882353782653809
    }
   ],
   "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
@@ -120,11 +120,11 @@
  "classification": "chainborn continuant",
  "ledger_accounting": {
   "S_lived": 1603,
-  "S_taught_lessons": 3471,
+  "S_taught_lessons": 3881,
   "S_taught_self_study": 0,
-  "R_pin": 51504,
+  "R_pin": 51824,
   "S_world_ticks": 105,
   "world_chain_tail_sha256": "842959b7959091d29ff7b5e8b5cbadb51d77fbb3b0e96a80012c82099fec6477"
  },
- "ledger_sha256": "c8b09305616a08d723e69cb422871be79d318235bc46ff45b05ec15e9a1defae"
+ "ledger_sha256": "5a67129f956175983d046314e9cd0048a415ec2f2d91a9ac831ead0d31a6b494"
 }
