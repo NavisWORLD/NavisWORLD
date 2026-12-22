@@ -948,6 +948,10 @@
       let physicsBefore = null;
       let physicsRuntime = null;
       try {
+        // The HER54 host is a small shared module. On iOS the guest shelf
+        // (onyxx-models.mjs) loads only on a Models tab tap, so Talk must
+        // load the host itself or the pinned brain gets no condition54.
+        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs');
         physicsRuntime = window.__onyxxPhysicsRuntime || null;
         if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
         if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
