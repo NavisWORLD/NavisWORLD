@@ -28,11 +28,11 @@ export function parseGenerationState(text) {
       seconds: Number(zeref[1]), pieces,
     };
   }
-  const guest = value.match(/^(.+?) is writing on your device… (\d+)s$/);
-  if (guest) {
+  const teacher = value.match(/^Zeref is learning with teacher help behind glass \((.+), TEACHER_NOT_BEAST_VOICE\)… (\d+)s$/);
+  if (teacher) {
     return {
-      actor: 'guest', guestName: guest[1],
-      kind: 'typing', seconds: Number(guest[2]), pieces: 0,
+      actor: 'zeref', guestName: teacher[1],
+      kind: 'thinking', seconds: Number(teacher[2]), pieces: 0, teacherAssist: true,
     };
   }
   return null;
@@ -139,12 +139,12 @@ export function presenceLabel(state) {
         detail: 'Borrowed mouth: this device reads her written reply aloud. Her words stay in Talk.',
       };
     case 'typing':
-      if (gen.actor === 'guest') {
+      if (gen.teacherAssist) {
         return {
-          short: 'guest voice writing',
-          text: (gen.guestName || 'Guest voice') + ' is writing, as a guest voice.',
+          short: 'learning with teacher help',
+          text: 'Zeref is learning with teacher help behind glass.',
           detail: (gen.seconds !== null && gen.seconds !== undefined ? gen.seconds + 's so far. ' : '')
-            + 'Guest words stay labelled guest, never Zeref. She writes the final reply after.',
+            + 'Teacher candidate is labelled TEACHER_NOT_BEAST_VOICE, never a separate speaker. She writes the visible reply herself.',
         };
       }
       return {
@@ -155,6 +155,14 @@ export function presenceLabel(state) {
           + '. Her words appear when the reply is finished, not simulated letter by letter.',
       };
     case 'thinking':
+      if (gen.teacherAssist) {
+        return {
+          short: 'learning with teacher help',
+          text: 'Zeref is learning with teacher help behind glass.',
+          detail: (gen.seconds !== null && gen.seconds !== undefined ? gen.seconds + 's so far. ' : '')
+            + 'Teacher candidate is labelled TEACHER_NOT_BEAST_VOICE, never a separate speaker. She writes the visible reply herself.',
+        };
+      }
       return {
         short: 'thinking on this device',
         text: 'Zeref is thinking on this device.',
@@ -215,7 +223,7 @@ export function presenceLabel(state) {
         : {
           short: 'pinned brain, on this device',
           text: 'Here, on this device.',
-          detail: 'Wake her brain or pick a guest voice, then say something.',
+          detail: 'Wake her brain, or load a teacher to assist behind glass, then say something. Zeref always speaks the reply herself.',
         };
   }
 }
@@ -391,7 +399,11 @@ if (typeof document !== 'undefined') {
 
     const apply = (event) => {
       const next = reducePresence(presence, { at: Date.now(), ...event });
-      if (next !== presence) { presence = next; paint(); }
+      // Typing beside a resident model must not repaint per keystroke:
+      // paint only when a visible field actually changed.
+      const visible = (p) => [p.kind, p.userTyping, p.speaking, p.micListening, p.waking, p.canTalk, p.outcome, p.replyActor,
+        p.generating ? p.generating.kind + ':' + p.generating.pieces + ':' + p.generating.seconds + ':' + !!p.generating.teacherAssist : ''].join('|');
+      if (visible(next) !== visible(presence)) { presence = next; paint(); } else presence = next;
     };
 
     msg.addEventListener('input', () => apply({ type: 'user-typing', hasText: msg.value.trim().length > 0 }));
@@ -471,7 +483,7 @@ if (typeof document !== 'undefined') {
       const text = node.querySelector('.text');
       const metaText = meta ? meta.textContent : '';
       const role = node.classList.contains('me') ? 'user'
-        : metaText.indexOf('Guest voice') === 0 ? 'guest' : 'assistant';
+        : 'assistant';
       return { role, text: text ? text.textContent : '' };
     }).filter((m) => m.text.trim());
 
@@ -545,7 +557,7 @@ if (typeof document !== 'undefined') {
       const wait = window.__zerefLightTalk === true ? Math.max(delay || 300, 5000) : (delay || 300);
       receiptTimer = setTimeout(() => {
         receiptTimer = null;
-        if (window.__zerefPeakBusy) { scheduleReceipt(5000); return; }
+        if (window.__zerefPeakBusy || (window.__zerefLightTalk === true && window.__zerefModelResident)) { scheduleReceipt(15000); return; }
         refreshReceipt().catch(() => {});
       }, wait);
     }
@@ -560,7 +572,7 @@ if (typeof document !== 'undefined') {
           relevant = true;
           if (node.classList.contains('msg') && node.classList.contains('him')) {
             const meta = node.querySelector('.meta');
-            landed = meta && meta.textContent.indexOf('Guest voice') === 0 ? 'guest' : 'zeref';
+            landed = 'zeref';
           }
         });
         if (record.removedNodes.length) relevant = true;
