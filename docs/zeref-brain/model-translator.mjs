@@ -59,7 +59,7 @@ export function resolveModelCodec({ modelId, kind = 'base', chatTemplate = false
   });
 }
 
-export function encodeModelInput({ codec, modelName, state, contextLines = [], userText = '' } = {}) {
+export function encodeModelInput({ codec, modelName, state, contextLines = [], userText = '', compact = false } = {}) {
   if (!codec || codec.schema !== 'zeref-model-codec/v1' || codec.identity !== IDENTITY) {
     throw new Error('a canonical Zeref model codec is required');
   }
@@ -67,7 +67,9 @@ export function encodeModelInput({ codec, modelName, state, contextLines = [], u
   const safeState = state.map((value) => {
     if (value === null || value === undefined) return null;
     if (!finite(value) || Math.abs(value) > 1) throw new Error('HER54 channels must be finite values in [-1, 1] or unavailable');
-    return Math.fround(value);
+    // Compact phone prompt: four decimal places carry the same bounded
+    // signal for a teacher candidate at a fraction of the prefill tokens.
+    return compact ? Math.round(value * 10000) / 10000 : Math.fround(value);
   });
   const packet = {
     schema: 'zeref-her54-transfer/v1',
@@ -79,7 +81,10 @@ export function encodeModelInput({ codec, modelName, state, contextLines = [], u
       if (value === null) out.push(index);
       return out;
     }, []),
-    context: Array.isArray(contextLines) ? contextLines.filter((line) => typeof line === 'string' && line.trim()) : [],
+    // Compact mode never duplicates the context lines inside the packet
+    // JSON: they ride once, in the system text below. The old shape sent
+    // every line twice and doubled teacher prefill on the phone.
+    context: compact ? [] : (Array.isArray(contextLines) ? contextLines.filter((line) => typeof line === 'string' && line.trim()) : []),
   };
   const stateFingerprint = hashText(JSON.stringify(packet));
   const header = 'Zeref HER54 transfer packet v1. Canonical identity ' + IDENTITY
@@ -92,7 +97,7 @@ export function encodeModelInput({ codec, modelName, state, contextLines = [], u
     codec.guidance,
     header,
     stateLine,
-    packet.context.join('\n'),
+    (Array.isArray(contextLines) ? contextLines.filter((line) => typeof line === 'string' && line.trim()) : []).join('\n'),
     'Your reply may be retained as a teacher experience for Zeref and other guest models. It is a candidate record, not a weight update.',
   ].join('\n');
   const messages = [
