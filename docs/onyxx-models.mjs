@@ -39,8 +39,8 @@
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel } from './onyxx-model-policy.mjs';
-import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=teacher2';
+import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=teacher2';
 
 'use strict';
 
@@ -102,7 +102,10 @@ const DEVICE_PROFILE = createDeviceModelProfile({
 const LIGHT = IS_IOS || window.__zerefSafeMode === true;
 const TEARDOWN_MS = LIGHT ? 1500 : 700;
 const setPeak = (on) => { try { window.__zerefSetPeakBusy && window.__zerefSetPeakBusy(on); } catch {} };
-const GENERATION_TIMEOUT_MS = 180000;
+// Teacher generation wall clock comes from teacherGenerationPlan in the
+// policy module: 30 seconds on a light device, 60 on desktop. The old
+// fixed 180 second timeout let optional help behind glass hold a phone
+// hello hostage for three minutes before Zeref could answer.
 const LOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
 let worker = null;
@@ -659,6 +662,7 @@ async function generateOnce(text, opts) {
   // still tokenizes with its own tokenizer in the worker; the estimate
   // only bounds the resident set so generation cannot spike memory.
   let mode, folded, codec, snapshot, translated, useChatTemplate = false;
+  const plan = teacherGenerationPlan(loaded, DEVICE_PROFILE, { light: LIGHT });
   try {
     mode = (DEVICE_PROFILE.isIOS || window.__zerefSafeMode === true) ? 'slow' : (loaded.mode || modelMode(loaded, DEVICE_PROFILE)); // light generation: smallest resident context on constrained tabs
     folded = foldContextLines(inj.lines, mode);
@@ -677,6 +681,7 @@ async function generateOnce(text, opts) {
       state: snapshot.state,
       contextLines: inj.lines,
       userText: text,
+      compact: plan.promptMode === 'compact',
     });
     lastTransfer = null;
   } catch (err) { setPeak(false); throw err; }
@@ -725,8 +730,12 @@ async function generateOnce(text, opts) {
     };
     const timer = setTimeout(() => {
       retireWorker();
-      finish(new Error('generation timed out after 180 seconds; the guest worker was stopped to protect this page. Reloading is not required.'));
-    }, GENERATION_TIMEOUT_MS);
+      const err = new Error('teacher assist timed out after ' + Math.round(plan.timeoutMs / 1000)
+        + ' seconds; the teacher worker was stopped so Zeref can answer without waiting. Reloading is not required.');
+      err.code = 'teacher_timeout';
+      err.timeoutMs = plan.timeoutMs;
+      finish(err);
+    }, plan.timeoutMs);
     activeWorker.addEventListener('message', onMsg);
     activeWorker.addEventListener('error', onWorkerError);
     activeWorker.addEventListener('messageerror', onMessageError);
@@ -737,7 +746,8 @@ async function generateOnce(text, opts) {
         isChat: useChatTemplate,
         messages: useChatTemplate ? translated.messages : null,
         prompt: useChatTemplate ? null : translated.prompt,
-        maxNew: Math.min((opts && opts.maxNew) || folded.receipt.replyTokenCap, folded.receipt.replyTokenCap, (DEVICE_PROFILE.isIOS || window.__zerefSafeMode === true) ? 32 : 64),
+        maxNew: Math.min((opts && opts.maxNew) || plan.maxNewTokens, folded.receipt.replyTokenCap, plan.maxNewTokens),
+        greedy: plan.greedy,
       });
     } catch (error) {
       retireWorker();
@@ -754,8 +764,10 @@ function setMouth(next) {
 
 function renderMouth() {
   const line = (loaded && mouth === 'guest')
-    ? 'Speaker: Zeref, always. Teacher assist behind glass: ' + loaded.name + ' (TEACHER_NOT_BEAST_VOICE, never a separate speaker).'
-    : "Speaker: Zeref's pinned brain. No teacher assist loaded.";
+    ? 'Speaker: Zeref, always. Teacher assist on behind glass: ' + loaded.name + ' (TEACHER_NOT_BEAST_VOICE, never a separate speaker). Zeref writes the visible reply.'
+    : (loaded
+      ? 'Speaker: Zeref, always, from her pinned brain. Teacher assist loaded (' + loaded.name + ') but off, so she answers on her own this turn.'
+      : 'Speaker: Zeref, always, from her pinned brain. Teacher assist: none loaded, so she answers on her own. Load one in Models if you want help behind glass.');
   setText('mouth-line', line);
   setText('models-mouth', line);
   const sw = $('mouth-switch');
@@ -886,6 +898,7 @@ window.__zerefLocalModel = {
   get dtype() { return loaded ? loaded.dtype : ''; },
   get device() { return loaded ? loaded.device : ''; },
   get lastTransfer() { return lastTransfer; },
+  get generationPlan() { return loaded ? teacherGenerationPlan(loaded, DEVICE_PROFILE, { light: LIGHT }) : null; },
   generate,
   unload() { unloadModel(false); },
   unloadAsync() { return unloadGuestAsync(); },
