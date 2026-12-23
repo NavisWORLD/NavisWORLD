@@ -112,7 +112,7 @@ export function foldDigestLines(lines, capChars = 800) {
 export class DeviceComputeRunner {
   constructor({ storage, workerFactory, onProgress } = {}) {
     this.storage = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
-    this.workerFactory = workerFactory || (() => new Worker('onyxx-device-worker.js'));
+    this.workerFactory = workerFactory || (() => new Worker('onyxx-device-worker.js?v=talkfix1'));
     this.onProgress = onProgress || (() => {});
     this.cancelled = false;
     this.workers = [];
@@ -178,7 +178,8 @@ export class DeviceComputeRunner {
 }
 
 // Browser UI wiring. Guarded so node tests can import the pure parts.
-if (typeof document !== 'undefined') {
+if (typeof document !== 'undefined' && !window.__zerefDeviceComputeWired) {
+  window.__zerefDeviceComputeWired = true;
   const $ = (id) => document.getElementById(id);
   const toggle = $('device-compute-toggle');
   if (toggle) {

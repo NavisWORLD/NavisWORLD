@@ -5,7 +5,7 @@
 import * as ort from './ort/ort.wasm.min.mjs';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply } from './core.mjs?v=serving1';
+import { reply } from './core.mjs?v=talkfix1';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState } from './adaptive-state.mjs';
 

@@ -23,6 +23,8 @@ jobs:
         run: python scripts/check_profile.py
       - name: Onyxx Command dashboard contract
         run: node scripts/test_onyxx_console.mjs
+      - name: Talk receipt cleanup contract
+        run: node scripts/test_talk_receipt_cleanup.mjs
       - name: Verify workshop artwork is reproducible
         run: python scripts/build_workshop.py --check
       - name: Zeref door offline self-test

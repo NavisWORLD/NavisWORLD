@@ -22,7 +22,16 @@
     var bust = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now();
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+    // Deadline covers the body read, not just headers, so a stalled body
+    // cannot leave the poller busy forever.
     return fetch(bust, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (response) {
+        return response.text().then(function (text) {
+          return { ok: response.ok, status: response.status,
+            text: function () { return Promise.resolve(text); },
+            json: function () { return Promise.resolve(JSON.parse(text)); } };
+        });
+      })
       .finally(function () { if (timer) clearTimeout(timer); });
   }
   function set(id, text) { var n = $(id); if (n) n.textContent = text; }
@@ -339,7 +348,7 @@
   // strip shows its loading/unavailable text until a real cycle lands.
   if (LIGHT) {
     var started = false;
-    var startLedger = function () { if (!started && !window.__zerefPeakBusy && !window.__zerefModelResident) { started = true; poll(); } };
+    var startLedger = function () { if (started) return; if (window.__zerefPeakBusy || window.__zerefModelResident) { setTimeout(startLedger, 60000); return; } started = true; poll(); };
     ['tab-info', 'tab-math'].forEach(function (id) {
       var t = document.getElementById(id);
       if (t) t.addEventListener('click', startLedger, { once: true });

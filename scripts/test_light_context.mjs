@@ -264,7 +264,7 @@ assert.match(chat, /Teacher assist took too long on this device and was stopped 
 assert.match(chat, /one generation per turn to protect the tab, so no second follow-up was attempted/);
 assert.ok(!chat.includes('nothing useful to add'), 'misleading follow-up wording must be gone');
 assert.ok(!chat.includes('No teacher assist loaded'), 'confusing teacher wording must be gone from chat');
-assert.match(chat, /light-context\.mjs\?v=serving1/);
+assert.match(chat, /light-context\.mjs\?v=talkfix1/);
 assert.ok(!models.includes('180000'), '180 second teacher timeout must be gone');
 assert.ok(!models.includes('generation timed out after 180 seconds'));
 assert.match(models, /teacherGenerationPlan/);
@@ -272,7 +272,7 @@ assert.match(models, /err\.code = 'teacher_timeout'/);
 assert.match(models, /Teacher assist: none loaded, so she answers on her own/);
 assert.match(models, /but off, so she answers on her own this turn/);
 assert.ok(!index.includes('No teacher assist loaded'));
-assert.match(index, /chat\.js\?v=teacher3/);
+assert.match(index, /chat\.js\?v=talkfix1/);
 const worker = readFileSync(new URL('../docs/onyxx-model-worker.js', import.meta.url), 'utf8');
 assert.match(worker, /msg\.greedy === true/);
 assert.match(worker, /Math\.min\(msg\.maxNew \|\| 48, 96\)/);

@@ -15,7 +15,7 @@
 // Choosing each word piece: greedy (argmax) unless a pick function is passed. The chat page passes the
 // quantum-record dice (qrec.mjs, sha256 over RECORDED IBM shot records; default since Cory's 2026-11-21 7:00 PM CT
 // decision). There is no unseeded randomness anywhere: with the same thread and the same receipt, a reply replays exactly.
-import { allocateContextText, CONTEXT_CHAR_BUDGET } from './context-budget.mjs?v=serving1';
+import { allocateContextText, CONTEXT_CHAR_BUDGET } from './context-budget.mjs?v=talkfix1';
 
 export const MAX_NEW_TOKENS = 64;
 export const MAX_PROMPT_TOKENS = 448;

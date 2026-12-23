@@ -163,14 +163,14 @@ for (const id of ['chat-presence', 'log', 'msg', 'send', 'state', 'call-open', '
   'call-wave', 'brain-bar', 'mic', 'voice-toggle', 'tab-talk', 'tab-info', 'panel-talk', 'panel-info']) {
   assert.ok(html.includes('id="' + id + '"'), 'kept id ' + id);
 }
-assert.match(html, /talking-presence\.css\?v=presence1/);
+assert.match(html, /talking-presence\.css\?v=talkfix1/);
 const boot = read('../docs/boot-guard.js');
-assert.match(boot, /talking-presence\.mjs\?v=teacher2/);
+assert.match(boot, /talking-presence\.mjs\?v=talkfix1/);
 assert.match(boot, /__zerefLightTalk/);
 assert.match(boot, /if \(!light && !safe\)/); // no idle heavy load on iOS or in safe mode
 assert.doesNotMatch(boot, /location\.reload/);
-assert.match(mod, /from '\.\/onyxx-model-policy\.mjs'/);
-assert.match(mod, /onyxx-device-compute\.mjs\?v=loadfix1/);
+assert.match(mod, /from '\.\/onyxx-model-policy\.mjs\?v=talkfix1'/);
+assert.match(mod, /onyxx-device-compute\.mjs\?v=talkfix1/);
 assert.match(mod, /zeref-brain\/tokenizer\.mjs/);
 assert.match(mod, /zeref-brain\/token-infinity\.mjs/);
 assert.match(mod, /zeref-chat/);

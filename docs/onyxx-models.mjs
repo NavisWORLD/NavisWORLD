@@ -38,9 +38,9 @@
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
-import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=teacher2';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=teacher3';
-import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=teacher3';
+import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=talkfix1';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=talkfix1';
+import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=talkfix1';
 
 'use strict';
 
@@ -117,6 +117,7 @@ let nextId = 1;
 let lastTransfer = null;
 let armedWarningId = null; // warning gate: slow loads need a second tap
 let generationQueue = Promise.resolve(); // serialized generation
+let activeGenerationFinish = null; // settles the in-flight generation if its worker is unloaded
 const CHECKPOINT_KEY = 'onyxx-model-load-checkpoint-v1';
 function saveCheckpoint(entry, mode) {
   try {
@@ -178,12 +179,22 @@ function probeModel(entry, reuseWorker) {
 }
 
 function spawnWorker() {
-  return new Worker('onyxx-model-worker.js', { type: 'module' });
+  return new Worker('onyxx-model-worker.js?v=talkfix1', { type: 'module' });
 }
 function killWorker() {
   if (!worker) return;
   try { worker.terminate(); } catch { /* already gone */ }
   worker = null;
+  // Terminating a worker mid-generation sends no message back, so the
+  // generation promise would never settle: peak stayed raised, pollers
+  // stayed paused, and the serialized queue blocked every later turn.
+  if (activeGenerationFinish) {
+    const finish = activeGenerationFinish;
+    activeGenerationFinish = null;
+    const err = new Error('teacher worker was unloaded before it answered; no teacher words were used this turn');
+    err.code = 'teacher_unloaded';
+    finish(err);
+  }
 }
 
 function showProgress(on) {
@@ -345,6 +356,7 @@ async function loadModel(entry) {
   const probe = await probeModel(entry, worker);
   if (cancelled()) return;
   if (!probe.ok) {
+    killWorker(); // a timed-out probe worker must not stay resident beside Talk
     await recordGuestLoadOutcome(entry, { dtype: 'probe', device: 'hub' }, false, probe.message);
     loading = null; setPeak(false);
     document.body.classList.remove('model-loading');
@@ -364,6 +376,7 @@ async function loadModel(entry) {
       (entry.quantizationBytes[a.dtype] || Infinity) - (entry.quantizationBytes[b.dtype] || Infinity));
   }
   if (!attempts.length) {
+    killWorker();
     await recordGuestLoadOutcome(entry, { dtype: 'none', device: 'hub' }, false, 'no published quantization matched this device');
     loading = null; setPeak(false);
     document.body.classList.remove('model-loading');
@@ -415,6 +428,7 @@ async function loadModel(entry) {
     lastError = result.message;
   }
   if (cancelled()) return;
+  killWorker(); // last attempt may have timed out with a session still building
   loading = null; setPeak(false);
   document.body.classList.remove('model-loading');
   showProgress(false);
@@ -694,12 +708,14 @@ async function generateOnce(text, opts) {
     });
     lastTransfer = null;
   } catch (err) { setPeak(false); throw err; }
+  if (!worker || !loaded) { setPeak(false); throw new Error('teacher worker was unloaded before it answered; no teacher words were used this turn'); }
   return new Promise((resolve, reject) => {
     const activeWorker = worker;
     const id = nextId++;
     let settled = false;
     const retireWorker = () => {
       if (worker !== activeWorker) return;
+      if (activeGenerationFinish === finish) activeGenerationFinish = null;
       killWorker();
       loaded = null;
       if (mouth === 'guest') mouth = 'zeref';
@@ -709,6 +725,7 @@ async function generateOnce(text, opts) {
     const finish = (error, answer) => {
       if (settled) return;
       settled = true;
+      if (activeGenerationFinish === finish) activeGenerationFinish = null;
       setPeak(false);
       clearTimeout(timer);
       activeWorker.removeEventListener('message', onMsg);
@@ -745,6 +762,7 @@ async function generateOnce(text, opts) {
       err.timeoutMs = plan.timeoutMs;
       finish(err);
     }, plan.timeoutMs);
+    activeGenerationFinish = finish;
     activeWorker.addEventListener('message', onMsg);
     activeWorker.addEventListener('error', onWorkerError);
     activeWorker.addEventListener('messageerror', onMessageError);
@@ -932,10 +950,20 @@ async function discoverModels() {
       limit: '20',
     });
     if (query) params.set('search', query);
-    const response = await fetch('https://huggingface.co/api/models?' + params.toString(), {
-      headers: { Accept: 'application/json' },
-      cache: 'no-store',
-    });
+    if (loaded || loading) {
+      status.textContent = 'A teacher model is loaded or loading. Unload it before discovering more voices, so only one worker ever runs on this device.';
+      return;
+    }
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+    let response;
+    try {
+      response = await fetch('https://huggingface.co/api/models?' + params.toString(), {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+    } finally { if (timer) clearTimeout(timer); }
     if (!response.ok) throw new Error('Hugging Face search returned HTTP ' + response.status);
     const results = await response.json();
     const candidates = (Array.isArray(results) ? results : [])
