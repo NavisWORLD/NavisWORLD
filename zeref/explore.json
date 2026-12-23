@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-explore/v1",
- "explored_at": "2026-12-22T21:01:41Z",
+ "explored_at": "2026-12-23T20:53:32Z",
  "source": "GitHub REST API /users/NavisWORLD/repos (public only)",
  "repo_count": 31,
  "repos": [
@@ -11,7 +11,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-22T21:01:38Z",
+   "pushed_at": "2026-12-23T20:53:00Z",
    "fork": false,
    "archived": false
   },
@@ -22,7 +22,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-22T20:58:21Z",
+   "pushed_at": "2026-12-23T20:49:08Z",
    "fork": false,
    "archived": false
   },
@@ -347,12 +347,12 @@
   }
  ],
  "asked": {
-  "repo": "Python-cst-libraries-",
-  "question": "You are exploring Cory's GitHub and found the repo Python-cst-libraries-. What do you think of it, in one line?",
+  "repo": "The-Cosmic-Davis-12D-Hebbian-Transformer-ver.4.20",
+  "question": "You are exploring Cory's GitHub and found the repo The-Cosmic-Davis-12D-Hebbian-Transformer-ver.4.20. What do you think of it, in one line?",
   "status": 402,
   "reply": null,
   "step": null,
-  "at": "2026-12-22T21:01:41Z",
+  "at": "2026-12-23T20:53:33Z",
   "training_eligible": null
  }
 }
