@@ -18,6 +18,15 @@ assert.ok(chat.includes('CNS heartbeat persisted'), 'heartbeat receipt preserved
 assert.ok(chat.includes('retrieved context: '), 'context receipt preserved');
 assert.ok(!chat.includes("note('That is her whole reply"), 'whole-reply red wall removed from chat flow');
 assert.ok(css.includes('.receipt-details>summary'), 'summary styled tap target');
-assert.ok(index.includes('chat.js?v=teacher3'), 'chat.js cache bust');
-assert.ok(index.includes('chat.css?v=receipts1'), 'chat.css cache bust');
+assert.ok(index.includes('chat.js?v=talkfix1'), 'chat.js cache bust');
+assert.ok(index.includes('chat.css?v=talkfix1'), 'chat.css cache bust');
+const models = readFileSync(new URL('../docs/onyxx-models.mjs', import.meta.url), 'utf8');
+const boot = readFileSync(new URL('../docs/boot-guard.js', import.meta.url), 'utf8');
+const presence = readFileSync(new URL('../docs/talking-presence.mjs', import.meta.url), 'utf8');
+assert.ok(!/\?v=(teacher2|serving1|loadfix1)/.test(index + chat + boot + models + presence), 'stale cache bust tokens gone from Talk graph');
+assert.ok(boot.includes('onyxx-device-compute.mjs?v=talkfix1') && presence.includes('onyxx-device-compute.mjs?v=talkfix1'), 'device compute one module instance');
+assert.ok(chat.includes('serving prompt kept:'), 'final prompt kept receipt');
+assert.ok(chat.includes('pendingTeacherUsed'), 'teacher candidate cleared only after generation');
+assert.ok(models.includes('activeGenerationFinish'), 'unload settles in-flight teacher generation');
+assert.ok(models.includes("onyxx-model-worker.js?v=talkfix1"), 'model worker cache bust');
 console.log('talk receipt cleanup contract PASS');
