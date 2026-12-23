@@ -138,6 +138,14 @@ export async function generate(ort, session, dims, promptIds, {
     const initial = await condition54Provider({ stage: 'prefill', stepIndex: 0, tokenIds: [] });
     if (initial !== null && initial !== undefined) conditionValues = checkedCondition54(initial);
   }
+  // The pinned 51824 graph requires the condition54 feed. The page always
+  // supplies her real HER54 state; a caller with no HER54 signal (the
+  // parity lane) gets the explicit zero state, never an invented signal
+  // and never a missing-feed crash.
+  if (conditionValues === null && session && Array.isArray(session.inputNames)
+      && session.inputNames.includes('condition54')) {
+    conditionValues = new Float32Array(54);
+  }
   const diagnostics = condition54Diagnostics === true && conditionValues !== null;
   const primary = makeCache(ort, L, H, Dh, W, n, fastValues);
   const baseline = diagnostics ? makeCache(ort, L, H, Dh, W, n, fastValues) : null;
