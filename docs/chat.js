@@ -101,10 +101,11 @@
   // paths. Context is smaller on a phone, never absent and never faked.
   const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const LIGHT_TALK = IS_IOS || window.__zerefSafeMode === true;
-  // Teacher help behind glass is bounded hard: 16 new tokens on a phone,
-  // 32 on desktop, with a wall clock deadline below. Optional help must
-  // never hold her answer hostage (2026-12-22: a 180 second teacher wait
-  // on a plain hello).
+  // Teacher help behind glass is bounded hard: the generation plan caps
+  // it at 48 new tokens on a phone and 96 on desktop (40/64 for big
+  // models), with a 45/60 second plan deadline and the belt deadline
+  // below. Optional help must never hold her answer hostage
+  // (2026-12-22: a 180 second teacher wait on a plain hello).
   const GUEST_MAX_NEW = LIGHT_TALK ? 48 : 96;
   const TEACHER_DEADLINE_MS = LIGHT_TALK ? 50000 : 65000;
   const PINNED_MAX_NEW = LIGHT_TALK ? 32 : 64;
@@ -255,8 +256,11 @@
         if (!dr.ok) throw new Error('HTTP ' + dr.status);
         const dict = await dr.json();
         const cov = dict.coverage || {};
-        if (Number.isInteger(dict.entries) && Number.isInteger(cov.whole_set_total)) {
-          setGrow('grow-dictionary', 'Dictionary: ' + dict.entries.toLocaleString('en-US') + ' / ' + cov.whole_set_total.toLocaleString('en-US') + ' shelf words' + (typeof cov.coverage_percent === 'number' ? ' (' + cov.coverage_percent.toFixed(2) + '% coverage)' : '') + ' (source: dictionary shelf manifest on Beast main, read ' + hhmm(new Date()) + '; whole dictionary not ingested yet)');
+        if (Number.isInteger(dict.entries) && Number.isInteger(cov.whole_set_total) && Number.isInteger(cov.landed_in_whole_set)) {
+          // Coverage numerator is landed_in_whole_set, not shelf entries:
+          // some shelf words sit outside the named whole set, so pairing
+          // entries with the whole total overstated coverage.
+          setGrow('grow-dictionary', 'Dictionary: ' + cov.landed_in_whole_set.toLocaleString('en-US') + ' / ' + cov.whole_set_total.toLocaleString('en-US') + ' whole-set words covered' + (typeof cov.coverage_percent === 'number' ? ' (' + cov.coverage_percent.toFixed(2) + '% coverage)' : '') + ', ' + dict.entries.toLocaleString('en-US') + ' shelf entries with meanings (source: dictionary shelf manifest on Beast main, read ' + hhmm(new Date()) + '; whole dictionary not ingested yet)');
         } else setGrow('grow-dictionary', 'Dictionary: Unavailable (manifest counts missing, nothing guessed)');
       } catch { setGrow('grow-dictionary', 'Dictionary: Unavailable (shelf manifest could not be read, nothing guessed)'); }
       setChip('summary-learning', topic + ', ' + passed);
