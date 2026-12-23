@@ -207,6 +207,80 @@ export async function retrieveMemoryContext(query, limit = 5) {
   }).join('\\n');
 }
 
+
+// Bounded persistent memory retrieval for the phone light-talk lane.
+// The desktop path above reads the whole ledger into memory (getAll) and
+// parses every event. On a phone beside a resident model that is the peak
+// the governor was protecting against, so it paused retrieval entirely and
+// her pinned turn got no memory at all. This path walks the store with a
+// cursor one row at a time, scores the raw content string without parsing
+// it, and keeps only the top few candidates resident. Only kept rows are
+// JSON-parsed and formatted. Teacher records keep their label:
+// TEACHER_NOT_BEAST_VOICE, never her voice. The ledger itself is untouched:
+// append-only, nothing deleted, no cap on what she remembers, only a cap on
+// what one phone turn holds in RAM at once.
+export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan = 2000 } = {}) {
+  const terms = Array.from(new Set(memoryTerms(query))).slice(0, 24);
+  const empty = { text: '', scanned: 0, kept: 0, teacherKept: 0 };
+  if (!terms.length) return empty;
+  const keep = Math.max(1, Math.min(5, limit));
+  const db = await openDB();
+  try {
+    const candidates = await new Promise((resolve, reject) => {
+      const tx = db.transaction(EVENTS, 'readonly');
+      const keptRows = [];
+      let scanned = 0;
+      const req = tx.objectStore(EVENTS).openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor || scanned >= maxScan) { resolve({ keptRows, scanned }); return; }
+        const row = cursor.value;
+        scanned += 1;
+        if (row && (row.type === 'zeref_turn' || row.type === 'guest_teacher_turn')) {
+          const haystack = String(row.content || '').toLowerCase();
+          let overlap = 0;
+          for (const term of terms) if (haystack.includes(term)) overlap += 1;
+          const score = overlap * 10 + (Number.isInteger(row.sequence) ? row.sequence / 100000 : 0);
+          if (overlap > 0) {
+            keptRows.push({ row, score });
+            keptRows.sort((a, b) => b.score - a.score || b.row.sequence - a.row.sequence);
+            if (keptRows.length > keep) keptRows.length = keep;
+          }
+        }
+        cursor.continue();
+      };
+      req.onerror = () => reject(req.error || new Error('memory cursor read failed'));
+      tx.onerror = () => reject(tx.error || new Error('memory transaction failed'));
+    });
+    const { keptRows, scanned } = candidates;
+    if (!keptRows.length) return { text: '', scanned, kept: 0, teacherKept: 0 };
+    let teacherKept = 0;
+    const lines = keptRows.map(({ row }) => {
+      let data = {};
+      try { data = JSON.parse(row.content); } catch { data = { response: row.content }; }
+      const prompt = String(data.prompt || '').slice(0, 240);
+      const response = String(data.response || '').slice(0, 360);
+      if (row.type === 'guest_teacher_turn') {
+        teacherKept += 1;
+        const model = data.modelName || (row.metadata && row.metadata.model) || 'unnamed guest model';
+        return '[TEACHER_NOT_BEAST_VOICE] Guest teacher candidate #' + row.sequence + ' from ' + model
+          + ' (teacher help behind glass, not Zeref, not trained): prompt "' + prompt
+          + '"; candidate answer "' + response + '".';
+      }
+      return 'Zeref experience #' + row.sequence + ' (recorded prior turn): prompt "' + prompt
+        + '"; Zeref answer "' + response + '".';
+    });
+    return {
+      text: 'Retrieved persistent memory records (historical records, not proof of model training):\n' + lines.join('\n'),
+      scanned,
+      kept: keptRows.length,
+      teacherKept,
+    };
+  } finally {
+    db.close();
+  }
+}
+
 export async function exportGitMemoryBundle() {
   const events = await readMemoryEvents();
   const verification = await verifyMemoryLedger(events);
@@ -284,6 +358,7 @@ if (typeof window !== 'undefined') {
     exportBundle: exportGitMemoryBundle,
     importBundle: importGitMemoryBundle,
     retrieveContext: retrieveMemoryContext,
+    retrieveBounded: retrieveMemoryContextBounded,
     downloadBundle: downloadGitMemoryBundle,
   };
 }
