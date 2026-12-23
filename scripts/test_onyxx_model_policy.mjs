@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, modelMode, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, decompressFoldedPages, peakPlanMB } from '../docs/onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, modelMode, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, decompressFoldedPages, peakPlanMB, teacherGenerationPlan } from '../docs/onyxx-model-policy.mjs';
 import { compareLedgerRows } from '../docs/zeref-brain/git-sync.mjs';
 
 const iphone = createDeviceModelProfile({ isIOS: true, hasWebGPU: false, deviceMemory: 6 });
@@ -130,3 +130,13 @@ assert.equal(defaultResidentModel([smol360, small], iphone), small);
 assert.ok(modelLoadAttempts(smol360, iphone).length <= 3);
 assert.equal([...decompressFoldedPages(many, 'slow')].every((x) => x.dropped === 0 && x.residentPages === 1), true);
 console.log('Onyxx model policy: no hard size block, resident/streaming/slow modes, governor peak, SmolLM2-first order, smallest-first streaming attempts, fp32 last resort passed. Git memory sync: append-only prefix and fork checks passed.');
+
+// Math teacher shape ported behind glass: complete candidate room,
+// sampled decoding, hard wall clock, never the old 180 second hang.
+const teacher360 = teacherGenerationPlan({ name: 'SmolLM2 360M Instruct', params: 360e6, sizeMB: 273 }, iphone, { light: true });
+assert.equal(teacher360.maxNewTokens, 48);
+assert.equal(teacher360.timeoutMs, 45000);
+assert.equal(teacher360.greedy, false);
+assert.equal(teacher360.temperature, 0.7);
+assert.equal(teacher360.topP, 0.9);
+assert.equal(teacher360.promptMode, 'compact');

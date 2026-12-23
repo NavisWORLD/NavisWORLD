@@ -179,13 +179,15 @@ export const CONTEXT_CAPS = Object.freeze({
   slow: Object.freeze({ residentTokens: 512, replyTokens: 64 }),
 });
 // Bounded teacher-assist generation. Root cause of the 2026-12-22 phone
-// hang: one fixed 180 second timeout and up to 32 sampled tokens on iOS,
-// so a plain hello could wait three minutes for help behind glass before
-// Zeref answered. Teacher help is optional scaffolding, never the speaker,
-// so its budget is small and hard: on a light device at most 16 new tokens
-// (12 for a big model) and a 30 second wall clock, then the worker is
-// stopped and Zeref answers on her own. Desktop gets 32 tokens and 60
-// seconds. No size is blocked from loading; only one generation is bounded.
+// hang: one fixed 180 second timeout on iOS, so a plain hello could wait
+// three minutes for help behind glass before Zeref answered. The Math
+// surface works because its resident instruct teacher gets a direct chat
+// prompt, recent history, sampled decoding, and room for complete
+// sentences. Port that shape, not its visible-speaker rule: on a light
+// device at most 48 new tokens (40 for a big model), sampled like Math,
+// and a 45 second wall clock, then the worker is stopped and Zeref answers
+// on her own. Desktop gets 96 tokens and 60 seconds. No size is blocked
+// from loading; only one generation is bounded.
 export function teacherGenerationPlan(model, profile = null, opts = {}) {
   const light = opts.light === true || !!(profile && profile.isIOS);
   const sizeMB = estimateModelMB(model);
@@ -194,14 +196,14 @@ export function teacherGenerationPlan(model, profile = null, opts = {}) {
   if (light) {
     return Object.freeze({
       schema: 'zeref-teacher-generation-plan/v1', light: true,
-      timeoutMs: 30000, maxNewTokens: big ? 12 : 16,
-      promptMode: 'compact', greedy: true,
+      timeoutMs: 45000, maxNewTokens: big ? 40 : 48,
+      promptMode: 'compact', greedy: false, temperature: 0.7, topP: 0.9,
     });
   }
   return Object.freeze({
     schema: 'zeref-teacher-generation-plan/v1', light: false,
-    timeoutMs: 60000, maxNewTokens: big ? 24 : 32,
-    promptMode: 'full', greedy: false,
+    timeoutMs: 60000, maxNewTokens: big ? 64 : 96,
+    promptMode: 'full', greedy: false, temperature: 0.7, topP: 0.9,
   });
 }
 export function estimateContextTokens(text) {

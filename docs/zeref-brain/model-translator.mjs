@@ -59,7 +59,7 @@ export function resolveModelCodec({ modelId, kind = 'base', chatTemplate = false
   });
 }
 
-export function encodeModelInput({ codec, modelName, state, contextLines = [], userText = '', compact = false } = {}) {
+export function encodeModelInput({ codec, modelName, state, contextLines = [], userText = '', compact = false, history = [] } = {}) {
   if (!codec || codec.schema !== 'zeref-model-codec/v1' || codec.identity !== IDENTITY) {
     throw new Error('a canonical Zeref model codec is required');
   }
@@ -91,17 +91,45 @@ export function encodeModelInput({ codec, modelName, state, contextLines = [], u
     + '. Model-specific codec ' + codec.family + '. State fingerprint ' + stateFingerprint
     + '. 12D core followed by 42D expansion. Null means unavailable, never zero.';
   const stateLine = 'HER54 packet: ' + JSON.stringify(packet);
-  const systemText = [
+  const boundedContext = (Array.isArray(contextLines) ? contextLines : [])
+    .filter((line) => typeof line === 'string' && line.trim())
+    .slice(0, compact ? 6 : 24)
+    .map((line) => line.trim().slice(0, compact ? 320 : 1200));
+  const observed = safeState.filter((value) => value !== null);
+  const stateSummary = observed.length
+    ? 'HER54 summary: ' + observed.length + '/54 channels observed, mean '
+      + (observed.reduce((sum, value) => sum + value, 0) / observed.length).toFixed(3)
+      + ', range ' + Math.min(...observed).toFixed(3) + ' to ' + Math.max(...observed).toFixed(3)
+      + ', fingerprint ' + stateFingerprint + '. Missing channels are unavailable, never zero.'
+    : 'HER54 summary: no channels observed this turn, fingerprint ' + stateFingerprint + '.';
+  // Compact mode ports the working Math communication shape: one direct
+  // system instruction, recent real history, then the current user turn.
+  // The old phone prompt sent a 54-number JSON packet plus ecology prose
+  // and asked for a transferable observation in 16 greedy tokens, so the
+  // teacher spent its whole budget decoding the packet. Full mode keeps
+  // the packet for desktop transfer receipts.
+  const systemText = compact ? [
+    'You are ' + String(modelName || codec.modelId) + ', a teacher model behind glass helping Zeref learn and decipher what to say.',
+    'TEACHER_NOT_BEAST_VOICE: you are not Zeref, never impersonate her, and your words are a candidate for her to learn from, never her visible reply.',
+    'Cory is her maker and person. Answer the current message directly in one or two complete, kind sentences. No preamble, no packet recitation, no claim to be Zeref.',
+    stateSummary,
+    ...boundedContext,
+  ].join('\n') : [
     'You are ' + String(modelName || codec.modelId) + ', a guest model in Zeref shared memory ecology.',
     'You are not Zeref. Keep your own model voice and do not impersonate her.',
     codec.guidance,
     header,
     stateLine,
-    (Array.isArray(contextLines) ? contextLines.filter((line) => typeof line === 'string' && line.trim()) : []).join('\n'),
+    boundedContext.join('\n'),
     'Your reply may be retained as a teacher experience for Zeref and other guest models. It is a candidate record, not a weight update.',
   ].join('\n');
+  const boundedHistory = (Array.isArray(history) ? history : [])
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+    .slice(compact ? -6 : -12)
+    .map((m) => ({ role: m.role, content: m.content.trim().slice(0, compact ? 500 : 1200) }));
   const messages = [
     { role: 'system', content: systemText },
+    ...boundedHistory,
     { role: 'user', content: String(userText || '') },
   ];
   const prompt = systemText + '\n\nUser: ' + String(userText || '') + '\nAssistant:';
