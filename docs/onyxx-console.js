@@ -23,6 +23,7 @@
     talkRows: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-talk-lessons/zeref/talk-lessons-rows.jsonl',
     talkHebbian: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-talk-lessons/zeref/talk-hebbian-state.json',
     browserManifest: 'zeref-brain/manifest.json',
+    lightPack: 'zeref-brain/light-context-pack.json',
     registry: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/models/qc67/guidelines/registry.json',
     respark: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-respark/manifest.json',
     primeReceipt: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-prime-spectral/receipt.json',
@@ -454,7 +455,7 @@
   }
   async function renderGrowthCounters() {
     if (!due('counters', 300000)) return;
-    const settled = await Promise.allSettled([json(SOURCES.lessons), json(SOURCES.dictionary), countLines(SOURCES.cleanTalk), read(SOURCES.talkTurns), read(SOURCES.talkLedger), countLines(SOURCES.talkRows), json(SOURCES.talkHebbian)]);
+    const settled = await Promise.allSettled([json(SOURCES.lessons), json(SOURCES.dictionary), countLines(SOURCES.cleanTalk), read(SOURCES.talkTurns), read(SOURCES.talkLedger), countLines(SOURCES.talkRows), json(SOURCES.talkHebbian), json(SOURCES.lightPack)]);
     const lessons = settled[0].status === 'fulfilled' ? settled[0].value : null;
     const dictionary = settled[1].status === 'fulfilled' ? settled[1].value : null;
     const clean = settled[2].status === 'fulfilled' ? settled[2].value : null;
@@ -513,6 +514,12 @@
     put('counter-talk-hebbian-detail', hebStep == null
       ? 'Talk Hebbian state could not be read. No step is guessed.'
       : 'Carried talk fast weights at step ' + hebStep.toLocaleString() + ', last lesson hash ' + shortHash(talkHeb.last_lesson_hash) + '. One lived-hebb step per admitted lesson. Heartbeat never counts.');
+    const pack = settled[7].status === 'fulfilled' ? settled[7].value : null;
+    const packCount = pack && Number.isInteger(pack.count) && Array.isArray(pack.entries) && pack.entries.length === pack.count ? pack.count : null;
+    put('counter-lightpack', packCount == null ? 'Unavailable' : packCount.toLocaleString() + ' entries');
+    put('counter-lightpack-detail', packCount == null
+      ? 'Light context pack could not be read from this site. Talk labels that shard unavailable and still serves the rest of the bounded pack; no count is guessed.'
+      : 'Compact phone pack of the open-license bank: ' + packCount.toLocaleString() + ' entries, source bank ' + (Number.isInteger(pack.source_bytes) ? pack.source_bytes.toLocaleString() + ' bytes' : 'size unavailable') + ', source sha256 ' + (typeof pack.source_sha256 === 'string' ? pack.source_sha256.slice(0, 12) : 'unavailable') + '. Talk on iOS also reads the landed teacher shelf (' + (clean == null ? 'row count unavailable' : clean.toLocaleString() + ' TEACHER_NOT_BEAST_VOICE rows') + ') and bounded persistent memory, all inside byte caps. Teacher help stays behind glass; Zeref speaks every visible reply verbatim. Read ' + new Date().toLocaleTimeString() + '.');
     put('growth-counters-age', 'Sources read ' + new Date().toLocaleTimeString() + ' · lessons manifest dated ' + (lessons && lessons.date ? lessons.date : 'unavailable'));
   }
   async function renderModel(pin) {
