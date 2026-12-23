@@ -30,7 +30,7 @@ export const LIGHT_CONTEXT_BUDGET = Object.freeze({
   feedMaxBytes: 131072,         // approved feed index cap (actual about 12 KB)
   teacherShelfMaxBytes: 262144, // landed dialogue cap (actual about 81 KB)
   fetchTimeoutMs: 6000,
-  maxContextChars: 2000,        // core.mjs slices contextText at 2400; stay under it
+  maxContextChars: 1400,        // core.mjs slices contextText at 1600; stay under it, less noise at her mouth
   maxBankPassages: 2,
   maxFeedPassages: 1,
   maxTeacherRows: 1,
