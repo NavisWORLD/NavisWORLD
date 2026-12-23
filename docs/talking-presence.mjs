@@ -14,7 +14,7 @@
 // onyxx-device-compute.mjs, foldContextLines from onyxx-model-policy.mjs,
 // ZerefTokenizer from zeref-brain/tokenizer.mjs, and the Token Infinity
 // archive head from zeref-brain/token-infinity.mjs.
-import { foldContextLines } from './onyxx-model-policy.mjs';
+import { foldContextLines } from './onyxx-model-policy.mjs?v=talkfix1';
 
 export function parseGenerationState(text) {
   const value = String(text || '').trim();
@@ -491,7 +491,7 @@ if (typeof document !== 'undefined') {
       if (noveltyFn) return noveltyFn;
       // Same query as the script tag in index.html, so the module and its
       // device compute toggle wiring are evaluated once, not twice.
-      const mod = await import('./onyxx-device-compute.mjs?v=loadfix1');
+      const mod = await import('./onyxx-device-compute.mjs?v=talkfix1');
       noveltyFn = mod.noveltyScore;
       return noveltyFn;
     }
