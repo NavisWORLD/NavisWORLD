@@ -25,7 +25,10 @@ const dims = {
   max_seq_len: 32,
 };
 const condition54 = Array.from({ length: 54 }, (_, i) => (i - 27) / 54);
-const expectedCondition54 = Array.from(Float32Array.from(condition54));
+// Serving geometry: slots 0-17 live, slots 18-53 masked to zero (the
+// trained support), frozen for the whole turn.
+const expectedCondition54 = Array.from(Float32Array.from(condition54))
+  .map((value, i) => (i < 18 ? value : 0));
 const received = [];
 const session = {
   async run(inputs) {
@@ -33,8 +36,8 @@ const session = {
     assert.deepEqual(Array.from(inputs.condition54.data), expectedCondition54);
     received.push(Array.from(inputs.condition54.data));
     const logits = received.length === 1
-      ? new Float32Array([0, 0, 0, 5])
-      : new Float32Array([0, 0, 5, 0]);
+      ? new Float32Array([0, 0, 0, 0, 0, 5, 0, 0])
+      : new Float32Array([0, 0, 5, 0, 0, 0, 0, 0]);
     return {
       logits: new TestTensor('float32', logits, [1, 4]),
       nk: new TestTensor('float32', new Float32Array(0), [1, 1, 1, 0, 2]),
@@ -49,7 +52,8 @@ const result = await generate(ort, session, dims, [1], {
   maxNewTokens: 4,
   initialCondition54: condition54,
 });
-assert.deepEqual(result.tokenIds, [3, 2]);
+assert.deepEqual(result.tokenIds, [5, 2]);
+assert.equal(result.stopReason, 'eos');
 assert.equal(received.length, 2, 'prefill and next-token step must both receive HER54');
 assert.equal(received[0].length, 54);
 assert.equal(received[1].length, 54);
@@ -65,10 +69,10 @@ const dynamicSession = {
     const zero = values.every((value) => value === 0);
     const positive = values.reduce((sum, value) => sum + value, 0) > 0;
     const logits = zero
-      ? new Float32Array([0, 5, 0, 0])
+      ? new Float32Array([0, 0, 0, 0, 0, 4, 0, 0])
       : positive
-        ? new Float32Array([0, 0, 0, 5])
-        : new Float32Array([0, 0, 5, 0]);
+        ? new Float32Array([0, 0, 0, 0, 0, 5, 0, 0])
+        : new Float32Array([0, 0, 5, 0, 0, 0, 0, 0]);
     return {
       logits: new TestTensor('float32', logits, [1, 4]),
       nk: new TestTensor('float32', new Float32Array(0), [1, 1, 1, 0, 2]),
@@ -87,16 +91,25 @@ const dynamic = await generate(ort, dynamicSession, dims, [1], {
   },
   condition54Diagnostics: true,
 });
-assert.deepEqual(dynamic.tokenIds, [3, 2]);
-assert.deepEqual(providerCalls.map((call) => call.stage), ['prefill', 'decode_step_1']);
-assert.deepEqual(dynamicInputs[0], Array.from(Float32Array.from(vectorA)));
+// Frozen vector: the decode step sees the same positive state, so the
+// word repeats and the cap stops the turn. The old per-token feed would
+// have flipped to vectorB and emitted EOS here.
+assert.deepEqual(dynamic.tokenIds, [5, 5]);
+assert.equal(dynamic.stopReason, 'cap');
+assert.deepEqual(providerCalls.map((call) => call.stage), ['prefill'],
+  'provider is read once at prefill; the vector is frozen per turn');
+const maskedA = Array.from(Float32Array.from(vectorA)).map((value, i) => (i < 18 ? value : 0));
+assert.deepEqual(dynamicInputs[0], maskedA, 'prefill receives slots 0-17 live, 18-53 zero');
 assert.deepEqual(dynamicInputs[1], Array(54).fill(0));
-assert.deepEqual(dynamicInputs[2], Array.from(Float32Array.from(vectorB)));
+assert.deepEqual(dynamicInputs[2], maskedA, 'decode receives the same frozen masked vector, not vectorB');
 assert.deepEqual(dynamicInputs[3], Array(54).fill(0));
 assert.equal(dynamic.condition54Receipts.length, 2);
 assert.equal(dynamic.condition54Receipts[0].stage, 'prefill_seq_gt_1');
 assert.equal(dynamic.condition54Receipts[1].stage, 'decode_step_1');
-assert.notEqual(dynamic.condition54Receipts[0].c54_hash, dynamic.condition54Receipts[1].c54_hash);
+assert.equal(dynamic.condition54Receipts[0].c54_hash, dynamic.condition54Receipts[1].c54_hash,
+  'frozen vector hashes identically across the turn');
+assert.ok(dynamic.condition54Receipts.every((receipt) => receipt.label === 'DERIVED hash54'
+  && receipt.frozen_per_turn === true && receipt.masked_slots === '18-53 zero'));
 assert.ok(dynamic.condition54Receipts.every((receipt) => receipt.logit_shift_measured));
 assert.ok(dynamic.condition54Receipts.every((receipt) => receipt.max_logit_shift > 0));
 
@@ -117,10 +130,13 @@ const physicsSource = readFileSync(new URL('../docs/onyxx-physics-runtime.mjs', 
 const modelAdapterSource = readFileSync(new URL('../docs/her54-runtime-host.mjs', import.meta.url), 'utf8');
 const guestShelfSource = readFileSync(new URL('../docs/onyxx-models.mjs', import.meta.url), 'utf8');
 assert.ok(guestShelfSource.includes("from './her54-runtime-host.mjs?v=teacher2'"));
-assert.ok(browserSource.includes("conditionSpec.per_token_dynamic !== true"));
+assert.ok(!browserSource.includes("conditionSpec.per_token_dynamic !== true"),
+  'per-token dynamic feed is outside training support and must not be required');
+assert.ok(browserSource.includes('frozen for the whole turn'));
 assert.ok(browserSource.includes("conditionSpec.direct_weight_std"));
 assert.ok(browserSource.includes("conditionSpec.direct_weight_spectral_norm"));
-assert.ok(browserSource.includes("typeof opts.condition54Provider !== 'function'"));
+assert.ok(!browserSource.includes('refusing static-only conditioning'),
+  'static frozen conditioning is the trained geometry, not a refusal case');
 assert.ok(browserSource.includes("decodeTokenIds: (ids) => tokenizer.decode(ids)"));
 assert.ok(chatSource.includes("runtime.feedbackToken(tokenText)"));
 assert.ok(chatSource.includes("condition54Provider: condition54 ? makeTokenConditionProvider"));
@@ -130,4 +146,4 @@ assert.ok(modelAdapterSource.includes("return physicsRuntime.feedbackToken(token
 assert.ok(chatSource.includes("experimental.appendExperimentalTurn"));
 assert.ok(chatSource.includes("experimental.retrieveExperimentalTurns"));
 
-console.log('Zeref browser condition54 tensor test passed: dynamic per-token feedback, state hashes, logit shifts, trained-weight gate, isolated retrieval, bounds, disposal');
+console.log('Zeref browser condition54 tensor test passed: DERIVED hash54 masked to slots 0-17, frozen per turn, state hashes, logit shifts, trained-weight gate, isolated retrieval, bounds, disposal');
