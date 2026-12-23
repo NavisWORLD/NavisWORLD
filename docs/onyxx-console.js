@@ -7,9 +7,9 @@
     study: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-self-study/zeref/self-study-rows.jsonl',
     growth: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-self-study/zeref/self-study-growth.json',
     teacherPR: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/pulls/1202',
-    teacherRuns: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-idle-teachers.yml/runs?per_page=1',
-    trainingRuns: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-continuous-learning-006.yml/runs?per_page=1',
-    autolearnRuns: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-auto-learn.yml/runs?per_page=1',
+    teacherRuns: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-idle-teachers.yml/runs?per_page=1&branch=main',
+    trainingRuns: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-continuous-learning-006.yml/runs?per_page=1&branch=main',
+    autolearnRuns: 'https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-auto-learn.yml/runs?per_page=1&branch=main',
     pin: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json',
     receipt: 'live/zeref_pin_weights.json',
     ledger: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-self-study/zeref/self-study-ledger.jsonl',
@@ -514,7 +514,7 @@
     put('counter-talk-hebbian-detail', hebStep == null
       ? 'Talk Hebbian state could not be read. No step is guessed.'
       : 'Carried talk fast weights at step ' + hebStep.toLocaleString() + ', last lesson hash ' + shortHash(talkHeb.last_lesson_hash) + '. One lived-hebb step per admitted lesson. Heartbeat never counts.');
-    const pack = settled[7].status === 'fulfilled' ? settled[3].value : null;
+    const pack = settled[7].status === 'fulfilled' ? settled[7].value : null;
     const packCount = pack && Number.isInteger(pack.count) && Array.isArray(pack.entries) && pack.entries.length === pack.count ? pack.count : null;
     put('counter-lightpack', packCount == null ? 'Unavailable' : packCount.toLocaleString() + ' entries');
     put('counter-lightpack-detail', packCount == null
@@ -795,7 +795,7 @@ async function renderRegistry() {
       const run = Array.isArray(data.workflow_runs) ? data.workflow_runs[0] : null;
       if (!run) {
         put(prefix + '-run-title', fallback);
-        put(prefix + '-run-detail', 'No public run was returned for this workflow.');
+        put(prefix + '-run-detail', 'No public main-branch run was returned for this workflow. Pull-request runs are not shown as the training round.');
         pill.textContent = 'NO RUN FOUND';
         pill.dataset.state = 'unknown';
         link.href = url.split('/runs?')[0];
@@ -805,7 +805,7 @@ async function renderRegistry() {
       pill.textContent = state.label;
       pill.dataset.state = state.state;
       put(prefix + '-run-title', run.display_title || run.name || fallback);
-      put(prefix + '-run-detail', 'Run #' + (run.run_number || run.id) + ' · ' + (run.event || 'event unavailable') + ' · ' + new Date(run.created_at).toLocaleString() + ' · ' + age(run.created_at) + '. Run status is re-read at most every 15 minutes to respect the GitHub API budget.');
+      put(prefix + '-run-detail', 'Run #' + (run.run_number || run.id) + ' · branch ' + (run.head_branch || 'unavailable') + ' · ' + (run.event || 'event unavailable') + ' · ' + new Date(run.created_at).toLocaleString() + ' · ' + age(run.created_at) + '. Run status is re-read at most every 15 minutes to respect the GitHub API budget.');
       link.href = run.html_url || url.split('/runs?')[0];
     } catch {
       pill.textContent = 'UNAVAILABLE';
