@@ -260,3 +260,15 @@ assert.match(js, /TEACHER_NOT_BEAST_VOICE/);
 assert.match(js, /not talking reliably, and not awake/);
 assert.doesNotMatch(js, /(prime-phi|prime-bias|catechism-runs|catechism-door)'[^)]*'\d/);
 console.log('Prime-spectral and catechism render contract: PASS');
+
+// Public Talk loop counters 2026-12-22: turns, admission, stranded and
+// talk Hebbian step counted on the page from data branch sources.
+for (const id of ['counter-talk-turns','counter-talk-admission','counter-talk-hebbian'])
+  assert.ok(html.includes('id="' + id + '"'), 'missing talk loop element: ' + id);
+assert.match(js, /zeref-talk-lessons\/zeref\/instruct-turns\.jsonl/);
+assert.match(js, /zeref-talk-lessons\/zeref\/talk-lessons-ledger\.jsonl/);
+assert.match(js, /zeref-talk-lessons\/zeref\/talk-hebbian-state\.json/);
+assert.match(js, /rejected quality/);
+assert.match(html, /onyxx-console\.js\?v=talk-loop-counters1/);
+assert.doesNotMatch(js, /(counter-talk-turns|counter-talk-admission|counter-talk-hebbian)'[^)]*'\d/);
+console.log('Public Talk loop counters contract: PASS');
