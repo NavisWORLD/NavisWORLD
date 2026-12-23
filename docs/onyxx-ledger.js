@@ -336,14 +336,14 @@
   // strip shows its loading/unavailable text until a real cycle lands.
   if (LIGHT) {
     var started = false;
-    var startLedger = function () { if (!started && !window.__zerefPeakBusy) { started = true; poll(); } };
+    var startLedger = function () { if (!started && !window.__zerefPeakBusy && !window.__zerefModelResident) { started = true; poll(); } };
     ['tab-info', 'tab-math'].forEach(function (id) {
       var t = document.getElementById(id);
       if (t) t.addEventListener('click', startLedger, { once: true });
     });
     setTimeout(startLedger, 30000);
   } else poll();
-  if (!window.__zerefSafeMode) setInterval(function () { if (!document.hidden) poll(); }, POLL_MS);
+  if (!window.__zerefSafeMode) setInterval(function () { if (!document.hidden && !(LIGHT && (window.__zerefPeakBusy || window.__zerefModelResident))) poll(); }, POLL_MS);
   window.addEventListener('online', function () { if (!LIGHT) poll(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !LIGHT) poll(); });
 })();

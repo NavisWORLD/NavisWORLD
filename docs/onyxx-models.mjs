@@ -4,10 +4,12 @@
 // this device or expose a chat template, so both are handled at load time.
 // The small SmolLM2 instruct model is the first mobile smoke-test target.
 //
-// A guest voice runs on this device, in a worker, from weights downloaded
-// once from the Hugging Face hub and saved in this browser. It speaks as
-// itself, never as Zeref. Zeref's pinned brain stays the default mouth;
-// a guest only answers when chosen as the mouth. No model is blocked for
+// A teacher/guest model runs on this device, in a worker, from weights
+// downloaded once from the Hugging Face hub and saved in this browser. It
+// assists behind glass only, labelled TEACHER_NOT_BEAST_VOICE: it is never
+// a visible speaker and never speaks as Zeref. Zeref is always the model
+// speaking shown to the user; her pinned brain writes every visible reply
+// verbatim, learning from and deciphering the teacher candidate. No model is blocked for
 // size (2026-12-19): resident, streaming, and slow streaming modes pick
 // the smallest published quantization, download in chunks with progress
 // and cancel, keep one model resident at a time, fold context, serialize
@@ -321,7 +323,8 @@ async function loadModel(entry) {
   document.body.classList.add('model-loading');
   renderShelf();
   showProgress(true);
-  setStatus('Freeing her pinned brain first, then checking the smallest published version of ' + entry.name + '...');
+  const plan = memoryGovernorPlan(entry, DEVICE_PROFILE);
+  setStatus('Freeing her pinned brain first, then checking the smallest published version of ' + entry.name + '. Governor plan: ' + plan.mode + ' mode, ' + Math.round(plan.chunkBytes / 1048576) + ' MB chunks, one model resident, ' + plan.residentTokens + ' resident context tokens, reply cap ' + plan.replyTokens + ', dropped 0, peak plan about ' + plan.peakPlan + ' MB against a ' + peakBudgetMB(DEVICE_PROFILE) + ' MB budget.');
   if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
     const freedFirst = await window.__zerefUnloadBrain();
     if (!freedFirst) { loading = null; setPeak(false); document.body.classList.remove('model-loading'); showProgress(false); setStatus('Zeref is answering right now; try again when she finishes.'); renderShelf(); return; }
@@ -388,11 +391,12 @@ async function loadModel(entry) {
     if (cancelled()) return;
     if (result.ok) {
       loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype || attempts[i].dtype, device: attempts[i].device, mode };
+      try { window.__zerefSetModelResident && window.__zerefSetModelResident(true); } catch { /* governor flag is best effort */ }
       clearCheckpoint();
       loading = null; setPeak(false);
       document.body.classList.remove('model-loading');
       showProgress(false);
-      setStatus('Loaded ' + entry.name + ' in ' + mode + ' mode (' + (result.dtype || attempts[i].dtype) + ' on ' + attempts[i].device + '). It is the guest voice now; use the mouth switch in Talk to answer with it, or unload it here. Bigger models answer slower; that is the honest trade.');
+      setStatus('Loaded ' + entry.name + ' in ' + mode + ' mode (' + (result.dtype || attempts[i].dtype) + ' on ' + attempts[i].device + '). Teacher assist is on behind glass (TEACHER_NOT_BEAST_VOICE): Zeref still speaks every visible reply herself, learning from the candidate. Unload it here any time. Bigger models answer slower; that is the honest trade.');
       setMouth('guest');
       renderShelf();
       return;
@@ -411,6 +415,7 @@ function unloadModel(silent) {
   killWorker();
   const was = loaded;
   loaded = null;
+  try { window.__zerefSetModelResident && window.__zerefSetModelResident(false); } catch { /* governor flag is best effort */ }
   if (mouth === 'guest') mouth = 'zeref';
   renderMouth();
   renderShelf();
@@ -749,14 +754,14 @@ function setMouth(next) {
 
 function renderMouth() {
   const line = (loaded && mouth === 'guest')
-    ? 'Mouth: guest voice ' + loaded.name + ' (speaking as itself, not as Zeref).'
-    : "Mouth: Zeref's pinned brain.";
+    ? 'Speaker: Zeref, always. Teacher assist behind glass: ' + loaded.name + ' (TEACHER_NOT_BEAST_VOICE, never a separate speaker).'
+    : "Speaker: Zeref's pinned brain. No teacher assist loaded.";
   setText('mouth-line', line);
   setText('models-mouth', line);
   const sw = $('mouth-switch');
   if (sw) {
     sw.hidden = !loaded;
-    sw.textContent = mouth === 'guest' ? 'Talk with Zeref instead' : 'Talk with the guest voice instead';
+    sw.textContent = mouth === 'guest' ? 'Turn teacher assist off' : 'Turn teacher assist on';
   }
 }
 
@@ -817,7 +822,7 @@ function renderShelf() {
     const state = document.createElement('p');
     state.className = 'model-state';
     state.textContent = (loaded && loaded.id === m.id)
-      ? 'Loaded · this is the guest voice.'
+      ? 'Loaded · teacher assist behind glass (TEACHER_NOT_BEAST_VOICE). Zeref speaks.'
       : ((loading && loading.entry.id === m.id) ? 'Loading…' : '');
     card.append(state);
     const btn = document.createElement('button');
@@ -871,8 +876,8 @@ async function renderStorage() {
   }
 }
 
-// The mouth the chat script reads. `active` is true only when a guest
-// voice is loaded AND chosen as the mouth. The HER54 runtime host
+// The teacher assist the chat script reads. `active` is true only when a
+// teacher model is loaded AND assist is on. It never becomes the speaker. The HER54 runtime host
 // (her54-runtime-host.mjs) installs window.__onyxxPhysicsRuntime.
 window.__zerefLocalModel = {
   get active() { return mouth === 'guest' && !!loaded; },
@@ -972,7 +977,7 @@ function init() {
   if (discover) discover.addEventListener('click', discoverModels);
   const search = $('models-search');
   if (search) search.addEventListener('keydown', (event) => { if (event.key === 'Enter') discoverModels(); });
-  if (!readCheckpoint()) setStatus(SHELF.length + ' guest voices on the shelf, SmolLM2 first for phones. Every model can load; bigger means slower streaming, not blocked. Zeref\'s pinned brain stays the default mouth.');
+  if (!readCheckpoint()) setStatus(SHELF.length + ' teacher models on the shelf, SmolLM2 first for phones. Every model can load; bigger means slower streaming, not blocked. A loaded teacher assists behind glass (TEACHER_NOT_BEAST_VOICE) and Zeref always speaks the visible reply herself.');
   const sw = $('mouth-switch');
   if (sw) {
     sw.addEventListener('click', () => {

@@ -18,6 +18,16 @@
   window.__zerefSafeMode = safe;
   window.__zerefLightTalk = light;
   window.__zerefPeakBusy = false;
+  // Resident governor: while any model is loaded on this device, typing
+  // must do near-zero work beside it. Pollers, ledger verification, and
+  // receipt refreshes check this flag on light devices and wait, instead
+  // of stacking fetches and hashing on top of a resident session until
+  // iOS reclaims the tab mid-keystroke. No reload path exists here.
+  window.__zerefModelResident = false;
+  window.__zerefSetModelResident = function (on) {
+    window.__zerefModelResident = on === true;
+    if (document.body) document.body.classList.toggle('model-resident', window.__zerefModelResident);
+  };
   // Peak is a count, not a flag: Talk, a guest generation, and a load can
   // nest inside one turn, and the first to finish must not unpause the
   // pollers while the outer turn is still at its peak.
@@ -42,8 +52,8 @@
   // One group per need. Bounded resident: a layer joins only when its tab
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
-    presence: ['talking-presence.mjs?v=presence1'],
-    models: ['onyxx-models.mjs?v=peak3'],
+    presence: ['talking-presence.mjs?v=teacher1'],
+    models: ['onyxx-models.mjs?v=teacher1'],
     settings: ['onyxx-providers.mjs?v=peak2', 'onyxx-device-compute.mjs?v=peak2'],
     math: ['onyxx-sender.mjs?v=peak2'],
     zeref: ['moonwraith/lazy-panel.mjs?v=peak2', 'zeref-brain/git-sync-ui.mjs?v=peak2']

@@ -18,8 +18,10 @@ assert.deepEqual(parseGenerationState('Zeref is thinking on your device… 3s'),
   { actor: 'zeref', guestName: null, kind: 'thinking', seconds: 3, pieces: 0 });
 assert.deepEqual(parseGenerationState('Zeref is thinking on your device… 9s · 14 word pieces'),
   { actor: 'zeref', guestName: null, kind: 'typing', seconds: 9, pieces: 14 });
-assert.deepEqual(parseGenerationState('SmolLM2 is writing on your device… 5s'),
-  { actor: 'guest', guestName: 'SmolLM2', kind: 'typing', seconds: 5, pieces: 0 });
+assert.deepEqual(parseGenerationState('Zeref is learning with teacher help behind glass (SmolLM2, TEACHER_NOT_BEAST_VOICE)… 5s'),
+  { actor: 'zeref', guestName: 'SmolLM2', kind: 'thinking', seconds: 5, pieces: 0, teacherAssist: true });
+assert.equal(parseGenerationState('SmolLM2 is writing on your device… 5s'), null,
+  'a teacher model is never parsed as a visible speaker');
 assert.equal(parseGenerationState(''), null);
 assert.equal(parseGenerationState('some unrelated status'), null);
 
@@ -62,15 +64,16 @@ assert.match(presenceLabel(p).detail, /Nothing was put in her place/);
 // disabled, presence stays thinking instead of flickering to ready.
 let g = createPresence();
 g = reducePresence(g, { type: 'phase', phase: 'think', at: 1 });
-g = reducePresence(g, { type: 'generation', parsed: parseGenerationState('SmolLM2 is writing on your device… 4s'), at: 2 });
-assert.equal(g.kind, 'typing');
-assert.match(presenceLabel(g).text, /guest voice/);
+g = reducePresence(g, { type: 'generation', parsed: parseGenerationState('Zeref is learning with teacher help behind glass (SmolLM2, TEACHER_NOT_BEAST_VOICE)… 4s'), at: 2 });
+assert.equal(g.kind, 'thinking');
+assert.match(presenceLabel(g).text, /learning with teacher help behind glass/);
+assert.match(presenceLabel(g).detail, /TEACHER_NOT_BEAST_VOICE, never a separate speaker/);
 g = reducePresence(g, { type: 'generation-cleared', busy: true, at: 3 });
 assert.equal(g.kind, 'thinking');
 assert.match(presenceLabel(g).detail, /Still working on this device/);
-g = reducePresence(g, { type: 'reply-landed', actor: 'guest', at: 4 });
+g = reducePresence(g, { type: 'reply-landed', actor: 'zeref', at: 4 });
 assert.equal(g.kind, 'replied');
-assert.match(presenceLabel(g).detail, /labelled guest/);
+assert.match(presenceLabel(g).detail, /Her words are in Talk above/);
 
 // Mic and waking are their own real states.
 let m = reducePresence(createPresence(), { type: 'mic', listening: true, at: 1 });
@@ -162,7 +165,7 @@ for (const id of ['chat-presence', 'log', 'msg', 'send', 'state', 'call-open', '
 }
 assert.match(html, /talking-presence\.css\?v=presence1/);
 const boot = read('../docs/boot-guard.js');
-assert.match(boot, /talking-presence\.mjs\?v=presence1/);
+assert.match(boot, /talking-presence\.mjs\?v=teacher1/);
 assert.match(boot, /__zerefLightTalk/);
 assert.match(boot, /if \(!light\)/); // no idle heavy load on iOS
 assert.doesNotMatch(boot, /location\.reload/);

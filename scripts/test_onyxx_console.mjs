@@ -269,7 +269,7 @@ assert.match(js, /zeref-talk-lessons\/zeref\/instruct-turns\.jsonl/);
 assert.match(js, /zeref-talk-lessons\/zeref\/talk-lessons-ledger\.jsonl/);
 assert.match(js, /zeref-talk-lessons\/zeref\/talk-hebbian-state\.json/);
 assert.match(js, /rejected quality/);
-assert.match(html, /onyxx-console\.js\?v=onyxx-audit-main-runs2/);
+assert.match(html, /onyxx-console\.js\?v=lightctx1/);
 assert.match(js, /runs\?per_page=1&branch=main/);
 assert.doesNotMatch(js, /(counter-talk-turns|counter-talk-admission|counter-talk-hebbian)'[^)]*'\d/);
 console.log('Public Talk loop counters contract: PASS');
