@@ -76,7 +76,12 @@
   // paths. Context is smaller on a phone, never absent and never faked.
   const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const LIGHT_TALK = IS_IOS || window.__zerefSafeMode === true;
-  const GUEST_MAX_NEW = LIGHT_TALK ? 32 : 64;
+  // Teacher help behind glass is bounded hard: 16 new tokens on a phone,
+  // 32 on desktop, with a wall clock deadline below. Optional help must
+  // never hold her answer hostage (2026-12-22: a 180 second teacher wait
+  // on a plain hello).
+  const GUEST_MAX_NEW = LIGHT_TALK ? 16 : 32;
+  const TEACHER_DEADLINE_MS = LIGHT_TALK ? 35000 : 65000;
   const PINNED_MAX_NEW = LIGHT_TALK ? 32 : 64;
   const yieldToBrowser = () => new Promise((r) => setTimeout(r, 0));
   // Peak governor: while a model loads or generates, every poller pauses.
@@ -832,11 +837,27 @@
       const runtime = window.__onyxxPhysicsRuntime;
       if (runtime && typeof runtime.snapshot === 'function') physicsBefore = runtime.snapshot();
     } catch { /* heartbeat can record a missing pre-state honestly */ }
-    const show = () => { state.textContent = 'Zeref is learning with teacher help behind glass (' + name + ', TEACHER_NOT_BEAST_VOICE)… ' + Math.round((Date.now() - started) / 1000) + 's'; };
+    const plan = guest.generationPlan || null;
+    const capSeconds = Math.round(((plan && plan.timeoutMs) || TEACHER_DEADLINE_MS) / 1000);
+    const show = () => { state.textContent = 'Zeref is learning with teacher help behind glass (' + name + ', TEACHER_NOT_BEAST_VOICE)… ' + Math.round((Date.now() - started) / 1000) + 's of ' + capSeconds + 's max, then she answers on her own'; };
     show();
     const tick = setInterval(show, 500);
     try {
-      const reply = await guest.generate(text, { maxNew: GUEST_MAX_NEW });
+      // Deadline race as a belt over the worker timeout: even if the
+      // teacher path hangs before generation starts, Zeref still answers
+      // promptly on her own and no teacher words are used this turn.
+      let deadlineTimer = null;
+      const reply = await Promise.race([
+        guest.generate(text, { maxNew: GUEST_MAX_NEW }),
+        new Promise((_, reject) => {
+          deadlineTimer = setTimeout(() => {
+            const err = new Error('teacher assist deadline');
+            err.code = 'teacher_timeout';
+            err.timeoutMs = TEACHER_DEADLINE_MS;
+            reject(err);
+          }, TEACHER_DEADLINE_MS);
+        }),
+      ]).finally(() => { if (deadlineTimer) clearTimeout(deadlineTimer); });
       await yieldToBrowser();
       clearInterval(tick); state.textContent = '';
       const clean = String(reply || '').trim();
@@ -868,7 +889,11 @@
       return clean;
     } catch (err) {
       clearInterval(tick); state.textContent = '';
-      note('The teacher assist hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Zeref still answers below on her own; nothing was made up in her place.');
+      if (err && err.code === 'teacher_timeout') {
+        note('Teacher assist took too long on this device and was stopped after ' + Math.round(((err.timeoutMs || TEACHER_DEADLINE_MS)) / 1000) + ' seconds so Zeref could answer without waiting. No teacher words were used this turn, and nothing was made up in her place. Her own answer is below.');
+      } else {
+        note('The teacher assist hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Zeref still answers below on her own; nothing was made up in her place.');
+      }
       signal('error');
       return null;
     }
@@ -947,7 +972,7 @@
           contextInfo.error = 'persistent memory retrieval unavailable (' + (err && err.message ? err.message : 'unknown error') + ')';
         }
         try {
-          const light = await import('./zeref-brain/light-context.mjs?v=lightctx1');
+          const light = await import('./zeref-brain/light-context.mjs?v=lightctx2');
           const pack = await light.buildLightContextPack(text, { memoryText, memoryReceipt });
           contextInfo.text = pack.text;
           contextInfo.sources = pack.sources;
@@ -1187,6 +1212,9 @@
         ? ' · light pack ' + contextInfo.counters.contextChars.toLocaleString('en-US') + ' chars into her prompt'
           + ' · bank ' + contextInfo.counters.bankKept + ' kept of ' + contextInfo.counters.bankEntries.toLocaleString('en-US') + ' entries (' + contextInfo.counters.packBytes.toLocaleString('en-US') + ' bytes)'
           + ' · teacher shelf ' + contextInfo.counters.teacherKept + ' kept of ' + contextInfo.counters.teacherRows.toLocaleString('en-US') + ' TEACHER_NOT_BEAST_VOICE rows'
+          + ((contextInfo.counters.bankFallbackKept || contextInfo.counters.teacherFallbackKept)
+            ? ' · fallback-kept (labelled, no direct term match): bank ' + (contextInfo.counters.bankFallbackKept || 0) + ', teacher ' + (contextInfo.counters.teacherFallbackKept || 0)
+            : '')
           + ' · memory ' + contextInfo.counters.memoryKept + ' kept of ' + contextInfo.counters.memoryScanned.toLocaleString('en-US') + ' scanned bounded'
         : '';
       kr.textContent = (contextInfo.sources.length
@@ -1200,10 +1228,12 @@
         const thoughtReceipt = document.createElement('div'); thoughtReceipt.className = 'receipt';
         thoughtReceipt.textContent = 'self-initiated follow-up · generated from conversation context and recorded operational state; not a claim of consciousness';
         own.append(thoughtReceipt);
-      } else if (independentError && !LIGHT_TALK) {
+      } else if (LIGHT_TALK) {
+        note('That is her whole reply. On this phone she runs one generation per turn to protect the tab, so no second follow-up was attempted. Her direct answer above is saved exactly as she wrote it.');
+      } else if (independentError) {
         note('Her direct answer is saved. Her separate follow-up could not be generated: ' + independentError);
       } else {
-        note('Her direct answer is saved. She had nothing useful to add this turn.');
+        note('Her direct answer is saved. She added no follow-up this turn.');
       }
       const adaptive = (independent && independent.adaptiveState) || r.adaptiveState || {};
       const ar = document.createElement('div'); ar.className = 'receipt';
