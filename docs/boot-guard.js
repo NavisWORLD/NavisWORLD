@@ -58,11 +58,11 @@
   // One group per need. Bounded resident: a layer joins only when its tab
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
-    presence: ['talking-presence.mjs?v=teacher2'],
-    models: ['onyxx-models.mjs?v=teacher3'],
-    settings: ['onyxx-providers.mjs?v=peak2', 'onyxx-device-compute.mjs?v=peak2'],
-    math: ['onyxx-sender.mjs?v=peak2'],
-    zeref: ['moonwraith/lazy-panel.mjs?v=peak2', 'zeref-brain/git-sync-ui.mjs?v=peak2']
+    presence: ['talking-presence.mjs?v=talkfix1'],
+    models: ['onyxx-models.mjs?v=talkfix1'],
+    settings: ['onyxx-providers.mjs?v=talkfix1', 'onyxx-device-compute.mjs?v=talkfix1'],
+    math: ['onyxx-sender.mjs?v=talkfix1'],
+    zeref: ['moonwraith/lazy-panel.mjs?v=talkfix1', 'zeref-brain/git-sync-ui.mjs?v=talkfix1']
   };
   var loaded = {};
   function loadGroup(name) {
