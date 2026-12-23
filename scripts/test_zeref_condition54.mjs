@@ -129,7 +129,7 @@ const chatSource = readFileSync(new URL('../docs/chat.js', import.meta.url), 'ut
 const physicsSource = readFileSync(new URL('../docs/onyxx-physics-runtime.mjs', import.meta.url), 'utf8');
 const modelAdapterSource = readFileSync(new URL('../docs/her54-runtime-host.mjs', import.meta.url), 'utf8');
 const guestShelfSource = readFileSync(new URL('../docs/onyxx-models.mjs', import.meta.url), 'utf8');
-assert.ok(guestShelfSource.includes("from './her54-runtime-host.mjs?v=teacher2'"));
+assert.ok(guestShelfSource.includes("from './her54-runtime-host.mjs?v=talkfix1'"));
 assert.ok(!browserSource.includes("conditionSpec.per_token_dynamic !== true"),
   'per-token dynamic feed is outside training support and must not be required');
 assert.ok(browserSource.includes('frozen for the whole turn'));
