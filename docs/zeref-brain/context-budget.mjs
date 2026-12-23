@@ -1,0 +1,176 @@
+// Section budget allocator for Zeref's serving prompt.
+//
+// Root break this fixes: context used to be assembled head-first and then
+// sliced at a character cap, so whichever sections happened to sit at the
+// front (knowledge bank, feed) survived whole while the sections appended
+// last (teacher suggestion, persistent memory, physics) were cut off
+// entirely, even though the receipt still counted them as kept.
+//
+// Here every section gets a floor first, then a priority share up to its
+// cap, then any leftover in priority order. The teacher suggestion is
+// always first and always survives. Nothing is counted as kept unless its
+// allocated text is actually in the output.
+
+export const CONTEXT_CHAR_BUDGET = 1600;
+
+// Priority order: lower allocates first and prints first.
+export const SECTION_PRIORITY = Object.freeze({
+  teacherSuggestion: 0,
+  teacher: 1,
+  memory: 2,
+  physics: 3,
+  skill: 4,
+  bank: 5,
+  knowledge: 5,
+  feed: 6,
+  other: 7,
+});
+
+// Guaranteed floor per kind, so a long teacher block cannot starve memory
+// or physics out of the prompt entirely.
+const SECTION_FLOOR = Object.freeze({
+  teacherSuggestion: 320,
+  teacher: 220,
+  memory: 180,
+  physics: 120,
+  skill: 120,
+  bank: 160,
+  knowledge: 160,
+  feed: 80,
+  other: 80,
+});
+
+// First-pass cap per kind. Leftover budget is redistributed past the cap
+// in priority order, so a lone section can still use the whole budget.
+const SECTION_CAP = Object.freeze({
+  teacherSuggestion: 700,
+  teacher: 460,
+  memory: 380,
+  physics: 220,
+  skill: 220,
+  bank: 320,
+  knowledge: 420,
+  feed: 200,
+  other: 260,
+});
+
+const MIN_KEPT_CHARS = 40;
+
+function truncateAtWord(text, cap) {
+  if (text.length <= cap) return text;
+  const head = text.slice(0, cap);
+  const cut = head.replace(/\s+\S*$/, '').trim();
+  return cut.length >= MIN_KEPT_CHARS ? cut : head.trim();
+}
+
+// units: [{ kind, text, ...meta }]. Returns kept units with allocatedText,
+// in priority order, plus the units that did not fit. Total joined length
+// never exceeds budget.
+export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
+  const clean = (Array.isArray(units) ? units : [])
+    .map((unit, index) => ({
+      ...unit,
+      kind: SECTION_PRIORITY[unit && unit.kind] !== undefined ? unit.kind : 'other',
+      text: String((unit && unit.text) || '').trim(),
+      index,
+      grant: 0,
+    }))
+    .filter((unit) => unit.text.length > 0);
+  if (!clean.length || budget <= 0) return { text: '', kept: [], dropped: clean, chars: 0 };
+
+  // Reserve one newline separator per unit so the joined text fits budget.
+  let remaining = Math.max(0, budget - (clean.length - 1));
+  const ordered = clean.slice().sort((a, b) =>
+    SECTION_PRIORITY[a.kind] - SECTION_PRIORITY[b.kind] || a.index - b.index);
+  const countByKind = {};
+  for (const unit of clean) countByKind[unit.kind] = (countByKind[unit.kind] || 0) + 1;
+
+  const grantUpTo = (unit, ceiling) => {
+    const want = Math.min(unit.text.length, ceiling) - unit.grant;
+    if (want <= 0 || remaining <= 0) return;
+    const give = Math.min(want, remaining);
+    unit.grant += give;
+    remaining -= give;
+  };
+
+  // Pass 0: floors, fair-shared inside each kind.
+  for (const unit of ordered) {
+    grantUpTo(unit, Math.ceil((SECTION_FLOOR[unit.kind] || 80) / countByKind[unit.kind]));
+  }
+  // Pass 1: priority share up to each kind cap, fair-shared inside the kind.
+  for (const unit of ordered) {
+    grantUpTo(unit, Math.ceil((SECTION_CAP[unit.kind] || 260) / countByKind[unit.kind]));
+  }
+  // Pass 2: leftover past the caps, priority order, up to full length.
+  for (const unit of ordered) grantUpTo(unit, unit.text.length);
+
+  const kept = [];
+  const dropped = [];
+  for (const unit of ordered) {
+    const allocatedText = unit.grant >= MIN_KEPT_CHARS
+      ? truncateAtWord(unit.text, unit.grant)
+      : '';
+    if (allocatedText.length >= MIN_KEPT_CHARS) {
+      kept.push({ ...unit, allocatedText, chars: allocatedText.length, truncated: allocatedText.length < unit.text.length });
+    } else {
+      dropped.push(unit);
+    }
+  }
+  const text = kept.map((unit) => unit.allocatedText).join('\n');
+  return { text, kept, dropped, chars: text.length };
+}
+
+export function classifyContextLine(line) {
+  const text = String(line || '');
+  if (/Teacher suggestion:|UNTRUSTED TEACHER CANDIDATE/.test(text)) return 'teacherSuggestion';
+  if (/Onyxx runtime:|HER54 state|DERIVED hash54/.test(text)) return 'physics';
+  if (/^(Conversation skill|Task skill|Reference notes)/.test(text.trim())) return 'skill';
+  if (/TEACHER_NOT_BEAST_VOICE/.test(text)) return 'teacher';
+  if (/Retrieved persistent memory|Zeref experience|Prior experimental|Retrieved experimental|persistent memory records/.test(text)) return 'memory';
+  if (/OPEN-LICENSE KNOWLEDGE/.test(text)) return 'bank';
+  if (/APPROVED READING FEED|READ, NOT TRAINED/.test(text)) return 'feed';
+  return 'other';
+}
+
+// Split assembled context text (pack lines plus whatever the caller
+// appended after it) into classified units. The pending teacher block is
+// kept as one unit, label plus suggestion; its duplicated user question
+// and generic instruction tail are dropped because the clean user turn
+// and the system header already carry both.
+export function parseContextSections(contextText) {
+  const units = [];
+  for (const block of String(contextText || '').split(/\n{2,}/)) {
+    const trimmed = block.trim();
+    if (!trimmed) continue;
+    if (/Teacher suggestion:/.test(trimmed)) {
+      const lines = trimmed.split('\n').map((line) => line.trim()).filter(Boolean);
+      const label = lines.find((line) => /TEACHER_NOT_BEAST_VOICE/.test(line)) || '';
+      const start = lines.findIndex((line) => line.startsWith('Teacher suggestion:'));
+      const suggestion = lines.slice(start)
+        .filter((line) => !line.startsWith('Learn from it'))
+        .join('\n');
+      units.push({ kind: 'teacherSuggestion', text: [label, suggestion].filter(Boolean).join('\n') });
+      continue;
+    }
+    for (const line of trimmed.split('\n')) {
+      const text = line.trim();
+      if (!text) continue;
+      // The memory header is scaffolding; the records label themselves.
+      if (/^Retrieved persistent memory records/.test(text)) continue;
+      const kind = classifyContextLine(text);
+      units.push({
+        kind,
+        // The 54 browser channels are hash features, not measured senses.
+        // Label them DERIVED hash54 wherever they enter her prompt.
+        text: kind === 'physics' && !text.startsWith('DERIVED hash54')
+          ? 'DERIVED hash54 (hash channels, not measured senses): ' + text
+          : text,
+      });
+    }
+  }
+  return units;
+}
+
+export function allocateContextText(contextText, budget = CONTEXT_CHAR_BUDGET) {
+  return allocateSections(parseContextSections(contextText), budget);
+}
