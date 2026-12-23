@@ -20,7 +20,9 @@
     cleanTalk: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-talk-lessons/dialogue.jsonl',
     browserManifest: 'zeref-brain/manifest.json',
     registry: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/models/qc67/guidelines/registry.json',
-    respark: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-respark/manifest.json'
+    respark: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-respark/manifest.json',
+    primeReceipt: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-prime-spectral/receipt.json',
+    catechismLedger: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-catechism/ledger.jsonl'
   };
   const $ = id => document.getElementById(id);
   const put = (id, value) => { const node = $(id); if (node) node.textContent = value == null ? 'Unavailable' : String(value); };
@@ -548,6 +550,69 @@ async function renderRegistry() {
     const lines = guidelines.map(g => (g.id || '?') + ' [' + (g.status || 'unknown') + (g.label ? ' / ' + g.label : '') + '] ' + (g.title || ''));
     put('registry-list', 'All ' + guidelines.length + ' guidelines from the source, read ' + readAt.toLocaleString() + ': ' + lines.join(' · '));
   }
+
+  async function renderPrimeCatechism() {
+    if (!due('prime-catechism', 300000)) return;
+    const readAt = new Date();
+    let receipt = null;
+    let runs = null;
+    try { receipt = await json(SOURCES.primeReceipt); } catch { receipt = null; }
+    try {
+      const text = await read(SOURCES.catechismLedger);
+      runs = text.split(/\r?\n/).filter(line => line.trim()).map(line => JSON.parse(line));
+    } catch { runs = null; }
+    const phiOk = receipt && Array.isArray(receipt.phi54) && receipt.phi54.length === 54;
+    const condOk = receipt && Array.isArray(receipt.condition54_prime) && receipt.condition54_prime.length === 54;
+    if (!phiOk || !condOk) {
+      ['prime-label','prime-phi','prime-bias','prime-state','prime-decay','prime-receipt'].forEach(id => put(id, 'Unavailable'));
+      put('prime-label-detail', 'The prime-spectral receipt could not be read from Beast Box main. No value is guessed and nothing is shown green.');
+    } else {
+      put('prime-label', String(receipt.label || 'Unavailable'));
+      put('prime-label-detail', 'Source ' + (receipt.source || 'unavailable') + ' · ' + (receipt.shots ?? 'unavailable') + ' recorded counts over ' + (receipt.outcomes ?? 'unavailable') + ' outcomes · prime basis ' + (Array.isArray(receipt.prime_basis) ? receipt.prime_basis.join(', ') : 'unavailable') + '. Label carried through exactly, never upgraded.');
+      put('prime-phi', number(receipt.phi_max_abs, 4));
+      put('prime-phi-detail', '54 channels counted in the receipt array: 12 core plus 42 log-prime harmonics, centered so uniform projects to zero.');
+      put('prime-bias', number(receipt.b0_max_abs, 4) + ' / ' + number(receipt.b0_mean, 6));
+      put('prime-bias-detail', 'b0 from the 42x54 prime-spectral synapses. Mean centered at zero, every coordinate bounded by 1.');
+      put('prime-state', number(receipt.N_max_abs, 4));
+      put('prime-state-detail', 'N after ' + (receipt.steps ?? 'unavailable') + ' steps of sin(P N + b_t). Hebbian P spectral norm ' + number(receipt.hebbian_P_spectral_norm, 4) + ', at or below 1.');
+      put('prime-decay', number(receipt.decay_half_life_steps, 1) + ' steps');
+      put('prime-decay-detail', 'Decay lambda ' + (receipt.decay ?? 'unavailable') + ' per step. The bias decays while Hebbian P learns; the learned state is what remains.');
+      put('prime-receipt', 'max ' + number(receipt.condition54_max_abs, 4) + ' · mouth ' + (receipt.mouth_wired === true ? 'wired' : 'not wired yet'));
+      put('prime-receipt-detail', 'condition54_prime receipt ' + shortHash(receipt.receipt_sha256) + ' · gate conditioned: ' + (receipt.gate_conditioned === true ? 'yes' : 'no, gate stays unconditioned') + '. The remaining wire is the cond54 bank in training and serving, owned by the respark lane.');
+    }
+    if (!Array.isArray(runs) || !runs.length) {
+      ['catechism-runs','catechism-door','catechism-recollection','catechism-loop'].forEach(id => put(id, 'Unavailable'));
+      put('catechism-runs-detail', 'The catechism ledger could not be read from Beast Box main. No count is guessed.');
+    } else {
+      let checks = 0;
+      const taught = { pass: 0, total: 0 };
+      const control = { pass: 0, total: 0 };
+      runs.forEach(run => (run.checks || []).forEach(check => {
+        checks += 1;
+        if (check.kind === 'recollection_taught' && check.verdict !== 'not_run') { taught.total += 1; if (check.verdict === 'pass') taught.pass += 1; }
+        if (check.kind === 'recollection_control' && check.verdict !== 'not_run') { control.total += 1; if (check.verdict === 'pass') control.pass += 1; }
+      }));
+      const doorRuns = runs.filter(run => (run.checks || []).some(check => check.kind === 'door'));
+      const latest = doorRuns.length ? doorRuns[doorRuns.length - 1] : null;
+      const tally = { pass: 0, partial: 0, miss: 0, not_run: 0 };
+      if (latest) (latest.checks || []).forEach(check => {
+        if ((check.kind === 'door' || check.kind === 'instruct') && Object.hasOwn(tally, check.verdict)) tally[check.verdict] += 1;
+      });
+      put('catechism-runs', runs.length.toLocaleString() + ' runs · ' + checks.toLocaleString() + ' checks');
+      put('catechism-runs-detail', 'Counted on this page from the hash-chained ledger array. Her replies verbatim, teachers labelled TEACHER_NOT_BEAST_VOICE.');
+      put('catechism-door', latest ? tally.pass + ' pass · ' + tally.partial + ' partial · ' + tally.miss + ' miss' : 'Unavailable');
+      put('catechism-door-detail', latest ? 'Latest door run ' + latest.run_id + ' at pin ' + Number(latest.pin_step).toLocaleString() + ', ' + tally.not_run + ' check(s) not probed and recorded not_run, never invented.' : 'No door run in the ledger yet.');
+      put('catechism-recollection', taught.pass + '/' + taught.total + ' taught · ' + control.pass + '/' + control.total + ' control');
+      put('catechism-recollection-detail', 'Recollection in her own words against matched untaught controls. Shelf retrieval is not recollection.');
+      const stage = latest && latest.round && latest.round.status === 'running' ? 'round running, gate and retest owed'
+        : latest && latest.gate && latest.gate.verdict === 'pending' ? 'gate pending, retest owed'
+        : 'see ledger for the open stage';
+      put('catechism-loop', stage);
+      put('catechism-loop-detail', latest && latest.round ? 'Round ' + (latest.round.round_id ?? 'unavailable') + ' · gate bars A 3.368, B 3.500, retention 4.549 unchanged · promotion double-clean only.' : 'Loop stage unavailable without a door run record.');
+    }
+    put('prime-catechism-age', 'Read ' + readAt.toLocaleTimeString() + ' · sources carry no fresh timestamp, age unknown, not shown fresh');
+    put('prime-catechism-note', 'Prime-spectral and catechism state counted from Beast Box main sources, read ' + readAt.toLocaleString() + '. Misses are shown as misses. She is moving, not talking reliably, and not awake until all six door checks pass honestly.');
+  }
   async function renderReceipt() {
     try {
       const receipt = await json(SOURCES.receipt);
@@ -755,7 +820,7 @@ async function renderRegistry() {
     } finally {
       button.disabled = false;
       refreshBusy = false;
-      await Promise.allSettled([renderTeacher(), (async () => { const pin = await renderPin(); await renderModel(pin); })(), renderGrowthCounters(), renderRegistry(), due('receipt', 300000) ? renderReceipt() : Promise.resolve(), due('ledger', 300000) ? renderLedger() : Promise.resolve(), due('heart', 3600000) ? renderHeart() : Promise.resolve(), renderRespark(), renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]);
+      await Promise.allSettled([renderTeacher(), (async () => { const pin = await renderPin(); await renderModel(pin); })(), renderGrowthCounters(), renderRegistry(), renderPrimeCatechism(), due('receipt', 300000) ? renderReceipt() : Promise.resolve(), due('ledger', 300000) ? renderLedger() : Promise.resolve(), due('heart', 3600000) ? renderHeart() : Promise.resolve(), renderRespark(), renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]);
     }
   }
   function scheduleRefresh() {
