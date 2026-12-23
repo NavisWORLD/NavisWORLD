@@ -118,5 +118,42 @@ assert.match(gitMemory, /retrieveMemoryContextBounded/);
 assert.match(gitMemory, /openCursor/);
 assert.match(gitMemory, /TEACHER_NOT_BEAST_VOICE/);
 
+// Resident governor + infinite folded continuity: any-size model plan is
+// bounded resident, dropped 0, one model resident, fixed resident window
+// independent of total history or model size.
+const { foldContextLines, memoryGovernorPlan, CONTEXT_CAPS } = await import('../docs/onyxx-model-policy.mjs');
+const hugeHistory = Array.from({ length: 5000 }, (_, i) => 'turn ' + i + ' ' + 'word '.repeat(40));
+for (const mode of ['resident', 'streaming', 'slow']) {
+  const folded = foldContextLines(hugeHistory, mode);
+  assert.equal(folded.receipt.dropped, 0, mode + ' fold must drop 0');
+  assert.equal(folded.receipt.historyLines, 5000);
+  assert.ok(folded.receipt.residentTokensEstimate <= CONTEXT_CAPS[mode].residentTokens + 64,
+    mode + ' resident window must stay bounded, got ' + folded.receipt.residentTokensEstimate);
+  const again = foldContextLines(hugeHistory, mode);
+  assert.deepEqual(again.lines, folded.lines, mode + ' fold must recompute identically');
+}
+const iosProfile = { isIOS: true, comfortableResidentMB: 300, hasWebGPU: false };
+for (const sizeMB of [90, 900, 9000, 90000]) {
+  const plan = memoryGovernorPlan({ id: 'm' + sizeMB, name: 'Model ' + sizeMB, params: sizeMB, sizeMB }, iosProfile);
+  assert.equal(plan.modelsResident, 1);
+  assert.equal(plan.dropped, 0);
+  assert.equal(plan.lifetimeCeiling, null);
+  assert.ok(plan.chunkBytes <= 4 * 1024 * 1024, 'iOS chunk window fixed regardless of model size');
+  assert.ok(plan.residentTokens <= 2048, 'resident context window fixed regardless of model size');
+  assert.ok(plan.chunkCount >= 1);
+}
+// Typing beside a resident model: pollers and ledger verification gate on
+// the resident flag, presence paint dedupes, no reload path anywhere.
+const boot = readFileSync(new URL('../docs/boot-guard.js', import.meta.url), 'utf8');
+assert.match(boot, /__zerefSetModelResident/);
+assert.match(chat, /modelResident\(\)/);
+assert.match(chat, /composerMeasureKey/);
+assert.ok(!/location\.reload|location\.href\s*=/.test(chat), 'chat must have no reload path');
+const ledgerStrip = readFileSync(new URL('../docs/onyxx-ledger.js', import.meta.url), 'utf8');
+assert.match(ledgerStrip, /__zerefModelResident/);
+const presence = readFileSync(new URL('../docs/talking-presence.mjs', import.meta.url), 'utf8');
+assert.match(presence, /must not repaint per keystroke/);
+assert.ok(!presence.includes("metaText.indexOf('Guest voice')"), 'presence must not treat a teacher as a speaker');
+
 process.stdout.write('LIGHT CONTEXT PACK + TEACHER BEHIND GLASS TESTS PASSED packBytes=' + packBytes
   + ' entries=' + decoded.count + ' contextChars=' + built.counters.contextChars + '\n');
