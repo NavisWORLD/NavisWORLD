@@ -222,3 +222,9 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
 body.larger-text .tab,body.larger-text .metric-card p,body.larger-text .stage p{font-size:15px}
 @media(max-width:720px){.hero{padding:18px}.tabs{flex-wrap:nowrap;overflow-x:auto}.tab{flex:1 0 auto}}
 @media(prefers-reduced-motion:reduce){#starfield{display:none}*{animation:none!important;transition:none!important}}
+
+/* Page cleanup: offscreen sections skip rendering work until scrolled to,
+   counters stay compact, long hashes wrap instead of widening the page. */
+main>section{content-visibility:auto;contain-intrinsic-size:auto 320px}
+.metric-grid .metric{min-width:0}
+.metric-grid .metric *{overflow-wrap:anywhere}
