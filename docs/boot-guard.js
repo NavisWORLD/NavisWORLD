@@ -46,14 +46,20 @@
     var note = document.getElementById('state');
     if (note) note.textContent = 'Safe mode: this tab crashed twice, so heavy layers are paused. Talk still works. Reload when ready to try full mode.';
   }
+  // Crash honesty: the old guard marked the boot clean after 8 seconds,
+  // so a tab iOS killed at 30 seconds beside a resident model counted as
+  // a clean exit and safe mode never engaged; the kill loop ran forever.
+  // Now the boot stays unclean while the page lives, refreshed as a
+  // heartbeat, and only a real pagehide marks it clean. A kill leaves an
+  // unclean recent boot behind, two in a row engage safe mode, and safe
+  // mode still lets every layer load on its tap, just never on its own.
   window.addEventListener('pagehide', function () { save(true); });
-  setTimeout(function () { save(true); }, 8000);
-  if (safe) return;
+  setInterval(function () { if (!document.hidden) save(false); }, 15000);
   // One group per need. Bounded resident: a layer joins only when its tab
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
-    presence: ['talking-presence.mjs?v=teacher1'],
-    models: ['onyxx-models.mjs?v=teacher1'],
+    presence: ['talking-presence.mjs?v=teacher2'],
+    models: ['onyxx-models.mjs?v=teacher2'],
     settings: ['onyxx-providers.mjs?v=peak2', 'onyxx-device-compute.mjs?v=peak2'],
     math: ['onyxx-sender.mjs?v=peak2'],
     zeref: ['moonwraith/lazy-panel.mjs?v=peak2', 'zeref-brain/git-sync-ui.mjs?v=peak2']
@@ -71,8 +77,14 @@
     if (t) t.addEventListener('click', function () { loadGroup(tabGroups[id]); }, { once: true });
   });
   var msg = document.getElementById('msg');
-  if (msg) msg.addEventListener('focus', function () { loadGroup('presence'); }, { once: true });
-  if (!light) {
+  if (msg && !safe) msg.addEventListener('focus', function () {
+    // Presence is a layer beside the composer, never a peak beside a
+    // resident model: if a model is already loaded when the composer is
+    // first focused, presence waits for a later focus with no model up.
+    if (window.__zerefModelResident || window.__zerefPeakBusy) return;
+    loadGroup('presence');
+  });
+  if (!light && !safe) {
     var loadHeavy = function () {
       Object.keys(groups).forEach(loadGroup);
     };

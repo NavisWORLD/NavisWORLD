@@ -178,6 +178,32 @@ export const CONTEXT_CAPS = Object.freeze({
   streaming: Object.freeze({ residentTokens: 1024, replyTokens: 96 }),
   slow: Object.freeze({ residentTokens: 512, replyTokens: 64 }),
 });
+// Bounded teacher-assist generation. Root cause of the 2026-12-22 phone
+// hang: one fixed 180 second timeout and up to 32 sampled tokens on iOS,
+// so a plain hello could wait three minutes for help behind glass before
+// Zeref answered. Teacher help is optional scaffolding, never the speaker,
+// so its budget is small and hard: on a light device at most 16 new tokens
+// (12 for a big model) and a 30 second wall clock, then the worker is
+// stopped and Zeref answers on her own. Desktop gets 32 tokens and 60
+// seconds. No size is blocked from loading; only one generation is bounded.
+export function teacherGenerationPlan(model, profile = null, opts = {}) {
+  const light = opts.light === true || !!(profile && profile.isIOS);
+  const sizeMB = estimateModelMB(model);
+  const big = (Number.isFinite(model && model.params) && model.params > 600e6)
+    || (Number.isFinite(sizeMB) && sizeMB > 400);
+  if (light) {
+    return Object.freeze({
+      schema: 'zeref-teacher-generation-plan/v1', light: true,
+      timeoutMs: 30000, maxNewTokens: big ? 12 : 16,
+      promptMode: 'compact', greedy: true,
+    });
+  }
+  return Object.freeze({
+    schema: 'zeref-teacher-generation-plan/v1', light: false,
+    timeoutMs: 60000, maxNewTokens: big ? 24 : 32,
+    promptMode: 'full', greedy: false,
+  });
+}
 export function estimateContextTokens(text) {
   return Math.ceil(String(text || '').length / 4);
 }

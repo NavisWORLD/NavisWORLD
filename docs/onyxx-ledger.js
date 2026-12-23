@@ -300,8 +300,10 @@
   }
 
   var lastGood = null;
+  var pollBusy = false;
   function poll() {
-    if (window.__zerefPeakBusy) return; // peak governor: no poll beside a model
+    if (pollBusy || window.__zerefPeakBusy || (LIGHT && window.__zerefModelResident)) return; // one read at a time, never beside a model
+    pollBusy = true;
     fetchFresh(LATEST_URL)
       .then(function (response) { if (!response.ok) throw new Error('latest cycle unavailable'); return response.json(); })
       .then(function (cycle) {
@@ -328,7 +330,8 @@
           set('dim-42d', 'unavailable (cycle source unreachable).');
           set('dim-54d', 'unavailable (cycle source unreachable).');
         }
-      });
+      })
+      .finally(function () { pollBusy = false; });
   }
 
   // Light devices: first ledger read waits for Info/Math tap or 30s idle,

@@ -5,7 +5,7 @@
 import * as ort from './ort/ort.wasm.min.mjs';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply } from './core.mjs';
+import { reply } from './core.mjs?v=teacher2';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState } from './adaptive-state.mjs';
 
@@ -115,14 +115,20 @@ export async function verifiedTokenizer(man) {
 }
 
 // onProgress({phase, loaded, total})
-export async function loadBrain(man, onProgress = () => {}) {
+export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   const t0 = performance.now();
   let { buf, from } = await modelBytes(man, onProgress);
   const tokenizer = await verifiedTokenizer(man);
   // The quantum-record dice (default reply mode). If the record can't be read or verified, the page says so
   // and replies stay greedy; nothing is invented in its place.
   let record = null, recordError = null;
-  try { record = await loadRecord(BASE); } catch (err) { recordError = err && err.message ? err.message : 'quantum record unavailable'; }
+  if (opts.skipDiceTable) {
+    // Greedy phone wake: the 1.4 MB dice table and its hash pass stay off
+    // the tab beside her brain. Dice can be turned on before a wake.
+    recordError = 'dice table not loaded on this device to protect the tab; greedy replies';
+  } else {
+    try { record = await loadRecord(BASE); } catch (err) { recordError = err && err.message ? err.message : 'quantum record unavailable'; }
+  }
   onProgress({ phase: 'starting his brain', loaded: man.onnx.bytes, total: man.onnx.bytes });
   // Crash fix (2026-12-04): the verified bytes are already in Cache Storage
   // (from === 'cache', or just stored above after a download), so build the

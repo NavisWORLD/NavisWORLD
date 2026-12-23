@@ -168,6 +168,28 @@ function memoryTerms(value) {
   return String(value || '').toLowerCase().match(/[a-z0-9]{3,}/g) || [];
 }
 
+// Same intent floor as the light context pack: a greeting or a confused
+// short turn must not scan the whole ledger and keep nothing just because
+// "hello" and "huh" are rare in stored turns. Expansion terms widen the
+// match honestly, and if still nothing matches, the most recent real turn
+// is kept and labelled as a fallback. General questions keep 0 on no match.
+export function memoryQueryPlan(query) {
+  const words = String(query || '').toLowerCase().match(/[a-z0-9]+/g) || [];
+  const direct = Array.from(new Set(memoryTerms(query))).slice(0, 24);
+  let intent = 'general';
+  if (words.length <= 5 && words.some((w) => ['hello', 'hi', 'hey', 'hiya', 'yo', 'greetings', 'howdy'].includes(w))) intent = 'greeting';
+  else if (words.length <= 6 && words.some((w) => ['huh', 'confused', 'confusing', 'repeat', 'understand', 'lost'].includes(w))) intent = 'confusion';
+  else if (/\bwho are you\b|\byour name\b|\bwhat are you\b/.test(words.join(' '))) intent = 'identity';
+  const expansionByIntent = {
+    greeting: ['hello', 'zeref', 'cory', 'name', 'help', 'kind'],
+    confusion: ['meaning', 'answer', 'ask', 'question', 'words', 'zeref'],
+    identity: ['zeref', 'name', 'cory', 'learn'],
+    general: [],
+  };
+  const expansion = expansionByIntent[intent].filter((t) => !direct.includes(t));
+  return { intent, direct, expansion, terms: [...direct, ...expansion] };
+}
+
 export async function retrieveMemoryContext(query, limit = 5) {
   const terms = Array.from(new Set(memoryTerms(query)));
   if (!terms.length) return '';
@@ -220,8 +242,9 @@ export async function retrieveMemoryContext(query, limit = 5) {
 // append-only, nothing deleted, no cap on what she remembers, only a cap on
 // what one phone turn holds in RAM at once.
 export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan = 2000 } = {}) {
-  const terms = Array.from(new Set(memoryTerms(query))).slice(0, 24);
-  const empty = { text: '', scanned: 0, kept: 0, teacherKept: 0 };
+  const plan = memoryQueryPlan(query);
+  const terms = plan.terms;
+  const empty = { text: '', scanned: 0, kept: 0, teacherKept: 0, intent: plan.intent, fallbackKept: 0 };
   if (!terms.length) return empty;
   const keep = Math.max(1, Math.min(5, limit));
   const db = await openDB();
@@ -229,11 +252,12 @@ export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan =
     const candidates = await new Promise((resolve, reject) => {
       const tx = db.transaction(EVENTS, 'readonly');
       const keptRows = [];
+      let fallbackRow = null;
       let scanned = 0;
       const req = tx.objectStore(EVENTS).openCursor();
       req.onsuccess = () => {
         const cursor = req.result;
-        if (!cursor || scanned >= maxScan) { resolve({ keptRows, scanned }); return; }
+        if (!cursor || scanned >= maxScan) { resolve({ keptRows, scanned, fallbackRow }); return; }
         const row = cursor.value;
         scanned += 1;
         if (row && (row.type === 'zeref_turn' || row.type === 'guest_teacher_turn')) {
@@ -241,6 +265,8 @@ export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan =
           let overlap = 0;
           for (const term of terms) if (haystack.includes(term)) overlap += 1;
           const score = overlap * 10 + (Number.isInteger(row.sequence) ? row.sequence / 100000 : 0);
+          if (plan.intent !== 'general'
+              && (!fallbackRow || (row.sequence || 0) > (fallbackRow.sequence || 0))) fallbackRow = row;
           if (overlap > 0) {
             keptRows.push({ row, score });
             keptRows.sort((a, b) => b.score - a.score || b.row.sequence - a.row.sequence);
@@ -252,10 +278,16 @@ export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan =
       req.onerror = () => reject(req.error || new Error('memory cursor read failed'));
       tx.onerror = () => reject(tx.error || new Error('memory transaction failed'));
     });
-    const { keptRows, scanned } = candidates;
-    if (!keptRows.length) return { text: '', scanned, kept: 0, teacherKept: 0 };
+    const { keptRows, scanned, fallbackRow } = candidates;
+    let fallbackKept = 0;
+    if (!keptRows.length && fallbackRow) {
+      keptRows.push({ row: fallbackRow, score: 0, fallback: true });
+      fallbackKept = 1;
+    }
+    if (!keptRows.length) return { text: '', scanned, kept: 0, teacherKept: 0, intent: plan.intent, fallbackKept: 0 };
     let teacherKept = 0;
-    const lines = keptRows.map(({ row }) => {
+    const lines = keptRows.map(({ row, fallback }) => {
+      const relevance = fallback ? ' Relevance: ' + plan.intent + ' fallback, most recent real turn, no direct term match.' : '';
       let data = {};
       try { data = JSON.parse(row.content); } catch { data = { response: row.content }; }
       const prompt = String(data.prompt || '').slice(0, 240);
@@ -265,17 +297,56 @@ export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan =
         const model = data.modelName || (row.metadata && row.metadata.model) || 'unnamed guest model';
         return '[TEACHER_NOT_BEAST_VOICE] Guest teacher candidate #' + row.sequence + ' from ' + model
           + ' (teacher help behind glass, not Zeref, not trained): prompt "' + prompt
-          + '"; candidate answer "' + response + '".';
+          + '"; candidate answer "' + response + '".' + relevance;
       }
       return 'Zeref experience #' + row.sequence + ' (recorded prior turn): prompt "' + prompt
-        + '"; Zeref answer "' + response + '".';
+        + '"; Zeref answer "' + response + '".' + relevance;
     });
     return {
       text: 'Retrieved persistent memory records (historical records, not proof of model training):\n' + lines.join('\n'),
       scanned,
       kept: keptRows.length,
       teacherKept,
+      intent: plan.intent,
+      fallbackKept,
     };
+  } finally {
+    db.close();
+  }
+}
+
+// Bounded HER54 restore: cursor-scan for the newest saved physics
+// snapshot, keeping one candidate resident. The old restore read the
+// whole ledger into memory (getAll) and hash-verified every event on the
+// first turn, beside a resident model: exactly the peak that gets a
+// phone tab reclaimed. Ledger verification stays its own gated pass.
+export async function latestPhysicsSnapshotBounded({ maxScan = 4000 } = {}) {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(EVENTS, 'readonly');
+      let scanned = 0;
+      let best = null;
+      const req = tx.objectStore(EVENTS).openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor || scanned >= maxScan) { resolve(best); return; }
+        const row = cursor.value;
+        scanned += 1;
+        const content = row && typeof row.content === 'string' ? row.content : '';
+        if (content.includes('physicsRuntime')
+            && (!best || (row.sequence || 0) > best.sequence)) {
+          try {
+            const data = JSON.parse(content);
+            const saved = data.physicsRuntime || (row.metadata && row.metadata.physicsRuntime);
+            if (saved) best = { sequence: row.sequence || 0, snapshot: saved };
+          } catch { /* unreadable row cannot restore state */ }
+        }
+        cursor.continue();
+      };
+      req.onerror = () => reject(req.error || new Error('memory cursor read failed'));
+      tx.onerror = () => reject(tx.error || new Error('memory transaction failed'));
+    });
   } finally {
     db.close();
   }

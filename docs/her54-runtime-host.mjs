@@ -18,17 +18,9 @@ async function restorePhysicsRuntime() {
     physicsRestorePromise = (async () => {
       try {
         const memory = await import('./zeref-brain/git-memory.mjs');
-        const events = await memory.readMemoryEvents();
-        const verified = await memory.verifyMemoryLedger(events);
-        if (!verified.valid) return false;
-        for (let i = events.length - 1; i >= 0; i--) {
-          const event = events[i];
-          let content = {};
-          try { content = event && typeof event.content === 'string' ? JSON.parse(event.content) : {}; } catch { content = {}; }
-          const saved = content.physicsRuntime || (event && event.metadata && event.metadata.physicsRuntime);
-          if (saved && physicsRuntime.restore(saved)) return true;
-        }
-      } catch { /* runtime starts clean when no verified ledger is available */ }
+        const latest = await memory.latestPhysicsSnapshotBounded();
+        if (latest && physicsRuntime.restore(latest.snapshot)) return true;
+      } catch { /* runtime starts clean when no saved snapshot is available */ }
       return false;
     })();
   }
