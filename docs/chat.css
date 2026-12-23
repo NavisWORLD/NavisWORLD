@@ -456,6 +456,8 @@ html.reduced-motion .panel,html.reduced-motion .is-loading{animation:none!import
 /* Model loading calm: while a guest loads in its worker, page animation
    pauses so memory and thread stay for the load. The page never refreshes. */
 body.model-loading .avatar,body.model-loading .mw .portrait,body.model-loading .bars i{animation-play-state:paused!important}
+/* Resident governor: while a model is loaded, typing carries no animation or blur compositing beside it. */
+body.model-resident *,body.model-resident *::before,body.model-resident *::after{animation-play-state:paused!important;backdrop-filter:none!important}
 
 /* Real chat separation: Talk is header, bubbles, starters, composer.
    Explanation lives in Info and Settings. */
