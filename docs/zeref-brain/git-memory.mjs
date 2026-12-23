@@ -315,6 +315,43 @@ export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan =
   }
 }
 
+// Bounded HER54 restore: cursor-scan for the newest saved physics
+// snapshot, keeping one candidate resident. The old restore read the
+// whole ledger into memory (getAll) and hash-verified every event on the
+// first turn, beside a resident model: exactly the peak that gets a
+// phone tab reclaimed. Ledger verification stays its own gated pass.
+export async function latestPhysicsSnapshotBounded({ maxScan = 4000 } = {}) {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(EVENTS, 'readonly');
+      let scanned = 0;
+      let best = null;
+      const req = tx.objectStore(EVENTS).openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor || scanned >= maxScan) { resolve(best); return; }
+        const row = cursor.value;
+        scanned += 1;
+        const content = row && typeof row.content === 'string' ? row.content : '';
+        if (content.includes('physicsRuntime')
+            && (!best || (row.sequence || 0) > best.sequence)) {
+          try {
+            const data = JSON.parse(content);
+            const saved = data.physicsRuntime || (row.metadata && row.metadata.physicsRuntime);
+            if (saved) best = { sequence: row.sequence || 0, snapshot: saved };
+          } catch { /* unreadable row cannot restore state */ }
+        }
+        cursor.continue();
+      };
+      req.onerror = () => reject(req.error || new Error('memory cursor read failed'));
+      tx.onerror = () => reject(tx.error || new Error('memory transaction failed'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export async function exportGitMemoryBundle() {
   const events = await readMemoryEvents();
   const verification = await verifyMemoryLedger(events);
