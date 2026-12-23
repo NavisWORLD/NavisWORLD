@@ -18,6 +18,10 @@
     lessons: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-lessons-006/manifest.json',
     dictionary: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-dictionary-shelf/manifest.json',
     cleanTalk: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-talk-lessons/dialogue.jsonl',
+    talkTurns: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-talk-lessons/zeref/instruct-turns.jsonl',
+    talkLedger: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-talk-lessons/zeref/talk-lessons-ledger.jsonl',
+    talkRows: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-talk-lessons/zeref/talk-lessons-rows.jsonl',
+    talkHebbian: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-talk-lessons/zeref/talk-hebbian-state.json',
     browserManifest: 'zeref-brain/manifest.json',
     lightPack: 'zeref-brain/light-context-pack.json',
     registry: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/models/qc67/guidelines/registry.json',
@@ -451,7 +455,7 @@
   }
   async function renderGrowthCounters() {
     if (!due('counters', 300000)) return;
-    const settled = await Promise.allSettled([json(SOURCES.lessons), json(SOURCES.dictionary), countLines(SOURCES.cleanTalk), json(SOURCES.lightPack)]);
+    const settled = await Promise.allSettled([json(SOURCES.lessons), json(SOURCES.dictionary), countLines(SOURCES.cleanTalk), read(SOURCES.talkTurns), read(SOURCES.talkLedger), countLines(SOURCES.talkRows), json(SOURCES.talkHebbian), json(SOURCES.lightPack)]);
     const lessons = settled[0].status === 'fulfilled' ? settled[0].value : null;
     const dictionary = settled[1].status === 'fulfilled' ? settled[1].value : null;
     const clean = settled[2].status === 'fulfilled' ? settled[2].value : null;
@@ -481,7 +485,36 @@
     put('counter-vocab-detail', Number.isInteger(vocab.not_single_token)
       ? vocab.not_single_token.toLocaleString() + ' shelf words are not one token yet in the pinned ' + (vocab.pinned_vocab_size ?? 'unavailable') + ' word vocabulary. They queue for vocabulary growth, they are not dropped.'
       : 'Vocabulary fit unavailable in the dictionary manifest.');
-    const pack = settled[3].status === 'fulfilled' ? settled[3].value : null;
+    // Public Talk loop counters, counted from the data branch sources
+    // on this page. Rows are counted and released, never retained.
+    const countStatus = (text, key, value) => text == null ? null
+      : text.split(/\r?\n/).filter(line => line.trim()).reduce((n, line) => {
+          try { return n + (JSON.parse(line)[key] === value ? 1 : 0); } catch { return n; }
+        }, 0);
+    const turnsText = settled[3].status === 'fulfilled' ? settled[3].value : null;
+    const ledgerText = settled[4].status === 'fulfilled' ? settled[4].value : null;
+    const dataRows = settled[5].status === 'fulfilled' ? settled[5].value : null;
+    const talkHeb = settled[6].status === 'fulfilled' ? settled[6].value : null;
+    const turnCount = turnsText == null ? null : turnsText.split(/\r?\n/).filter(line => line.trim()).length;
+    const turnAdmitted = countStatus(turnsText, 'teacher_status', 'admitted');
+    const turnQuality = countStatus(turnsText, 'teacher_status', 'rejected:quality');
+    const turnUnparseable = countStatus(turnsText, 'teacher_status', 'rejected:unparseable');
+    put('counter-talk-turns', turnCount == null ? 'Unavailable' : turnCount.toLocaleString());
+    put('counter-talk-turns-detail', turnCount == null
+      ? 'Talk evidence turns could not be read. No count is guessed.'
+      : 'Completed Talk turns on the data branch: teacher admitted ' + turnAdmitted + ', rejected quality ' + turnQuality + ', rejected unparseable ' + turnUnparseable + ', rest no teacher status recorded. Read ' + new Date().toLocaleTimeString() + '.');
+    const ledgerAdmitted = countStatus(ledgerText, 'status', 'admitted');
+    const ledgerRejected = countStatus(ledgerText, 'status', 'rejected');
+    put('counter-talk-admission', ledgerAdmitted == null ? 'Unavailable' : ledgerAdmitted.toLocaleString() + ' admitted');
+    put('counter-talk-admission-detail', ledgerAdmitted == null
+      ? 'Talk ledger could not be read. No admission count is guessed.'
+      : ledgerRejected + ' rejected in the same ledger. Data branch rows ' + (dataRows == null ? 'unavailable' : dataRows.toLocaleString()) + ', landed clean on main ' + (clean == null ? 'unavailable' : clean.toLocaleString()) + (dataRows != null && clean != null ? ', not yet landed ' + Math.max(0, dataRows - clean).toLocaleString() + ' including held and invalid rows the landing screen keeps out' : '') + '. Screens and exact PASS unchanged.');
+    const hebStep = talkHeb && Number.isInteger(talkHeb.step) ? talkHeb.step : null;
+    put('counter-talk-hebbian', hebStep == null ? 'Unavailable' : hebStep.toLocaleString());
+    put('counter-talk-hebbian-detail', hebStep == null
+      ? 'Talk Hebbian state could not be read. No step is guessed.'
+      : 'Carried talk fast weights at step ' + hebStep.toLocaleString() + ', last lesson hash ' + shortHash(talkHeb.last_lesson_hash) + '. One lived-hebb step per admitted lesson. Heartbeat never counts.');
+    const pack = settled[7].status === 'fulfilled' ? settled[3].value : null;
     const packCount = pack && Number.isInteger(pack.count) && Array.isArray(pack.entries) && pack.entries.length === pack.count ? pack.count : null;
     put('counter-lightpack', packCount == null ? 'Unavailable' : packCount.toLocaleString() + ' entries');
     put('counter-lightpack-detail', packCount == null
