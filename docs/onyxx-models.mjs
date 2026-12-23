@@ -153,19 +153,25 @@ function probeModel(entry, reuseWorker) {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      if (w) {
+        w.removeEventListener('message', onProbeMsg);
+        w.removeEventListener('error', onProbeError);
+      }
       if (w && !reuseWorker) w.terminate();
       resolve(result);
     };
-    const timer = setTimeout(() => finish({ ok: false, message: 'model capability probe timed out' }), 90000);
+    const timer = setTimeout(() => finish({ ok: false, message: 'model capability probe timed out' }), 45000);
     try { w = reuseWorker || spawnWorker(); }
     catch (err) { finish({ ok: false, message: err && err.message ? err.message : 'could not start probe worker' }); return; }
-    w.addEventListener('message', (event) => {
+    const onProbeMsg = (event) => {
       const data = event && event.data;
       if (!data || data.modelId !== entry.id) return;
       if (data.type === 'probe-result') finish({ ok: true, dtypes: data.dtypes || [], variants: data.variants || {} });
       else if (data.type === 'probe-error') finish({ ok: false, message: data.message || 'model capability probe failed' });
-    });
-    w.addEventListener('error', (event) => finish({ ok: false, message: event && event.message ? event.message : 'probe worker failed' }));
+    };
+    const onProbeError = (event) => finish({ ok: false, message: event && event.message ? event.message : 'probe worker failed' });
+    w.addEventListener('message', onProbeMsg);
+    w.addEventListener('error', onProbeError);
     w.postMessage({ type: 'probe', modelId: entry.id });
   });
 }
@@ -333,6 +339,7 @@ async function loadModel(entry) {
     if (!freedFirst) { loading = null; setPeak(false); document.body.classList.remove('model-loading'); showProgress(false); setStatus('Zeref is answering right now; try again when she finishes.'); renderShelf(); return; }
   }
   if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
+  killWorker(); // never orphan a previous worker beside the new session
   worker = spawnWorker(); // one worker probes and builds: library compiles once at the peak
   const probe = await probeModel(entry, worker);
   if (cancelled()) return;
@@ -935,6 +942,10 @@ async function discoverModels() {
       status.textContent = 'No new public text-generation models matched that search.';
       return;
     }
+    if (loaded || loading) {
+      status.textContent = 'A teacher model is loaded or loading. Unload it before discovering more voices, so only one worker ever runs on this device.';
+      return;
+    }
     let added = 0;
     for (const item of candidates) {
       status.textContent = 'Checking published ONNX files for ' + item.id + '…';
@@ -947,8 +958,12 @@ async function discoverModels() {
         license: (item.cardData && item.cardData.license) || (tags.find((tag) => String(tag).startsWith('license:')) || '').replace(/^license:/, ''),
         source: 'huggingface_hub_discovery',
       };
-      worker = spawnWorker(); // one worker probes and builds: library compiles once at the peak
-  const probe = await probeModel(entry, worker);
+      // Discovery probes in its own short-lived worker, terminated after
+      // each candidate. The old code overwrote the shared worker handle
+      // per candidate and orphaned every probe worker resident.
+      const probeWorker = spawnWorker();
+      const probe = await probeModel(entry, probeWorker);
+      try { probeWorker.terminate(); } catch { /* already gone */ }
       if (!probe.ok || !probe.dtypes.length) continue;
       const variants = Object.entries(probe.variants || {}).filter(([, value]) => value && value.bytes > 0);
       if (!variants.length) continue;
@@ -977,14 +992,12 @@ function init() {
   if (cancel) cancel.addEventListener('click', cancelLoad);
   const checkpoint = readCheckpoint();
   if (checkpoint && checkpoint.name) {
-    const resumeEntry = SHELF.find((m) => m.id === checkpoint.modelId);
-    if (resumeEntry && !needsPeakWarning(resumeEntry, DEVICE_PROFILE)) {
-      setStatus('Resuming interrupted load of ' + checkpoint.name + ' automatically from saved pieces. Cancel stays available.');
-      loadModel(resumeEntry);
-    } else {
-      if (resumeEntry) armedWarningId = null;
-      setStatus('A load of ' + checkpoint.name + ' was interrupted, likely by browser memory reclaim. Peak budget is ' + peakBudgetMB(DEVICE_PROFILE) + ' MB, so it will not auto restart heavy work. Tap its card twice to resume, or load the smallest resident voice first.');
-    }
+    // Never auto-resume a load. Root of the nonstop refresh loop: a load
+    // that got the tab reclaimed left its checkpoint behind, and the next
+    // Models visit restarted the same load automatically, even for a 14M
+    // model, killing the tab again. Resume is a tap, always.
+    armedWarningId = null;
+    setStatus('A load of ' + checkpoint.name + ' was interrupted, likely by browser memory reclaim. Nothing restarts on its own. Tap Resume load on its card when you are ready, or load the smallest resident voice first. Peak budget is ' + peakBudgetMB(DEVICE_PROFILE) + ' MB.');
   }
   const discover = $('models-discover');
   if (discover) discover.addEventListener('click', discoverModels);
