@@ -247,7 +247,7 @@ bman = json.loads((brain_dir / "manifest.json").read_text(encoding="utf-8"))
 # HER54 receipt (timer fix, 2026-12-04). Anything else, including the old door, fails here.
 _chat_fetches = set(re.findall(r"fetch\((\w+)", js))
 check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"bust"} and all(n in js for n in ("fetchFresh(FEED)", "fetchFresh(LIVE)", "fetchFresh(DIARY_URL)", "fetchFresh(PIN_URL)", "fetchFresh(LATEST_URL)", "fetchFresh(META_URL)", "fetchFresh(LESSON_URL)"))
-      and "import('./zeref-brain/brain.mjs')" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
+      and "zeref-brain/brain.mjs?v=teacher2" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
 check("failed its sha256 check" in bjs and "(await sha256Hex(buf)) !== ch.sha256" in bjs and "new Blob(parts" in bjs and "tokenizer failed its sha256 check" in bjs
       and "new URL(ch.file, BASE)" in bjs and "new URL(man.tokenizer.file, BASE)" in bjs
       and "RELEASE_BASE" not in bjs,
