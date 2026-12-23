@@ -246,3 +246,17 @@ assert.match(js, /source has no timestamp, age unknown, not shown fresh/);
 assert.match(js, /No count is guessed and nothing is shown green/);
 assert.doesNotMatch(js, /registry-(total|implemented|partial|null|dead)'[^)]*'\d/);
 console.log('HF registry render contract: PASS');
+
+// Prime-spectral and catechism contract 2026-12-22: counters counted on
+// the page from the Beast main receipt and ledger sources, labels exact,
+// gate unconditioned stated, no hardcoded counts, misses shown as misses.
+for (const id of ['prime-label','prime-phi','prime-bias','prime-state','prime-decay','prime-receipt','catechism-runs','catechism-door','catechism-recollection','catechism-loop','prime-catechism-age','prime-catechism-note'])
+  assert.ok(html.includes('id="' + id + '"'), 'missing prime/catechism element: ' + id);
+assert.match(js, /evidence\/zeref-prime-spectral\/receipt\.json/);
+assert.match(js, /evidence\/zeref-catechism\/ledger\.jsonl/);
+assert.match(js, /renderPrimeCatechism/);
+assert.match(js, /gate stays unconditioned/);
+assert.match(js, /TEACHER_NOT_BEAST_VOICE/);
+assert.match(js, /not talking reliably, and not awake/);
+assert.doesNotMatch(js, /(prime-phi|prime-bias|catechism-runs|catechism-door)'[^)]*'\d/);
+console.log('Prime-spectral and catechism render contract: PASS');
