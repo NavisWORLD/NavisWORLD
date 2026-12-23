@@ -74,11 +74,11 @@
     const bust = url + (url.includes('?') ? '&' : '?') + 'v=' + Math.floor(Date.now() / 60000);
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
-    let response;
-    try { response = await fetch(bust, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }); }
-    finally { if (timer) clearTimeout(timer); }
-    if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
-    return response.text();
+    try {
+      const response = await fetch(bust, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+      if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
+      return await response.text(); // deadline covers the body, not just headers
+    } finally { if (timer) clearTimeout(timer); }
   }
   async function json(url) { return JSON.parse(await read(url)); }
   async function jsonOptional(url) { try { return await json(url); } catch { return null; } }
@@ -94,12 +94,17 @@
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
     let response;
     try { response = await fetch(bust, { cache: 'no-store', headers: { Range: 'bytes=-' + TAIL_BYTES }, signal: ctrl ? ctrl.signal : undefined }); }
-    finally { if (timer) clearTimeout(timer); }
+    catch (err) { if (timer) clearTimeout(timer); throw err; }
     if (response.status === 416) {
+      if (timer) clearTimeout(timer);
       const ctrl2 = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer2 = ctrl2 ? setTimeout(() => ctrl2.abort(), 20000) : null;
       try { response = await fetch(bust, { cache: 'no-store', signal: ctrl2 ? ctrl2.signal : undefined }); }
-      finally { if (timer2) clearTimeout(timer2); }
+      catch (err) { if (timer2) clearTimeout(timer2); throw err; }
+      // timer2 stays armed through the body read below via the shared slot
+      if (timer2) setTimeout(() => clearTimeout(timer2), 20000);
+    } else if (timer) {
+      setTimeout(() => clearTimeout(timer), 20000);
     }
     if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
     const ranged = response.status === 206;
@@ -130,7 +135,8 @@
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
     let response;
     try { response = await fetch(bust, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }); }
-    finally { if (timer) clearTimeout(timer); }
+    catch (err) { if (timer) clearTimeout(timer); throw err; }
+    if (timer) setTimeout(() => clearTimeout(timer), 20000); // abort stays armed through the body
     if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
     if (!response.body || !response.body.getReader) {
       const text = await response.text();
@@ -597,6 +603,8 @@ async function renderRegistry() {
     let receipt = null;
     let runs = null;
     try { receipt = await json(SOURCES.primeReceipt); } catch { receipt = null; }
+    const browserManifest = await jsonOptional(SOURCES.browserManifest);
+    const conditioning = browserManifest && browserManifest.conditioning ? browserManifest.conditioning : null;
     try {
       const text = await read(SOURCES.catechismLedger);
       runs = text.split(/\r?\n/).filter(line => line.trim()).map(line => JSON.parse(line));
@@ -617,8 +625,16 @@ async function renderRegistry() {
       put('prime-state-detail', 'N after ' + (receipt.steps ?? 'unavailable') + ' steps of sin(P N + b_t). Hebbian P spectral norm ' + number(receipt.hebbian_P_spectral_norm, 4) + ', at or below 1.');
       put('prime-decay', number(receipt.decay_half_life_steps, 1) + ' steps');
       put('prime-decay-detail', 'Decay lambda ' + (receipt.decay ?? 'unavailable') + ' per step. The bias decays while Hebbian P learns; the learned state is what remains.');
-      put('prime-receipt', 'max ' + number(receipt.condition54_max_abs, 4) + ' · mouth ' + (receipt.mouth_wired === true ? 'wired' : 'not wired yet'));
-      put('prime-receipt-detail', 'condition54_prime receipt ' + shortHash(receipt.receipt_sha256) + ' · gate conditioned: ' + (receipt.gate_conditioned === true ? 'yes' : 'no, gate stays unconditioned') + '. The remaining wire is the cond54 bank in training and serving, owned by the respark lane.');
+      const servingPath = conditioning && conditioning.input === 'condition54' && typeof conditioning.path === 'string'
+        ? conditioning.path : null;
+      put('prime-receipt', 'max ' + number(receipt.condition54_max_abs, 4)
+        + ' · prime vector ' + (receipt.mouth_wired === true ? 'fed to mouth' : 'receipt only, not fed to mouth')
+        + ' · serving mouth ' + (servingPath ? servingPath + ' wired' : 'path unavailable'));
+      put('prime-receipt-detail', 'condition54_prime receipt ' + shortHash(receipt.receipt_sha256)
+        + ' · gate conditioned: ' + (receipt.gate_conditioned === true ? 'yes' : 'no, gate stays unconditioned')
+        + '. Two different wires: the prime-spectral vector is ' + (receipt.mouth_wired === true ? 'fed to the mouth per its receipt' : 'a receipt path only and is not fed to the mouth')
+        + ', while the serving mouth reads the HER54 condition54 input through ' + (servingPath || 'an unavailable path')
+        + ' per the browser brain manifest. Neither label upgrades the other.');
     }
     if (!Array.isArray(runs) || !runs.length) {
       ['catechism-runs','catechism-door','catechism-recollection','catechism-loop'].forEach(id => put(id, 'Unavailable'));
@@ -858,9 +874,15 @@ async function renderRegistry() {
       put('connection-label', 'FEED ERROR · ' + (error && error.message ? error.message : 'unknown'));
       put('updated', 'Refresh failed. Previously rendered values may be stale.');
     } finally {
-      button.disabled = false;
-      refreshBusy = false;
-      await Promise.allSettled([renderTeacher(), (async () => { const pin = await renderPin(); await renderModel(pin); })(), renderGrowthCounters(), renderRegistry(), renderPrimeCatechism(), due('receipt', 300000) ? renderReceipt() : Promise.resolve(), due('ledger', 300000) ? renderLedger() : Promise.resolve(), due('heart', 3600000) ? renderHeart() : Promise.resolve(), renderRespark(), renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]);
+      // Secondary renders stay inside the busy window: clearing the flag
+      // first let the interval and visibility refresh overlap them and
+      // stack duplicate fetches on a phone.
+      try {
+        await Promise.allSettled([renderTeacher(), due('pin-model', 60000) ? (async () => { const pin = await renderPin(); await renderModel(pin); })() : Promise.resolve(), renderGrowthCounters(), renderRegistry(), renderPrimeCatechism(), due('receipt', 300000) ? renderReceipt() : Promise.resolve(), due('ledger', 300000) ? renderLedger() : Promise.resolve(), due('heart', 3600000) ? renderHeart() : Promise.resolve(), due('respark', 300000) ? renderRespark() : Promise.resolve(), renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]);
+      } finally {
+        button.disabled = false;
+        refreshBusy = false;
+      }
     }
   }
   function scheduleRefresh() {
