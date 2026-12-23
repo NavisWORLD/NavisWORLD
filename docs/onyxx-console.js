@@ -19,7 +19,8 @@
     dictionary: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-dictionary-shelf/manifest.json',
     cleanTalk: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-talk-lessons/dialogue.jsonl',
     browserManifest: 'zeref-brain/manifest.json',
-    registry: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/models/qc67/guidelines/registry.json'
+    registry: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/models/qc67/guidelines/registry.json',
+    respark: 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-respark/manifest.json'
   };
   const $ = id => document.getElementById(id);
   const put = (id, value) => { const node = $(id); if (node) node.textContent = value == null ? 'Unavailable' : String(value); };
@@ -625,6 +626,31 @@ async function renderRegistry() {
       put('heart-job', 'Unavailable');
     }
   }
+  async function renderRespark() {
+    try {
+      const m = await json(SOURCES.respark);
+      const c = m.counters || {};
+      const shots = c.qc67_shots_by_class || {};
+      const et = m.eternity_12x9_T1000 || {};
+      const draw = (m.sample_draws || [])[0] || {};
+      put('respark-label', m.label || 'Unavailable');
+      put('respark-detail', m.definition || 'Definition unavailable.');
+      put('respark-age', 'Manifest from Beast Box main, cache-busted');
+      put('respark-sources', (c.recorded_sources ?? 'Unavailable') + ' sources, ' + (c.recorded_rounds_total ?? 'unavailable') + ' recorded rounds');
+      put('respark-jobs', 'Jobs: ' + ((c.recorded_jobs || []).join(', ') || 'unavailable'));
+      put('respark-shots', (shots.measured_ibm_hardware ?? 'unavailable') + ' IBM / ' + (shots.legacy_unlabelled_unverified ?? 'unavailable') + ' UNVERIFIED / ' + (shots.rigetti_simulator_excluded ?? 'unavailable') + ' SIMULATED excluded');
+      put('respark-lineage', c.qc67_dice_table_lineage || 'Lineage unavailable.');
+      put('eternity-state', 'Psi ' + ((et.shape || []).join('x') || 'unavailable') + ', ' + (et.resident_values ?? 'unavailable') + ' resident, T=' + (et.ticks ?? 'unavailable'));
+      put('eternity-detail', 'Default Psi ' + ((m.eternity_default_shape || []).join('x')) + '. Bounded resident, unbounded total by recompute, dropped ' + (et.dropped ?? 'unavailable') + '. Not a literal infinite tensor.');
+      put('eternity-diversity', 'div ' + number(et.diversity, 4) + ' / mean ' + number(et.mean, 4));
+      put('eternity-counters', 'still ' + (et.still_steps ?? 'unavailable') + ', saturation ' + (et.saturation_frac ?? 'unavailable') + ', checkpoints ' + (et.checkpoints ?? 'unavailable') + ', chain ' + (et.chain_head || 'unavailable') + ', alpha ' + number(et.alpha, 3));
+      put('respark-draw', (draw.source_backend || 'unavailable') + ' job ' + (draw.source_job_id || 'unavailable') + ' pos ' + (draw.position ?? 'unavailable') + ' bit ' + (draw.bit ?? 'unavailable') + ' hash ' + shortHash(draw.hash));
+    } catch {
+      put('respark-label', 'Unavailable');
+      put('respark-detail', 'Respark manifest could not be fetched. No counter is guessed.');
+      put('respark-age', 'Manifest unavailable');
+    }
+  }
   function renderLedgerManifest(manifest, meta) {
     const fromManifest = manifest && manifest.schema === 'zeref-onyxx-ledger-manifest/v1' ? manifest : null;
     const counters = fromManifest || (meta && meta.ledger) || {};
@@ -729,7 +755,7 @@ async function renderRegistry() {
     } finally {
       button.disabled = false;
       refreshBusy = false;
-      await Promise.allSettled([renderTeacher(), (async () => { const pin = await renderPin(); await renderModel(pin); })(), renderGrowthCounters(), renderRegistry(), due('receipt', 300000) ? renderReceipt() : Promise.resolve(), due('ledger', 300000) ? renderLedger() : Promise.resolve(), due('heart', 3600000) ? renderHeart() : Promise.resolve(), renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]);
+      await Promise.allSettled([renderTeacher(), (async () => { const pin = await renderPin(); await renderModel(pin); })(), renderGrowthCounters(), renderRegistry(), due('receipt', 300000) ? renderReceipt() : Promise.resolve(), due('ledger', 300000) ? renderLedger() : Promise.resolve(), due('heart', 3600000) ? renderHeart() : Promise.resolve(), renderRespark(), renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]);
     }
   }
   function scheduleRefresh() {
