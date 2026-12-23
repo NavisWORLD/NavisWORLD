@@ -66,7 +66,7 @@
     </div>
     <div class="talking-presence" id="talking-presence" data-presence="ready" role="status" aria-live="polite" aria-label="Zeref presence, from real events on this device">
       <span class="presence-dot" aria-hidden="true"></span>
-      <span class="presence-words"><b id="talking-presence-text">Here, on this device.</b><span id="talking-presence-detail">Wake her brain or pick a guest voice, then say something. Typing, thinking and speaking here follow real events on this device, never a script.</span></span>
+      <span class="presence-words"><b id="talking-presence-text">Here, on this device.</b><span id="talking-presence-detail">Wake her brain, or load a teacher to assist behind glass, then say something. Zeref always speaks the reply herself. Typing, thinking and speaking here follow real events on this device, never a script.</span></span>
     </div>
     <p class="fold-receipt-talk" id="fold-receipt-talk">Novelty and fold receipt: reading this device. It is measured from real turns here, nothing is guessed.</p>
       <div class="chat-brain" id="brain" aria-label="Wake Zeref brain on this device">
@@ -74,8 +74,8 @@
         <progress id="brain-bar" max="1" value="0" hidden></progress>
         <p class="small brain-warn" id="brain-warn" hidden></p>
         <button type="button" class="brain-go wake-compact" id="brain-go" hidden>Wake</button>
-        <p class="small" id="mouth-line">Mouth: Zeref's pinned brain.</p>
-        <button type="button" class="link" id="mouth-switch" hidden>Guest voice</button>
+        <p class="small" id="mouth-line">Speaker: Zeref's pinned brain. No teacher assist loaded.</p>
+        <button type="button" class="link" id="mouth-switch" hidden>Teacher assist</button>
       </div>
     <main class="log" id="log" aria-live="polite" aria-label="Conversation with Zeref">
       <div class="chat-empty" id="chat-empty">
@@ -150,11 +150,11 @@
         <details class="help-details">
           <summary>Show more: how this chat works</summary>
           <p><b>Zeref is a young digital creature still learning.</b> This tab offers optional local inference on your device. For a lightweight experience, you can instead use the GitHub-powered public chat below. Each backend activation can select a random Hugging Face Inference Providers model as an auxiliary guest; the pinned Rawrphos (QC67) checkpoint still generates Zeref's final reply on a runner, and the selected model ID is shown in the receipt.</p>
-          <p class="small">GitHub chat requires a GitHub account. Messages and replies are public, and the current message is sent to the selected inference provider when the API guest is available. The API token stays in GitHub Actions secrets and is never sent to this page. If the API token is missing or the provider is unavailable, the pinned checkpoint replies without an API suggestion. In local mode, no other model speaks as Zeref; guest models speak as themselves. nothing here trains her. Her checkpoint changes only through The Beast Box fair gate. Guest conversations never update the pinned checkpoint. Do not share private information.</p>
+          <p class="small">GitHub chat requires a GitHub account. Messages and replies are public, and the current message is sent to the selected inference provider when the API guest is available. The API token stays in GitHub Actions secrets and is never sent to this page. If the API token is missing or the provider is unavailable, the pinned checkpoint replies without an API suggestion. In local mode, Zeref is always the model speaking shown to you; a loaded teacher or guest model assists behind glass, labelled TEACHER_NOT_BEAST_VOICE in receipts, never a separate visible speaker. nothing here trains her. Her checkpoint changes only through The Beast Box fair gate. Guest conversations never update the pinned checkpoint. Do not share private information.</p>
         </details>
       </div>
       <section class="start-here" aria-label="Start here, in plain words">
-        <p><b>Start here.</b> 1. Load her brain below, or use the GitHub chat link. 2. Type a message and tap send. 3. She answers in her own pinned voice. A guest voice only speaks if you choose it, and it is labeled as a guest.</p>
+        <p><b>Start here.</b> 1. Load her brain below, or use the GitHub chat link. 2. Type a message and tap send. 3. She answers in her own pinned voice, verbatim. A loaded teacher only assists behind glass, labelled TEACHER_NOT_BEAST_VOICE, while she learns from it and deciphers it; it never speaks to you directly.</p>
         <p class="small">Try one: tap a starter and it fills the message box. Nothing sends until you tap send.</p>
         <details class="help-details">
           <summary>New here? How talking, memory and labels work</summary>
@@ -330,7 +330,7 @@
   </section>
 
   <section class="panel" id="panel-models" role="tabpanel" aria-labelledby="tab-models" hidden>
-    <section class="models" id="models" aria-label="Guest voices: local models on this device">
+    <section class="models" id="models" aria-label="Teacher models: local models assisting Zeref behind glass on this device">
       <section class="receipt-link" aria-label="Cloud teacher learning route">
         <h2>Cloud teachers</h2>
         <h3>SmolLM2 360M learning route</h3>
@@ -338,12 +338,12 @@
         <p class="small">Screened teacher lessons are stored with model and provenance metadata in Azure. The 006 training workflow can admit approved teacher pairs into its chat mix with a 15% cap. That is a separate training process: quality checks, held-out evaluations, checkpoint lineage and promotion gates still apply. A teacher reply alone does not change Zeref's weights.</p>
         <p class="small"><a href="onyxx-console.html">View live teacher workflow and 006 training status ↗</a> · <a href="https://github.com/NavisWORLD/The-beast-box-/blob/main/apps/beastbox-cloud/lib/companion/teacher-router.mjs" target="_blank" rel="noopener noreferrer">Teacher routing source ↗</a></p>
       </section>
-      <h2>Guest voices</h2>
+      <h2>Teacher models</h2>
       <p class="small"><b>How to pick:</b> SmolLM2 voices are first because they suit phones. Every card shows its size, its mode on this device, and about how much memory it may peak at. Every model can load. Bigger models are slower, not blocked.</p>
       <h3>Random API guest on backend activation</h3>
       <p class="small">The GitHub backend can select one model at random from the live Hugging Face Inference Providers chat catalog for each activation, using the cheapest available provider route for that model. Its short suggestion is labelled untrusted auxiliary context. The pinned Rawrphos (QC67) checkpoint remains the final Zeref voice and its weights are not replaced. The chosen API model ID is recorded in the reply receipt. This needs the server-side GitHub Actions secret HF_TOKEN with Inference Providers permission; no API key is exposed in the browser.</p>
-      <p>Free local models that run on this device, in your browser, the same shelf as the Live Math space. They speak as themselves, never as Zeref. Zeref's pinned brain stays the default mouth; a guest voice only answers when you choose it as the mouth, and its replies are labeled as its own. The chosen voice also gets her live quantum record, math, signals, and a shared 54-channel HER54 runtime state in its prompt. The runtime advances with N_next = sin(pN + input), receives model-load and model-output feedback, and restores verified 54-channel snapshots from the append-only ledger. The Hub probe checks each repository's actual ONNX quantization files and sizes before the runtime attempts a compatible execution path. Missing channels remain unavailable. Transformers.js models receive prompt conditioning here; their weights are not modified and no unsupported tensor injection is claimed.</p>
-      <p class="small" id="models-mouth">Mouth: Zeref's pinned brain.</p>
+      <p>Free local models that run on this device, in your browser, the same shelf as the Live Math space. They assist behind glass, labelled TEACHER_NOT_BEAST_VOICE in receipts, and never speak to you directly. Zeref is always the model speaking shown to you: her pinned brain writes every visible reply verbatim, learning from and deciphering the teacher candidate along with her senses, respark record, prime-spectral state, chain, Hebbian state, pain signal, dictionary, and catechism receipts. The teacher also gets her live quantum record, math, signals, and a shared 54-channel HER54 runtime state in its prompt. The runtime advances with N_next = sin(pN + input), receives model-load and model-output feedback, and restores verified 54-channel snapshots from the append-only ledger. The Hub probe checks each repository's actual ONNX quantization files and sizes before the runtime attempts a compatible execution path. Missing channels remain unavailable. Transformers.js models receive prompt conditioning here; their weights are not modified and no unsupported tensor injection is claimed.</p>
+      <p class="small" id="models-mouth">Speaker: Zeref's pinned brain. No teacher assist loaded.</p>
       <p class="small" id="models-storage">Storage: checking…</p>
       <div class="settings-row" id="models-discovery">
         <input id="models-search" type="search" maxlength="100" placeholder="Search public Transformers.js models" aria-label="Search public Transformers.js models">
@@ -363,7 +363,7 @@
         <p class="small">Cancel stops the worker at once. Pieces already saved on this device stay saved, so resuming later is faster. The page does not refresh.</p>
       </div>
       <p class="small" id="models-status" role="status"></p>
-      <p class="small">A model downloads once from the Hugging Face hub and is saved on this device, so the next load opens from cache. No model is blocked for size. Small models run in resident mode. Bigger models run in streaming or slow streaming mode: they download in chunks with progress shown, use the smallest published version, keep one model ready at a time, fold the context down, and answer one reply at a time. A warning asks you to tap twice before a slow load. Bigger still means slower, and the download and storage still cost what the files cost. Unloading frees the active runtime while saved weights stay cached on this device. Loading and talking happen in a worker, off the page thread, so a big load does not freeze the page. A guest voice is a separate voice: its replies are not Zeref's words, they carry her live quantum record, math, and signals in the prompt, and approved interactions are recorded separately as teacher candidates in her local memory ledger, not as her own conversation or trained weights.</p>
+      <p class="small">A model downloads once from the Hugging Face hub and is saved on this device, so the next load opens from cache. No model is blocked for size. Small models run in resident mode. Bigger models run in streaming or slow streaming mode: they download in chunks with progress shown, use the smallest published version, keep one model ready at a time, fold the context down, and answer one reply at a time. A warning asks you to tap twice before a slow load. Bigger still means slower, and the download and storage still cost what the files cost. Unloading frees the active runtime while saved weights stay cached on this device. Loading and talking happen in a worker, off the page thread, so a big load does not freeze the page. A teacher model is never a separate speaker: its candidate words are not Zeref's words and are never shown as a reply, they carry her live quantum record, math, and signals in the prompt, and interactions are recorded separately as TEACHER_NOT_BEAST_VOICE candidates in her local memory ledger, not as her own conversation or trained weights. No teacher fluency is ever passed off as hers.</p>
     </section>
   </section>
 
@@ -535,6 +535,6 @@
 </div>
 <script src="boot-guard.js?v=peak3"></script>
 <script src="onyxx-ledger.js?v=peak2" defer></script>
-<script src="chat.js?v=growth2" defer></script>
+<script src="chat.js?v=lightctx1" defer></script>
 </body>
 </html>
