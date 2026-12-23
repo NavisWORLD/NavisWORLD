@@ -670,7 +670,7 @@
     setPeak(true);
     loading = unloadResidentForBrain().then((freed) => {
       if (!freed) throw new Error('she is answering right now; tap again when she finishes');
-      return import('./zeref-brain/brain.mjs');
+      return import('./zeref-brain/brain.mjs?v=teacher2');
     }).then((m) => m.loadBrain(target, (p) => {
       bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
@@ -1038,7 +1038,7 @@
         // The HER54 host is a small shared module. On iOS the guest shelf
         // (onyxx-models.mjs) loads only on a Models tab tap, so Talk must
         // load the host itself or the pinned brain gets no condition54.
-        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs');
+        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=teacher2');
         physicsRuntime = window.__onyxxPhysicsRuntime || null;
         if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
         if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
