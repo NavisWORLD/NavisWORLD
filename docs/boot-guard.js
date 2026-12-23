@@ -52,7 +52,7 @@
   // One group per need. Bounded resident: a layer joins only when its tab
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
-    presence: ['talking-presence.mjs?v=presence1'],
+    presence: ['talking-presence.mjs?v=teacher1'],
     models: ['onyxx-models.mjs?v=teacher1'],
     settings: ['onyxx-providers.mjs?v=peak2', 'onyxx-device-compute.mjs?v=peak2'],
     math: ['onyxx-sender.mjs?v=peak2'],
