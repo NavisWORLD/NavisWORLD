@@ -24,7 +24,7 @@
 // presented as her voice: it rides in labelled TEACHER_NOT_BEAST_VOICE and
 // her pinned brain writes the only visible reply, verbatim.
 
-import { allocateSections } from './context-budget.mjs?v=serving1';
+import { allocateSections } from './context-budget.mjs?v=talkfix1';
 
 export const LIGHT_CONTEXT_BUDGET = Object.freeze({
   packMaxBytes: 262144,        // compact pack fetch cap (actual pack about 99 KB)
@@ -360,7 +360,7 @@ export async function buildLightContextPack(query, { fetchImpl = null, memoryTex
     memoryKept: memoryReceipt && Number.isInteger(memoryReceipt.kept) ? memoryReceipt.kept : 0,
     teacherMemoryKept: memoryReceipt && Number.isInteger(memoryReceipt.teacherKept) ? memoryReceipt.teacherKept : 0,
     contextChars: 0, intent: queryIntent(query),
-    bankFallbackKept: 0, teacherFallbackKept: 0,
+    bankFallbackKept: 0, teacherFallbackKept: 0, bankTruncated: 0, teacherTruncated: 0, memoryTruncated: 0,
   };
   // Candidate sections, not yet kept. The allocator below decides what
   // actually reaches her prompt inside the char budget, teacher first,
@@ -451,6 +451,9 @@ export async function buildLightContextPack(query, { fetchImpl = null, memoryTex
   counters.feedKept = keptOf('feed').length;
   counters.teacherKept = keptOf('teacher').length;
   counters.teacherFallbackKept = keptOf('teacher').filter((unit) => unit.fallback).length;
+  counters.bankTruncated = keptOf('bank').filter((unit) => unit.truncated).length;
+  counters.teacherTruncated = keptOf('teacher').filter((unit) => unit.truncated).length;
+  counters.memoryTruncated = keptOf('memory').filter((unit) => unit.truncated).length;
   if (!keptOf('memory').length) {
     counters.memoryKept = 0;
     counters.teacherMemoryKept = 0;
