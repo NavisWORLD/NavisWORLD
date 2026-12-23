@@ -28,7 +28,7 @@ export function parseGenerationState(text) {
       seconds: Number(zeref[1]), pieces,
     };
   }
-  const teacher = value.match(/^Zeref is learning with teacher help behind glass \((.+), TEACHER_NOT_BEAST_VOICE\)… (\d+)s$/);
+  const teacher = value.match(/^Zeref is learning with teacher help behind glass \((.+), TEACHER_NOT_BEAST_VOICE\)… (\d+)s(?: of \d+s max.*)?$/);
   if (teacher) {
     return {
       actor: 'zeref', guestName: teacher[1],
