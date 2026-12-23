@@ -47,8 +47,18 @@
     const bust = url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
-    const run = fetch(bust, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
-      .finally(() => { if (timer) clearTimeout(timer); freshInFlight.delete(url); });
+    // The deadline and the single-flight entry cover the body read, not
+    // just the headers: a stalled body used to clear the timer, drop the
+    // shared entry, and leave pollers busy forever beside a resident model.
+    const run = (async () => {
+      const response = await fetch(bust, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+      const text = await response.text();
+      return {
+        ok: response.ok, status: response.status,
+        text: async () => text,
+        json: async () => JSON.parse(text),
+      };
+    })().finally(() => { if (timer) clearTimeout(timer); freshInFlight.delete(url); });
     freshInFlight.set(url, run);
     return run;
   }
@@ -176,7 +186,7 @@
       victim.remove();
       marker.dataset.folded = String(Number(marker.dataset.folded || 0) + 1);
     }
-    marker.textContent = marker.dataset.folded + ' earlier turn' + (marker.dataset.folded === '1' ? '' : 's') + ' folded to keep this page light. The full record stays saved on this device.';
+    marker.textContent = marker.dataset.folded + ' earlier log entr' + (marker.dataset.folded === '1' ? 'y' : 'ies') + ' folded to keep this page light. The full record stays saved on this device.';
   }
   function receiptDetails(summary, lines) {
     const d = document.createElement('details');
@@ -703,7 +713,7 @@
     setPeak(true);
     loading = unloadResidentForBrain().then((freed) => {
       if (!freed) throw new Error('she is answering right now; tap again when she finishes');
-      return import('./zeref-brain/brain.mjs?v=serving1');
+      return import('./zeref-brain/brain.mjs?v=talkfix1');
     }).then((m) => m.loadBrain(target, (p) => {
       bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
@@ -728,7 +738,7 @@
   }
   async function brainSetup() {
     try {
-      manifest = await (await fetch('zeref-brain/manifest.json', { cache: 'no-cache' })).json(); // manifest only; ORT imports on Wake tap, not at boot
+      manifest = await (await fetchFresh(new URL('zeref-brain/manifest.json', location.href).href)).json(); // manifest only; ORT imports on Wake tap, not at boot
     } catch (err) {
       bLine.classList.remove('is-loading'); bLine.setAttribute('aria-busy', 'false');
       bLine.textContent = 'Her brain files could not be read (' + (err && err.message ? err.message : 'fetch failed') + '). Use the GitHub chat below, or reload this page to try again.';
@@ -811,7 +821,7 @@
     // that spike is exactly what gets the tab reclaimed while typing, so
     // on light devices it waits for a Settings or Info tap with no model
     // resident. Bounded memory retrieval in Talk runs regardless.
-    const runLedger = () => { if (!ledgerDone && !peakBusy() && !modelResident()) { ledgerDone = true; verifyLedgerBoot(); } };
+    const runLedger = () => { if (ledgerDone) return; if (peakBusy() || modelResident()) { setTimeout(runLedger, 60000); return; } ledgerDone = true; verifyLedgerBoot(); };
     ['tab-settings', 'tab-info'].forEach((id) => { const t = $(id); if (t) t.addEventListener('click', runLedger, { once: true }); });
     setTimeout(runLedger, 600000);
   } else verifyLedgerBoot();
@@ -829,7 +839,7 @@
     if (pinRefreshBusy || busy || !brain || !manifest) return;
     pinRefreshBusy = true;
     try {
-      const candidate = await (await fetch('zeref-brain/manifest.json', { cache: 'no-cache' })).json();
+      const candidate = await (await fetchFresh(new URL('zeref-brain/manifest.json', location.href).href)).json();
       const currentSha = manifest.onnx.sha256;
       if (candidate.onnx.sha256 === currentSha) return;
       const oldStep = manifest.provenance.training_steps;
@@ -903,9 +913,9 @@
           deadlineTimer = setTimeout(() => {
             const err = new Error('teacher assist deadline');
             err.code = 'teacher_timeout';
-            err.timeoutMs = TEACHER_DEADLINE_MS;
+            err.timeoutMs = (plan && plan.timeoutMs ? plan.timeoutMs : TEACHER_DEADLINE_MS) + 5000;
             reject(err);
-          }, TEACHER_DEADLINE_MS);
+          }, (plan && plan.timeoutMs ? plan.timeoutMs : TEACHER_DEADLINE_MS) + 5000);
         }),
       ]).finally(() => { if (deadlineTimer) clearTimeout(deadlineTimer); });
       await yieldToBrowser();
@@ -990,7 +1000,7 @@
       } catch (err) {
         note('Teacher help was recorded behind glass (TEACHER_NOT_BEAST_VOICE), but Zeref could not load her pinned brain to write the final answer (' + (err && err.message ? err.message : 'load failed') + '). No teacher words were shown as a speaker, and the candidate stays saved on this device for her next pinned turn.');
         busy = false; setPeak(false); clearPending();
-        send.disabled = !(brain || guestMouth()); msg.focus();
+        send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK) msg.focus();
       }
       busy = false; setPeak(false); clearPending();
       return;
@@ -1021,7 +1031,7 @@
           contextInfo.error = 'persistent memory retrieval unavailable (' + (err && err.message ? err.message : 'unknown error') + ')';
         }
         try {
-          const light = await import('./zeref-brain/light-context.mjs?v=serving1');
+          const light = await import('./zeref-brain/light-context.mjs?v=talkfix1');
           const pack = await light.buildLightContextPack(text, { memoryText, memoryReceipt });
           contextInfo.text = pack.text;
           contextInfo.sources = pack.sources;
@@ -1059,10 +1069,12 @@
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'persistent memory retrieval unavailable'].filter(Boolean).join('; ');
       }
-      if (pendingTeacherContext) {
-        contextInfo.text = [contextInfo.text, pendingTeacherContext].filter(Boolean).join('\n\n');
+      const pendingTeacherUsed = pendingTeacherContext;
+      if (pendingTeacherUsed) {
+        contextInfo.text = [contextInfo.text, pendingTeacherUsed].filter(Boolean).join('\n\n');
         contextInfo.sources.push('TEACHER_NOT_BEAST_VOICE · attributed local teacher candidate behind glass');
-        savePendingTeacher(null);
+        // Cleared only after her pinned generation succeeds below, so a
+        // failed turn does not eat the teacher help it never used.
       }
       let physicsContext = '';
       let condition54 = null;
@@ -1072,7 +1084,7 @@
         // The HER54 host is a small shared module. On iOS the guest shelf
         // (onyxx-models.mjs) loads only on a Models tab tap, so Talk must
         // load the host itself or the pinned brain gets no condition54.
-        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=teacher2');
+        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=talkfix1');
         physicsRuntime = window.__onyxxPhysicsRuntime || null;
         if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
         if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
@@ -1149,6 +1161,7 @@
         condition54Diagnostics: diagnostics,
         maxNewTokens: LIGHT_TALK ? PINNED_MAX_NEW : (/\\b(ascii|draw|drawing|sketch|diagram|text art)\\b/i.test(text) ? 96 : PINNED_MAX_NEW),
       });
+      if (pendingTeacherUsed) savePendingTeacher(null);
       let replyPhysicsContext = '';
       try {
         if (!primaryFeedback.advanced && physicsRuntime && typeof physicsRuntime.feedback === 'function')
@@ -1256,13 +1269,16 @@
       receiptLines.push(useDice ? 'receipt: ' + r.receipt.label + ' · ' + r.receipt.shots_by_class.total_in_table.toLocaleString('en-US') + ' archive shots (' + r.receipt.shots_by_class.measured_ibm_hardware.toLocaleString('en-US') + ' IBM hardware + ' + r.receipt.shots_by_class.legacy_unlabelled.toLocaleString('en-US') + ' legacy unlabelled, ' + r.receipt.shots_by_class.other + ' other) · record seed ' + r.receipt.record_seed_sha256.slice(0, 12) + ' · turn seed ' + r.receipt.turn_seed.slice(0, 16) + ' · roll ' + r.receipt.roll + ' · prompt ' + r.receipt.prompt_ids_sha256.slice(0, 12) + ' · T ' + r.receipt.temperature + ' top-k ' + r.receipt.top_k + ' · replayable, not live quantum'
         : 'receipt: greedy (argmax), no dice');
       const lightCounters = contextInfo.counters
-        ? ' · light pack ' + contextInfo.counters.contextChars.toLocaleString('en-US') + ' chars into her prompt'
+        ? ' · light pack ' + contextInfo.counters.contextChars.toLocaleString('en-US') + ' chars before final prompt allocation'
           + ' · bank ' + contextInfo.counters.bankKept + ' kept of ' + contextInfo.counters.bankEntries.toLocaleString('en-US') + ' entries (' + contextInfo.counters.packBytes.toLocaleString('en-US') + ' bytes)'
           + ' · teacher shelf ' + contextInfo.counters.teacherKept + ' kept of ' + contextInfo.counters.teacherRows.toLocaleString('en-US') + ' TEACHER_NOT_BEAST_VOICE rows'
           + ((contextInfo.counters.bankFallbackKept || contextInfo.counters.teacherFallbackKept)
             ? ' · fallback-kept (labelled, no direct term match): bank ' + (contextInfo.counters.bankFallbackKept || 0) + ', teacher ' + (contextInfo.counters.teacherFallbackKept || 0)
             : '')
           + ' · memory ' + contextInfo.counters.memoryKept + ' kept of ' + contextInfo.counters.memoryScanned.toLocaleString('en-US') + ' scanned bounded'
+          + ((contextInfo.counters.bankTruncated || contextInfo.counters.teacherTruncated || contextInfo.counters.memoryTruncated)
+            ? ' · pack sections truncated to budget: bank ' + (contextInfo.counters.bankTruncated || 0) + ', teacher ' + (contextInfo.counters.teacherTruncated || 0) + ', memory ' + (contextInfo.counters.memoryTruncated || 0)
+            : '')
         : '';
       receiptLines.push((contextInfo.sources.length
         ? 'retrieved context: ' + contextInfo.sources.join(' · ')
@@ -1287,9 +1303,21 @@
         receiptLines.push('Git-ready memory event persisted locally · sequence ' + memoryReceipt.sequence + ' · sha256 ' + memoryReceipt.hash);
       if (heartbeatReceipt)
         receiptLines.push('CNS heartbeat persisted · ledger sequence ' + v(heartbeatReceipt.sequence) + ' · sha256 ' + heartbeatReceipt.hash.slice(0, 16));
-      const kept = contextInfo.counters
-        ? ' · context kept bank ' + contextInfo.counters.bankKept + ', teacher ' + contextInfo.counters.teacherKept + ', memory ' + contextInfo.counters.memoryKept
-        : '';
+      const serving = r.servingReceipt || null;
+      if (serving && Array.isArray(serving.contextSections)) {
+        receiptLines.push('serving prompt kept: ' + (serving.contextSections.length
+          ? serving.contextSections.map((s) => s.kind + ' ' + s.chars + ' chars' + (s.truncated ? ' truncated' : '')).join(', ')
+          : 'no context sections')
+          + (serving.contextDropped && serving.contextDropped.length ? ' · dropped at prompt budget: ' + serving.contextDropped.join(', ') : ' · dropped at prompt budget: none')
+          + ' · prompt ' + serving.promptTokens + ' of ' + serving.maxPromptTokens + ' tokens · stop ' + serving.stopReason);
+      }
+      const promptKept = (kind) => serving && Array.isArray(serving.contextSections)
+        ? serving.contextSections.filter((s) => s.kind === kind).length : null;
+      const kept = serving
+        ? ' · prompt kept bank ' + promptKept('bank') + ', teacher ' + (promptKept('teacher') + promptKept('teacherSuggestion')) + ', memory ' + promptKept('memory')
+        : (contextInfo.counters
+          ? ' · pack kept bank ' + contextInfo.counters.bankKept + ', teacher ' + contextInfo.counters.teacherKept + ', memory ' + contextInfo.counters.memoryKept
+          : '');
       b.append(receiptDetails('Receipts · step ' + step + kept + ' · tap to expand', receiptLines));
       if (r.text.trim() === '') note('She produced no words this turn (an empty reply). Nothing was put in her place.');
       signal('reply');
@@ -1297,7 +1325,7 @@
       note('Her brain hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Nothing was made up in her place.');
       signal('error');
     } finally {
-      clearInterval(tick); state.textContent = ''; busy = false; setPeak(false); clearPending(); send.disabled = !(brain || guestMouth()); msg.focus();
+      clearInterval(tick); state.textContent = ''; busy = false; setPeak(false); clearPending(); send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK) msg.focus();
     }
   }
 
@@ -1507,8 +1535,11 @@
   // wait for an Info tap or a quiet idle moment with no model resident,
   // instead of eight backend fetches racing the first hello. Their chips
   // keep honest reading labels until real numbers land.
+  let bootCountersDone = false;
   const bootCounters = () => {
-    if (window.__zerefSafeMode || peakBusy() || modelResident()) return;
+    if (bootCountersDone || window.__zerefSafeMode) return;
+    if (peakBusy() || modelResident()) { setTimeout(bootCounters, 60000); return; }
+    bootCountersDone = true;
     shelf(); learning(); sparkPoll();
   };
   if (LIGHT_TALK) {
