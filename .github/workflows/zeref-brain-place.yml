@@ -19,13 +19,19 @@
 # unless every sha verifies against the manifest on main.
 #
 # What each run does, in order, failing closed at every step:
-#   1. Compare the live pin (The-beast-box- main, raw) with the served
-#      brain (docs/zeref-brain/manifest.json). If the served step is
-#      already the pin step, exit 0 quietly: already placed. If the pin is
-#      newer but the matching release does not exist yet, exit 0 quietly:
-#      the release is still pending, do not fail, do not place a partial
-#      brain. Only when the pin is newer AND the release exists does the
-#      run continue.
+#   1. Compare the live pin (The-beast-box- main, raw) and the manifest
+#      on The-beast-box- main with the served brain
+#      (docs/zeref-brain/manifest.json). If the served manifest is
+#      byte-identical to the manifest on main and its assets verify,
+#      exit 0 quietly: already placed. A ledger-only manifest update
+#      at the same pin step (lessons landed, pin unmoved) is a real
+#      change and places too: comparing only the step left the live
+#      ledger stale at 4725 taught lessons while main carried 5013
+#      (2026-12-23). If the matching release does not exist yet, or
+#      its manifest has not caught up with main yet, exit 0 quietly:
+#      the release is still pending, do not fail, do not place a
+#      partial brain. Only when the release manifest is byte-identical
+#      to the manifest on main does the run continue.
 #   2. Download the 6 brain files from release zeref-browser-brain-<pin
 #      step> and the manifest from The-beast-box- main (raw URL).
 #   3. Verify every file's sha256 against that manifest: the 3 chunks
@@ -77,6 +83,7 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build
           curl -fSL --retry 3 -o build/pin.json "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json"
+          curl -fSL --retry 3 -o build/manifest-main.json "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-browser-brain-001/manifest.json"
           PIN_STEP=$(python -c "import json; print(json.load(open('build/pin.json'))['training_steps'])")
           PIN_CKPT=$(python -c "import json; print(json.load(open('build/pin.json'))['checkpoint_sha256'])")
           SERVED_STEP=$(python -c "import json; print(json.load(open('docs/zeref-brain/manifest.json'))['provenance']['training_steps'])")
@@ -93,7 +100,11 @@ jobs:
           import hashlib, json
           from pathlib import Path
           root = Path("docs/zeref-brain")
-          man = json.loads((root / "manifest.json").read_text())
+          served_bytes = (root / "manifest.json").read_bytes()
+          main_bytes = Path("build/manifest-main.json").read_bytes()
+          if hashlib.sha256(served_bytes).hexdigest() != hashlib.sha256(main_bytes).hexdigest():
+              raise SystemExit(1)
+          man = json.loads(served_bytes)
           try:
               for c in man["onnx"]["chunks"]:
                   b = (root / c["file"]).read_bytes()
@@ -110,20 +121,30 @@ jobs:
           PY
             then
               echo "action=already" >> "$GITHUB_OUTPUT"
-              echo "served step $SERVED_STEP has verified assets; nothing to place"
+              echo "served step $SERVED_STEP manifest matches main and assets verify; nothing to place"
               exit 0
             else
-              echo "served manifest is at the pin but local assets are stale or missing; placing verified release"
+              echo "served manifest differs from main or local assets are stale; placing verified release"
             fi
           fi
           TAG="zeref-browser-brain-$PIN_STEP"
           if gh release view "$TAG" --repo NavisWORLD/The-beast-box- >/dev/null 2>&1; then
+            # The release must already carry the manifest on main. A
+            # ledger-only update republishes the release first; until
+            # that lands, wait quietly instead of failing verification
+            # against a release that is simply still catching up.
+            curl -fSL --retry 3 -o build/release-manifest.json "https://github.com/NavisWORLD/The-beast-box-/releases/download/$TAG/manifest.json"
+            if [ "$(sha256sum build/release-manifest.json | cut -d' ' -f1)" != "$(sha256sum build/manifest-main.json | cut -d' ' -f1)" ]; then
+              echo "action=pending" >> "$GITHUB_OUTPUT"
+              echo "release $TAG manifest has not caught up with main yet; waiting for the release"
+              exit 0
+            fi
             echo "action=place" >> "$GITHUB_OUTPUT"
             echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-            echo "pin is newer and release $TAG exists; placing"
+            echo "release $TAG manifest matches main; placing"
           else
             echo "action=pending" >> "$GITHUB_OUTPUT"
-            echo "pin is newer (step $PIN_STEP) but release $TAG does not exist yet; waiting for the release"
+            echo "pin step $PIN_STEP release $TAG does not exist yet; waiting for the release"
             exit 0
           fi
       - name: Download the brain release + the manifest from main (fail closed)
