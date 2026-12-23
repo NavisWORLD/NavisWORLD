@@ -95,8 +95,8 @@
   // 32 on desktop, with a wall clock deadline below. Optional help must
   // never hold her answer hostage (2026-12-22: a 180 second teacher wait
   // on a plain hello).
-  const GUEST_MAX_NEW = LIGHT_TALK ? 16 : 32;
-  const TEACHER_DEADLINE_MS = LIGHT_TALK ? 35000 : 65000;
+  const GUEST_MAX_NEW = LIGHT_TALK ? 48 : 96;
+  const TEACHER_DEADLINE_MS = LIGHT_TALK ? 50000 : 65000;
   const PINNED_MAX_NEW = LIGHT_TALK ? 32 : 64;
   const yieldToBrowser = () => new Promise((r) => setTimeout(r, 0));
   // Peak governor: while a model loads or generates, every poller pauses.
@@ -895,8 +895,10 @@
       // teacher path hangs before generation starts, Zeref still answers
       // promptly on her own and no teacher words are used this turn.
       let deadlineTimer = null;
+      let recentHistory = [];
+      try { recentHistory = (await readTranscript()).slice(-6); } catch { recentHistory = []; }
       const reply = await Promise.race([
-        guest.generate(text, { maxNew: GUEST_MAX_NEW }),
+        guest.generate(text, { maxNew: GUEST_MAX_NEW, history: recentHistory }),
         new Promise((_, reject) => {
           deadlineTimer = setTimeout(() => {
             const err = new Error('teacher assist deadline');

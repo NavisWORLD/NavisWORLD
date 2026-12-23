@@ -156,11 +156,11 @@ async function handleGenerate(msg) {
       await new Promise((r) => setTimeout(r, 0)); // chunk yield before generation
       const greedy = msg.greedy === true;
       const out = await generator(input, {
-        max_new_tokens: Math.min(msg.maxNew || 16, 32),
+        max_new_tokens: Math.min(msg.maxNew || 48, 96),
         do_sample: !greedy,
-        temperature: greedy ? undefined : 0.8,
-        top_k: greedy ? undefined : 40,
-        repetition_penalty: 1.15,
+        temperature: greedy ? undefined : (Number.isFinite(msg.temperature) ? msg.temperature : 0.7),
+        top_p: greedy ? undefined : (Number.isFinite(msg.topP) ? msg.topP : 0.9),
+        repetition_penalty: 1.12,
       });
       const text = extractText(out, msg.isChat ? null : msg.prompt);
       await new Promise((r) => setTimeout(r, 0)); // yield so KV/output buffers can release

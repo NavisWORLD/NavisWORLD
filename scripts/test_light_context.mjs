@@ -106,16 +106,18 @@ invalidateLightContext();
 const { teacherGenerationPlan } = await import('../docs/onyxx-model-policy.mjs');
 const phonePlan = teacherGenerationPlan({ name: 'SmolLM2 135M Instruct', params: 135e6, sizeMB: 182 },
   { isIOS: true, comfortableResidentMB: 300 }, { light: true });
-assert.equal(phonePlan.timeoutMs, 30000);
-assert.ok(phonePlan.maxNewTokens <= 16);
+assert.equal(phonePlan.timeoutMs, 45000);
+assert.equal(phonePlan.maxNewTokens, 48);
 assert.equal(phonePlan.promptMode, 'compact');
-assert.equal(phonePlan.greedy, true);
+assert.equal(phonePlan.greedy, false);
+assert.equal(phonePlan.temperature, 0.7);
+assert.equal(phonePlan.topP, 0.9);
 const bigPhonePlan = teacherGenerationPlan({ name: 'Big', params: 3e9, sizeMB: 3000 },
   { isIOS: true, comfortableResidentMB: 300 }, { light: true });
-assert.ok(bigPhonePlan.maxNewTokens <= 12 && bigPhonePlan.timeoutMs <= 30000);
+assert.ok(bigPhonePlan.maxNewTokens <= 40 && bigPhonePlan.timeoutMs <= 45000);
 const deskPlan = teacherGenerationPlan({ name: 'SmolLM2 135M Instruct', params: 135e6, sizeMB: 182 },
   { isIOS: false, comfortableResidentMB: 4096 }, { light: false });
-assert.ok(deskPlan.timeoutMs <= 60000 && deskPlan.maxNewTokens <= 32);
+assert.ok(deskPlan.timeoutMs <= 60000 && deskPlan.maxNewTokens <= 96);
 const { resolveModelCodec, encodeModelInput } = await import('../docs/zeref-brain/model-translator.mjs');
 const codec = resolveModelCodec({ modelId: 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA', kind: 'chat', chatTemplate: true });
 const state54 = Array.from({ length: 54 }, (_, i) => Math.sin(i) * 0.123456789);
@@ -256,8 +258,8 @@ assert.ok(!presence.includes("metaText.indexOf('Guest voice')"), 'presence must 
 
 // Phone Talk wiring: bounded teacher deadline, plain timeout note, honest
 // one-generation wording, distinct teacher states, cache busts.
-assert.match(chat, /TEACHER_DEADLINE_MS = LIGHT_TALK \? 35000 : 65000/);
-assert.match(chat, /GUEST_MAX_NEW = LIGHT_TALK \? 16 : 32/);
+assert.match(chat, /TEACHER_DEADLINE_MS = LIGHT_TALK \? 50000 : 65000/);
+assert.match(chat, /GUEST_MAX_NEW = LIGHT_TALK \? 48 : 96/);
 assert.match(chat, /Teacher assist took too long on this device and was stopped after/);
 assert.match(chat, /one generation per turn to protect the tab, so no second follow-up was attempted/);
 assert.ok(!chat.includes('nothing useful to add'), 'misleading follow-up wording must be gone');
@@ -270,10 +272,10 @@ assert.match(models, /err\.code = 'teacher_timeout'/);
 assert.match(models, /Teacher assist: none loaded, so she answers on her own/);
 assert.match(models, /but off, so she answers on her own this turn/);
 assert.ok(!index.includes('No teacher assist loaded'));
-assert.match(index, /chat\.js\?v=receipts1/);
+assert.match(index, /chat\.js\?v=teacher3/);
 const worker = readFileSync(new URL('../docs/onyxx-model-worker.js', import.meta.url), 'utf8');
 assert.match(worker, /msg\.greedy === true/);
-assert.match(worker, /Math\.min\(msg\.maxNew \|\| 16, 32\)/);
+assert.match(worker, /Math\.min\(msg\.maxNew \|\| 48, 96\)/);
 
 
 // Refresh loop audit (2026-12-22, nonstop refresh even on a 14M model):

@@ -80,6 +80,8 @@ assert.match(modelsSource, /encodeModelInput\(/);
 assert.match(chatSource, /retrieveMemoryContext\(text, 6\)/);
 assert.match(chatSource, /transferSchema/);
 assert.match(chatSource, /candidate_not_trained/);
+assert.match(modelsSource, /HuggingFaceTB\/SmolLM2-360M-Instruct/);
+assert.match(chatSource, /history: recentHistory/);
 
 const reverseCodec = resolveModelCodec({ modelId: 'Xenova/pythia-160m', kind: 'base', chatTemplate: false });
 const reverseTeacher = decodeModelOutput({ codec: reverseCodec, text: 'A useful Pythia teacher observation.' });
@@ -88,3 +90,19 @@ assert.equal(reverseTransfer.sourceFamily, 'pythia');
 assert.equal(reverseTransfer.targetFamily, 'qwen');
 
 console.log('Per-model HER54 translation contract passed: 11 model families, 54D null preservation, model-specific protocols, teacher output decoding, and cross-family transfer.');
+
+// Compact phone prompt: Math shape, no JSON packet, recent history kept,
+// teacher labelled behind glass and never impersonating Zeref.
+const compactCodec = resolveModelCodec({ modelId: 'HuggingFaceTB/SmolLM2-360M-Instruct', kind: 'chat', chatTemplate: true });
+const compact = encodeModelInput({
+  codec: compactCodec, modelName: 'SmolLM2 360M Instruct', state,
+  contextLines: ['senses: light MEASURED summary', 'retrieval kept: greeting row'],
+  history: [{ role: 'user', content: 'hello earlier' }, { role: 'assistant', content: 'I am here.' }],
+  userText: 'hello zeref', compact: true,
+});
+assert.match(compact.messages[0].content, /TEACHER_NOT_BEAST_VOICE/);
+assert.match(compact.messages[0].content, /one or two complete, kind sentences/);
+assert.doesNotMatch(compact.messages[0].content, /HER54 packet: \{/);
+assert.deepEqual(compact.messages.slice(1, 3).map((m) => m.content), ['hello earlier', 'I am here.']);
+assert.equal(compact.messages.at(-1).content, 'hello zeref');
+assert.ok(compact.messages[0].content.length < 1400);

@@ -18,6 +18,6 @@ assert.ok(chat.includes('CNS heartbeat persisted'), 'heartbeat receipt preserved
 assert.ok(chat.includes('retrieved context: '), 'context receipt preserved');
 assert.ok(!chat.includes("note('That is her whole reply"), 'whole-reply red wall removed from chat flow');
 assert.ok(css.includes('.receipt-details>summary'), 'summary styled tap target');
-assert.ok(index.includes('chat.js?v=receipts1'), 'chat.js cache bust');
+assert.ok(index.includes('chat.js?v=teacher3'), 'chat.js cache bust');
 assert.ok(index.includes('chat.css?v=receipts1'), 'chat.css cache bust');
 console.log('talk receipt cleanup contract PASS');

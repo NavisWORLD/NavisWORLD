@@ -39,8 +39,8 @@
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=teacher2';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=teacher2';
-import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=teacher2';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=teacher3';
+import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=teacher3';
 
 'use strict';
 
@@ -48,6 +48,7 @@ import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeache
 // file is bigger than the 4-bit estimate (a quantized-only file, or a
 // 4-bit-plus-16-bit file). The estimate is labeled "about" on the card.
 const SHELF = [
+  { id: 'HuggingFaceTB/SmolLM2-360M-Instruct', name: 'SmolLM2 360M Instruct', params: 360e6, paramsLabel: '360M', kind: 'chat', sizeMB: 273, license: 'Apache-2.0', verifiedOpen: true },
   { id: 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA', name: 'SmolLM2 135M Instruct', params: 135e6, paramsLabel: '135M', kind: 'chat', sizeMB: 182, license: 'Apache-2.0', verifiedOpen: true },
   { id: 'Xenova/distilgpt2', name: 'DistilGPT-2', params: 82e6, paramsLabel: '82M', kind: 'base' },
   { id: 'Xenova/gpt2', name: 'GPT-2', params: 124e6, paramsLabel: '124M', kind: 'base' },
@@ -689,6 +690,7 @@ async function generateOnce(text, opts) {
       contextLines: inj.lines,
       userText: text,
       compact: plan.promptMode === 'compact',
+      history: opts && Array.isArray(opts.history) ? opts.history : [],
     });
     lastTransfer = null;
   } catch (err) { setPeak(false); throw err; }
@@ -755,6 +757,8 @@ async function generateOnce(text, opts) {
         prompt: useChatTemplate ? null : translated.prompt,
         maxNew: Math.min((opts && opts.maxNew) || plan.maxNewTokens, folded.receipt.replyTokenCap, plan.maxNewTokens),
         greedy: plan.greedy,
+        temperature: plan.temperature,
+        topP: plan.topP,
       });
     } catch (error) {
       retireWorker();
