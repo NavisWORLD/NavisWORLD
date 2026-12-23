@@ -247,7 +247,7 @@ bman = json.loads((brain_dir / "manifest.json").read_text(encoding="utf-8"))
 # HER54 receipt (timer fix, 2026-12-04). Anything else, including the old door, fails here.
 _chat_fetches = set(re.findall(r"fetch\((\w+)", js))
 check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"bust"} and all(n in js for n in ("fetchFresh(FEED)", "fetchFresh(LIVE)", "fetchFresh(DIARY_URL)", "fetchFresh(PIN_URL)", "fetchFresh(LATEST_URL)", "fetchFresh(META_URL)", "fetchFresh(LESSON_URL)"))
-      and "zeref-brain/brain.mjs?v=teacher2" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
+      and "zeref-brain/brain.mjs?v=serving1" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
 check("failed its sha256 check" in bjs and "(await sha256Hex(buf)) !== ch.sha256" in bjs and "new Blob(parts" in bjs and "tokenizer failed its sha256 check" in bjs
       and "new URL(ch.file, BASE)" in bjs and "new URL(man.tokenizer.file, BASE)" in bjs
       and "RELEASE_BASE" not in bjs,
@@ -285,7 +285,7 @@ check("get('greedy') !== '1'" in js and "qm.modeLabel(brain.record)" in js and "
       "dice are the default; ?greedy=1 and the toggle give greedy; every reply shows its mode and receipt")
 _qv = _sp.run(["node", "scripts/zeref/qrec_vectors.mjs"], cwd=root, text=True, capture_output=True)
 check(_qv.returncode == 0 and _qv.stdout.startswith("ok qrec vectors"), f"shared dice vectors reproduce in JS: {_qv.stdout.strip()} {_qv.stderr.strip()[:200]}")
-check("applyRules(logits, gen)" in cjs and "argmax(lg)" in cjs and "Math.fround(1.15)" in cjs and "Math.random" not in cjs + bjs, "greedy decoding with the server's repetition rules; no randomness")
+check("applyRules(logits, gen, { eosId: eos_id, bosId: bos_id })" in cjs and "argmax(lg)" in cjs and "Math.fround(1.15)" in cjs and "Math.random" not in cjs + bjs, "greedy decoding with the server's repetition rules; no randomness")
 check("innerHTML" not in js and "eval(" not in js.replace("wasm-unsafe-eval", "") and "Math.random" not in js, "no HTML injection, no randomness")
 check("t.textContent = text" in js and "white-space:pre-wrap" in css, "replies shown verbatim (textContent, whitespace kept)")
 check("unedited" in js and "pinned checkpoint step ' + step" in js and "const step = manifest.provenance.training_steps" in js and "approved knowledge context" in js and "no live measured or simulated sensor data supplied" in js and "heartbeat simulation (SIMULATED)" in js, "reply bubble labels name the real step and context boundary")

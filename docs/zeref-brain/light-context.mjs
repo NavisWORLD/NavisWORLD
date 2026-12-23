@@ -24,13 +24,15 @@
 // presented as her voice: it rides in labelled TEACHER_NOT_BEAST_VOICE and
 // her pinned brain writes the only visible reply, verbatim.
 
+import { allocateSections } from './context-budget.mjs?v=serving1';
+
 export const LIGHT_CONTEXT_BUDGET = Object.freeze({
   packMaxBytes: 262144,        // compact pack fetch cap (actual pack about 99 KB)
   bankFallbackMaxBytes: 786432, // live bank fallback cap (actual about 417 KB)
   feedMaxBytes: 131072,         // approved feed index cap (actual about 12 KB)
   teacherShelfMaxBytes: 262144, // landed dialogue cap (actual about 81 KB)
   fetchTimeoutMs: 6000,
-  maxContextChars: 1400,        // core.mjs slices contextText at 1600; stay under it, less noise at her mouth
+  maxContextChars: 1150,        // inside core's 1600-char section budget, leaving headroom for the teacher suggestion and DERIVED hash54 physics appended after the pack
   maxBankPassages: 2,
   maxFeedPassages: 1,
   maxTeacherRows: 1,
@@ -360,9 +362,15 @@ export async function buildLightContextPack(query, { fetchImpl = null, memoryTex
     contextChars: 0, intent: queryIntent(query),
     bankFallbackKept: 0, teacherFallbackKept: 0,
   };
-  const lines = [
-    'Conversation skill: answer the user\'s actual request directly, use the recent conversation for continuity, and distinguish sourced facts from uncertainty. Teacher material below is labelled TEACHER_NOT_BEAST_VOICE: learn from it, decipher it, and answer in your own words. Never present teacher words as your own.',
-  ];
+  // Candidate sections, not yet kept. The allocator below decides what
+  // actually reaches her prompt inside the char budget, teacher first,
+  // and every kept counter and source line is counted after allocation.
+  // The old head-slice kept bank and feed whole and cut teacher and
+  // memory off the tail while the receipt still counted them.
+  const units = [{
+    kind: 'skill',
+    text: 'Conversation skill: answer the actual request directly. Teacher material is TEACHER_NOT_BEAST_VOICE: learn from it, decipher it, answer in your own words, never present teacher words as your own.',
+  }];
 
   const [bankResult, feedResult, teacherResult] = await Promise.allSettled([
     cachedShard('bank', async () => {
@@ -384,19 +392,20 @@ export async function buildLightContextPack(query, { fetchImpl = null, memoryTex
     }),
   ]);
 
+  let bankMeta = null;
   if (bankResult.status === 'fulfilled') {
     const { bank, bytes, via } = bankResult.value;
     counters.packBytes = bytes;
     counters.bankEntries = bank.count;
     counters.bankVia = via;
-    const hits = retrieveLightBank(bank.entries, query);
-    counters.bankKept = hits.length;
-    counters.bankFallbackKept = hits.filter((h) => h.fallback).length;
-    for (const h of hits) {
-      lines.push('[OPEN-LICENSE KNOWLEDGE | relevance: ' + h.relevance + ' | ' + h.title + ' | ' + h.id + ' | ' + h.source + ' | ' + h.license + '] ' + h.excerpt);
-      sources.push('open-license · ' + h.title + ' · relevance: ' + h.relevance + ' · ' + h.id + ' · ' + h.source + ' · ' + h.license);
+    bankMeta = { count: bank.count, bytes, via };
+    for (const h of retrieveLightBank(bank.entries, query)) {
+      units.push({
+        kind: 'bank', fallback: !!h.fallback,
+        text: '[OPEN-LICENSE KNOWLEDGE | relevance: ' + h.relevance + ' | ' + h.title + ' | ' + h.id + ' | ' + h.source + ' | ' + h.license + '] ' + h.excerpt,
+        source: 'open-license \u00b7 ' + h.title + ' \u00b7 relevance: ' + h.relevance + ' \u00b7 ' + h.id + ' \u00b7 ' + h.source + ' \u00b7 ' + h.license,
+      });
     }
-    sources.push('light context pack: ' + bank.count.toLocaleString('en-US') + ' bank entries via ' + via + ', ' + bytes.toLocaleString('en-US') + ' bytes fetched, ' + hits.length + ' kept');
   } else {
     errors.push('knowledge bank unavailable (' + (bankResult.reason && bankResult.reason.message ? bankResult.reason.message : 'fetch failed') + ')');
   }
@@ -405,38 +414,59 @@ export async function buildLightContextPack(query, { fetchImpl = null, memoryTex
     const { feed, bytes } = feedResult.value;
     counters.feedBytes = bytes;
     counters.feedChunks = feed.chunks.length;
-    const hits = retrieveLightFeed(feed, query);
-    counters.feedKept = hits.length;
-    for (const h of hits) {
-      lines.push('[APPROVED READING FEED | READ, NOT TRAINED | ' + h.title + ' | ' + h.source + ' | ' + h.license + ' | sha256 ' + h.sha256 + '] ' + h.excerpt);
-      sources.push('READ, NOT TRAINED · ' + h.title + ' · ' + h.source + ' · ' + h.license + ' · sha256 ' + h.sha256.slice(0, 12));
+    for (const h of retrieveLightFeed(feed, query)) {
+      units.push({
+        kind: 'feed',
+        text: '[APPROVED READING FEED | READ, NOT TRAINED | ' + h.title + ' | ' + h.source + ' | ' + h.license + ' | sha256 ' + h.sha256 + '] ' + h.excerpt,
+        source: 'READ, NOT TRAINED \u00b7 ' + h.title + ' \u00b7 ' + h.source + ' \u00b7 ' + h.license + ' \u00b7 sha256 ' + h.sha256.slice(0, 12),
+      });
     }
   } else {
     errors.push('approved feed unavailable (' + (feedResult.reason && feedResult.reason.message ? feedResult.reason.message : 'fetch failed') + ')');
   }
 
+  let teacherMeta = null;
   if (teacherResult.status === 'fulfilled') {
     const { rows, bytes } = teacherResult.value;
     counters.teacherShelfBytes = bytes;
     counters.teacherRows = rows.length;
-    const hits = retrieveTeacherShelf(rows, query);
-    counters.teacherKept = hits.length;
-    counters.teacherFallbackKept = hits.filter((h) => h.fallback).length;
-    for (const h of hits) {
-      lines.push('[TEACHER_NOT_BEAST_VOICE | landed teacher lesson | relevance: ' + h.relevance + ' | topic: ' + h.topic + ' | teacher: ' + h.teacherModel + ' | review ' + (h.reviewPassed ? 'PASS' : 'state unavailable') + '] Teacher was asked: "' + excerpt(h.user, 160) + '" Teacher answered: "' + excerpt(h.assistant, 280) + '"');
-      sources.push('TEACHER_NOT_BEAST_VOICE · landed teacher lesson · ' + h.topic + ' · relevance: ' + h.relevance + ' · teacher ' + h.teacherModel);
+    teacherMeta = { count: rows.length, bytes };
+    for (const h of retrieveTeacherShelf(rows, query)) {
+      units.push({
+        kind: 'teacher', fallback: !!h.fallback,
+        text: '[TEACHER_NOT_BEAST_VOICE | landed teacher lesson | relevance: ' + h.relevance + ' | topic: ' + h.topic + ' | teacher: ' + h.teacherModel + ' | review ' + (h.reviewPassed ? 'PASS' : 'state unavailable') + '] Teacher was asked: "' + excerpt(h.user, 160) + '" Teacher answered: "' + excerpt(h.assistant, 280) + '"',
+        source: 'TEACHER_NOT_BEAST_VOICE \u00b7 landed teacher lesson \u00b7 ' + h.topic + ' \u00b7 relevance: ' + h.relevance + ' \u00b7 teacher ' + h.teacherModel,
+      });
     }
-    sources.push('teacher shelf: ' + rows.length.toLocaleString('en-US') + ' TEACHER_NOT_BEAST_VOICE rows, ' + bytes.toLocaleString('en-US') + ' bytes fetched, ' + hits.length + ' kept');
   } else {
     errors.push('teacher shelf unavailable (' + (teacherResult.reason && teacherResult.reason.message ? teacherResult.reason.message : 'fetch failed') + ')');
   }
 
-  if (memoryText) {
-    lines.push(memoryText);
+  if (memoryText) units.push({ kind: 'memory', text: String(memoryText) });
+
+  const allocation = allocateSections(units, LIGHT_CONTEXT_BUDGET.maxContextChars);
+  const keptOf = (kind) => allocation.kept.filter((unit) => unit.kind === kind);
+  counters.bankKept = keptOf('bank').length;
+  counters.bankFallbackKept = keptOf('bank').filter((unit) => unit.fallback).length;
+  counters.feedKept = keptOf('feed').length;
+  counters.teacherKept = keptOf('teacher').length;
+  counters.teacherFallbackKept = keptOf('teacher').filter((unit) => unit.fallback).length;
+  if (!keptOf('memory').length) {
+    counters.memoryKept = 0;
+    counters.teacherMemoryKept = 0;
+  }
+  for (const unit of allocation.kept) if (unit.source) sources.push(unit.source);
+  if (bankMeta) {
+    sources.push('light context pack: ' + bankMeta.count.toLocaleString('en-US') + ' bank entries via ' + bankMeta.via + ', ' + bankMeta.bytes.toLocaleString('en-US') + ' bytes fetched, ' + counters.bankKept + ' kept');
+  }
+  if (teacherMeta) {
+    sources.push('teacher shelf: ' + teacherMeta.count.toLocaleString('en-US') + ' TEACHER_NOT_BEAST_VOICE rows, ' + teacherMeta.bytes.toLocaleString('en-US') + ' bytes fetched, ' + counters.teacherKept + ' kept');
+  }
+  if (keptOf('memory').length) {
     sources.push('persistent memory: ' + counters.memoryScanned.toLocaleString('en-US') + ' ledger events scanned bounded, ' + counters.memoryKept + ' kept, ' + counters.teacherMemoryKept + ' teacher records (TEACHER_NOT_BEAST_VOICE)');
   }
-
-  const text = lines.join('\n').slice(0, LIGHT_CONTEXT_BUDGET.maxContextChars);
-  counters.contextChars = text.length;
-  return { text, sources, errors, counters };
+  counters.contextChars = allocation.chars;
+  counters.sectionsKept = allocation.kept.map((unit) => unit.kind);
+  counters.sectionsDropped = allocation.dropped.map((unit) => unit.kind);
+  return { text: allocation.text, sources, errors, counters };
 }
