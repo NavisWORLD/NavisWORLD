@@ -52,17 +52,74 @@ export function lightTerms(value) {
 
 // Term overlap score without building word arrays or frequency maps for the
 // whole corpus: one lowercased haystack per candidate, counted in place.
+// Whole-word hits only. The old substring count matched "hi" inside
+// "achieve" and "hello" inside nothing at all on the teacher shelf, so a
+// greeting kept the wrong row or no row. Terms are letter/digit runs, so a
+// bounded regex per term is exact and cheap at this corpus size.
+export function termHits(haystack, term) {
+  const text = String(haystack || '').toLocaleLowerCase();
+  const needle = String(term || '').toLocaleLowerCase();
+  if (!needle) return 0;
+  const re = new RegExp('(^|[^\\p{L}\\p{N}])' + needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^\\p{L}\\p{N}])', 'gu');
+  let hits = 0;
+  while (re.exec(text) && hits < 3) hits += 1;
+  return hits;
+}
 export function overlapScore(haystack, terms) {
   if (!terms.length) return 0;
-  const text = String(haystack || '').toLocaleLowerCase();
   let score = 0;
   for (const term of terms) {
-    let at = text.indexOf(term);
-    let hits = 0;
-    while (at !== -1 && hits < 3) { hits += 1; at = text.indexOf(term, at + term.length); }
+    const hits = termHits(haystack, term);
     if (hits) score += 1 + Math.log(hits);
   }
   return score;
+}
+
+// Short social turns are the common phone case and the old exact-term
+// scoring starved them: "hello" appears in zero teacher rows and "huh" in
+// zero rows anywhere, so both kept 0 of 856 and 0 of 97 while the receipt
+// implied the shelves were empty. Intent expansion plus an honest
+// fallback floor fixes the shape: greeting, confusion, and identity turns
+// always keep real greeting and teacher rows when the shelves hold them,
+// labelled as fallback relevance, never dressed up as a direct match.
+// A general question with no match still keeps 0. Nothing is invented.
+const GREETING_WORDS = new Set(['hello', 'hi', 'hey', 'hiya', 'yo', 'greetings', 'howdy']);
+const CONFUSION_WORDS = new Set(['huh', 'confused', 'confusing', 'repeat', 'again', 'understand', 'lost']);
+export function queryIntent(query) {
+  const words = String(query || '').toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const text = words.join(' ');
+  if (words.length <= 5 && words.some((w) => GREETING_WORDS.has(w))
+      || /\bgood (morning|afternoon|evening)\b/.test(text)) return 'greeting';
+  if (words.length <= 6 && words.some((w) => CONFUSION_WORDS.has(w))
+      || /\b(say|come) again\b|\bwhat do you mean\b|\bi don t understand\b/.test(text)) return 'confusion';
+  if (/\bwho are you\b|\byour name\b|\bwhat are you\b/.test(text)) return 'identity';
+  return 'general';
+}
+const INTENT_EXPANSION = Object.freeze({
+  greeting: ['greeting', 'greet', 'hello', 'welcome', 'kind', 'help', 'name', 'who', 'zeref', 'cory'],
+  confusion: ['meaning', 'answer', 'ask', 'question', 'again', 'words', 'help', 'who', 'zeref'],
+  identity: ['zeref', 'name', 'who', 'cory', 'creature', 'learn'],
+  general: [],
+});
+// Preferred real rows for the fallback floor, in order. Only rows the
+// shelf actually holds are used; a missing title simply does not fill.
+const BANK_FALLBACK_TITLES = Object.freeze({
+  greeting: ['Greeting and thanks', 'Lore: Who is Zeref?', 'Zeref', "Zeref's name", 'Short good answer'],
+  confusion: ['Short good answer', 'Questions', 'Greeting and thanks', 'Lore: Who is Zeref?'],
+  identity: ['Lore: Who is Zeref?', 'Zeref', "Zeref's name", 'How Zeref learns'],
+  general: [],
+});
+const TEACHER_FALLBACK_TOPICS = Object.freeze({
+  greeting: ['who Zeref is', 'what she is', 'Cory and Emeth', 'helping kindly today', 'asking questions back'],
+  confusion: ['saying meaning back', 'asking questions back', 'who Zeref is', 'meaning of answer'],
+  identity: ['who Zeref is', 'what she is', 'Cory and Emeth'],
+  general: [],
+});
+export function expandedTerms(query) {
+  const intent = queryIntent(query);
+  const direct = lightTerms(query);
+  const expansion = INTENT_EXPANSION[intent].filter((t) => !direct.includes(t));
+  return { intent, direct, expansion };
 }
 
 function excerpt(value, cap = LIGHT_CONTEXT_BUDGET.maxPassageChars) {
@@ -180,26 +237,64 @@ export function decodeTeacherShelf(jsonl) {
   return rows;
 }
 
-function topByScore(items, terms, k, haystackOf) {
+function scoredTop(items, query, k, haystackOf, titleOf, fallbackNames) {
+  const { intent, direct, expansion } = expandedTerms(query);
   const kept = [];
   for (const item of items) {
-    const score = overlapScore(haystackOf(item), terms);
+    const hay = haystackOf(item);
+    const title = titleOf(item);
+    let score = 0;
+    let directHits = 0;
+    let expansionHits = 0;
+    for (const term of direct) {
+      const hits = termHits(hay, term);
+      if (hits) { directHits += 1; score += 2 * (1 + Math.log(hits)); }
+      if (termHits(title, term)) score += 1.5;
+    }
+    for (const term of expansion) {
+      const hits = termHits(hay, term);
+      if (hits) { expansionHits += 1; score += 0.6 * (1 + Math.log(hits)); }
+      if (termHits(title, term)) score += 1;
+    }
+    // Preferred real rows for this shape of turn rank first, so a greeting
+    // keeps the greeting entry itself, not only rows that mention her name.
+    const preferredAt = (fallbackNames[intent] || []).indexOf(title);
+    if (preferredAt !== -1) score += 7 - preferredAt * 1.5;
     if (score <= 0) continue;
-    kept.push({ item, score });
-    kept.sort((a, b) => b.score - a.score);
-    if (kept.length > k) kept.length = k;
+    kept.push({
+      item, score,
+      relevance: directHits ? 'direct term match'
+        : (expansionHits ? intent + ' expansion match' : intent + ' fallback (no direct term match)'),
+      fallback: !directHits && !expansionHits,
+    });
   }
-  return kept;
+  kept.sort((a, b) => b.score - a.score);
+  const top = kept.slice(0, k);
+  // Fallback floor: a greeting, confusion, or identity turn must not keep
+  // 0 while the shelf holds real rows for that shape of turn. Fill only
+  // from the preferred real rows, labelled fallback, score 0.
+  if (intent !== 'general' && top.length < k) {
+    const have = new Set(top.map((h) => h.item));
+    for (const name of fallbackNames[intent] || []) {
+      if (top.length >= k) break;
+      const item = items.find((it) => titleOf(it) === name && !have.has(it));
+      if (item) {
+        top.push({ item, score: 0, relevance: intent + ' fallback (no direct term match)', fallback: true });
+        have.add(item);
+      }
+    }
+  }
+  return top;
 }
 
 export function retrieveLightBank(entries, query, k = LIGHT_CONTEXT_BUDGET.maxBankPassages) {
-  const terms = lightTerms(query);
-  if (!terms.length || !Array.isArray(entries)) return [];
-  return topByScore(entries, terms, k, (e) => e.title + ' ' + e.text)
-    .map(({ item, score }) => ({
+  if (!Array.isArray(entries) || !entries.length) return [];
+  if (!lightTerms(query).length && queryIntent(query) === 'general') return [];
+  return scoredTop(entries, query, k, (e) => e.title + ' ' + e.text, (e) => e.title, BANK_FALLBACK_TITLES)
+    .map(({ item, score, relevance, fallback }) => ({
       id: item.id, title: item.title, excerpt: excerpt(item.text),
       source: item.source, license: item.license, domain: item.domain,
-      score: Number(score.toFixed(3)), kind: 'OPEN_LICENSE_KNOWLEDGE',
+      score: Number(score.toFixed(3)), relevance, fallback, kind: 'OPEN_LICENSE_KNOWLEDGE',
     }));
 }
 
@@ -218,10 +313,24 @@ export function retrieveLightFeed(feed, query, k = LIGHT_CONTEXT_BUDGET.maxFeedP
 }
 
 export function retrieveTeacherShelf(rows, query, k = LIGHT_CONTEXT_BUDGET.maxTeacherRows) {
-  const terms = lightTerms(query);
-  if (!terms.length || !Array.isArray(rows)) return [];
-  return topByScore(rows, terms, k, (r) => r.topic + ' ' + r.user + ' ' + r.assistant)
-    .map(({ item, score }) => ({ ...item, score: Number(score.toFixed(3)) }));
+  if (!Array.isArray(rows) || !rows.length) return [];
+  if (!lightTerms(query).length && queryIntent(query) === 'general') return [];
+  return scoredTop(rows, query, k, (r) => r.topic + ' ' + r.user + ' ' + r.assistant, (r) => r.topic, TEACHER_FALLBACK_TOPICS)
+    .map(({ item, score, relevance, fallback }) => ({
+      ...item, score: Number(score.toFixed(3)), relevance, fallback,
+    }));
+}
+
+function topByScore(items, terms, k, haystackOf) {
+  const kept = [];
+  for (const item of items) {
+    const score = overlapScore(haystackOf(item), terms);
+    if (score <= 0) continue;
+    kept.push({ item, score });
+    kept.sort((a, b) => b.score - a.score);
+    if (kept.length > k) kept.length = k;
+  }
+  return kept;
 }
 
 const shardCache = new Map();
@@ -248,7 +357,8 @@ export async function buildLightContextPack(query, { fetchImpl = null, memoryTex
     memoryScanned: memoryReceipt && Number.isInteger(memoryReceipt.scanned) ? memoryReceipt.scanned : 0,
     memoryKept: memoryReceipt && Number.isInteger(memoryReceipt.kept) ? memoryReceipt.kept : 0,
     teacherMemoryKept: memoryReceipt && Number.isInteger(memoryReceipt.teacherKept) ? memoryReceipt.teacherKept : 0,
-    contextChars: 0,
+    contextChars: 0, intent: queryIntent(query),
+    bankFallbackKept: 0, teacherFallbackKept: 0,
   };
   const lines = [
     'Conversation skill: answer the user\'s actual request directly, use the recent conversation for continuity, and distinguish sourced facts from uncertainty. Teacher material below is labelled TEACHER_NOT_BEAST_VOICE: learn from it, decipher it, and answer in your own words. Never present teacher words as your own.',
@@ -281,9 +391,10 @@ export async function buildLightContextPack(query, { fetchImpl = null, memoryTex
     counters.bankVia = via;
     const hits = retrieveLightBank(bank.entries, query);
     counters.bankKept = hits.length;
+    counters.bankFallbackKept = hits.filter((h) => h.fallback).length;
     for (const h of hits) {
-      lines.push('[OPEN-LICENSE KNOWLEDGE | ' + h.title + ' | ' + h.id + ' | ' + h.source + ' | ' + h.license + '] ' + h.excerpt);
-      sources.push('open-license · ' + h.title + ' · ' + h.id + ' · ' + h.source + ' · ' + h.license);
+      lines.push('[OPEN-LICENSE KNOWLEDGE | relevance: ' + h.relevance + ' | ' + h.title + ' | ' + h.id + ' | ' + h.source + ' | ' + h.license + '] ' + h.excerpt);
+      sources.push('open-license · ' + h.title + ' · relevance: ' + h.relevance + ' · ' + h.id + ' · ' + h.source + ' · ' + h.license);
     }
     sources.push('light context pack: ' + bank.count.toLocaleString('en-US') + ' bank entries via ' + via + ', ' + bytes.toLocaleString('en-US') + ' bytes fetched, ' + hits.length + ' kept');
   } else {
@@ -310,9 +421,10 @@ export async function buildLightContextPack(query, { fetchImpl = null, memoryTex
     counters.teacherRows = rows.length;
     const hits = retrieveTeacherShelf(rows, query);
     counters.teacherKept = hits.length;
+    counters.teacherFallbackKept = hits.filter((h) => h.fallback).length;
     for (const h of hits) {
-      lines.push('[TEACHER_NOT_BEAST_VOICE | landed teacher lesson | topic: ' + h.topic + ' | teacher: ' + h.teacherModel + ' | review ' + (h.reviewPassed ? 'PASS' : 'state unavailable') + '] Teacher was asked: "' + excerpt(h.user, 160) + '" Teacher answered: "' + excerpt(h.assistant, 280) + '"');
-      sources.push('TEACHER_NOT_BEAST_VOICE · landed teacher lesson · ' + h.topic + ' · teacher ' + h.teacherModel);
+      lines.push('[TEACHER_NOT_BEAST_VOICE | landed teacher lesson | relevance: ' + h.relevance + ' | topic: ' + h.topic + ' | teacher: ' + h.teacherModel + ' | review ' + (h.reviewPassed ? 'PASS' : 'state unavailable') + '] Teacher was asked: "' + excerpt(h.user, 160) + '" Teacher answered: "' + excerpt(h.assistant, 280) + '"');
+      sources.push('TEACHER_NOT_BEAST_VOICE · landed teacher lesson · ' + h.topic + ' · relevance: ' + h.relevance + ' · teacher ' + h.teacherModel);
     }
     sources.push('teacher shelf: ' + rows.length.toLocaleString('en-US') + ' TEACHER_NOT_BEAST_VOICE rows, ' + bytes.toLocaleString('en-US') + ' bytes fetched, ' + hits.length + ' kept');
   } else {
