@@ -154,11 +154,12 @@ async function handleGenerate(msg) {
     try {
       const input = msg.isChat ? msg.messages : msg.prompt;
       await new Promise((r) => setTimeout(r, 0)); // chunk yield before generation
+      const greedy = msg.greedy === true;
       const out = await generator(input, {
-        max_new_tokens: Math.min(msg.maxNew || 32, 64),
-        do_sample: true,
-        temperature: 0.8,
-        top_k: 40,
+        max_new_tokens: Math.min(msg.maxNew || 16, 32),
+        do_sample: !greedy,
+        temperature: greedy ? undefined : 0.8,
+        top_k: greedy ? undefined : 40,
         repetition_penalty: 1.15,
       });
       const text = extractText(out, msg.isChat ? null : msg.prompt);
