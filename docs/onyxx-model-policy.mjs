@@ -186,13 +186,19 @@ export function foldContextLines(lines, mode = 'resident') {
   const list = (Array.isArray(lines) ? lines : []).filter((x) => typeof x === 'string' && x);
   const verbatim = [];
   let used = 0;
+  // Resident window is fixed: verbatim newest lines get two thirds, the
+  // folded digest of everything older gets one third, and the total never
+  // exceeds the cap no matter how large total history grows. Dropped 0:
+  // folded lines stay in her ledger, only the resident window is bounded.
+  const digestReserve = list.length > 1 ? Math.floor(caps.residentTokens / 3) : 0;
+  const verbatimBudget = caps.residentTokens - digestReserve;
   for (let i = list.length - 1; i >= 0; i -= 1) {
-    // Hard resident bound: even one huge line is folded to the cap, so a
-    // single injection line can never blow the peak by itself.
-    const line = list[i].length > caps.residentTokens * 4
-      ? list[i].slice(0, caps.residentTokens * 4) : list[i];
+    // Hard resident bound: even one huge line is folded to the budget, so
+    // a single injection line can never blow the peak by itself.
+    const line = list[i].length > verbatimBudget * 4
+      ? list[i].slice(0, verbatimBudget * 4) : list[i];
     const cost = estimateContextTokens(line) + 4;
-    if (verbatim.length && used + cost > caps.residentTokens) break;
+    if (verbatim.length && used + cost > verbatimBudget) break;
     verbatim.unshift(line);
     used += cost;
   }
@@ -202,7 +208,7 @@ export function foldContextLines(lines, mode = 'resident') {
     let digest = '[Folded earlier context, extractive digest, compression labelled. '
       + older.length + ' lines folded, 0 dropped. Full history stays in her ledger.]\n'
       + older.map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 120)).join('\n');
-    const digestCap = Math.floor(caps.residentTokens / 2) * 4;
+    const digestCap = digestReserve * 4;
     if (digest.length > digestCap) digest = digest.slice(0, digestCap) + '\n[Digest trimmed to resident bound.]';
     folded.push(digest);
   }
