@@ -2,10 +2,10 @@
  "schema": "zeref-browser-brain-v1",
  "provenance": {
   "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-  "training_steps": 52464,
-  "checkpoint_sha256": "7b93780a8eeb14a08b425e060e43640168f62a0299ee64f7b352c0082a32423d",
-  "release_tag": "zeref-006-cycle-107-7b93780a8eeb",
-  "release_asset_sha256": "5a7e80217a8ca01af14394aa08ae611987ee9ef1affd212924b154a277de62ff",
+  "training_steps": 52784,
+  "checkpoint_sha256": "e429e3d828f47b088acab14b43edfcf0eb8c6fe511e8a2dba16587be51a4de77",
+  "release_tag": "zeref-006-cycle-108-e429e3d828f4",
+  "release_asset_sha256": "7be329df7d76ee4c2a205f8f18c17ecec478221ec58212fe604345efbeeb1618",
   "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
   "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
   "torch": "2.6.0+cpu",
@@ -13,29 +13,29 @@
   "onnx": "1.24.0",
   "onnxslim": "0.1.101",
   "python": "3.11.18",
-  "exported_at": "2026-12-23T09:35:41+0000"
+  "exported_at": "2026-12-23T18:40:14+0000"
  },
  "onnx": {
   "file": "zeref-step.onnx",
   "bytes": 100841926,
-  "sha256": "1974e92dd03c484f2f9863f5003ef936e12664c3103a846934542bd630db4339",
+  "sha256": "d239f1854a09c9c15f4a88f10747326935704f352a39bd8a8e5d0eb6c63ebd70",
   "dtype": "float32",
   "opset": 17,
   "chunks": [
    {
     "file": "zeref-step.onnx.part00",
     "bytes": 47185920,
-    "sha256": "5fcd7b9ee2ea0323a0ab2d467185729918a520d59045ac6074582c99beefa28d"
+    "sha256": "c43dfc1ee6674e4710680ee8b367c2935868580f849896d7f3b9187174d8f805"
    },
    {
     "file": "zeref-step.onnx.part01",
     "bytes": 47185920,
-    "sha256": "6d69f5f5dc8da0bcfb8a2260141a433a2a4c121e0aa6945d773806c68f37f92c"
+    "sha256": "938086bbde428387d72cef6f52eed3121398e104399d0fccee39e023aae43672"
    },
    {
     "file": "zeref-step.onnx.part02",
     "bytes": 6470086,
-    "sha256": "bf07081b9dc2a93916b05853f912e512140d7ea34b4a8d8a354c43b1fec7a46e"
+    "sha256": "b598c3b1dd60ff704c7e55cf4e6cd1e913a59d9daca98b467a9e36a2343347fd"
    }
   ]
  },
@@ -66,27 +66,27 @@
   "input": "condition54",
   "dimensions": 54,
   "path": "cond54_direct",
-  "trained_steps": 52464,
+  "trained_steps": 52784,
   "direct_optimizer_member": "cond_in.weight",
-  "direct_cycle_optimizer_updates": 320,
-  "direct_kept_training_steps_total": 4112,
+  "direct_cycle_optimizer_updates": 315,
+  "direct_kept_training_steps_total": 4317,
   "direct_optimizer_provenance": "passed",
-  "direct_weight_l2": 0.2540523409843445,
-  "direct_weight_std": 0.002160703530535102,
-  "direct_weight_spectral_norm": 0.15842357277870178,
+  "direct_weight_l2": 0.251099169254303,
+  "direct_weight_std": 0.0021355890203267336,
+  "direct_weight_spectral_norm": 0.1569027453660965,
   "weight_gate": "passed",
-  "nonzero_input_logit_max_abs_delta": 2.2326886653900146,
-  "onnx_vs_torch_nonzero_input_max_abs_diff": 7.152557373046875e-06,
+  "nonzero_input_logit_max_abs_delta": 2.0347604751586914,
+  "onnx_vs_torch_nonzero_input_max_abs_diff": 7.62939453125e-06,
   "step_receipts": [
    {
     "stage": "prefill_seq_gt_1",
     "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
-    "max_logit_shift": 2.2326900959014893
+    "max_logit_shift": 2.0347583293914795
    },
    {
     "stage": "decode_step_1",
     "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
-    "max_logit_shift": 0.9796922206878662
+    "max_logit_shift": 0.8541793823242188
    }
   ],
   "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
@@ -120,11 +120,11 @@
  "classification": "chainborn continuant",
  "ledger_accounting": {
   "S_lived": 1603,
-  "S_taught_lessons": 5133,
+  "S_taught_lessons": 5173,
   "S_taught_self_study": 1,
-  "R_pin": 52464,
+  "R_pin": 52784,
   "S_world_ticks": 149,
   "world_chain_tail_sha256": "7639276cf760da54956dd10dd99f6b8095dcdf2dae3edfa7980805214cc6e828"
  },
- "ledger_sha256": "781a2b577faf2f0ed5dc44393938906eea24d82abc16d93493b8e92ab8f7cb43"
+ "ledger_sha256": "c78066c3a24dfd6d7feece3781535258868a5b39f6bf0be2eb1843f88434b92b"
 }

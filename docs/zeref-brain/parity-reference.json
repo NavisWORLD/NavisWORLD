@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "7b93780a8eeb14a08b425e060e43640168f62a0299ee64f7b352c0082a32423d",
+ "checkpoint_sha256": "e429e3d828f47b088acab14b43edfcf0eb8c6fe511e8a2dba16587be51a4de77",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
@@ -17900,20 +17900,14 @@
     508,
     366,
     17,
-    1437,
+    1435,
     395,
-    453,
-    269,
-    553,
-    585,
-    395,
-    817,
-    265,
-    798,
+    713,
+    716,
     17,
     2
    ],
-   "reply": " Yes, I can help you. Let's go and see what's inside the house.",
+   "reply": " Yes, I can help you. That's my dad.",
    "onnx_python_ids_equal": true
   },
   {
