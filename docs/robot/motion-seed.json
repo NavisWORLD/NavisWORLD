@@ -2,47 +2,47 @@
  "schema": "navisworld-zeref-spark-motion-seed/v1",
  "source": "zeref/live.json",
  "label": "moves chosen from Zeref's recorded state · SIMULATED motion",
- "fetched_at": "2026-12-23T17:36:41Z",
+ "fetched_at": "2026-12-23T22:12:05Z",
  "heartbeat": {
-  "state": "CONNECTED",
+  "state": "STALE",
   "label": "SIMULATED per-second tick, deterministic",
-  "recorded_tick": 2253,
-  "xp_live": 27716.9646,
+  "recorded_tick": 2260,
+  "xp_live": 27809.8082,
   "signals": {
-   "energy": 89.45,
-   "signal": 50.21,
-   "memory": 100,
-   "resonance": 97.94
+   "energy": 73.33,
+   "signal": 52.52,
+   "memory": 99.42,
+   "resonance": 98.36
   },
-  "batch_age_seconds": 879.0,
-  "record_age_seconds": 879.0,
-  "head_age_seconds": 546.7902359962463,
+  "batch_age_seconds": 2122.0,
+  "record_age_seconds": 2122.0,
+  "head_age_seconds": 222.06030201911926,
   "lag_ticks": 0
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 2253,
+  "tick": 2260,
   "stage_name": "Crescent Sovereign",
   "mood": "content",
-  "place": "Rift Gate",
-  "place_tick": 2253,
-  "last_tick_at": "2026-12-23T17:12:56.023Z",
+  "place": "Echo Prism",
+  "place_tick": 2260,
+  "last_tick_at": "2026-12-23T21:33:01.446Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 84197, 70.6s old",
-  "tick": 84197,
-  "source_updated_at": "2026-12-23T17:35:31Z"
+  "label": "Rigetti SIMULATED tick 84464, 19.1s old",
+  "tick": 84464,
+  "source_updated_at": "2026-12-23T22:11:46Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
   "live_step": null,
   "live_sha_prefix": null,
-  "pin_step": 52464,
-  "pin_sha_prefix": "7b93780a8eeb",
-  "pin_release": "zeref-006-cycle-107-7b93780a8eeb"
+  "pin_step": 52784,
+  "pin_sha_prefix": "e429e3d828f4",
+  "pin_release": "zeref-006-cycle-108-e429e3d828f4"
  },
  "last_said": {
   "at": "2026-12-19T05:20:07.820151Z",
