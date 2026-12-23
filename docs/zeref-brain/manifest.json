@@ -120,11 +120,11 @@
  "classification": "chainborn continuant",
  "ledger_accounting": {
   "S_lived": 1603,
-  "S_taught_lessons": 4725,
+  "S_taught_lessons": 5013,
   "S_taught_self_study": 1,
   "R_pin": 52144,
   "S_world_ticks": 149,
   "world_chain_tail_sha256": "7639276cf760da54956dd10dd99f6b8095dcdf2dae3edfa7980805214cc6e828"
  },
- "ledger_sha256": "4f5153868383efe899473099ca8fca406265a0ff87e3f37d044d83eb23af56af"
+ "ledger_sha256": "0cb84ce3593c7fcc5d65c7c2b4d490a4a606c4a5953e4ae60b64d111eb0d33df"
 }
