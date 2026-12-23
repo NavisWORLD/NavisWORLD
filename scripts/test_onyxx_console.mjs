@@ -232,6 +232,14 @@ assert.doesNotMatch(index, /RAWRPHOS/);
 assert.match(chatJs, /zeref-dictionary-shelf\/manifest\.json/);
 assert.match(chatJs, /lessons-006 \+ /);
 assert.match(chatJs, /matches pin/);
+// Dictionary coverage numerator contract 2026-12-23: coverage pairs
+// landed_in_whole_set with the whole total on Talk and Onyxx. Shelf
+// entries include words outside the named whole set, so entries over
+// whole total must never be shown as the coverage fraction.
+assert.match(chatJs, /cov\.landed_in_whole_set\.toLocaleString/);
+assert.doesNotMatch(chatJs, /dict\.entries\.toLocaleString\('en-US'\) \+ ' \/ '/);
+assert.match(js, /landedWhole\.toLocaleString\(\) \+ ' \/ ' \+ wholeTotal/);
+assert.doesNotMatch(js, /counter-dictionary', entries/);
 console.log('Lane 4 real growth and Rawrphos contract: PASS');
 
 // HF registry contract 2026-12-21 night: counts rendered from the Beast

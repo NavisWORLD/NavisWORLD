@@ -482,10 +482,13 @@
     const coverage = dictionary && dictionary.coverage ? dictionary.coverage : {};
     const wholeTotal = Number.isInteger(coverage.whole_set_total) ? coverage.whole_set_total : null;
     const landedWhole = Number.isInteger(coverage.landed_in_whole_set) ? coverage.landed_in_whole_set : null;
-    put('counter-dictionary', entries != null && wholeTotal != null ? entries.toLocaleString() + ' / ' + wholeTotal.toLocaleString() : 'Unavailable');
+    // Coverage headline pairs landed_in_whole_set with the whole total.
+    // Shelf entries can sit outside the named whole set, so entries over
+    // whole total overstated coverage; entries stay in the detail line.
+    put('counter-dictionary', landedWhole != null && wholeTotal != null ? landedWhole.toLocaleString() + ' / ' + wholeTotal.toLocaleString() : 'Unavailable');
     put('counter-dictionary-detail', entries == null
       ? 'Dictionary shelf manifest could not be read. No coverage is guessed.'
-      : 'Shelf entries with meanings, tranche ' + (dictionary.tranche ?? 'unavailable') + '. ' + (landedWhole != null ? landedWhole.toLocaleString() + ' of them are inside the named whole set' : 'Whole set overlap unavailable') + (typeof coverage.coverage_percent === 'number' ? ', coverage ' + coverage.coverage_percent.toFixed(2) + '%' : '') + '. Whole dictionary ingested: ' + (dictionary.whole_dictionary_ingested === true ? 'yes' : 'no, not yet') + '. Read ' + new Date().toLocaleTimeString() + '; the manifest carries no timestamp.');
+      : entries.toLocaleString() + ' shelf entries with meanings, tranche ' + (dictionary.tranche ?? 'unavailable') + '. ' + (landedWhole != null ? landedWhole.toLocaleString() + ' of them are inside the named whole set' : 'Whole set overlap unavailable') + (typeof coverage.coverage_percent === 'number' ? ', coverage ' + coverage.coverage_percent.toFixed(2) + '%' : '') + '. Whole dictionary ingested: ' + (dictionary.whole_dictionary_ingested === true ? 'yes' : 'no, not yet') + '. Read ' + new Date().toLocaleTimeString() + '; the manifest carries no timestamp.');
     const vocab = dictionary && dictionary.vocab_gap ? dictionary.vocab_gap : {};
     put('counter-vocab', Number.isInteger(vocab.single_token) && Number.isInteger(vocab.shelf_words) ? vocab.single_token.toLocaleString() + ' / ' + vocab.shelf_words.toLocaleString() : 'Unavailable');
     put('counter-vocab-detail', Number.isInteger(vocab.not_single_token)
