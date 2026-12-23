@@ -247,7 +247,7 @@ bman = json.loads((brain_dir / "manifest.json").read_text(encoding="utf-8"))
 # HER54 receipt (timer fix, 2026-12-04). Anything else, including the old door, fails here.
 _chat_fetches = set(re.findall(r"fetch\((\w+)", js))
 check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"bust"} and all(n in js for n in ("fetchFresh(FEED)", "fetchFresh(LIVE)", "fetchFresh(DIARY_URL)", "fetchFresh(PIN_URL)", "fetchFresh(LATEST_URL)", "fetchFresh(META_URL)", "fetchFresh(LESSON_URL)"))
-      and "zeref-brain/brain.mjs?v=serving1" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
+      and "zeref-brain/brain.mjs?v=talkfix1" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
 check("failed its sha256 check" in bjs and "(await sha256Hex(buf)) !== ch.sha256" in bjs and "new Blob(parts" in bjs and "tokenizer failed its sha256 check" in bjs
       and "new URL(ch.file, BASE)" in bjs and "new URL(man.tokenizer.file, BASE)" in bjs
       and "RELEASE_BASE" not in bjs,
@@ -356,7 +356,7 @@ models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
 policy_js = (docs / "onyxx-model-policy.mjs").read_text(encoding="utf-8")
 worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
 boot_js = (docs / "boot-guard.js").read_text(encoding="utf-8")
-check("onyxx-models.mjs?v=teacher3" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
+check("onyxx-models.mjs?v=talkfix1" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
 check("__zerefSafeMode" in boot_js and "requestIdleCallback" in boot_js, "crash guard safe mode and idle heavy load")
 check(models_js.count("{ id: '") == 36, "curated shelf carries 36 named guest voices")
 check("onnx-community/Qwen3-0.6B-Instruct-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "HuggingFaceTB/SmolLM3-3B-ONNX" in models_js and "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "HuggingFaceTB/SmolLM2-360M-Instruct" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
@@ -391,7 +391,7 @@ check("createOnyxxRuntime" in host_js and "physicsRuntime.observe" in host_js
       "guest model turns advance shared HER54 state and feed model output back through the runtime")
 check("__onyxxPhysicsRuntime" in host_js and "restorePhysicsRuntime" in host_js
       and "latestPhysicsSnapshotBounded" in host_js and "verifyMemoryLedger" not in host_js and "physicsRuntime" in js
-      and "her54-runtime-host.mjs?v=teacher2" in js
+      and "her54-runtime-host.mjs?v=talkfix1" in js
       and "useChatTemplate = false" in models_js and "const useChatTemplate" not in models_js
       and "physicsRuntime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js
       and "physicsRuntime.feedback(answer)" in models_js and "latest.snapshot" in host_js
@@ -650,7 +650,7 @@ s3m = (mw / "moonwraith3d.mjs").read_text(encoding="utf-8")
 check("SIMULATED motion" in mot_m and "canonicalSeed" in mot_m and "mulberry32" in mot_m and "zeref-moonwraith-motion/v1" in mot_m, "Moonwraith motion is seeded and honest")
 check("zeref/live.json" in mot_m and "raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json" in mot_m, "Moonwraith plans moves from the recorded live card")
 check("../robot/motion-seed.json" in mot_m, "Moonwraith falls back to the committed live-card seed")
-check("canRun3D" in (mw / "panel.mjs").read_text(encoding="utf-8") and 'moonwraith/lazy-panel.mjs?v=peak2' in (docs / "boot-guard.js").read_text(encoding="utf-8") and "import('./panel.mjs')" in (mw / "lazy-panel.mjs").read_text(encoding="utf-8") and 'id="moonwraith"' in html, "chat page lazy-loads the Moonwraith stage")
+check("canRun3D" in (mw / "panel.mjs").read_text(encoding="utf-8") and 'moonwraith/lazy-panel.mjs?v=talkfix1' in (docs / "boot-guard.js").read_text(encoding="utf-8") and "import('./panel.mjs')" in (mw / "lazy-panel.mjs").read_text(encoding="utf-8") and 'id="moonwraith"' in html, "chat page lazy-loads the Moonwraith stage")
 check("zeref-moonwraith.png" in html and "2D portrait" in (mw / "panel.mjs").read_text(encoding="utf-8"), "canonical 2D Moonwraith art is the WebGL fallback")
 check("CustomEvent('zeref-chat'" in js and "signal('listen')" in js and "signal('think')" in js and "signal('reply')" in js and "signal('error')" in js, "chat signals listen/think/reply to the 3D creature")
 credits = (mw / "CREDITS.md").read_text(encoding="utf-8")
