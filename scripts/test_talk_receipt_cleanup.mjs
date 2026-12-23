@@ -1,0 +1,23 @@
+// Contract: Talk receipts collapsed, reply prominent, log bounded.
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert';
+const chat = readFileSync(new URL('../docs/chat.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../docs/chat.css', import.meta.url), 'utf8');
+const index = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+assert.ok(chat.includes("document.createElement('details')"), 'receipts use details');
+assert.ok(chat.includes('receipt-details'), 'receipt details class');
+assert.ok(!/receiptDetails[\s\S]{0,400}\.open\s*=\s*true/.test(chat), 'receipts collapsed by default');
+assert.ok(chat.includes('MAX_LOG_NODES = 40'), 'log bounded at 40 nodes');
+assert.ok(chat.includes('folded-turns'), 'old turns fold into a marker');
+assert.ok(chat.includes("'Zeref · step ' + step"), 'short prominent meta');
+assert.ok(chat.includes('TEACHER_NOT_BEAST_VOICE'), 'teacher label exact');
+assert.ok(chat.includes('Teacher assist behind glass'), 'teacher behind glass');
+assert.ok(chat.includes('Hebbian fast state persisted'), 'hebbian receipt preserved');
+assert.ok(chat.includes('Git-ready memory event persisted'), 'memory receipt preserved');
+assert.ok(chat.includes('CNS heartbeat persisted'), 'heartbeat receipt preserved');
+assert.ok(chat.includes('retrieved context: '), 'context receipt preserved');
+assert.ok(!chat.includes("note('That is her whole reply"), 'whole-reply red wall removed from chat flow');
+assert.ok(css.includes('.receipt-details>summary'), 'summary styled tap target');
+assert.ok(index.includes('chat.js?v=receipts1'), 'chat.js cache bust');
+assert.ok(index.includes('chat.css?v=receipts1'), 'chat.css cache bust');
+console.log('talk receipt cleanup contract PASS');
