@@ -270,7 +270,7 @@ assert.match(models, /err\.code = 'teacher_timeout'/);
 assert.match(models, /Teacher assist: none loaded, so she answers on her own/);
 assert.match(models, /but off, so she answers on her own this turn/);
 assert.ok(!index.includes('No teacher assist loaded'));
-assert.match(index, /chat\.js\?v=lightctx2/);
+assert.match(index, /chat\.js\?v=receipts1/);
 const worker = readFileSync(new URL('../docs/onyxx-model-worker.js', import.meta.url), 'utf8');
 assert.match(worker, /msg\.greedy === true/);
 assert.match(worker, /Math\.min\(msg\.maxNew \|\| 16, 32\)/);

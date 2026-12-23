@@ -511,3 +511,15 @@ html.safe-mode .grow-strip,html.safe-mode .chat-empty{box-shadow:none}
 html.ios-light *{backdrop-filter:none!important}
 html.ios-light .avatar-ring,html.ios-light .mw.idle .portrait,html.ios-light .mw-world-stars i,html.ios-light .mw-world-motes i,html.ios-light .player.playing .bars i,html.ios-light .player.playing .wave img,html.ios-light .status-chips.is-loading .status-chip,html.ios-light .brain-line.is-loading,html.ios-light .models-empty.is-loading{animation:none!important}
 html.ios-light body{background:#0b0820}
+
+/* Receipts collapsed by default: her words carry the chat flow, the full
+   record stays one tap away with exact labels and hashes. */
+.receipt-details{margin-top:6px;font-size:12px}
+.receipt-details>summary{cursor:pointer;min-height:32px;display:flex;align-items:center;color:var(--dim);list-style:none}
+.receipt-details>summary::-webkit-details-marker{display:none}
+.receipt-details>summary::before{content:'▸ ';color:#c4b5fd}
+.receipt-details[open]>summary::before{content:'▾ '}
+.receipt-details .receipt{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+.log>.receipt-details{align-self:flex-start;max-width:86%;padding:2px 10px;border:1px solid rgba(167,139,250,.35);border-radius:14px}
+.folded-turns{align-self:center;font-size:12px;color:var(--dim);text-align:center;padding:4px 10px}
+.msg .text{font-size:18px;line-height:1.45}
