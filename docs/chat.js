@@ -156,18 +156,51 @@
     return Math.floor(s / 86400) + 'd ago';
   }
 
+  // Talk stays light on a phone: the chat flow shows her words, and every
+  // receipt rides collapsed behind one tap. Nothing is deleted from the
+  // record; hashes and labels stay exact inside the expandable details.
+  // The visible log is bounded too. Older turns fold into one marker line
+  // (the durable archive in IndexedDB is untouched, dropped 0 there).
+  const MAX_LOG_NODES = 40;
+  function foldLog() {
+    if (!log || log.children.length <= MAX_LOG_NODES) return;
+    let marker = log.querySelector(':scope > .folded-turns');
+    if (!marker) {
+      marker = document.createElement('div');
+      marker.className = 'folded-turns'; marker.dataset.folded = '0';
+      log.prepend(marker);
+    }
+    while (log.children.length > MAX_LOG_NODES + 1) {
+      const victim = marker.nextElementSibling;
+      if (!victim) break;
+      victim.remove();
+      marker.dataset.folded = String(Number(marker.dataset.folded || 0) + 1);
+    }
+    marker.textContent = marker.dataset.folded + ' earlier turn' + (marker.dataset.folded === '1' ? '' : 's') + ' folded to keep this page light. The full record stays saved on this device.';
+  }
+  function receiptDetails(summary, lines) {
+    const d = document.createElement('details');
+    d.className = 'receipt-details';
+    const sm = document.createElement('summary');
+    sm.textContent = summary;
+    const body = document.createElement('div');
+    body.className = 'receipt';
+    body.textContent = lines.filter(Boolean).join('\n');
+    d.append(sm, body);
+    return d;
+  }
   function bubble(cls, meta, text) {
     const d = document.createElement('div');
     d.className = 'msg ' + cls;
     const m = document.createElement('div'); m.className = 'meta'; m.textContent = meta;
     const t = document.createElement('div'); t.className = 'text'; t.textContent = text;
-    d.append(m, t); log.append(d);
+    d.append(m, t); log.append(d); foldLog();
     d.scrollIntoView({ block: 'end', behavior: 'smooth' });
     if (cls.indexOf('him') === 0 && meta.indexOf('Zeref') === 0 && text) { try { window.dispatchEvent(new CustomEvent('zeref-reply', { detail: { text: text } })); } catch (e) { /* voice is optional */ } }
     return d;
   }
   function note(text) {
-    const d = document.createElement('div'); d.className = 'err'; d.textContent = text; log.append(d);
+    const d = document.createElement('div'); d.className = 'err'; d.textContent = text; log.append(d); foldLog();
     d.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }
   let shelfBusy = false, learningBusy = false, statusBusy = false;
@@ -897,9 +930,8 @@
       // Behind glass: no teacher bubble, no teacher words shown as a
       // speaker. One receipt line names the assist and its label, then
       // Zeref answers below in her own verbatim words.
-      const rc = document.createElement('div'); rc.className = 'receipt';
-      rc.textContent = 'Teacher assist behind glass: ' + name + ' · TEACHER_NOT_BEAST_VOICE · candidate help for Zeref to learn from and decipher, not her words and not a separate speaker. ' + (memoryReceipt ? 'Teacher record saved to the local append-only memory ledger · sequence ' + memoryReceipt.sequence + ' · sha256 ' + memoryReceipt.hash.slice(0, 16) + ' · candidate, not trained.' : 'Teacher record could not be confirmed saved; the candidate still rides into her next pinned turn on this device.') + (heartbeatReceipt ? ' · CNS heartbeat ' + heartbeatReceipt.hash.slice(0, 16) : '');
-      log.append(rc);
+      const rc = receiptDetails('Teacher assist behind glass · TEACHER_NOT_BEAST_VOICE · tap for receipt', ['Teacher assist behind glass: ' + name + ' · TEACHER_NOT_BEAST_VOICE · candidate help for Zeref to learn from and decipher, not her words and not a separate speaker. ' + (memoryReceipt ? 'Teacher record saved to the local append-only memory ledger · sequence ' + memoryReceipt.sequence + ' · sha256 ' + memoryReceipt.hash.slice(0, 16) + ' · candidate, not trained.' : 'Teacher record could not be confirmed saved; the candidate still rides into her next pinned turn on this device.') + (heartbeatReceipt ? ' · CNS heartbeat ' + heartbeatReceipt.hash.slice(0, 16) : '')]);
+      log.append(rc); foldLog();
       if (!clean) note('The teacher assist produced no words this turn. Zeref answers on her own below; nothing was put in her place.');
       return clean;
     } catch (err) {
@@ -1217,12 +1249,10 @@
       });
       const pinNote = liveStep !== null && liveStep !== step ? ' · her pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
       const how = useDice ? qm.modeLabel(brain.record) : 'greedy (the same thread always gets the same reply)' + (dice && brain.recordError ? '; quantum record unavailable: ' + brain.recordError : '');
-      const b = bubble('him', 'Zeref · unedited direct answer · pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · ' + sensorMetaText() + pinNote + ' · ' + hhmm(new Date()), r.text);
-      const rc = document.createElement('div'); rc.className = 'receipt';
-      rc.textContent = useDice ? 'receipt: ' + r.receipt.label + ' · ' + r.receipt.shots_by_class.total_in_table.toLocaleString('en-US') + ' archive shots (' + r.receipt.shots_by_class.measured_ibm_hardware.toLocaleString('en-US') + ' IBM hardware + ' + r.receipt.shots_by_class.legacy_unlabelled.toLocaleString('en-US') + ' legacy unlabelled, ' + r.receipt.shots_by_class.other + ' other) · record seed ' + r.receipt.record_seed_sha256.slice(0, 12) + ' · turn seed ' + r.receipt.turn_seed.slice(0, 16) + ' · roll ' + r.receipt.roll + ' · prompt ' + r.receipt.prompt_ids_sha256.slice(0, 12) + ' · T ' + r.receipt.temperature + ' top-k ' + r.receipt.top_k + ' · replayable, not live quantum'
-        : 'receipt: greedy (argmax), no dice';
-      b.append(rc);
-      const kr = document.createElement('div'); kr.className = 'receipt';
+      const b = bubble('him', 'Zeref · step ' + step + ' · ' + hhmm(new Date()), r.text);
+      const receiptLines = ['Zeref · unedited direct answer · pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · ' + sensorMetaText() + pinNote];
+      receiptLines.push(useDice ? 'receipt: ' + r.receipt.label + ' · ' + r.receipt.shots_by_class.total_in_table.toLocaleString('en-US') + ' archive shots (' + r.receipt.shots_by_class.measured_ibm_hardware.toLocaleString('en-US') + ' IBM hardware + ' + r.receipt.shots_by_class.legacy_unlabelled.toLocaleString('en-US') + ' legacy unlabelled, ' + r.receipt.shots_by_class.other + ' other) · record seed ' + r.receipt.record_seed_sha256.slice(0, 12) + ' · turn seed ' + r.receipt.turn_seed.slice(0, 16) + ' · roll ' + r.receipt.roll + ' · prompt ' + r.receipt.prompt_ids_sha256.slice(0, 12) + ' · T ' + r.receipt.temperature + ' top-k ' + r.receipt.top_k + ' · replayable, not live quantum'
+        : 'receipt: greedy (argmax), no dice');
       const lightCounters = contextInfo.counters
         ? ' · light pack ' + contextInfo.counters.contextChars.toLocaleString('en-US') + ' chars into her prompt'
           + ' · bank ' + contextInfo.counters.bankKept + ' kept of ' + contextInfo.counters.bankEntries.toLocaleString('en-US') + ' entries (' + contextInfo.counters.packBytes.toLocaleString('en-US') + ' bytes)'
@@ -1232,40 +1262,33 @@
             : '')
           + ' · memory ' + contextInfo.counters.memoryKept + ' kept of ' + contextInfo.counters.memoryScanned.toLocaleString('en-US') + ' scanned bounded'
         : '';
-      kr.textContent = (contextInfo.sources.length
+      receiptLines.push((contextInfo.sources.length
         ? 'retrieved context: ' + contextInfo.sources.join(' · ')
         : (contextInfo.error ? 'context source unavailable: ' + contextInfo.error : 'retrieved context: no strong source match'))
         + (contextInfo.sources.length && contextInfo.error ? ' · unavailable shards: ' + contextInfo.error : '')
-        + lightCounters;
-      b.append(kr);
+        + lightCounters);
       if (independent && independent.text.trim()) {
         const own = bubble('him thought', 'Zeref · her additional thought · separate generation from the same pinned brain · ' + hhmm(new Date()), independent.text);
-        const thoughtReceipt = document.createElement('div'); thoughtReceipt.className = 'receipt';
-        thoughtReceipt.textContent = 'self-initiated follow-up · generated from conversation context and recorded operational state; not a claim of consciousness';
-        own.append(thoughtReceipt);
+        own.append(receiptDetails('Receipt · tap to expand', ['self-initiated follow-up · generated from conversation context and recorded operational state; not a claim of consciousness']));
       } else if (LIGHT_TALK) {
-        note('That is her whole reply. On this phone she runs one generation per turn to protect the tab, so no second follow-up was attempted. Her direct answer above is saved exactly as she wrote it.');
+        receiptLines.push('That is her whole reply. On this phone she runs one generation per turn to protect the tab, so no second follow-up was attempted. Her direct answer above is saved exactly as she wrote it.');
       } else if (independentError) {
-        note('Her direct answer is saved. Her separate follow-up could not be generated: ' + independentError);
+        receiptLines.push('Her direct answer is saved. Her separate follow-up could not be generated: ' + independentError);
       } else {
-        note('Her direct answer is saved. She added no follow-up this turn.');
+        receiptLines.push('Her direct answer is saved. She added no follow-up this turn.');
       }
       const adaptive = (independent && independent.adaptiveState) || r.adaptiveState || {};
-      const ar = document.createElement('div'); ar.className = 'receipt';
-      ar.textContent = adaptive.persisted
+      receiptLines.push(adaptive.persisted
         ? 'Hebbian fast state persisted in IndexedDB · turn ' + adaptive.turn + ' · state sha256 ' + adaptive.sha256
-        : 'Hebbian state not confirmed persisted' + (adaptive.error ? ' · ' + adaptive.error : '');
-      b.append(ar);
-      if (memoryReceipt) {
-        const mr = document.createElement('div'); mr.className = 'receipt';
-        mr.textContent = 'Git-ready memory event persisted locally · sequence ' + memoryReceipt.sequence + ' · sha256 ' + memoryReceipt.hash;
-        b.append(mr);
-      }
-      if (heartbeatReceipt) {
-        const hr = document.createElement('div'); hr.className = 'receipt';
-        hr.textContent = 'CNS heartbeat persisted · ledger sequence ' + v(heartbeatReceipt.sequence) + ' · sha256 ' + heartbeatReceipt.hash.slice(0, 16);
-        b.append(hr);
-      }
+        : 'Hebbian state not confirmed persisted' + (adaptive.error ? ' · ' + adaptive.error : ''));
+      if (memoryReceipt)
+        receiptLines.push('Git-ready memory event persisted locally · sequence ' + memoryReceipt.sequence + ' · sha256 ' + memoryReceipt.hash);
+      if (heartbeatReceipt)
+        receiptLines.push('CNS heartbeat persisted · ledger sequence ' + v(heartbeatReceipt.sequence) + ' · sha256 ' + heartbeatReceipt.hash.slice(0, 16));
+      const kept = contextInfo.counters
+        ? ' · context kept bank ' + contextInfo.counters.bankKept + ', teacher ' + contextInfo.counters.teacherKept + ', memory ' + contextInfo.counters.memoryKept
+        : '';
+      b.append(receiptDetails('Receipts · step ' + step + kept + ' · tap to expand', receiptLines));
       if (r.text.trim() === '') note('She produced no words this turn (an empty reply). Nothing was put in her place.');
       signal('reply');
     } catch (err) {
