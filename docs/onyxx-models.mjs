@@ -323,7 +323,8 @@ async function loadModel(entry) {
   document.body.classList.add('model-loading');
   renderShelf();
   showProgress(true);
-  setStatus('Freeing her pinned brain first, then checking the smallest published version of ' + entry.name + '...');
+  const plan = memoryGovernorPlan(entry, DEVICE_PROFILE);
+  setStatus('Freeing her pinned brain first, then checking the smallest published version of ' + entry.name + '. Governor plan: ' + plan.mode + ' mode, ' + Math.round(plan.chunkBytes / 1048576) + ' MB chunks, one model resident, ' + plan.residentTokens + ' resident context tokens, reply cap ' + plan.replyTokens + ', dropped 0, peak plan about ' + plan.peakPlan + ' MB against a ' + peakBudgetMB(DEVICE_PROFILE) + ' MB budget.');
   if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
     const freedFirst = await window.__zerefUnloadBrain();
     if (!freedFirst) { loading = null; setPeak(false); document.body.classList.remove('model-loading'); showProgress(false); setStatus('Zeref is answering right now; try again when she finishes.'); renderShelf(); return; }
@@ -390,6 +391,7 @@ async function loadModel(entry) {
     if (cancelled()) return;
     if (result.ok) {
       loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype || attempts[i].dtype, device: attempts[i].device, mode };
+      try { window.__zerefSetModelResident && window.__zerefSetModelResident(true); } catch { /* governor flag is best effort */ }
       clearCheckpoint();
       loading = null; setPeak(false);
       document.body.classList.remove('model-loading');
@@ -413,6 +415,7 @@ function unloadModel(silent) {
   killWorker();
   const was = loaded;
   loaded = null;
+  try { window.__zerefSetModelResident && window.__zerefSetModelResident(false); } catch { /* governor flag is best effort */ }
   if (mouth === 'guest') mouth = 'zeref';
   renderMouth();
   renderShelf();
