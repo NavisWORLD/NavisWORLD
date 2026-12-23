@@ -390,13 +390,13 @@ check("createOnyxxRuntime" in host_js and "physicsRuntime.observe" in host_js
       and "onyxx-physics-runtime.mjs" in host_js and "her54-runtime-host.mjs" in models_js,
       "guest model turns advance shared HER54 state and feed model output back through the runtime")
 check("__onyxxPhysicsRuntime" in host_js and "restorePhysicsRuntime" in host_js
-      and "verifyMemoryLedger" in host_js and "physicsRuntime" in js
-      and "import('./her54-runtime-host.mjs')" in js
+      and "latestPhysicsSnapshotBounded" in host_js and "verifyMemoryLedger" not in host_js and "physicsRuntime" in js
+      and "her54-runtime-host.mjs?v=teacher2" in js
       and "useChatTemplate = false" in models_js and "const useChatTemplate" not in models_js
       and "physicsRuntime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js
-      and "physicsRuntime.feedback(answer)" in models_js and "content.physicsRuntime" in host_js
+      and "physicsRuntime.feedback(answer)" in models_js and "latest.snapshot" in host_js
       and "runtime.feedback(clean)" not in js,
-      "pinned and guest model mouths restore and retain verified HER54 snapshots with exactly-once output feedback")
+      "pinned and guest model mouths restore bounded HER54 snapshots with exactly-once output feedback")
 check("initialCondition54" in cjs and "conditionTensor" in cjs and "session.inputNames" in bjs
       and "conditionSpec.path !== 'cond54_direct'" in bjs and "physicsSnapshot.state" in js
       and "condition54," in js,
