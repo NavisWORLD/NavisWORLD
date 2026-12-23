@@ -275,5 +275,77 @@ const worker = readFileSync(new URL('../docs/onyxx-model-worker.js', import.meta
 assert.match(worker, /msg\.greedy === true/);
 assert.match(worker, /Math\.min\(msg\.maxNew \|\| 16, 32\)/);
 
+
+// Refresh loop audit (2026-12-22, nonstop refresh even on a 14M model):
+// no reload path, no service worker, no auto-resume load, no orphan
+// workers, single-flight backend reads, pollers gated beside a resident
+// model, honest crash detection, bounded HER54 restore.
+const bootGuard = readFileSync(new URL('../docs/boot-guard.js', import.meta.url), 'utf8');
+const ledgerStrip2 = readFileSync(new URL('../docs/onyxx-ledger.js', import.meta.url), 'utf8');
+const her54Host = readFileSync(new URL('../docs/her54-runtime-host.mjs', import.meta.url), 'utf8');
+const gitMemory2 = readFileSync(new URL('../docs/zeref-brain/git-memory.mjs', import.meta.url), 'utf8');
+const core = readFileSync(new URL('../docs/zeref-brain/core.mjs', import.meta.url), 'utf8');
+const brain = readFileSync(new URL('../docs/zeref-brain/brain.mjs', import.meta.url), 'utf8');
+for (const [name, src] of [['chat', chat], ['models', models], ['boot', bootGuard], ['index', index], ['ledger', ledgerStrip2]]) {
+  assert.ok(!/location\.reload|location\.assign|location\.replace|serviceWorker\.register/.test(src),
+    name + ' must have no reload or service worker path');
+}
+assert.ok(!models.includes('Resuming interrupted load'), 'auto-resume load must be gone');
+assert.match(models, /Nothing restarts on its own/);
+assert.match(models, /killWorker\(\); \/\/ never orphan/);
+assert.match(models, /probeWorker\.terminate\(\)/);
+assert.match(models, /Unload it before discovering/);
+assert.match(chat, /freshInFlight/, 'backend reads are single-flight');
+assert.equal((chat.match(/sparkPoll\(\);/g) || []).length <= 6, true);
+assert.ok(!chat.includes('setTimeout(function () { save(true); }'), 'chat has no fake clean boot');
+assert.ok(!bootGuard.includes('save(true); }, 8000)'), 'boot guard must not mark a killed tab clean after 8s');
+assert.match(bootGuard, /setInterval\(function \(\) \{ if \(!document\.hidden\) save\(false\); \}, 15000\)/);
+assert.match(ledgerStrip2, /pollBusy/);
+assert.match(her54Host, /latestPhysicsSnapshotBounded/);
+assert.ok(!her54Host.includes('readMemoryEvents'), 'HER54 restore must not read the whole ledger');
+assert.ok(!her54Host.includes('verifyMemoryLedger'), 'HER54 restore must not hash-verify the whole ledger beside a model');
+assert.match(gitMemory2, /latestPhysicsSnapshotBounded/);
+// Mouth shape: notes first, her person's words last verbatim, phone greedy.
+assert.match(core, /Reference notes \(source-labelled material/);
+assert.ok(core.indexOf('Reference notes') < core.indexOf("+ contextText + '\\n\\n' + text"),
+  'reference notes ride before the question, never after it');
+assert.match(chat, /skipDiceTable: LIGHT_TALK && !dice/);
+assert.match(brain, /dice table not loaded on this device/);
+// Boot guard crash loop simulation: two unclean boots engage safe mode,
+// and safe mode still defines the tap loader.
+{
+  const vm = await import('node:vm');
+  const runBoot = (stored) => {
+    const store = new Map(stored ? [['zeref-boot-v1', stored]] : []);
+    const listeners = {};
+    const el = () => ({ addEventListener: () => {}, textContent: '', classList: { add: () => {}, toggle: () => {} } });
+    const sandbox = {
+      console, Date, JSON, Math,
+      sessionStorage: { getItem: (k) => store.get(k) || null, setItem: (k, v) => store.set(k, v) },
+      location: { search: '' },
+      navigator: { userAgent: 'iPhone', platform: 'iPhone', maxTouchPoints: 5 },
+      document: {
+        hidden: false, body: el(),
+        documentElement: { classList: { add: () => {} } },
+        getElementById: () => el(),
+      },
+      setInterval: () => 0, setTimeout: () => 0,
+    };
+    sandbox.window = sandbox;
+    sandbox.window.addEventListener = (name, fn) => { listeners[name] = fn; };
+    vm.createContext(sandbox);
+    vm.runInContext(bootGuard, sandbox);
+    return { sandbox, store };
+  };
+  const first = runBoot(null);
+  assert.equal(first.sandbox.__zerefSafeMode, false);
+  const unclean = first.store.get('zeref-boot-v1');
+  assert.equal(JSON.parse(unclean).clean, false, 'a live boot stays unclean until pagehide');
+  const second = runBoot(unclean);
+  const third = runBoot(second.store.get('zeref-boot-v1'));
+  assert.equal(third.sandbox.__zerefSafeMode, true, 'two killed boots engage safe mode');
+  assert.equal(typeof third.sandbox.__zerefLoadGroup, 'function', 'safe mode still loads layers on tap');
+}
+
 process.stdout.write('LIGHT CONTEXT PACK + TEACHER BEHIND GLASS TESTS PASSED packBytes=' + packBytes
   + ' entries=' + decoded.count + ' contextChars=' + built.counters.contextChars + '\n');
