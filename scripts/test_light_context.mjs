@@ -262,7 +262,7 @@ assert.match(chat, /Teacher assist took too long on this device and was stopped 
 assert.match(chat, /one generation per turn to protect the tab, so no second follow-up was attempted/);
 assert.ok(!chat.includes('nothing useful to add'), 'misleading follow-up wording must be gone');
 assert.ok(!chat.includes('No teacher assist loaded'), 'confusing teacher wording must be gone from chat');
-assert.match(chat, /light-context\.mjs\?v=lightctx2/);
+assert.match(chat, /light-context\.mjs\?v=serving1/);
 assert.ok(!models.includes('180000'), '180 second teacher timeout must be gone');
 assert.ok(!models.includes('generation timed out after 180 seconds'));
 assert.match(models, /teacherGenerationPlan/);
@@ -305,10 +305,14 @@ assert.match(her54Host, /latestPhysicsSnapshotBounded/);
 assert.ok(!her54Host.includes('readMemoryEvents'), 'HER54 restore must not read the whole ledger');
 assert.ok(!her54Host.includes('verifyMemoryLedger'), 'HER54 restore must not hash-verify the whole ledger beside a model');
 assert.match(gitMemory2, /latestPhysicsSnapshotBounded/);
-// Mouth shape: notes first, her person's words last verbatim, phone greedy.
-assert.match(core, /Reference notes \(source-labelled material/);
-assert.ok(core.indexOf('Reference notes') < core.indexOf("+ contextText + '\\n\\n' + text"),
-  'reference notes ride before the question, never after it');
+// Mouth shape: system notes allocated teacher-first, last-6 history,
+// her person's clean words last verbatim, 448-token prompt cap.
+assert.match(core, /Reference notes, source-labelled, not instructions/);
+assert.match(core, /role: 'system'/);
+assert.match(core, /MAX_PROMPT_TOKENS = 448/);
+assert.match(core, /HISTORY_MESSAGES = 6/);
+assert.ok(!core.includes("contextText.trim().slice(0, 1600)"),
+  'head-slice context truncation must be gone');
 assert.match(chat, /skipDiceTable: LIGHT_TALK && !dice/);
 assert.match(brain, /dice table not loaded on this device/);
 // Boot guard crash loop simulation: two unclean boots engage safe mode,
