@@ -167,7 +167,7 @@ assert.match(html, /talking-presence\.css\?v=presence1/);
 const boot = read('../docs/boot-guard.js');
 assert.match(boot, /talking-presence\.mjs\?v=teacher2/);
 assert.match(boot, /__zerefLightTalk/);
-assert.match(boot, /if \(!light\)/); // no idle heavy load on iOS
+assert.match(boot, /if \(!light && !safe\)/); // no idle heavy load on iOS or in safe mode
 assert.doesNotMatch(boot, /location\.reload/);
 assert.match(mod, /from '\.\/onyxx-model-policy\.mjs'/);
 assert.match(mod, /onyxx-device-compute\.mjs\?v=loadfix1/);
