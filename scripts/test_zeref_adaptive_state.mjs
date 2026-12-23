@@ -79,21 +79,26 @@ assert.equal((await restoreHebbianFastState({ sessionKey, expectedCheckpointPin:
 // Restored fast state must feed the next ONNX inference.
 class Tensor { constructor(type, data, dims) { this.type = type; this.data = data; this.dims = dims; } dispose() {} }
 let seen = null;
+let runs = 0;
 const session = { async run(inputs) {
-  // First inference only: the first-token guard stops this stub (eos_id 0,
-  // which is also PAD) from ending the reply at token 0, so generate takes
-  // a second decode step and the fast state advances twice.
+  // Prefill emits a word piece, the decode step emits EOS, so the fast
+  // state advances twice: once over the prompt, once over her word.
   if (seen === null) seen = Array.from(inputs.fast.data);
+  runs++;
   return {
     nk: new Tensor('float32', new Float32Array(0), [1]), nv: new Tensor('float32', new Float32Array(0), [1]),
     ns: new Tensor('float32', new Float32Array(0), [1]),
     nfast: new Tensor('float32', Float32Array.from(inputs.fast.data, (v) => v + 1), [1, 2, 2]),
-    logits: new Tensor('float32', new Float32Array([1, 0]), [1, 2]),
+    logits: new Tensor('float32', runs === 1
+      ? new Float32Array([0, 0, 0, 0, 0, 5, 0, 0])
+      : new Float32Array([0, 0, 5, 0, 0, 0, 0, 0]), [1, 8]),
   };
 } };
 const generated = await generate({ Tensor }, session, {
-  n_layers: 1, n_heads: 1, head_dim: 1, state_width: 1, hebbian_dim: 2, eos_id: 0, max_seq_len: 8,
-}, [1], { maxNewTokens: 1, initialFastState: restored.fastState });
+  n_layers: 1, n_heads: 1, head_dim: 1, state_width: 1, hebbian_dim: 2, bos_id: 1, eos_id: 2, max_seq_len: 8,
+}, [1], { maxNewTokens: 4, initialFastState: restored.fastState });
+assert.deepEqual(generated.tokenIds, [5, 2]);
+assert.equal(generated.stopReason, 'eos');
 assert.deepEqual(seen, Array.from(small));
 assert.deepEqual(Array.from(generated.fastState), Array.from(Float32Array.from(small, (v) => v + 2)));
 const memory = await import('../docs/zeref-brain/git-memory.mjs');
