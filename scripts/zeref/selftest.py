@@ -356,10 +356,10 @@ models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
 policy_js = (docs / "onyxx-model-policy.mjs").read_text(encoding="utf-8")
 worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
 boot_js = (docs / "boot-guard.js").read_text(encoding="utf-8")
-check("onyxx-models.mjs?v=teacher2" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
+check("onyxx-models.mjs?v=teacher3" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
 check("__zerefSafeMode" in boot_js and "requestIdleCallback" in boot_js, "crash guard safe mode and idle heavy load")
-check(models_js.count("{ id: '") == 35, "curated shelf carries 35 named guest voices")
-check("onnx-community/Qwen3-0.6B-Instruct-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "HuggingFaceTB/SmolLM3-3B-ONNX" in models_js and "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
+check(models_js.count("{ id: '") == 36, "curated shelf carries 36 named guest voices")
+check("onnx-community/Qwen3-0.6B-Instruct-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "HuggingFaceTB/SmolLM3-3B-ONNX" in models_js and "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "HuggingFaceTB/SmolLM2-360M-Instruct" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
 check("onnx-community/SmolLM2-135M-ONNX" in models_js and "onnx-community/SmolLM2-360M-ONNX" in models_js
       and "onnx-community/Qwen2.5-0.5B" in models_js and "onnx-community/Qwen2.5-1.5B-Instruct" in models_js
       and "onnx-community/Qwen3-1.7B-ONNX" in models_js
