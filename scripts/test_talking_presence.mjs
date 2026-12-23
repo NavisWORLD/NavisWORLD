@@ -165,7 +165,7 @@ for (const id of ['chat-presence', 'log', 'msg', 'send', 'state', 'call-open', '
 }
 assert.match(html, /talking-presence\.css\?v=presence1/);
 const boot = read('../docs/boot-guard.js');
-assert.match(boot, /talking-presence\.mjs\?v=teacher1/);
+assert.match(boot, /talking-presence\.mjs\?v=teacher2/);
 assert.match(boot, /__zerefLightTalk/);
 assert.match(boot, /if \(!light\)/); // no idle heavy load on iOS
 assert.doesNotMatch(boot, /location\.reload/);
