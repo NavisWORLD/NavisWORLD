@@ -82,6 +82,8 @@
   // Peak governor: while a model loads or generates, every poller pauses.
   // The worst moment carries one model and Talk, nothing else.
   const peakBusy = () => busy || !!loading || window.__zerefPeakBusy === true;
+  const modelResident = () => LIGHT_TALK && (window.__zerefModelResident === true || !!brain || guestMouth());
+  const setResident = (on) => { try { window.__zerefSetModelResident && window.__zerefSetModelResident(on); } catch {} };
   const setPeak = (on) => { try { window.__zerefSetPeakBusy && window.__zerefSetPeakBusy(on); } catch {} };
   const POLL_MS = LIGHT_TALK ? 5 * 60 * 1000 : 60 * 1000;
   // Pending turn checkpoint: the draft and the sent-but-unanswered turn
@@ -205,7 +207,7 @@
   function hhmm(d) { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
 
   async function status() {
-    if (statusBusy || peakBusy()) return;
+    if (statusBusy || peakBusy() || modelResident()) return;
     statusBusy = true;
     try {
       const settled = await Promise.allSettled([
@@ -332,7 +334,7 @@
       + '. SIMULATED on GitHub Actions, a normal computer.');
   }
   async function sparkPoll() {
-    if (sparkBusy || peakBusy()) return;
+    if (sparkBusy || peakBusy() || modelResident()) return;
     sparkBusy = true;
     try {
       const responses = await Promise.all([
@@ -367,7 +369,7 @@
   sparkPoll();
   // Pause while hidden: no polling, no reload, bounded small reads only.
   if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) sparkPoll(); }, SPARK_POLL_MS);
-  if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden && !peakBusy()) sparkShow(); }, LIGHT_TALK ? 5000 : 1000);
+  if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden && !peakBusy() && !modelResident()) sparkShow(); }, LIGHT_TALK ? 30000 : 1000);
 
   // Live device senses, when the visitor turned them on in Her senses
   // Local browser summaries on window.__zerefOnyxx are permissioned MEASURED
@@ -603,6 +605,7 @@
       try { if (typeof brain.release === 'function') brain.release(); } catch { /* already released */ }
       brain = null;
     }
+    setResident(guestMouth());
     send.disabled = true;
     return true;
   }
@@ -616,6 +619,7 @@
       try { if (typeof brain.release === 'function') brain.release(); } catch { /* already released */ }
       brain = null;
     }
+    setResident(guestMouth());
     send.disabled = true;
     if (manifest && manifest.onnx) {
       bLine.textContent = "Her brain is resting while a teacher model is loaded behind glass, so only one model stays ready at a time. Zeref still speaks every visible reply; tap Wake to bring her brain back from this device.";
@@ -651,7 +655,7 @@
       bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
     })).then((b) => {
-      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true;
+      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; setResident(true);
       bLine.textContent = 'Her brain is awake in this browser: pinned checkpoint step ' + manifest.provenance.training_steps.toLocaleString('en-US') +
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
         ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser would not keep a saved copy, so the next wake downloads again.' : '.');
@@ -750,9 +754,13 @@
   if (LIGHT_TALK) {
     if (memoryStatus) memoryStatus.textContent = 'Memory ledger verification is paused on this device until Settings opens or the page is idle, to protect Talk.';
     let ledgerDone = false;
-    const runLedger = () => { if (!ledgerDone && !peakBusy()) { ledgerDone = true; verifyLedgerBoot(); } };
+    // Full ledger verification hashes every event. Beside a resident model
+    // that spike is exactly what gets the tab reclaimed while typing, so
+    // on light devices it waits for a Settings or Info tap with no model
+    // resident. Bounded memory retrieval in Talk runs regardless.
+    const runLedger = () => { if (!ledgerDone && !peakBusy() && !modelResident()) { ledgerDone = true; verifyLedgerBoot(); } };
     ['tab-settings', 'tab-info'].forEach((id) => { const t = $(id); if (t) t.addEventListener('click', runLedger, { once: true }); });
-    setTimeout(runLedger, 60000);
+    setTimeout(runLedger, 600000);
   } else verifyLedgerBoot();
 
   bGo.addEventListener('click', () => { load().catch(() => {}); });
@@ -788,7 +796,7 @@
       pinRefreshBusy = false;
     }
   }
-  setInterval(() => { if (!document.hidden && !peakBusy()) refreshApprovedPin(); }, LIGHT_TALK ? 5 * 60 * 1000 : PIN_POLL_MS);
+  setInterval(() => { if (!document.hidden && !peakBusy() && !modelResident()) refreshApprovedPin(); }, LIGHT_TALK ? 5 * 60 * 1000 : PIN_POLL_MS);
 
   // Long text (a story, a teaching page) is more than one message can carry. It is never cut and
   // never sent in pieces from here: it goes in through her feed, where the engine reads it in small
@@ -1238,11 +1246,19 @@
   send.addEventListener('click', submitMessage);
   msg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submitMessage(); } });
   let composerSaveTimer = null;
+  let composerMeasureKey = '';
   msg.addEventListener('input', () => {
-    const nextHeight = Math.min(140, Math.max(44, msg.scrollHeight)) + 'px';
-    if (msg.style.height !== nextHeight) msg.style.height = nextHeight;
+    // Typing beside a resident model does near-zero work: no forced
+    // layout read per keystroke. Height is measured only when the line
+    // count or a coarse length bucket changes.
+    const measureKey = (msg.value.match(/\n/g) || []).length + ':' + Math.floor(msg.value.length / 48);
+    if (measureKey !== composerMeasureKey) {
+      composerMeasureKey = measureKey;
+      const nextHeight = Math.min(140, Math.max(44, msg.scrollHeight)) + 'px';
+      if (msg.style.height !== nextHeight) msg.style.height = nextHeight;
+    }
     if (composerSaveTimer) clearTimeout(composerSaveTimer);
-    composerSaveTimer = setTimeout(() => savePending(msg.value, false), 250);
+    composerSaveTimer = setTimeout(() => savePending(msg.value, false), 400);
   });
   (function restorePending() {
     try {
