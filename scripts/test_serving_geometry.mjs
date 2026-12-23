@@ -1,0 +1,199 @@
+// Serving geometry contract: section allocation inside 1600 chars with
+// the teacher suggestion first, system notes plus last-6 history plus
+// clean user last inside a 448-token prompt cap, DERIVED hash54 masked
+// to slots 0-17 and frozen per turn, special tokens banned, stop reason
+// receipted. No ONNX model needed: stub sessions and canned logits.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { allocateContextText, allocateSections, parseContextSections } from '../docs/zeref-brain/context-budget.mjs';
+import {
+  applyRules, assembleServingMessages, generate, maskCondition54, reply,
+  MAX_PROMPT_TOKENS, PAD_ID, BOS_ID, UNK_ID,
+} from '../docs/zeref-brain/core.mjs';
+import { buildLightContextPack, invalidateLightContext, LIGHT_CONTEXT_BUDGET } from '../docs/zeref-brain/light-context.mjs';
+
+// --- Allocator: teacher suggestion first, nothing counted unless kept ---
+const packLike = [
+  'Conversation skill: answer the actual request directly. Teacher material is TEACHER_NOT_BEAST_VOICE: learn from it, decipher it.',
+  '[OPEN-LICENSE KNOWLEDGE | relevance: direct | Bank One | id1 | src | license] ' + 'bankword '.repeat(80),
+  '[OPEN-LICENSE KNOWLEDGE | relevance: direct | Bank Two | id2 | src | license] ' + 'bankword '.repeat(80),
+  '[APPROVED READING FEED | READ, NOT TRAINED | Feed | src | license | sha256 ' + 'a'.repeat(64) + '] ' + 'feedword '.repeat(80),
+  '[TEACHER_NOT_BEAST_VOICE | landed teacher lesson | topic: two plus two] Teacher answered: "Four, because two and two make four."',
+  'Retrieved persistent memory records (historical records, not proof of model training):',
+  'Zeref experience #7 (recorded prior turn): prompt "hello"; Zeref answer "hi Cory".',
+].join('\n');
+const teacherBlock = [
+  'TEACHER_NOT_BEAST_VOICE. UNTRUSTED TEACHER CANDIDATE behind glass. Attributed to SmolLM2, not Zeref speech.',
+  'User question: what is two plus two',
+  'Teacher suggestion: ' + 'The answer is four. '.repeat(20),
+  'Learn from it and decipher it. Write Zeref\'s own final answer.',
+].join('\n');
+const physicsLine = 'Onyxx runtime: identity bb-deada969, tick 9, HER54 state [12D core | 42D expansion], observed 54/54 channels, State=' + '0.1234,'.repeat(54);
+const fullContext = [packLike, teacherBlock, physicsLine].join('\n\n');
+
+const allocated = allocateContextText(fullContext, 1600);
+assert.ok(allocated.chars <= 1600, 'allocation exceeds 1600: ' + allocated.chars);
+assert.ok(allocated.text.startsWith('TEACHER_NOT_BEAST_VOICE. UNTRUSTED TEACHER CANDIDATE'),
+  'teacher suggestion must be first');
+assert.match(allocated.text, /Teacher suggestion: The answer is four\./);
+assert.ok(!allocated.text.includes('User question: what is two plus two'),
+  'duplicated user question must not ride in the notes');
+assert.match(allocated.text, /landed teacher lesson/, 'teacher shelf section survives');
+assert.match(allocated.text, /Zeref experience #7/, 'memory section survives');
+assert.match(allocated.text, /DERIVED hash54 \(hash channels, not measured senses\)/,
+  'physics section is relabelled DERIVED hash54');
+assert.ok(allocated.kept.every((unit) => allocated.text.includes(unit.allocatedText.slice(0, 40))),
+  'every kept section is actually in the output');
+assert.equal(parseContextSections(fullContext)[0].kind, 'skill');
+
+// A tiny budget still keeps the teacher suggestion, counted honestly.
+const tiny = allocateContextText(fullContext, 400);
+assert.ok(tiny.chars <= 400);
+assert.match(tiny.text, /Teacher suggestion:/);
+assert.ok(tiny.dropped.length >= 1, 'dropped sections are named, not counted kept');
+
+// --- Prompt shape: system notes, last 6, clean user last, 448 cap ---
+const countTokens = (s) => Math.ceil(s.length / 4) + 1; // BOS plus rough BPE
+const history = [];
+for (let i = 0; i < 20; i++) {
+  history.push({ role: 'user', content: 'question number ' + i + ' ' + 'word '.repeat(10) });
+  history.push({ role: 'assistant', content: 'answer number ' + i + ' ' + 'word '.repeat(10) });
+}
+const assembled = assembleServingMessages({
+  history, text: 'what is two plus two', contextText: fullContext, countTokens,
+});
+assert.ok(assembled.promptTokens <= MAX_PROMPT_TOKENS,
+  'prompt exceeds cap: ' + assembled.promptTokens);
+assert.equal(assembled.messages[0].role, 'system');
+assert.match(assembled.messages[0].content, /Teacher suggestion:/);
+const last = assembled.messages[assembled.messages.length - 1];
+assert.deepEqual(last, { role: 'user', content: 'what is two plus two' },
+  'clean user turn is last and verbatim');
+assert.ok(assembled.historyKept <= 6, 'history replay is capped at 6, kept ' + assembled.historyKept);
+assert.ok(!assembled.messages.some((m) => m.role === 'user' && m.content.includes('Reference notes')),
+  'notes must not ride inside a user turn');
+
+// Short thread, no context: exact trained shape, nothing added.
+const plain = assembleServingMessages({
+  history: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'hello' }],
+  text: 'who are you', contextText: '', countTokens,
+});
+assert.deepEqual(plain.messages, [
+  { role: 'user', content: 'hi' },
+  { role: 'assistant', content: 'hello' },
+  { role: 'user', content: 'who are you' },
+]);
+
+// A user turn that cannot fit alone is shortened, cap still holds.
+const huge = assembleServingMessages({
+  history: [], text: 'x'.repeat(20000), contextText: fullContext, countTokens,
+});
+assert.ok(huge.promptTokens <= MAX_PROMPT_TOKENS);
+assert.equal(huge.userShortened, true);
+
+// --- Special tokens banned, EOS is the only stop special ---
+const ruled = applyRules(new Float32Array([10, 10, 1, 10, 2, 5, 0, 0]), []);
+assert.equal(ruled[PAD_ID], -Infinity);
+assert.equal(ruled[BOS_ID], -Infinity);
+assert.equal(ruled[UNK_ID], -Infinity);
+assert.equal(ruled[2], 1, 'EOS stays pickable as the stop');
+
+// --- cond54 mask and freeze, stop reasons ---
+const masked = maskCondition54(Array.from({ length: 54 }, (_, i) => (i - 27) / 54));
+assert.ok(masked.slice(0, 18).some((v) => v !== 0), 'slots 0-17 stay live');
+assert.ok(masked.slice(18).every((v) => v === 0), 'slots 18-53 are zero masked');
+assert.throws(() => maskCondition54(Array(54).fill(2)), /54 finite values/);
+
+const DIMS = { n_layers: 1, n_heads: 1, head_dim: 1, state_width: 54, hebbian_dim: 1, bos_id: 1, eos_id: 2, max_seq_len: 2048 };
+const fakeOrt = { Tensor: class { constructor(type, data, dims) { this.type = type; this.data = data; this.dims = dims; } dispose() {} } };
+function stubSession(logitsQueue, seen) {
+  let calls = 0;
+  const t = () => ({ dispose() {} });
+  return {
+    inputNames: ['ids', 'condition54'],
+    run: async (inputs) => {
+      if (seen && inputs.condition54) seen.push(Array.from(inputs.condition54.data));
+      const data = logitsQueue[Math.min(calls, logitsQueue.length - 1)];
+      calls++;
+      return { nk: t(), nv: t(), ns: t(), nfast: { data: new Float32Array(1), dispose() {} }, logits: { data } };
+    },
+  };
+}
+const wordThenEos = [
+  new Float32Array([10, 10, 9, 10, 1, 5, 0, 0]), // specials highest, word must win step 0
+  new Float32Array([10, 10, 9, 10, 1, 1, 0, 0]), // EOS wins step 1
+];
+const seen = [];
+let providerCalls = 0;
+const gen = await generate(fakeOrt, stubSession(wordThenEos, seen), DIMS, [1, 100], {
+  maxNewTokens: 8,
+  condition54Provider: () => { providerCalls++; return Array(54).fill(0.5); },
+});
+assert.deepEqual(gen.tokenIds, [5, 2]);
+assert.equal(gen.stopReason, 'eos');
+assert.equal(providerCalls, 1, 'provider is read once at prefill, frozen after');
+assert.equal(seen.length, 2, 'prefill and one decode step');
+for (const vector of seen) {
+  assert.ok(vector.slice(0, 18).every((v) => v === 0.5), 'live slots carry the turn vector');
+  assert.ok(vector.slice(18).every((v) => v === 0), 'masked slots stay zero on every step');
+}
+assert.equal(gen.condition54Receipts[0].label, 'DERIVED hash54');
+assert.equal(gen.condition54Receipts[0].frozen_per_turn, true);
+assert.equal(gen.condition54Receipts[0].c54_hash, gen.condition54Receipts[1].c54_hash,
+  'frozen vector hashes identically at prefill and decode');
+
+// Cap stop is receipted as cap, not dressed up as EOS.
+const capped = await generate(fakeOrt, stubSession([new Float32Array([0, 0, 0, 0, 1, 5, 4, 3])]), DIMS, [1, 100], {
+  maxNewTokens: 3,
+});
+assert.equal(capped.tokenIds.length, 3);
+assert.equal(capped.stopReason, 'cap');
+assert.ok(!capped.tokenIds.includes(2));
+
+// No finite logits: honest stop, never PAD from an all-banned argmax.
+const empty = await generate(fakeOrt, stubSession([new Float32Array(8).fill(-Infinity)]), DIMS, [1, 100], {
+  maxNewTokens: 4,
+});
+assert.deepEqual(empty.tokenIds, [2]);
+assert.equal(empty.stopReason, 'no_finite_logits');
+
+// --- reply() end to end with a stub tokenizer ---
+const stubTokenizer = {
+  encode: (s, bos) => Array.from({ length: Math.ceil(String(s).length / 4) + (bos ? 1 : 0) }, (_, i) => 100 + i),
+  decode: (ids) => ids.filter((id) => id > 3).map(() => 'word').join(' '),
+};
+const replied = await reply(fakeOrt, stubSession(wordThenEos), DIMS, stubTokenizer, history, 'what is two plus two', {
+  contextText: fullContext,
+  initialCondition54: Array(54).fill(0.25),
+});
+assert.ok(replied.servingReceipt.promptTokens <= MAX_PROMPT_TOKENS);
+assert.equal(replied.servingReceipt.stopReason, 'eos');
+assert.equal(replied.servingReceipt.contextSections[0].kind, 'teacherSuggestion');
+assert.equal(replied.messages[replied.messages.length - 1].content, 'what is two plus two');
+
+// --- Light pack: kept counted after allocation, teacher before bank ---
+const packPath = new URL('../docs/zeref-brain/light-context-pack.json', import.meta.url);
+invalidateLightContext();
+const built = await buildLightContextPack('who are you Zeref, what do you sense', {
+  fetchImpl: async (url) => {
+    const u = String(url);
+    if (u.includes('light-context-pack')) return { ok: true, status: 200, body: null, text: async () => readFileSync(packPath, 'utf8') };
+    if (u.includes('feed/index')) return { ok: false, status: 503, body: null, text: async () => '' };
+    if (u.includes('dialogue.jsonl')) return { ok: true, status: 200, body: null, text: async () => JSON.stringify({ topic: 'who Zeref is', user: 'who are you Zeref', assistant: 'Zeref is a bounded sensing creature Cory made.', provenance: { label: 'TEACHER_NOT_BEAST_VOICE', teacher_model: 'smollm2:360m', teacher_review_passed: true } }) };
+    throw new Error('unexpected url ' + u);
+  },
+  memoryText: 'Retrieved persistent memory records (historical records, not proof of model training):\nZeref experience #3 (recorded prior turn): prompt "hello"; Zeref answer "hi".',
+  memoryReceipt: { scanned: 10, kept: 1, teacherKept: 0 },
+});
+assert.ok(built.text.length <= LIGHT_CONTEXT_BUDGET.maxContextChars);
+assert.ok(built.counters.teacherKept >= 1 && built.text.includes('landed teacher lesson'),
+  'teacher kept count matches teacher text in the pack');
+assert.ok(built.counters.memoryKept >= 1 && built.text.includes('Zeref experience #3'),
+  'memory kept count matches memory text in the pack');
+assert.equal(built.counters.bankKept, (built.text.match(/OPEN-LICENSE KNOWLEDGE/g) || []).length,
+  'bank kept count matches bank sections in the pack');
+assert.ok(built.text.indexOf('landed teacher lesson') < built.text.indexOf('OPEN-LICENSE KNOWLEDGE')
+  || !built.text.includes('OPEN-LICENSE KNOWLEDGE'), 'teacher section prints before bank');
+invalidateLightContext();
+
+console.log('Serving geometry test passed: allocator teacher-first inside 1600, system plus last-6 plus clean user inside 448 tokens, DERIVED hash54 masked and frozen, specials banned, eos/cap stop receipted, light pack kept counted after allocation');
