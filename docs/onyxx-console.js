@@ -341,6 +341,43 @@
     put('growth-status', (trajectories.length ? 'COMPARABLE REVISITS FOUND' : 'BASELINE / EARLY DATA') + (latestTs ? ' · latest attempt ' + age(latestTs) : ' · attempt timestamp unavailable') + (growthStale ? ' · STALE' : ''));
     put('growth-note', 'Revisit coverage is lexical overlap with the first source excerpt. The source is supplied again during each lesson, so this is not blind retention. Teacher review is a small-model judgment, not independent fact verification. Novelty, unusual wording and imperfect expression are preserved as observations, not treated as failures by themselves.');
   }
+  // Spark signal counters from the meta spark_signal block (the same
+  // block Talk feeds into condition54 slots 18-53 while fresh). Pure
+  // display of published counters; nothing is recomputed into a claim.
+  function renderSparkSignal(latest, meta) {
+    const block = (meta && meta.spark_signal) || (latest && latest.spark_signal) || null;
+    if (!block || typeof block !== 'object' || block.schema !== 'beastbox-spark-signal/v1') {
+      put('spark-signal-applied', 'Unavailable');
+      put('spark-signal-detail', 'No spark_signal block in the Onyxx meta feed. Talk feeds exact zeros in slots 18-53; nothing is guessed.');
+      put('spark-signal-age-tag', 'spark_signal absent');
+      ['spark-signal-norm','spark-signal-blocks','spark-signal-saturation','spark-signal-tick','spark-signal-age','spark-signal-labels']
+        .forEach(id => put(id, 'Unavailable'));
+      return;
+    }
+    const blocks = block.blocks && typeof block.blocks === 'object' ? block.blocks : {};
+    const blockNorm = name => number(blocks[name] && blocks[name].norm, 3);
+    const publishedMs = Date.parse((meta && meta.generated_at_utc) || '');
+    const tickAge = typeof block.tick_age_seconds === 'number' && Number.isFinite(block.tick_age_seconds)
+      ? block.tick_age_seconds : null;
+    const ageSeconds = tickAge !== null && Number.isFinite(publishedMs)
+      ? tickAge + Math.max(0, (Date.now() - publishedMs) / 1000) : null;
+    const stale = ageSeconds !== null && ageSeconds > 480;
+    put('spark-signal-applied', (block.applied === true ? 'applied true' : 'applied false')
+      + ' / ' + (block.presence || 'presence unavailable') + (stale ? ' / STALE' : ''));
+    put('spark-signal-detail', 'Slots ' + (block.slots || '18-53') + ' of condition54. '
+      + (stale
+        ? 'STALE: older than 480s (producer 180s plus 300s poll slack), so Talk feeds exact zeros until a fresh block lands.'
+        : 'Fresh inside 480s (producer 180s plus 300s poll slack), so Talk feeds vector36 into slots 18-53.')
+      + ' Columns 18-53 are zero until a gate-promoted pin with trained columns lands, so feeding them today is function-preserving.');
+    put('spark-signal-norm', number(block.norm, 3));
+    put('spark-signal-blocks', blockNorm('state') + ' / ' + blockNorm('derivative') + ' / ' + blockNorm('respark'));
+    put('spark-signal-saturation', number(block.saturation_fraction, 3));
+    put('spark-signal-tick', Number.isInteger(block.tick) ? block.tick : 'Unavailable');
+    put('spark-signal-age', ageSeconds !== null ? Math.round(ageSeconds) + 's' + (stale ? ' STALE' : '') : 'Unavailable');
+    put('spark-signal-labels', 'state/derivative SIMULATED (rigetti.sim.qvm, not QPU), respark RECORDED-derived');
+    put('spark-signal-age-tag', 'spark_signal tick ' + (Number.isInteger(block.tick) ? block.tick : 'unavailable')
+      + (ageSeconds !== null ? ', age ' + Math.round(ageSeconds) + 's' + (stale ? ', STALE' : '') : ', age unavailable'));
+  }
   function render(latest, meta, appetite, studyText, growth) {
     const haveLatest = !!(latest && latest.schema === 'zeref-onyxx-layer-cycle/v1');
     const haveMeta = !!(meta && meta.schema === 'zeref-onyxx-live-meta/v1');
@@ -375,6 +412,7 @@
     put('condition', Array.isArray(values) && values.length === 54 ? number(Math.max(...values.map(value => Math.abs(value))), 6) : 'Unavailable');
     put('physics-mode', latest.her54 && latest.her54.execution_mode || 'Unavailable');
     put('hardware-mode', latest.her54 && latest.her54.simulated === true ? 'Classical numerical simulation · no physical jobs' : 'Check execution provenance');
+    renderSparkSignal(latest, meta);
     renderLearning(appetite, parseRows(studyText), latest);
     renderGrowth(growth);
     renderSensors(latest, meta);

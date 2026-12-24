@@ -70,6 +70,17 @@
       <article class="metric-card"><small>PHYSICS MODE</small><strong id="physics-mode">--</strong><p id="hardware-mode">Hardware status unavailable</p></article>
     </section>
 
+    <section class="section-head" data-section="overview math"><div><p class="eyebrow">SPARK SIGNAL / CONDITION54 SLOTS 18-53</p><h2>Spark signal counters</h2><p class="plain">The published spark_signal block from the Onyxx meta feed: spark state and derivative are SIMULATED (Rigetti rigetti.sim.qvm, not QPU), respark is RECORDED-derived. Talk feeds vector36 into condition54 slots 18-53 only while the block is fresh; stale or absent feeds exact zeros. Columns 18-53 are zero until a gate-promoted pin with trained columns lands, so feeding them today is function-preserving.</p></div><span class="source-tag" id="spark-signal-age-tag">Waiting for spark_signal block</span></section>
+    <section class="metric-grid" data-section="overview math">
+      <article class="metric-card feature"><small>SPARK_SIGNAL APPLIED / PRESENCE</small><strong id="spark-signal-applied">--</strong><p id="spark-signal-detail">Waiting for the spark_signal block in onyxx-meta.json.</p></article>
+      <article class="metric-card"><small>SPARK_SIGNAL NORM</small><strong id="spark-signal-norm">--</strong><p>Published vector36 norm</p></article>
+      <article class="metric-card"><small>BLOCK NORMS state / derivative / respark</small><strong id="spark-signal-blocks">--</strong><p>Slots 18-29 / 30-41 / 42-53</p></article>
+      <article class="metric-card"><small>SATURATION FRACTION</small><strong id="spark-signal-saturation">--</strong><p>Published saturation_fraction</p></article>
+      <article class="metric-card"><small>SPARK TICK</small><strong id="spark-signal-tick">--</strong><p>Producer tick in the published block</p></article>
+      <article class="metric-card"><small>TICK AGE</small><strong id="spark-signal-age">--</strong><p>tick_age_seconds at publish plus time since the meta stamp; stale after 480s (producer 180s plus 300s poll slack)</p></article>
+      <article class="metric-card feature"><small>LABELS</small><strong id="spark-signal-labels">--</strong><p>State and derivative SIMULATED, respark RECORDED-derived. No live quantum link.</p></article>
+    </section>
+
     <section class="section-head" data-section="learning"><div><p class="eyebrow">02 / LEARNING LOOP</p><h2>Study → Appetite → Onyxx</h2><p class="plain">How a lesson travels: studied, admitted, then counted. A failed narration is a receipt, not a lesson.</p></div><span class="source-tag">Historical receipts, not assumptions</span></section>
     <section class="pipeline" data-section="learning">
       <article class="stage"><span class="stage-no">A</span><div><small>SELF-STUDY LEDGER</small><strong id="study-count">--</strong><p id="study-detail">Loading lesson records.</p></div><span class="stage-state" id="study-state">Checking</span></article>
@@ -285,6 +296,6 @@
   </main>
   <footer><span>BEAST BOX / ONYXX COMMAND</span><span id="updated">Last checked: not yet</span><button id="refresh" type="button">Refresh feeds</button></footer>
 </div>
-<script src="onyxx-console.js?v=talkfix1"></script>
+<script src="onyxx-console.js?v=spark1"></script>
 </body>
 </html>
