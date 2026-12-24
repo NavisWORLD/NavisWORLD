@@ -5,7 +5,7 @@
 import * as ort from './ort/ort.wasm.min.mjs';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply } from './core.mjs?v=talkfix1';
+import { reply } from './core.mjs?v=spark1';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState } from './adaptive-state.mjs';
 
@@ -167,10 +167,12 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     && conditionSpec.direct_weight_std <= 2.0
     && Number.isFinite(conditionSpec.direct_weight_spectral_norm) && conditionSpec.direct_weight_spectral_norm > 0
     && Number.isFinite(conditionSpec.nonzero_input_logit_max_abs_delta) && conditionSpec.nonzero_input_logit_max_abs_delta > 0;
-  // Serving geometry: the DERIVED hash54 vector is masked to the trained
-  // support (slots 0-17 live, 18-53 zero) and frozen for the whole turn
-  // in core.mjs, whatever the manifest's per_token_dynamic field says.
-  // The old per-token dynamic feed was outside the training support.
+  // Serving geometry: HER54 DERIVED slots 0-17 plus, only when a fresh
+  // spark-labelled evaluation is passed, spark_signal slots 18-53
+  // (state/derivative SIMULATED, respark RECORDED-derived). HER54 hash
+  // features 19-53 stay masked out in core.mjs, frozen for the whole turn,
+  // whatever the manifest's per_token_dynamic field
+  // says. The old per-token dynamic feed was outside training support.
   if (expectsCondition54 && (!hasCondition54 || conditionSpec.path !== 'cond54_direct'
       || conditionSpec.dimensions !== 54 || !conditionWeightGate)) {
     try { session.release(); } catch { /* failed capability check */ }
@@ -206,11 +208,14 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
       if (expectsCondition54 && (!Array.isArray(condition54) || condition54.length !== 54))
         throw new Error('HER54 runtime did not provide the 54D condition vector required by this brain');
       // No per-token provider is required: core reads the provider once
-      // at prefill when one is supplied, masks slots 18-53 to zero, and
-      // freezes the vector for the turn, matching training support.
+      // at prefill when one is supplied, masks slots 18-53 to zero unless
+      // a fresh spark_signal evaluation was passed with the spark vector
+      // already placed there, and freezes the vector for the turn,
+      // matching training support.
       const result = await reply(ort, session, man.dims, tokenizer, history, text,
         { ...opts, initialFastState: adaptiveFastState, initialCondition54: condition54,
           condition54Provider: expectsCondition54 ? opts.condition54Provider : null,
+          condition54SparkSignal: expectsCondition54 ? (opts.condition54SparkSignal || null) : null,
           condition54Diagnostics: expectsCondition54 && opts.condition54Diagnostics === true });
       try {
         const nextStepCount = adaptiveStepCount + 1;

@@ -18,7 +18,7 @@ assert.ok(chat.includes('CNS heartbeat persisted'), 'heartbeat receipt preserved
 assert.ok(chat.includes('retrieved context: '), 'context receipt preserved');
 assert.ok(!chat.includes("note('That is her whole reply"), 'whole-reply red wall removed from chat flow');
 assert.ok(css.includes('.receipt-details>summary'), 'summary styled tap target');
-assert.ok(index.includes('chat.js?v=talkfix1'), 'chat.js cache bust');
+assert.ok(index.includes('chat.js?v=spark1'), 'chat.js cache bust');
 assert.ok(index.includes('chat.css?v=talkfix1'), 'chat.css cache bust');
 const models = readFileSync(new URL('../docs/onyxx-models.mjs', import.meta.url), 'utf8');
 const boot = readFileSync(new URL('../docs/boot-guard.js', import.meta.url), 'utf8');

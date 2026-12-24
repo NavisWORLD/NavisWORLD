@@ -30,12 +30,21 @@ export const PAD_ID = 0;
 export const BOS_ID = 1;
 export const UNK_ID = 3;
 export const BANNED_SPECIAL_IDS = Object.freeze([PAD_ID, BOS_ID, UNK_ID]);
-// Training support for condition54 is slots 0-17 as one constant vector per
-// sequence; slots 18-53 are dead zero columns. Serving matches that
-// geometry: slots 18-53 are masked to zero and the vector is frozen for
-// the whole turn instead of feeding 54 hash channels that change per token.
+// Training support for condition54 is slots 0-17 (HER54 DERIVED) as one
+// constant vector per sequence, plus slots 18-53 from the published
+// spark_signal block (state 18-29 and derivative 30-41 SIMULATED,
+// respark 42-53 RECORDED-derived; see spark-signal.mjs). HER54 hash
+// features in slots 19-53 are text-hash leakage and must never reach
+// the brain: they are masked to zero unless the caller passes a fresh
+// spark-labelled evaluation, in which case slots 18-53 carry the spark
+// vector36 exactly. Pin 52,784 columns 18-53 are still zero weights, so
+// feeding them today is function-preserving; a gate-promoted pin with
+// trained columns makes the same feed live with no page change. The
+// vector is frozen for the whole turn.
 export const COND54_LIVE_SLOTS = 18;
-export const COND54_LABEL = 'DERIVED hash54';
+export const COND54_HER54_LABEL = 'HER54 DERIVED slots 0-17';
+export const COND54_SPARK_LABEL = 'spark_signal slots 18-53: state/derivative SIMULATED (rigetti.sim.qvm, not QPU), respark RECORDED-derived';
+export const COND54_LABEL = COND54_HER54_LABEL + '; slots 18-53 exact zero unless a fresh spark_signal block is fed';
 
 export function formatPrompt(messages) {
   return messages.map((m) => `${m.role}: ${m.content}`).join('\n') + '\nassistant:';
@@ -168,12 +177,20 @@ async function conditionHash(values) {
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-// Validate, then mask to the trained support: slots 0-17 live, 18-53 zero.
-export function maskCondition54(values) {
+// Validate, then mask to the trained support. Default (every non-spark
+// vector, including the raw HER54 state): slots 0-17 live, 18-53 zero,
+// so HER54 hash features 19-53 can never leak into the brain. Only a
+// caller that already placed a fresh, spark-labelled vector36 into
+// slots 18-53 (spark-signal.mjs evaluateSparkSignal plus
+// applySparkSignalToCondition54) may pass { sparkSignal: true } to keep
+// those slots. There is no other way to open slots 18-53.
+export function maskCondition54(values, { sparkSignal = false } = {}) {
   const state = Float32Array.from(values || []);
   if (state.length !== 54 || !state.every((value) => Number.isFinite(value) && Math.abs(value) <= 1))
     throw new Error('condition54 must contain 54 finite values in [-1,1]');
-  for (let i = COND54_LIVE_SLOTS; i < 54; i++) state[i] = 0;
+  if (sparkSignal !== true) {
+    for (let i = COND54_LIVE_SLOTS; i < 54; i++) state[i] = 0;
+  }
   return state;
 }
 
@@ -194,8 +211,11 @@ function disposeTensor(tensor) {
 
 // session: an onnxruntime InferenceSession of the step graph; dims: manifest.dims.
 // condition54Provider, when supplied, is called once at prefill to read the
-// turn's DERIVED hash54 state. The masked vector is then frozen for every
-// decode step, matching the constant-vector training support. Diagnostics
+// turn's HER54 DERIVED state with any fresh spark_signal vector already
+// placed in slots 18-53. condition54SparkSignal is that spark evaluation
+// (spark-signal.mjs); slots 18-53 survive the mask only when it applied.
+// The masked vector is then frozen for every decode step, matching the
+// constant-vector training support. Diagnostics
 // optionally run a parallel zero-state pass to measure the actual per-step
 // logit shift; this approximately doubles inference work.
 export async function generate(ort, session, dims, promptIds, {
@@ -205,6 +225,7 @@ export async function generate(ort, session, dims, promptIds, {
   initialFastState = null,
   initialCondition54 = null,
   condition54Provider = null,
+  condition54SparkSignal = null,
   condition54Diagnostics = false,
   onCondition54Receipt = null,
 } = {}) {
@@ -215,12 +236,15 @@ export async function generate(ort, session, dims, promptIds, {
   if (fastValues.length !== n * n || !fastValues.every(Number.isFinite)) throw new Error('invalid persisted Hebbian fast-state vector');
   if (condition54Provider !== null && typeof condition54Provider !== 'function')
     throw new Error('condition54Provider must be a function');
-  let conditionValues = initialCondition54 == null ? null : maskCondition54(initialCondition54);
+  const sparkApplied = !!(condition54SparkSignal && condition54SparkSignal.applied === true
+    && condition54SparkSignal.status === 'fresh');
+  const maskOptions = { sparkSignal: sparkApplied };
+  let conditionValues = initialCondition54 == null ? null : maskCondition54(initialCondition54, maskOptions);
   if (condition54Provider) {
     const initial = await condition54Provider({ stage: 'prefill', stepIndex: 0, tokenIds: [] });
-    if (initial !== null && initial !== undefined) conditionValues = maskCondition54(initial);
+    if (initial !== null && initial !== undefined) conditionValues = maskCondition54(initial, maskOptions);
   }
-  // A caller with no DERIVED hash54 signal (the parity lane) gets the
+  // A caller with no HER54 DERIVED signal (the parity lane) gets the
   // explicit zero state when the graph requires the feed, never an
   // invented signal and never a missing-feed crash.
   if (conditionValues === null && session && Array.isArray(session.inputNames)
@@ -273,9 +297,27 @@ export async function generate(ort, session, dims, promptIds, {
       const receipt = {
         stage,
         stepIndex,
-        label: COND54_LABEL,
-        live_slots: COND54_LIVE_SLOTS,
-        masked_slots: '18-53 zero',
+        label: sparkApplied
+          ? COND54_HER54_LABEL + '; ' + COND54_SPARK_LABEL
+          : COND54_LABEL,
+        live_slots: sparkApplied ? 54 : COND54_LIVE_SLOTS,
+        masked_slots: sparkApplied
+          ? 'none; HER54 hash features 19-53 replaced by spark_signal vector36'
+          : '18-53 zero',
+        spark_signal: condition54SparkSignal && typeof condition54SparkSignal === 'object'
+          ? {
+            applied: sparkApplied,
+            status: typeof condition54SparkSignal.status === 'string' ? condition54SparkSignal.status : 'absent',
+            norm: Number.isFinite(condition54SparkSignal.norm) ? condition54SparkSignal.norm : null,
+            saturation_fraction: Number.isFinite(condition54SparkSignal.saturationFraction)
+              ? condition54SparkSignal.saturationFraction : null,
+            tick: Number.isInteger(condition54SparkSignal.tick) ? condition54SparkSignal.tick : null,
+            age_seconds: Number.isFinite(condition54SparkSignal.ageSeconds)
+              ? condition54SparkSignal.ageSeconds : null,
+            label: 'state/derivative SIMULATED (rigetti.sim.qvm, not QPU), respark RECORDED-derived',
+            columns_note: 'columns 18-53 are zero until a gate-promoted pin with trained columns lands, so feeding them today is function-preserving',
+          }
+          : { applied: false, status: 'absent' },
         frozen_per_turn: true,
         c54_hash: await conditionHash(conditionValues),
         max_logit_shift: maxLogitShift,
@@ -364,8 +406,13 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
       contextSections: assembled.allocation.kept.map((s) => ({ kind: s.kind, chars: s.chars, truncated: s.truncated })),
       contextDropped: assembled.allocation.dropped.map((s) => s.kind),
       stopReason: generated.stopReason,
-      condition54Label: COND54_LABEL,
-      condition54LiveSlots: COND54_LIVE_SLOTS,
+      condition54Label: opts.condition54SparkSignal && opts.condition54SparkSignal.applied === true
+        && opts.condition54SparkSignal.status === 'fresh'
+        ? COND54_HER54_LABEL + '; ' + COND54_SPARK_LABEL
+        : COND54_LABEL,
+      condition54LiveSlots: opts.condition54SparkSignal && opts.condition54SparkSignal.applied === true
+        && opts.condition54SparkSignal.status === 'fresh' ? 54 : COND54_LIVE_SLOTS,
+      sparkSignal: opts.condition54SparkSignal || null,
       condition54FrozenPerTurn: true,
     },
     receipt: dice ? dice.receipt : { mode: 'greedy' },

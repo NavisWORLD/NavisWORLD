@@ -137,7 +137,8 @@ for (const vector of seen) {
   assert.ok(vector.slice(0, 18).every((v) => v === 0.5), 'live slots carry the turn vector');
   assert.ok(vector.slice(18).every((v) => v === 0), 'masked slots stay zero on every step');
 }
-assert.equal(gen.condition54Receipts[0].label, 'DERIVED hash54');
+assert.ok(gen.condition54Receipts[0].label.startsWith('HER54 DERIVED slots 0-17'), 'HER54 part labelled DERIVED');
+assert.equal(gen.condition54Receipts[0].spark_signal.applied, false);
 assert.equal(gen.condition54Receipts[0].frozen_per_turn, true);
 assert.equal(gen.condition54Receipts[0].c54_hash, gen.condition54Receipts[1].c54_hash,
   'frozen vector hashes identically at prefill and decode');

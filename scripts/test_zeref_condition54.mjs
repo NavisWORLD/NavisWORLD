@@ -108,8 +108,9 @@ assert.equal(dynamic.condition54Receipts[0].stage, 'prefill_seq_gt_1');
 assert.equal(dynamic.condition54Receipts[1].stage, 'decode_step_1');
 assert.equal(dynamic.condition54Receipts[0].c54_hash, dynamic.condition54Receipts[1].c54_hash,
   'frozen vector hashes identically across the turn');
-assert.ok(dynamic.condition54Receipts.every((receipt) => receipt.label === 'DERIVED hash54'
-  && receipt.frozen_per_turn === true && receipt.masked_slots === '18-53 zero'));
+assert.ok(dynamic.condition54Receipts.every((receipt) => receipt.label.startsWith('HER54 DERIVED slots 0-17')
+  && receipt.frozen_per_turn === true && receipt.masked_slots === '18-53 zero'
+  && receipt.spark_signal.applied === false));
 assert.ok(dynamic.condition54Receipts.every((receipt) => receipt.logit_shift_measured));
 assert.ok(dynamic.condition54Receipts.every((receipt) => receipt.max_logit_shift > 0));
 
@@ -146,4 +147,4 @@ assert.ok(modelAdapterSource.includes("return physicsRuntime.feedbackToken(token
 assert.ok(chatSource.includes("experimental.appendExperimentalTurn"));
 assert.ok(chatSource.includes("experimental.retrieveExperimentalTurns"));
 
-console.log('Zeref browser condition54 tensor test passed: DERIVED hash54 masked to slots 0-17, frozen per turn, state hashes, logit shifts, trained-weight gate, isolated retrieval, bounds, disposal');
+console.log('Zeref browser condition54 tensor test passed: HER54 DERIVED masked to slots 0-17 without spark, frozen per turn, state hashes, logit shifts, trained-weight gate, isolated retrieval, bounds, disposal');
