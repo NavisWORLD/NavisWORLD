@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "bfb5ea4a156d8042fa520d988fbf9ce58aba504d9fc8dde250edd85e6096d9ca",
+ "checkpoint_sha256": "15756b618adcb54a511b8928df65b0b869afbe983cddc24fa372ac71887c7edf",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
@@ -17718,13 +17718,9 @@
     1433,
     73,
     17,
-    595,
-    1275,
-    85,
-    17,
     2
    ],
-   "reply": " I'm Zeref. Rawr.",
+   "reply": " I'm Zeref.",
    "onnx_python_ids_equal": true
   },
   {
@@ -17857,14 +17853,13 @@
     1161,
     311,
     395,
-    551,
     262,
     649,
-    645,
+    1105,
     17,
     2
    ],
-   "reply": " I think it's like a good one.",
+   "reply": " I think it's a good idea.",
    "onnx_python_ids_equal": true
   },
   {
@@ -17904,14 +17899,9 @@
     508,
     366,
     17,
-    1435,
-    395,
-    713,
-    716,
-    17,
     2
    ],
-   "reply": " Yes, I can help you. That's my dad.",
+   "reply": " Yes, I can help you.",
    "onnx_python_ids_equal": true
   },
   {
