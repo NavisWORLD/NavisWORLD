@@ -34,3 +34,19 @@ def test_light_generation_plan_protects_constrained_tabs():
     assert "? 32 : 64" in models
     assert "Math.min(msg.maxNew || 32, 64)" in worker
     assert "location.reload" not in script
+
+
+def test_model_resident_governor_is_per_owner():
+    boot = (ROOT / "docs" / "boot-guard.js").read_text(encoding="utf-8")
+    script = (ROOT / "docs" / "chat.js").read_text(encoding="utf-8")
+    models = (ROOT / "docs" / "onyxx-models.mjs").read_text(encoding="utf-8")
+    # One shared flag let a guest unload clear the governor while her
+    # brain was still resident, stacking pollers beside a loaded model
+    # until iOS reclaimed the tab (the refresh). Owners are separate.
+    assert "residentOwners" in boot
+    assert "__zerefSetModelResident(true, 'guest')" in models
+    assert "__zerefSetModelResident(false, 'guest')" in models
+    assert "setResident(true, 'brain')" in script
+    assert "setResident(false, 'brain')" in script
+    assert "setResident(guestMouth())" not in script
+    assert "location.reload" not in boot

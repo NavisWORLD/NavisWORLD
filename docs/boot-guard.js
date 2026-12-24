@@ -24,8 +24,17 @@
   // of stacking fetches and hashing on top of a resident session until
   // iOS reclaims the tab mid-keystroke. No reload path exists here.
   window.__zerefModelResident = false;
-  window.__zerefSetModelResident = function (on) {
-    window.__zerefModelResident = on === true;
+  // Resident is per owner, not one shared flag: her brain and a guest
+  // teacher each hold their own slot. The old single flag let a guest
+  // unload clear the governor while her brain was still resident (and
+  // the reverse), so pollers and presence could stack work beside a
+  // loaded model until iOS reclaimed the tab. That reclaim is the
+  // refresh Cory sees; there is no reload path in this page.
+  var residentOwners = {};
+  window.__zerefSetModelResident = function (on, owner) {
+    var key = typeof owner === 'string' && owner ? owner : 'legacy';
+    if (on === true) residentOwners[key] = true; else delete residentOwners[key];
+    window.__zerefModelResident = Object.keys(residentOwners).length > 0;
     if (document.body) document.body.classList.toggle('model-resident', window.__zerefModelResident);
   };
   // Peak is a count, not a flag: Talk, a guest generation, and a load can

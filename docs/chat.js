@@ -114,7 +114,7 @@
   // The worst moment carries one model and Talk, nothing else.
   const peakBusy = () => busy || !!loading || window.__zerefPeakBusy === true;
   const modelResident = () => LIGHT_TALK && (window.__zerefModelResident === true || !!brain || guestMouth());
-  const setResident = (on) => { try { window.__zerefSetModelResident && window.__zerefSetModelResident(on); } catch {} };
+  const setResident = (on, owner) => { try { window.__zerefSetModelResident && window.__zerefSetModelResident(on, owner || 'brain'); } catch {} };
   const setPeak = (on) => { try { window.__zerefSetPeakBusy && window.__zerefSetPeakBusy(on); } catch {} };
   const POLL_MS = LIGHT_TALK ? 5 * 60 * 1000 : 60 * 1000;
   // Pending turn checkpoint: the draft and the sent-but-unanswered turn
@@ -672,7 +672,8 @@
       try { if (typeof brain.release === 'function') brain.release(); } catch { /* already released */ }
       brain = null;
     }
-    setResident(guestMouth());
+    setResident(false, 'brain');
+    if (!guestMouth()) setResident(false, 'guest');
     send.disabled = true;
     return true;
   }
@@ -686,7 +687,7 @@
       try { if (typeof brain.release === 'function') brain.release(); } catch { /* already released */ }
       brain = null;
     }
-    setResident(guestMouth());
+    setResident(false, 'brain');
     send.disabled = true;
     if (manifest && manifest.onnx) {
       bLine.textContent = "Her brain is resting while a teacher model is loaded behind glass, so only one model stays ready at a time. Zeref still speaks every visible reply; tap Wake to bring her brain back from this device.";
@@ -722,7 +723,7 @@
       bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
     }, { skipDiceTable: LIGHT_TALK && !dice })).then((b) => {
-      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; setResident(true);
+      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; setResident(true, 'brain');
       bLine.textContent = 'Her brain is awake in this browser: pinned checkpoint step ' + manifest.provenance.training_steps.toLocaleString('en-US') +
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
         ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser would not keep a saved copy, so the next wake downloads again.' : '.');
