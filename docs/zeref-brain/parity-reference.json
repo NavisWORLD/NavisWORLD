@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "e429e3d828f47b088acab14b43edfcf0eb8c6fe511e8a2dba16587be51a4de77",
+ "checkpoint_sha256": "bfb5ea4a156d8042fa520d988fbf9ce58aba504d9fc8dde250edd85e6096d9ca",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
@@ -17854,13 +17854,17 @@
    ],
    "torch_ids": [
     334,
-    936,
-    447,
-    753,
+    1161,
+    311,
+    395,
+    551,
+    262,
+    649,
+    645,
     17,
     2
    ],
-   "reply": " I don't know.",
+   "reply": " I think it's like a good one.",
    "onnx_python_ids_equal": true
   },
   {
