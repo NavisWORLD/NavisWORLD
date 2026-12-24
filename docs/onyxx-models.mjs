@@ -415,7 +415,7 @@ async function loadModel(entry) {
     if (cancelled()) return;
     if (result.ok) {
       loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype || attempts[i].dtype, device: attempts[i].device, mode };
-      try { window.__zerefSetModelResident && window.__zerefSetModelResident(true); } catch { /* governor flag is best effort */ }
+      try { window.__zerefSetModelResident && window.__zerefSetModelResident(true, 'guest'); } catch { /* governor flag is best effort */ }
       clearCheckpoint();
       loading = null; setPeak(false);
       document.body.classList.remove('model-loading');
@@ -440,7 +440,7 @@ function unloadModel(silent) {
   killWorker();
   const was = loaded;
   loaded = null;
-  try { window.__zerefSetModelResident && window.__zerefSetModelResident(false); } catch { /* governor flag is best effort */ }
+  try { window.__zerefSetModelResident && window.__zerefSetModelResident(false, 'guest'); } catch { /* governor flag is best effort */ }
   if (mouth === 'guest') mouth = 'zeref';
   renderMouth();
   renderShelf();
