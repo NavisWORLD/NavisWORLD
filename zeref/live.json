@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-25T20:51:02Z",
+ "fetched_at": "2026-12-25T21:11:07Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
@@ -8,11 +8,11 @@
   },
   "pin": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-   "error": null
+   "error": "HTTP 503"
   },
   "spark_onyxx": {
-   "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json",
-   "error": null
+   "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl",
+   "error": "HTTP 503"
   },
   "live_tick": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/latest.json",
@@ -26,18 +26,18 @@
  "heartbeat": {
   "state": "STALE",
   "label": "SIMULATED per-second tick, deterministic",
-  "recorded_tick": 2333,
-  "xp_live": 28771.108,
+  "recorded_tick": 2334,
+  "xp_live": 28782.4025,
   "signals": {
-   "energy": 80.61,
-   "signal": 50.24,
-   "memory": 100,
-   "resonance": 91.88
+   "energy": 75.47,
+   "signal": 51.68,
+   "memory": 99.66,
+   "resonance": 93.59
   },
-  "batch_age_seconds": 2885.0,
-  "record_age_seconds": 2885.0,
-  "head_age_seconds": 581.6074039936066,
-  "lag_ticks": 1
+  "batch_age_seconds": 1683.0,
+  "record_age_seconds": 1683.0,
+  "head_age_seconds": 586.5763740539551,
+  "lag_ticks": 0
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
@@ -50,19 +50,19 @@
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
-  "state": "live",
-  "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 87234, 71.9s old",
-  "tick": 87234,
-  "source_updated_at": "2026-12-25T20:49:51Z"
+  "state": null,
+  "source": null,
+  "label": null,
+  "tick": null,
+  "source_updated_at": null
  },
  "brain": {
-  "label": "PINNED (GitHub Actions published checkpoint)",
+  "label": null,
   "live_step": null,
   "live_sha_prefix": null,
-  "pin_step": 54704,
-  "pin_sha_prefix": "ade3a6f07cf0",
-  "pin_release": "zeref-006-cycle-114-ade3a6f07cf0"
+  "pin_step": null,
+  "pin_sha_prefix": null,
+  "pin_release": null
  },
  "last_said": {
   "text": "Because it's a word for a way, like a word.",
