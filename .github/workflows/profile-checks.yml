@@ -71,16 +71,32 @@ jobs:
       - name: Fetch and verify pinned browser brain release assets
         run: |
           python - <<'PY'
-          import hashlib, json, urllib.request
+          import hashlib, json, time, urllib.error, urllib.request
           from pathlib import Path
           root = Path("docs/zeref-brain")
           manifest = json.loads((root / "manifest.json").read_text())
           step = manifest["provenance"]["training_steps"]
           tag = f"zeref-browser-brain-{step}"
           base = f"https://github.com/NavisWORLD/The-beast-box-/releases/download/{tag}"
+          def download(url):
+              # Transient 429/5xx (e.g. 503 "Backend.max_conn reached")
+              # retry with bounded backoff; size and SHA-256 asserts
+              # below still fail closed on wrong bytes.
+              delays = [2, 5, 10, 20, 30]
+              for attempt in range(len(delays) + 1):
+                  try:
+                      return urllib.request.urlopen(url, timeout=120).read()
+                  except urllib.error.HTTPError as error:
+                      if error.code != 429 and error.code < 500:
+                          raise
+                      last_error = error
+                  except urllib.error.URLError as error:
+                      last_error = error
+                  if attempt < len(delays):
+                      time.sleep(delays[attempt])
+              raise AssertionError(f"release asset fetch failed after retries: {url}: {last_error}")
           for name in ["parity-reference.json", "tokenizer.json", *[c["file"] for c in manifest["onnx"]["chunks"]]]:
-              url = f"{base}/{name}"
-              data = urllib.request.urlopen(url, timeout=120).read()
+              data = download(f"{base}/{name}")
               (root / name).write_bytes(data)
           chunks = b""
           for chunk in manifest["onnx"]["chunks"]:
