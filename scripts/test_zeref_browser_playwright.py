@@ -1,5 +1,6 @@
 import json
 import subprocess
+import urllib.error
 import urllib.request
 import threading
 import time
@@ -19,7 +20,35 @@ errors = []
 # This does not promote any pin; it checks the served brain matches the
 # repo's own pin file.
 PIN_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json"
-EXPECTED_PIN = json.loads(urllib.request.urlopen(PIN_URL, timeout=60).read())["training_steps"]
+
+
+def fetch_expected_pin():
+    # raw.githubusercontent.com intermittently answers 503
+    # "Backend.max_conn reached" under load (Profile checks runs
+    # 51691494947 and 51710815558 died on exactly that, single-shot).
+    # Retry transient failures with bounded backoff; a pin that never
+    # loads, or loads without an integer training_steps, still fails
+    # the check closed.
+    delays = [2, 5, 10, 20, 30]
+    for attempt in range(len(delays) + 1):
+        try:
+            pin = json.loads(urllib.request.urlopen(PIN_URL, timeout=30).read())
+            step = pin["training_steps"]
+            if not isinstance(step, int) or isinstance(step, bool) or step < 1:
+                raise AssertionError(f"live pin training_steps invalid: {step!r}")
+            return step
+        except urllib.error.HTTPError as error:
+            if error.code != 429 and error.code < 500:
+                raise
+            last_error = error
+        except urllib.error.URLError as error:
+            last_error = error
+        if attempt < len(delays):
+            time.sleep(delays[attempt])
+    raise AssertionError(f"live pin fetch failed after retries: {last_error}")
+
+
+EXPECTED_PIN = fetch_expected_pin()
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -103,6 +132,27 @@ try:
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(cycle_fixture)))
         page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json*",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(meta_fixture)))
+        # The page also reads these live raw URLs on load (chat status /
+        # learning chips, ledger receipt). Left unrouted, a transient
+        # raw.githubusercontent.com 503 ("Backend.max_conn reached")
+        # surfaces as a browser console error and fails this contract
+        # even though the page labels the source unavailable (run
+        # 51705661971: one 503 per page load). Serve matched fixtures
+        # like the routes above; the real pin, manifest and HER54
+        # receipt are still verified from their own sources in this
+        # script and the parity steps.
+        page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json*",
+                   lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"tick": 1, "last_tick_at": "2026-12-17T00:00:00Z", "recent": []})))
+        page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json*",
+                   lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"training_steps": EXPECTED_PIN})))
+        page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-talk-lessons/dialogue.jsonl*",
+                   lambda route: route.fulfill(status=200, content_type="text/plain", body=json.dumps({"topic": "test fixture", "provenance": {"teacher_model": "test", "teacher_review_passed": True}, "assistant": "test fixture"}) + "\n"))
+        page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-lessons-006/manifest.json*",
+                   lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"train_rows": 1, "date": "2026-12-17"})))
+        page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-dictionary-shelf/manifest.json*",
+                   lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"entries": 1, "coverage": {"whole_set_total": 1, "landed_in_whole_set": 1, "coverage_percent": 100.0}})))
+        page.route("https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json*",
+                   lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"measurement": {}, "phase2": {}})))
         page.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="networkidle", timeout=60000)
         sensorium_line = page.locator("#ledger-sensors").inner_text()
         if "simulated from heartbeat" not in sensorium_line or "flow_rate 0.558" not in sensorium_line:
