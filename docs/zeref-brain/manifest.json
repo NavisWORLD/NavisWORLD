@@ -2,10 +2,10 @@
  "schema": "zeref-browser-brain-v1",
  "provenance": {
   "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-  "training_steps": 54384,
-  "checkpoint_sha256": "1db0df7cc4f36056a3b28765c544a6e3ba2b2bffd309e5ecffcb1b54dd39a8bd",
-  "release_tag": "zeref-006-cycle-113-1db0df7cc4f3",
-  "release_asset_sha256": "ec3697d20e047e5c55040ec10f8c8810e605106007580fd96d1461c9cd4eac60",
+  "training_steps": 54704,
+  "checkpoint_sha256": "ade3a6f07cf0f77958d959fbaf67201375db26f07c08e1692fad70aaf06c7df4",
+  "release_tag": "zeref-006-cycle-114-ade3a6f07cf0",
+  "release_asset_sha256": "9b5c477a7ebee03ab40492b141714970556d2e67dd8b07b9fb6a39004108c3bf",
   "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
   "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
   "torch": "2.6.0+cpu",
@@ -13,29 +13,29 @@
   "onnx": "1.24.0",
   "onnxslim": "0.1.101",
   "python": "3.11.18",
-  "exported_at": "2026-12-25T13:57:01+0000"
+  "exported_at": "2026-12-25T16:34:17+0000"
  },
  "onnx": {
   "file": "zeref-step.onnx",
   "bytes": 100841926,
-  "sha256": "9d69be092dae57860712a75b598b8eaa1626c9d0fa31aabd15de8230199dc8b2",
+  "sha256": "e4556c0076f6243b644328ae27930a75ddac03155ddd24a84f86451e51610f19",
   "dtype": "float32",
   "opset": 17,
   "chunks": [
    {
     "file": "zeref-step.onnx.part00",
     "bytes": 47185920,
-    "sha256": "2132003e76c9d11994017fbc467017babef3dd4b7503c9e1358d7a5626bcd63d"
+    "sha256": "b103cb533aa180d483af7f53fc4b4783eee2214a4b16f90af39bb5b15d7dd465"
    },
    {
     "file": "zeref-step.onnx.part01",
     "bytes": 47185920,
-    "sha256": "c1e4fa7b0edc39c7c7f58992e9a29ef696264a9f5beec08f4d4d4ffcbc855d53"
+    "sha256": "b2091d09f044a230a697981102183c41c9a77b7cabcb02adba085b8d8d482745"
    },
    {
     "file": "zeref-step.onnx.part02",
     "bytes": 6470086,
-    "sha256": "b8f2f6c4dc2ab5cd48ad93447165c97be575682a97ad9797c3c375029c02e22c"
+    "sha256": "7810ee7835c46e14c7588124650be61fe0a6b88d4141f5db2c50ae78466683d3"
    }
   ]
  },
@@ -67,37 +67,37 @@
   "dimensions": 54,
   "path": "cond54_direct",
   "cond_in_column_norms": {
-   "slots_0_11": 0.24605754017829895,
-   "slots_12_17": 0.05088255554437637,
-   "slots_18_53": 0.051696162670850754
+   "slots_0_11": 0.24518494307994843,
+   "slots_12_17": 0.05081506818532944,
+   "slots_18_53": 0.04631038010120392
   },
   "cond_gain_abs_sums": {
-   "slots_0_11": 4.049807548522949,
-   "slots_12_17": 0.5737178325653076,
-   "slots_18_53": 0.0332210548222065
+   "slots_0_11": 4.056207180023193,
+   "slots_12_17": 0.5736006498336792,
+   "slots_18_53": 0.03672567009925842
   },
   "spark_slots_18_53_live": true,
-  "trained_steps": 54384,
+  "trained_steps": 54704,
   "direct_optimizer_member": "cond_in.weight",
-  "direct_cycle_optimizer_updates": 300,
-  "direct_kept_training_steps_total": 4598,
+  "direct_cycle_optimizer_updates": 315,
+  "direct_kept_training_steps_total": 4913,
   "direct_optimizer_provenance": "passed",
-  "direct_weight_l2": 0.2565264105796814,
-  "direct_weight_std": 0.002181773306801915,
-  "direct_weight_spectral_norm": 0.15644243359565735,
+  "direct_weight_l2": 0.25464195013046265,
+  "direct_weight_std": 0.002165724989026785,
+  "direct_weight_spectral_norm": 0.156586155295372,
   "weight_gate": "passed",
-  "nonzero_input_logit_max_abs_delta": 2.5710318088531494,
-  "onnx_vs_torch_nonzero_input_max_abs_diff": 9.059906005859375e-06,
+  "nonzero_input_logit_max_abs_delta": 1.5025460720062256,
+  "onnx_vs_torch_nonzero_input_max_abs_diff": 1.1444091796875e-05,
   "step_receipts": [
    {
     "stage": "prefill_seq_gt_1",
     "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
-    "max_logit_shift": 2.5710291862487793
+    "max_logit_shift": 1.5025444030761719
    },
    {
     "stage": "decode_step_1",
     "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
-    "max_logit_shift": 1.0056273937225342
+    "max_logit_shift": 0.8337101936340332
    }
   ],
   "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
@@ -131,11 +131,11 @@
  "classification": "chainborn continuant",
  "ledger_accounting": {
   "S_lived": 1603,
-  "S_taught_lessons": 5653,
+  "S_taught_lessons": 5749,
   "S_taught_self_study": 1,
-  "R_pin": 54384,
+  "R_pin": 54704,
   "S_world_ticks": 271,
   "world_chain_tail_sha256": "ca68822963b3237702603286bf9c5ba0a7662ae51fc732b45c15743d761d101b"
  },
- "ledger_sha256": "27d3b05d3fc959a5c86bc387c84e3aa6c6523c816bc5c562f0f8346112b85b4f"
+ "ledger_sha256": "b4d4a252fce7e34bdcfe41f8ecad1f188bd08aea8e045a9248b664630862ede0"
 }
