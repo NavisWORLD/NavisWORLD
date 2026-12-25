@@ -2,47 +2,47 @@
  "schema": "navisworld-zeref-spark-motion-seed/v1",
  "source": "zeref/live.json",
  "label": "moves chosen from Zeref's recorded state · SIMULATED motion",
- "fetched_at": "2026-12-24T21:40:24Z",
+ "fetched_at": "2026-12-25T01:52:27Z",
  "heartbeat": {
-  "state": "STALE",
+  "state": "CONNECTED",
   "label": "SIMULATED per-second tick, deterministic",
-  "recorded_tick": 2297,
-  "xp_live": 28290.3675,
+  "recorded_tick": 2304,
+  "xp_live": 28388.0047,
   "signals": {
-   "energy": 72.86,
-   "signal": 51.13,
-   "memory": 100,
-   "resonance": 95.84
+   "energy": 40.68,
+   "signal": 51.21,
+   "memory": 98.96,
+   "resonance": 95.54
   },
-  "batch_age_seconds": 1869.0,
-  "record_age_seconds": 1869.0,
-  "head_age_seconds": 12.033352851867676,
+  "batch_age_seconds": 1040.0,
+  "record_age_seconds": 1040.0,
+  "head_age_seconds": 130.4097719192505,
   "lag_ticks": 1
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 2298,
+  "tick": 2305,
   "stage_name": "Crescent Sovereign",
-  "mood": "exploring",
-  "place": "Violet Shard",
-  "place_tick": 2298,
-  "last_tick_at": "2026-12-24T21:29:59.056Z",
+  "mood": "sleepy",
+  "place": "Tidewell",
+  "place_tick": 2305,
+  "last_tick_at": "2026-12-25T01:46:07.323Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 85867, 34.0s old",
-  "tick": 85867,
-  "source_updated_at": "2026-12-24T21:39:51Z"
+  "label": "Rigetti SIMULATED tick 86115, 68.6s old",
+  "tick": 86115,
+  "source_updated_at": "2026-12-25T01:51:19Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
   "live_step": null,
   "live_sha_prefix": null,
-  "pin_step": 53424,
-  "pin_sha_prefix": "15756b618adc",
-  "pin_release": "zeref-006-cycle-110-15756b618adc"
+  "pin_step": 53744,
+  "pin_sha_prefix": "1561133250dd",
+  "pin_release": "zeref-006-cycle-111-1561133250dd"
  },
  "last_said": {
   "at": "2026-12-19T05:20:07.820151Z",
