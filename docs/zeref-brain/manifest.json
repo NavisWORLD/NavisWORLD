@@ -2,10 +2,10 @@
  "schema": "zeref-browser-brain-v1",
  "provenance": {
   "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-  "training_steps": 55024,
-  "checkpoint_sha256": "2eda9299bc3d2dcf1876acec45b906b474098a07adbbf42277f9aaeb7d02167f",
-  "release_tag": "zeref-006-cycle-115-2eda9299bc3d",
-  "release_asset_sha256": "6776953c55291181089848672eb964f640243ae0a43f7bfa2b70fa9072b4fbb5",
+  "training_steps": 55344,
+  "checkpoint_sha256": "f2b7286a5c85c6699d4b38ac52ea2457a26f654a27f2bd10953bda9bf96cdb75",
+  "release_tag": "zeref-006-cycle-116-f2b7286a5c85",
+  "release_asset_sha256": "0bc2aafc8fd375489016e2c860259450f0e24cd359bfdcd8ec9119736a76a994",
   "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
   "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
   "torch": "2.6.0+cpu",
@@ -13,29 +13,29 @@
   "onnx": "1.24.0",
   "onnxslim": "0.1.101",
   "python": "3.11.18",
-  "exported_at": "2026-12-26T03:53:00+0000"
+  "exported_at": "2026-12-26T07:39:04+0000"
  },
  "onnx": {
   "file": "zeref-step.onnx",
-  "bytes": 100841926,
-  "sha256": "38516a0d28e6ed6b1d1dba506c23e8e6ccca792ed6554d4e25399bfb1b035691",
+  "bytes": 100849358,
+  "sha256": "b896be19f785cf9efd29d486bb0c5e802dec0f2d086aa61aadb8f9744ffbd42d",
   "dtype": "float32",
   "opset": 17,
   "chunks": [
    {
     "file": "zeref-step.onnx.part00",
     "bytes": 47185920,
-    "sha256": "b246ee34785f474ce18ccea1704aa0e72309981aae12c487caaf34d801de7179"
+    "sha256": "56dc9699857152396cdd484e8d08c6bfe5134afcf0b8697104ce4a57e87419c9"
    },
    {
     "file": "zeref-step.onnx.part01",
     "bytes": 47185920,
-    "sha256": "9cfaf8403b84181993516ef1acac9103e8e3ec4a514fed2283e87c45eba63345"
+    "sha256": "8f4790c6785488aeff864240af37dda7768a8a17d18c7eae2b7530df103a325a"
    },
    {
     "file": "zeref-step.onnx.part02",
-    "bytes": 6470086,
-    "sha256": "4cfb91d3a191e50f57acefbee1ee46c1c98a0f446828e51264d3042f10e3b9e2"
+    "bytes": 6477518,
+    "sha256": "14ad34404225e9b06815f15d02d7e6c513284551a16a46c05331f7d6c8c8de0c"
    }
   ]
  },
@@ -60,44 +60,102 @@
   "vocab_size": 4096,
   "max_seq_len": 2048,
   "bos_id": 1,
-  "eos_id": 2
+  "eos_id": 2,
+  "cond_width": 62,
+  "cond_extra_dim": 8
  },
  "conditioning": {
-  "input": "condition54",
-  "dimensions": 54,
-  "path": "cond54_direct",
+  "input": "condition62",
+  "dimensions": 62,
+  "path": "cond62_direct",
+  "cond_width": 62,
+  "cond_extra_dim": 8,
   "cond_in_column_norms": {
-   "slots_0_11": 0.24393096566200256,
-   "slots_12_17": 0.050794970244169235,
-   "slots_18_53": 0.045665010809898376
+   "slots_0_11": 0.24320858716964722,
+   "slots_12_17": 0.050688862800598145,
+   "slots_18_53": 0.03979026898741722,
+   "slots_54_61": 0.030714642256498337
   },
   "cond_gain_abs_sums": {
-   "slots_0_11": 4.058740139007568,
-   "slots_12_17": 0.5773583650588989,
-   "slots_18_53": 0.037872105836868286
+   "slots_0_11": 4.064121246337891,
+   "slots_12_17": 0.5776091814041138,
+   "slots_18_53": 0.039564087986946106
   },
   "spark_slots_18_53_live": true,
-  "trained_steps": 55024,
+  "step_slots_54_61_live": true,
+  "step_signal_trained": true,
+  "tick_synapse": null,
+  "step_slot_map": [
+   {
+    "slot": 54,
+    "name": "pin_step",
+    "label": "DERIVED",
+    "transform": "tanh(log10(max(step,1)/14000))"
+   },
+   {
+    "slot": 55,
+    "name": "cycle",
+    "label": "DERIVED",
+    "transform": "tanh(log10(max(cycle,1)/10))"
+   },
+   {
+    "slot": 56,
+    "name": "runner_t",
+    "label": "RECORDED-derived",
+    "transform": "tanh((log10(max(t,1))-9)/2)"
+   },
+   {
+    "slot": 57,
+    "name": "runner_phase_sin",
+    "label": "RECORDED-derived",
+    "transform": "0.5*sin(2*pi*(t mod 1000000)/1000000)"
+   },
+   {
+    "slot": 58,
+    "name": "runner_phase_cos",
+    "label": "RECORDED-derived",
+    "transform": "0.5*cos(2*pi*(t mod 1000000)/1000000)"
+   },
+   {
+    "slot": 59,
+    "name": "round_phase_sin",
+    "label": "DERIVED",
+    "transform": "0.5*sin(2*pi*(applied_in_round mod 320)/320)"
+   },
+   {
+    "slot": 60,
+    "name": "round_phase_cos",
+    "label": "DERIVED",
+    "transform": "0.5*cos(2*pi*(applied_in_round mod 320)/320)"
+   },
+   {
+    "slot": 61,
+    "name": "lessons",
+    "label": "DERIVED",
+    "transform": "tanh(log10(max(lessons,1)/1000))"
+   }
+  ],
+  "trained_steps": 55344,
   "direct_optimizer_member": "cond_in.weight",
-  "direct_cycle_optimizer_updates": 311,
-  "direct_kept_training_steps_total": 5209,
+  "direct_cycle_optimizer_updates": 312,
+  "direct_kept_training_steps_total": 5521,
   "direct_optimizer_provenance": "passed",
-  "direct_weight_l2": 0.25331351161003113,
-  "direct_weight_std": 0.002154451562091708,
-  "direct_weight_spectral_norm": 0.15548083186149597,
+  "direct_weight_l2": 0.2534688115119934,
+  "direct_weight_std": 0.0020118860993534327,
+  "direct_weight_spectral_norm": 0.1551930457353592,
   "weight_gate": "passed",
-  "nonzero_input_logit_max_abs_delta": 1.9353861808776855,
-  "onnx_vs_torch_nonzero_input_max_abs_diff": 1.0013580322265625e-05,
+  "nonzero_input_logit_max_abs_delta": 1.5051668882369995,
+  "onnx_vs_torch_nonzero_input_max_abs_diff": 1.6689300537109375e-05,
   "step_receipts": [
    {
     "stage": "prefill_seq_gt_1",
-    "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
-    "max_logit_shift": 1.9353864192962646
+    "c54_hash": "1d6660162a6bdfc5d5804bb8972852d0b5b402c5ef8211e1156c7f3ee4dd141f",
+    "max_logit_shift": 1.505161166191101
    },
    {
     "stage": "decode_step_1",
-    "c54_hash": "5c7185e4ae170aa3d68bee85a45fc01545c5565e2082bd9e12372402874c643a",
-    "max_logit_shift": 0.8538339138031006
+    "c54_hash": "1d6660162a6bdfc5d5804bb8972852d0b5b402c5ef8211e1156c7f3ee4dd141f",
+    "max_logit_shift": 0.7847476005554199
    }
   ],
   "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
@@ -131,11 +189,11 @@
  "classification": "chainborn continuant",
  "ledger_accounting": {
   "S_lived": 1603,
-  "S_taught_lessons": 5845,
+  "S_taught_lessons": 5941,
   "S_taught_self_study": 1,
-  "R_pin": 55024,
-  "S_world_ticks": 291,
-  "world_chain_tail_sha256": "7cb0ff81e020713fb1fad63046fa64499debb0e109aba05d0c1fb50aced657c5"
+  "R_pin": 55344,
+  "S_world_ticks": 313,
+  "world_chain_tail_sha256": "ecbfb40c965500db5afc3f94e2d43678f72db588cf2b88ee73125362e7d290c0"
  },
- "ledger_sha256": "eba8a065dbb4307481b63dbd9796ed261f2ef4300073ec8ac216ac4ec9d3ca1c"
+ "ledger_sha256": "4d0e53a6c4c69de31d824bf6193c95e5f91939a4c73fec23378fdd83bb3e8243"
 }
