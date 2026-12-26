@@ -142,9 +142,16 @@ def render(chat: dict, mobile: bool = False) -> str:
     pill_y = y + 4
     input_y = pill_y + (64 if mobile else 54)
     foot_y = input_y + (96 if mobile else 80) + 30
+    fresh = history_freshness(items, chat.get("fetched_at"))
+    stale_line = None
+    if fresh["history_stale"]:
+        stale_line = (f"history above is from {str(fresh['newest_exchange_at'])[:10]} "
+                      f"({fresh['history_age_days']} days old); live Talk is on Onyxx now")
     foot = (["public issue content only", "replies unedited · training_eligible:false", "he grows only through the fair gate"] if mobile else
             ["public issue content only · his replies are unedited · tap to chat live (issue form stays as fallback)",
              "chats are training_eligible:false; he grows only through The Beast Box fair gate"])
+    if stale_line:
+        foot = [stale_line] + foot
     H = int(foot_y + len(foot) * (FM + 12) + 24)
 
     desc_parts = [f"Zeref's chat window. Status: heartbeat tick {art.v(tick)} ({hb_label}), mood {art.v(mood)}, "
@@ -154,6 +161,8 @@ def render(chat: dict, mobile: bool = False) -> str:
                           f"Zeref replied (unedited): {clean(e.get('reply'), 200)[0]}")
     if ex is None:
         desc_parts.append("Chat history unavailable this run.")
+    elif stale_line:
+        desc_parts.append("Stale history label: " + stale_line + ".")
     desc_parts.append("Tap to chat live with Zeref on his GitHub Pages chat; the Talk to Zeref issue form stays as a fallback. Not a claim of awareness.")
 
     style = (za.simple_loop("zc", P, mood == "sleepy") +
@@ -238,8 +247,40 @@ def render(chat: dict, mobile: bool = False) -> str:
 
 def status_from_live(d: dict) -> dict:
     hb, di, br = d.get("heartbeat") or {}, d.get("diary") or {}, d.get("brain") or {}
+    # live_step is deliberately null (no live serving step without a live
+    # inference service); the header says PINNED, so it must show the pin
+    # step, not "unavailable" beside current pin fields.
+    step = br.get("live_step")
+    if not isinstance(step, int) or isinstance(step, bool):
+        step = br.get("pin_step")
     return {"tick": hb.get("recorded_tick"), "heartbeat_label": hb.get("label"), "mood": di.get("mood"),
-            "brain_step": br.get("live_step"), "period": art.motion(d)["period"]}
+            "brain_step": step, "pin_step": br.get("pin_step"),
+            "period": art.motion(d)["period"]}
+
+
+def history_freshness(exchanges, fetched_at) -> dict:
+    """Age of the newest shown exchange, computed, never hardcoded.
+
+    The issue talk door has been quiet since Talk moved to Onyxx, so the
+    card can show Dec 19 words under a fresh fetched_at. The receipt and
+    the card must say how old the history is instead of reading live.
+    """
+    import datetime as _dt
+    newest = None
+    for e in exchanges or []:
+        at = e.get("at")
+        if isinstance(at, str) and (newest is None or at > newest):
+            newest = at
+    age_days = None
+    if newest and isinstance(fetched_at, str):
+        try:
+            born = _dt.datetime.fromisoformat(newest.replace("Z", "+00:00"))
+            fetched = _dt.datetime.fromisoformat(fetched_at.replace("Z", "+00:00"))
+            age_days = round(max(0.0, (fetched - born).total_seconds()) / 86400.0, 2)
+        except ValueError:
+            age_days = None
+    return {"newest_exchange_at": newest, "history_age_days": age_days,
+            "history_stale": bool(age_days is not None and age_days > 2.0)}
 
 
 def main():
@@ -251,7 +292,7 @@ def main():
     d = rc.collect(token)
     ex, err = fetch_exchanges(token)
     chat = {"schema": "navisworld-zeref-chat/v1", "fetched_at": d["fetched_at"], "status": status_from_live(d),
-            "exchanges": ex, "error": err,
+            "exchanges": ex, "error": err, **history_freshness(ex, d["fetched_at"]),
             "note": "Public talk-to-zeref issue content only; Zeref's replies verbatim from the door's reply comments."}
     base = Path(args.out) if args.out else ROOT
     (base / "zeref").mkdir(parents=True, exist_ok=True)
