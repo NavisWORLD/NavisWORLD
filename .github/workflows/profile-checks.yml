@@ -21,6 +21,8 @@ jobs:
           python-version: "3.12"
       - name: Validate profile assets, links and boundaries
         run: python scripts/check_profile.py
+      - name: Live-card chat freshness contract
+        run: python tests/test_chat_window_freshness.py
       - name: Onyxx Command dashboard contract
         run: node scripts/test_onyxx_console.mjs
       - name: Talk receipt cleanup contract
