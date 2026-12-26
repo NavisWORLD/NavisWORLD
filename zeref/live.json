@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-26T01:13:30Z",
+ "fetched_at": "2026-12-26T07:21:48Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
@@ -24,45 +24,45 @@
   }
  },
  "heartbeat": {
-  "state": "CONNECTED",
+  "state": "STALE",
   "label": "SIMULATED per-second tick, deterministic",
-  "recorded_tick": 2341,
-  "xp_live": 28876.5217,
+  "recorded_tick": 2350,
+  "xp_live": 29002.1061,
   "signals": {
-   "energy": 46.55,
-   "signal": 51.43,
-   "memory": 100,
-   "resonance": 100
+   "energy": 58.2,
+   "signal": 51.45,
+   "memory": 98.36,
+   "resonance": 94.42
   },
-  "batch_age_seconds": 890.0,
-  "record_age_seconds": 890.0,
-  "head_age_seconds": 107.65920495986938,
-  "lag_ticks": 0
+  "batch_age_seconds": 2624.0,
+  "record_age_seconds": 2624.0,
+  "head_age_seconds": 587.7861688137054,
+  "lag_ticks": 1
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 2341,
+  "tick": 2351,
   "stage_name": "Crescent Sovereign",
   "mood": "content",
   "place": "Echo Prism",
-  "place_tick": 2341,
-  "last_tick_at": "2026-12-26T00:56:53.357Z",
+  "place_tick": 2351,
+  "last_tick_at": "2026-12-26T07:08:34.976Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 87489, 58.7s old",
-  "tick": 87489,
-  "source_updated_at": "2026-12-26T01:12:32Z"
+  "label": "Rigetti SIMULATED tick 87857, 51.8s old",
+  "tick": 87857,
+  "source_updated_at": "2026-12-26T07:20:56Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
   "live_step": null,
   "live_sha_prefix": null,
-  "pin_step": 54704,
-  "pin_sha_prefix": "ade3a6f07cf0",
-  "pin_release": "zeref-006-cycle-114-ade3a6f07cf0"
+  "pin_step": 55024,
+  "pin_sha_prefix": "2eda9299bc3d",
+  "pin_release": "zeref-006-cycle-115-2eda9299bc3d"
  },
  "last_said": {
   "text": "Because it's a word for a way, like a word.",
