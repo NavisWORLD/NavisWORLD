@@ -1,7 +1,10 @@
 // Spark signal wiring contract: published spark_signal vector36 into
-// condition54 slots 18-53 on Talk, HER54 hash features 19-53 masked
-// out, stale or absent feeds exact zeros, labels exact, Onyxx console
-// counters present, no new polling and no governor change.
+// condition slots 18-53 on Talk (54 and 62 pins), HER54 hash
+// features 19-53 masked out, stale or absent feeds exact zeros,
+// labels exact, columns note manifest-driven (trained live at pin
+// 54,704, norm 0.046310), Onyxx console counters present, no new
+// polling interval, governor guard with the one bounded first-turn
+// LIGHT_TALK fetch exception.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
@@ -42,7 +45,11 @@ const block = {
 const publishedAtMs = 1_700_000_000_000;
 
 // Fresh: applied, exact vector, exact placement into slots 18-53.
-const fresh = evaluateSparkSignal(block, { publishedAtMs, nowMs: publishedAtMs + 60_000 });
+const liveManifest = { conditioning: { input: 'condition54', dimensions: 54,
+  path: 'cond54_direct', spark_slots_18_53_live: true,
+  cond_in_column_norms: { slots_18_53: 0.04631038010120392 } } };
+const fresh = evaluateSparkSignal(block,
+  { publishedAtMs, nowMs: publishedAtMs + 60_000, manifest: liveManifest });
 assert.equal(fresh.status, 'fresh');
 assert.equal(fresh.applied, true);
 assert.deepEqual(fresh.vector36, vector36);
@@ -110,8 +117,8 @@ const freshLine = sparkSignalReceiptLine(fresh);
 for (const needle of ['spark_signal: applied true', 'norm 2.968', 'saturation 0.000',
   'tick 84963', 'age 95s',
   'state/derivative SIMULATED (rigetti.sim.qvm, not QPU), respark RECORDED-derived',
-  'columns 18-53 are zero until a gate-promoted pin with trained columns lands',
-  'function-preserving']) {
+  'columns 18-53 are trained live in the served pin',
+  'spark_slots_18_53_live true', '0.046310']) {
   assert.ok(freshLine.includes(needle), 'fresh receipt line carries: ' + needle);
 }
 const staleLine = sparkSignalReceiptLine(stale);
@@ -162,7 +169,8 @@ assert.equal(genSpark.condition54Receipts[0].label,
 assert.equal(genSpark.condition54Receipts[0].live_slots, 54);
 assert.equal(genSpark.condition54Receipts[0].spark_signal.applied, true);
 assert.equal(genSpark.condition54Receipts[0].spark_signal.tick, 84963);
-assert.ok(genSpark.condition54Receipts[0].spark_signal.columns_note.includes('function-preserving'));
+assert.ok(genSpark.condition54Receipts[0].spark_signal.columns_note.includes('trained live'));
+assert.ok(!genSpark.condition54Receipts[0].spark_signal.columns_note.includes('function-preserving'));
 
 const seenNoSpark = [];
 const genNoSpark = await generate(fakeOrt, stubSession(seenNoSpark), DIMS, [1, 100], {
@@ -190,8 +198,10 @@ assert.ok(chat.includes('receiptDetails('), 'receipts stay collapsed behind deta
 assert.equal((chat.match(/setInterval/g) || []).length >= 1, true);
 assert.ok(!chat.includes('SPARK_SIGNAL_POLL'), 'no new spark signal polling interval');
 assert.ok(chat.includes('const modelResident ='), 'resident governor still present');
-assert.ok(chat.includes("if (sparkBusy || peakBusy() || modelResident()) return;"),
-  'sparkPoll governor guard unchanged');
+assert.ok(chat.includes('if (sparkBusy || (!allowPeakOnce && (peakBusy() || modelResident()))) return;'),
+  'sparkPoll governor guard, one bounded first-turn exception only');
+assert.ok(chat.includes('firstTalkSignalFetchDone'), 'first-turn fetch happens once');
+assert.ok(chat.includes('meta.step_signal'), 'step signal rides the same meta poll');
 assert.ok(chat.includes('TEACHER_NOT_BEAST_VOICE'), 'teacher behind glass unchanged');
 for (const id of ['spark-signal-applied', 'spark-signal-norm', 'spark-signal-blocks',
   'spark-signal-saturation', 'spark-signal-tick', 'spark-signal-age',

@@ -177,6 +177,55 @@
     appetiteCache = { at: Date.now(), value };
     return value;
   }
+  // Browser manifest, cached five minutes and shared by the spark
+  // and step cards, the model card, and the prime card, so the
+  // columns-live notes read the served pin without extra fetches.
+  let browserManifestCache = null;
+  let browserManifestCacheAt = 0;
+  async function browserManifestCached() {
+    if (browserManifestCache && Date.now() - browserManifestCacheAt < 300000) {
+      return browserManifestCache;
+    }
+    try {
+      browserManifestCache = await json(SOURCES.browserManifest);
+      browserManifestCacheAt = Date.now();
+    } catch { /* keep the last good copy, labelled by its own dates */ }
+    return browserManifestCache;
+  }
+  // Manifest-driven columns notes. Mirrors
+  // zeref-brain/conditioning.mjs sparkColumnsNote/stepColumnsNote:
+  // live flag and cond_in column norm from the served pin, never a
+  // fixed zero-column claim.
+  function columnsNote(browserManifest, slots, liveKey, normKey) {
+    const conditioning = browserManifest && browserManifest.conditioning
+      ? browserManifest.conditioning : null;
+    if (!conditioning) {
+      return 'Columns ' + slots + ' live status unavailable from the manifest; no zero-column claim is made.';
+    }
+    if (slots === '54-61' && conditioning.dimensions !== 62) {
+      return 'No step slots on this pin (condition54 geometry).';
+    }
+    const norms = conditioning.cond_in_column_norms || {};
+    const norm = typeof norms[normKey] === 'number' && Number.isFinite(norms[normKey])
+      ? norms[normKey] : null;
+    const normText = norm === null ? 'unavailable' : norm.toFixed(6);
+    if (conditioning[liveKey] === true) {
+      return 'Columns ' + slots + ' are trained live in the served pin (' + liveKey
+        + ' true, cond_in column norm ' + normKey + ' ' + normText
+        + '), so feeding them changes the logits.';
+    }
+    if (conditioning[liveKey] === false && (norm === null || norm === 0)) {
+      return 'Columns ' + slots + ' are not live in the served pin (' + liveKey
+        + ' false, cond_in column norm ' + normKey + ' ' + normText
+        + '), so feeding them is function-preserving for this pin.';
+    }
+    if (conditioning[liveKey] === false) {
+      return 'Manifest says ' + liveKey + ' false but cond_in column norm ' + normKey
+        + ' is ' + normText + '; the mismatch is labelled and no function-preserving claim is made.';
+    }
+    return 'Columns ' + slots + ' live flag unavailable from the manifest (cond_in column norm '
+      + normKey + ' ' + normText + '); no zero-column claim is made.';
+  }
   function ageMs(value) {
     const stamp = Date.parse(value || '');
     return Number.isFinite(stamp) ? Date.now() - stamp : null;
@@ -342,9 +391,9 @@
     put('growth-note', 'Revisit coverage is lexical overlap with the first source excerpt. The source is supplied again during each lesson, so this is not blind retention. Teacher review is a small-model judgment, not independent fact verification. Novelty, unusual wording and imperfect expression are preserved as observations, not treated as failures by themselves.');
   }
   // Spark signal counters from the meta spark_signal block (the same
-  // block Talk feeds into condition54 slots 18-53 while fresh). Pure
+  // block Talk feeds into condition slots 18-53 while fresh). Pure
   // display of published counters; nothing is recomputed into a claim.
-  function renderSparkSignal(latest, meta) {
+  function renderSparkSignal(latest, meta, browserManifest) {
     const block = (meta && meta.spark_signal) || (latest && latest.spark_signal) || null;
     if (!block || typeof block !== 'object' || block.schema !== 'beastbox-spark-signal/v1') {
       put('spark-signal-applied', 'Unavailable');
@@ -368,7 +417,7 @@
       + (stale
         ? 'STALE: older than 480s (producer 180s plus 300s poll slack), so Talk feeds exact zeros until a fresh block lands.'
         : 'Fresh inside 480s (producer 180s plus 300s poll slack), so Talk feeds vector36 into slots 18-53.')
-      + ' Columns 18-53 are zero until a gate-promoted pin with trained columns lands, so feeding them today is function-preserving.');
+      + ' ' + columnsNote(browserManifest, '18-53', 'spark_slots_18_53_live', 'slots_18_53'));
     put('spark-signal-norm', number(block.norm, 3));
     put('spark-signal-blocks', blockNorm('state') + ' / ' + blockNorm('derivative') + ' / ' + blockNorm('respark'));
     put('spark-signal-saturation', number(block.saturation_fraction, 3));
@@ -378,7 +427,71 @@
     put('spark-signal-age-tag', 'spark_signal tick ' + (Number.isInteger(block.tick) ? block.tick : 'unavailable')
       + (ageSeconds !== null ? ', age ' + Math.round(ageSeconds) + 's' + (stale ? ', STALE' : '') : ', age unavailable'));
   }
-  function render(latest, meta, appetite, studyText, growth) {
+  // Step signal counters from the meta step_signal block (the block
+  // Talk feeds into condition62 slots 54-61). Slot names and labels
+  // are canonical: 54 pin DERIVED, 55 cycle DERIVED, 56-58 runner
+  // RECORDED-derived, 59-60 round DERIVED, 61 lessons DERIVED.
+  // Runner and round slots are fresh-gated at 480 seconds; absent or
+  // stale, Talk computes pin, cycle, and lessons from the served
+  // manifest labelled DERIVED and feeds exact zeros in 56-60.
+  function renderStepSignal(latest, meta, browserManifest) {
+    const block = (meta && meta.step_signal) || (latest && latest.step_signal) || null;
+    const conditioning = browserManifest && browserManifest.conditioning
+      ? browserManifest.conditioning : null;
+    const geometry = conditioning && conditioning.input
+      ? conditioning.input + ' ' + conditioning.dimensions + 'D ' + (conditioning.path || '')
+      : 'conditioning unavailable from manifest';
+    put('step-signal-columns', columnsNote(browserManifest, '54-61',
+      'step_slots_54_61_live', 'slots_54_61') + ' Served geometry: ' + geometry
+      + '. Conditioning vector frozen per turn, not per-token dynamic.');
+    if (!block || typeof block !== 'object' || block.schema !== 'beastbox-step-signal/v1') {
+      put('step-signal-applied', 'Unavailable');
+      put('step-signal-detail', 'No step_signal block in the Onyxx meta feed. On a condition62 pin Talk computes pin, cycle, and lessons slots from the served manifest labelled DERIVED with age, and feeds exact zeros in runner and round slots 56-60 labelled ABSENT. Runner t is never faked from a display counter.');
+      put('step-signal-age-tag', 'step_signal absent');
+      ['step-signal-vector','step-signal-counters','step-signal-age','step-signal-labels']
+        .forEach(id => put(id, 'Unavailable'));
+      return;
+    }
+    const publishedMs = Date.parse((meta && meta.generated_at_utc) || '');
+    const generatedMs = Date.parse(block.generated_at || block.generated_at_utc || '');
+    const declaredAge = typeof block.age_seconds === 'number' && Number.isFinite(block.age_seconds)
+      ? block.age_seconds : null;
+    const stampMs = Number.isFinite(publishedMs) ? publishedMs
+      : (Number.isFinite(generatedMs) ? generatedMs : null);
+    const ageSeconds = stampMs !== null
+      ? (declaredAge || 0) + Math.max(0, (Date.now() - stampMs) / 1000)
+      : declaredAge;
+    const stale = ageSeconds === null || ageSeconds > 480;
+    const vector = Array.isArray(block.vector8) && block.vector8.length === 8
+      && block.vector8.every(value => typeof value === 'number' && Number.isFinite(value)
+        && Math.abs(value) <= 1) ? block.vector8 : null;
+    const mask = Array.isArray(block.mask8) && block.mask8.length === 8 ? block.mask8 : null;
+    const counters = block.counters && typeof block.counters === 'object' ? block.counters : {};
+    const counterText = key => Number.isFinite(counters[key])
+      ? counters[key].toLocaleString() : 'unavailable';
+    put('step-signal-applied', (block.applied === false ? 'applied false' : 'applied')
+      + ' / ' + (block.presence || 'presence unavailable') + (stale ? ' / STALE' : ' / fresh'));
+    put('step-signal-detail', 'Slots 54-61 of condition62. '
+      + (stale
+        ? 'STALE or age unavailable: older than 480s, so Talk feeds exact zeros in runner and round slots 56-60 and computes pin, cycle, and lessons from the served manifest labelled DERIVED.'
+        : 'Fresh inside 480s, so Talk feeds the masked vector8 into slots 54-61, frozen for the turn.'));
+    put('step-signal-vector', vector
+      ? vector.map((value, i) => (54 + i) + ':' + value.toFixed(3)
+        + (mask && mask[i] !== true ? ' (masked zero)' : '')).join(' ')
+      : 'Unavailable (vector8 missing or out of [-1,1])');
+    put('step-signal-counters', 'pin ' + counterText('pin_step')
+      + ' · cycle ' + counterText('cycle')
+      + ' · runner t ' + counterText('runner_t')
+      + ' · lessons ' + counterText('lessons')
+      + ' · applied in round ' + counterText('applied_in_round'));
+    put('step-signal-age', ageSeconds !== null
+      ? Math.round(ageSeconds) + 's' + (stale ? ' STALE' : '') : 'Unavailable');
+    put('step-signal-labels',
+      '54 pin DERIVED · 55 cycle DERIVED · 56-58 runner RECORDED-derived · 59-60 round DERIVED · 61 lessons DERIVED');
+    put('step-signal-age-tag', 'step_signal '
+      + (ageSeconds !== null ? 'age ' + Math.round(ageSeconds) + 's' + (stale ? ', STALE' : ', fresh') : 'age unavailable'));
+  }
+  function render(latest, meta, appetite, studyText, growth, browserManifest) {
     const haveLatest = !!(latest && latest.schema === 'zeref-onyxx-layer-cycle/v1');
     const haveMeta = !!(meta && meta.schema === 'zeref-onyxx-live-meta/v1');
     latest = haveLatest ? latest : {};
@@ -412,7 +525,8 @@
     put('condition', Array.isArray(values) && values.length === 54 ? number(Math.max(...values.map(value => Math.abs(value))), 6) : 'Unavailable');
     put('physics-mode', latest.her54 && latest.her54.execution_mode || 'Unavailable');
     put('hardware-mode', latest.her54 && latest.her54.simulated === true ? 'Classical numerical simulation · no physical jobs' : 'Check execution provenance');
-    renderSparkSignal(latest, meta);
+    renderSparkSignal(latest, meta, browserManifest);
+    renderStepSignal(latest, meta, browserManifest);
     renderLearning(appetite, parseRows(studyText), latest);
     renderGrowth(growth);
     renderSensors(latest, meta);
@@ -571,8 +685,7 @@
   }
   async function renderModel(pin) {
     if (!due('model', 300000)) return;
-    let manifest = null;
-    try { manifest = await json(SOURCES.browserManifest); } catch { manifest = null; }
+    const manifest = await browserManifestCached();
     const prov = manifest && manifest.provenance ? manifest.provenance : {};
     const dims = manifest && manifest.dims ? manifest.dims : {};
     const pinStep = pin && Number.isInteger(pin.training_steps) ? pin.training_steps : null;
@@ -644,7 +757,7 @@ async function renderRegistry() {
     let receipt = null;
     let runs = null;
     try { receipt = await json(SOURCES.primeReceipt); } catch { receipt = null; }
-    const browserManifest = await jsonOptional(SOURCES.browserManifest);
+    const browserManifest = await browserManifestCached();
     const conditioning = browserManifest && browserManifest.conditioning ? browserManifest.conditioning : null;
     try {
       const text = await read(SOURCES.catechismLedger);
@@ -666,15 +779,17 @@ async function renderRegistry() {
       put('prime-state-detail', 'N after ' + (receipt.steps ?? 'unavailable') + ' steps of sin(P N + b_t). Hebbian P spectral norm ' + number(receipt.hebbian_P_spectral_norm, 4) + ', at or below 1.');
       put('prime-decay', number(receipt.decay_half_life_steps, 1) + ' steps');
       put('prime-decay-detail', 'Decay lambda ' + (receipt.decay ?? 'unavailable') + ' per step. The bias decays while Hebbian P learns; the learned state is what remains.');
-      const servingPath = conditioning && conditioning.input === 'condition54' && typeof conditioning.path === 'string'
-        ? conditioning.path : null;
+      const servingPath = conditioning
+        && (conditioning.input === 'condition54' || conditioning.input === 'condition62')
+        && typeof conditioning.path === 'string'
+        ? conditioning.input + ' ' + conditioning.path : null;
       put('prime-receipt', 'max ' + number(receipt.condition54_max_abs, 4)
         + ' · prime vector ' + (receipt.mouth_wired === true ? 'fed to mouth' : 'receipt only, not fed to mouth')
         + ' · serving mouth ' + (servingPath ? servingPath + ' wired' : 'path unavailable'));
       put('prime-receipt-detail', 'condition54_prime receipt ' + shortHash(receipt.receipt_sha256)
         + ' · gate conditioned: ' + (receipt.gate_conditioned === true ? 'yes' : 'no, gate stays unconditioned')
         + '. Two different wires: the prime-spectral vector is ' + (receipt.mouth_wired === true ? 'fed to the mouth per its receipt' : 'a receipt path only and is not fed to the mouth')
-        + ', while the serving mouth reads the HER54 condition54 input through ' + (servingPath || 'an unavailable path')
+        + ', while the serving mouth reads the conditioning input through ' + (servingPath || 'an unavailable path')
         + ' per the browser brain manifest. Neither label upgrades the other.');
     }
     if (!Array.isArray(runs) || !runs.length) {
@@ -901,12 +1016,12 @@ async function renderRegistry() {
     setState('connection-label', 'FETCHING PUBLIC RECEIPTS', 'warn');
     try {
       const settled = await Promise.allSettled([
-        json(SOURCES.latest), json(SOURCES.meta), appetiteThrottled(), readTail(SOURCES.study).then(tail => tail.text), jsonOptional(SOURCES.growth), jsonOptional(SOURCES.manifest)
+        json(SOURCES.latest), json(SOURCES.meta), appetiteThrottled(), readTail(SOURCES.study).then(tail => tail.text), jsonOptional(SOURCES.growth), jsonOptional(SOURCES.manifest), browserManifestCached()
       ]);
       const val = (i, fallback) => settled[i].status === 'fulfilled' ? settled[i].value : fallback;
       const latest = val(0, null), meta = val(1, null);
       if (!latest && !meta) throw new Error('Onyxx latest and metadata sources both unavailable');
-      render(latest, meta, val(2, {}), val(3, ''), val(4, null));
+      render(latest, meta, val(2, {}), val(3, ''), val(4, null), val(6, null));
       renderLedgerManifest(val(5, null), meta);
       const partial = settled.filter(item => item.status === 'rejected').length;
       if (partial) put('updated', 'Last checked: ' + new Date().toLocaleTimeString() + ' · ' + partial + ' secondary source(s) unavailable, shown as empty rather than guessed.');

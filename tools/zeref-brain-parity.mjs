@@ -12,7 +12,10 @@ import fs from 'fs';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { ZerefTokenizer } from '../docs/zeref-brain/tokenizer.mjs';
-import { reply, MAX_NEW_TOKENS } from '../docs/zeref-brain/core.mjs';
+import { reply, MAX_NEW_TOKENS, resolveConditioningSpec } from '../docs/zeref-brain/core.mjs';
+import { assembleConditionVector } from '../docs/zeref-brain/conditioning.mjs';
+import { evaluateSparkSignal } from '../docs/zeref-brain/spark-signal.mjs';
+import { evaluateStepSignal, stepSignalVectorFromCounters } from '../docs/zeref-brain/step-signal.mjs';
 
 const D = fileURLToPath(new URL('../docs/zeref-brain/', import.meta.url));
 const man = JSON.parse(fs.readFileSync(D + 'manifest.json', 'utf8'));
@@ -51,6 +54,65 @@ for (let i = 0; i < ref.greedy.length; i++) {
   console.log(`${same ? 'OK  ' : assemblyChanged ? 'CHANGED' : 'DIFF'} ${JSON.stringify(g.text.slice(0, 48))} -> ${JSON.stringify(r.text)} (${Math.round(performance.now() - t1)} ms)`);
 }
 console.log(`greedy full-pipeline parity ${gOk}/${ref.greedy.length} (pin step ${man.provenance.training_steps}, checkpoint ${man.provenance.checkpoint_sha256.slice(0, 12)})`);
+
+// Nonzero conditioning parity case: one fixed vector with HER54,
+// spark, and (on a 62 pin) step slots all nonzero, through the same
+// browser core the page serves, frozen per turn. When the reference
+// fixture carries a conditioning_case with expected token ids (the
+// Beast exporter can add one for the first 62 pin), tokens must match
+// it exactly. Until then the case is a deterministic replay check:
+// the same fixed vector twice must produce identical tokens and an
+// identical condition hash, with the nonzero slots receipted. It is
+// labelled replay, never dressed up as torch parity.
+const spec = resolveConditioningSpec(man);
+if (spec) {
+  const nowMs = Date.now();
+  const her54 = Array.from({ length: 54 }, (_, i) => ((i % 18) - 9) / 20);
+  const sparkBlock = {
+    schema: 'beastbox-spark-signal/v1', applied: true, presence: 'PRESENT',
+    vector36: Array.from({ length: 36 }, (_, i) => (i - 18) / 40),
+    mask36: Array(36).fill(true), norm: 2.968, saturation_fraction: 0,
+    tick: 84963, tick_age_seconds: 10,
+  };
+  const sparkEvaluation = evaluateSparkSignal(sparkBlock,
+    { publishedAtMs: nowMs, nowMs, manifest: man });
+  const counters = { pin_step: man.provenance.training_steps, cycle: 114,
+    runner_t: 123456789, lessons: 5749, applied_in_round: 37 };
+  const stepVector = stepSignalVectorFromCounters(counters);
+  const stepBlock = {
+    schema: 'beastbox-step-signal/v1', presence: 'PRESENT',
+    vector8: stepVector.vector8, mask8: stepVector.mask8, counters,
+    generated_at: new Date(nowMs).toISOString(),
+  };
+  const stepEvaluation = evaluateStepSignal(stepBlock,
+    { publishedAtMs: nowMs, nowMs, manifest: man });
+  const condition = assembleConditionVector({ dimensions: spec.dimensions,
+    her54, sparkEvaluation, stepEvaluation });
+  const nonzero = condition.filter((value) => value !== 0).length;
+  const fixture = ref.conditioning_case || null;
+  const history = fixture ? fixture.history : ref.greedy[0].history;
+  const text = fixture ? fixture.text : ref.greedy[0].text;
+  const vector = fixture && Array.isArray(fixture.vector) ? fixture.vector : condition;
+  const runCase = () => reply(ort, session, man.dims, tok, history, text, {
+    conditioning: spec, initialCondition: vector,
+    conditionSparkSignal: sparkEvaluation,
+    conditionStepSignal: spec.dimensions === 62 ? stepEvaluation : null,
+  });
+  const first = await runCase();
+  const second = await runCase();
+  const replaySame = JSON.stringify(first.tokenIds) === JSON.stringify(second.tokenIds)
+    && first.conditionReceipts.length > 0
+    && first.conditionReceipts[0].condition_hash === second.conditionReceipts[0].condition_hash
+    && first.conditionReceipts.every((r) => r.frozen_per_turn === true
+      && r.per_token_dynamic === false && r.dimensions === spec.dimensions);
+  const fixtureSame = fixture && Array.isArray(fixture.expected_ids)
+    ? JSON.stringify(first.tokenIds) === JSON.stringify(fixture.expected_ids) : null;
+  console.log(`nonzero conditioning ${spec.input} ${spec.dimensions}D: nonzero slots ${nonzero}/${spec.dimensions}, `
+    + `tokens ${JSON.stringify(first.tokenIds)}, replay ${replaySame ? 'OK' : 'DIFF'}, `
+    + (fixtureSame === null ? 'no fixture expected_ids yet (replay check only)'
+      : 'fixture tokens ' + (fixtureSame ? 'OK' : 'DIFF')));
+  if (!replaySame || nonzero < 18 || fixtureSame === false) fail++;
+}
 console.log('SUMMARY ' + JSON.stringify({ tokenizer: tOk + '/' + ref.tokenizer.length, greedy: cases }));
 // Verdict. The reference was generated from the server's old 6-message / 1900-byte assembly, so
 // a case whose assembly changed under the new token-budgeted window cannot match the old

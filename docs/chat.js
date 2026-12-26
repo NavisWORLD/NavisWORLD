@@ -362,24 +362,60 @@
   const SPARK_STALE_MS = 15 * 60 * 1000;
   const SPARK_POLL_MS = LIGHT_TALK ? 5 * 60 * 1000 : 60 * 1000;
   let sparkLast = null, sparkBusy = false;
-  // Spark signal for condition54 slots 18-53 rides this same poll: the
-  // meta block sparkPoll already reads carries spark_signal vector36.
-  // No new polling, no new interval, governor untouched. The block is
-  // evaluated per turn in zeref-brain/spark-signal.mjs (fresh only
-  // while tick age plus time since publish is at most 480 seconds:
-  // producer 180 seconds plus 300 seconds poll slack). Stale, absent,
-  // or fetch failure feeds exact zeros and the receipt says so.
+  // Spark signal for condition slots 18-53 and step signal for
+  // condition62 slots 54-61 ride this same poll: the meta sparkPoll
+  // already reads carries spark_signal vector36 and, when the Beast
+  // lane publishes it, step_signal vector8. No new polling, no new
+  // interval, governor untouched except the one bounded first-turn
+  // fetch below. Both blocks are evaluated per turn (spark-signal.mjs
+  // and step-signal.mjs) and frozen for the turn. Spark is fresh only
+  // while tick age plus time since publish is at most 480 seconds
+  // (producer 180 plus 300 poll slack); step runner and round slots
+  // use the same 480 second threshold, while pin, cycle, and lessons
+  // fall back to the served manifest labelled DERIVED with age.
+  // Stale, absent, or fetch failure feeds exact zeros in the gated
+  // slots and the receipt says so. The World Spark display step is
+  // never used as runner t.
   let sparkSignalLast = null, sparkSignalModule = null;
-  async function sparkSignalForTurn() {
-    try {
-      if (!sparkSignalModule) sparkSignalModule = await import('./zeref-brain/spark-signal.mjs?v=spark1');
-    } catch {
-      return { module: null, evaluation: { applied: false, status: 'absent', vector36: Array(36).fill(0) } };
+  let stepSignalLast = null, stepSignalModule = null, conditioningModule = null;
+  let firstTalkSignalFetchDone = false;
+  async function signalModules() {
+    if (!sparkSignalModule || !stepSignalModule || !conditioningModule) {
+      const loaded = await Promise.all([
+        import('./zeref-brain/spark-signal.mjs?v=step1'),
+        import('./zeref-brain/step-signal.mjs?v=step1'),
+        import('./zeref-brain/conditioning.mjs?v=step1'),
+      ]);
+      sparkSignalModule = loaded[0];
+      stepSignalModule = loaded[1];
+      conditioningModule = loaded[2];
     }
-    const evaluation = sparkSignalModule.evaluateSparkSignal(
+    return { spark: sparkSignalModule, step: stepSignalModule, conditioning: conditioningModule };
+  }
+  async function sparkSignalForTurn() {
+    let modules = null;
+    try {
+      modules = await signalModules();
+    } catch {
+      return {
+        module: null, stepModule: null, conditioningModule: null,
+        evaluation: { applied: false, status: 'absent', vector36: Array(36).fill(0) },
+        stepEvaluation: { applied: false, status: 'absent', vector8: Array(8).fill(0), mask8: Array(8).fill(false) },
+      };
+    }
+    const nowMs = Date.now();
+    const evaluation = modules.spark.evaluateSparkSignal(
       sparkSignalLast ? sparkSignalLast.block : null,
-      { publishedAtMs: sparkSignalLast ? sparkSignalLast.publishedAtMs : null, nowMs: Date.now() });
-    return { module: sparkSignalModule, evaluation };
+      { publishedAtMs: sparkSignalLast ? sparkSignalLast.publishedAtMs : null,
+        nowMs, manifest });
+    const stepEvaluation = modules.step.evaluateStepSignal(
+      stepSignalLast ? stepSignalLast.block : null,
+      { publishedAtMs: stepSignalLast ? stepSignalLast.publishedAtMs : null,
+        nowMs, manifest,
+        liveCard: (() => { try { return window.__zerefLiveCard || null; } catch { return null; } })(),
+        her54Receipt: (() => { try { return window.__zerefLiveReceipt || null; } catch { return null; } })() });
+    return { module: modules.spark, stepModule: modules.step,
+      conditioningModule: modules.conditioning, evaluation, stepEvaluation };
   }
   function ageText(ts) {
     const ms = typeof ts === 'number' ? ts : Date.parse(ts || '');
@@ -419,8 +455,13 @@
       + (receiptAge ? ', cycle ' + receiptAge : '')
       + '. SIMULATED on GitHub Actions, a normal computer.');
   }
-  async function sparkPoll() {
-    if (sparkBusy || peakBusy() || modelResident()) return;
+  async function sparkPoll(allowPeakOnce = false) {
+    // Governor: pollers pause beside a resident model. The single
+    // exception is allowPeakOnce, used once before the first Talk
+    // turn on LIGHT_TALK (bounded wait in talk(), single-flight
+    // reads, fail to exact zeros labelled). It never runs during
+    // generation and never repeats per turn.
+    if (sparkBusy || (!allowPeakOnce && (peakBusy() || modelResident()))) return;
     sparkBusy = true;
     try {
       const responses = await Promise.all([
@@ -447,6 +488,10 @@
       sparkLast = {step: info.steps, at, gain: info.p};
       sparkSignalLast = {
         block: (meta && meta.spark_signal) || (cycle && cycle.spark_signal) || null,
+        publishedAtMs: at,
+      };
+      stepSignalLast = {
+        block: (meta && meta.step_signal) || (cycle && cycle.step_signal) || null,
         publishedAtMs: at,
       };
       sparkShow();
@@ -733,9 +778,9 @@
     const target = pendingCandidate || manifest;
     bGo.hidden = true; bWarn.hidden = true; bBar.hidden = false; bBar.value = 0;
     // Wake tap, before any model is resident or peak busy: if the spark
-    // signal block has not landed yet (light boot defers counters),
-    // reuse the existing sparkPoll once so the first turn can feed a
-    // fresh block. The wait is capped at 4 seconds so Wake is never
+    // and step signal blocks have not landed yet (light boot defers
+    // counters), reuse the existing sparkPoll once so the first turn
+    // can feed fresh blocks. The wait is capped at 4 seconds so Wake is never
     // held hostage by a slow feed; a late poll still stores its block
     // for the turn, and a failed one leaves the honest absent receipt.
     const sparkWarm = sparkSignalLast ? null
@@ -749,7 +794,7 @@
     setPeak(true);
     loading = Promise.resolve(sparkWarm).then(() => unloadResidentForBrain()).then((freed) => {
       if (!freed) throw new Error('she is answering right now; tap again when she finishes');
-      return import('./zeref-brain/brain.mjs?v=spark1');
+      return import('./zeref-brain/brain.mjs?v=step1');
     }).then((m) => m.loadBrain(target, (p) => {
       bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
@@ -1134,16 +1179,52 @@
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'HER54 runtime unavailable'].filter(Boolean).join('; ');
       }
-      // Spark signal, frozen for this turn: fresh published vector36
-      // goes into slots 18-53, stale or absent feeds exact zeros there.
-      // HER54 hash features 19-53 are overwritten either way and never
-      // reach the brain. condition54 itself stays the HER54 state for
-      // the hash, archive, and heartbeat identity records.
+      // One bounded signal fetch before the first Talk turn on
+      // LIGHT_TALK. Light boot defers counters and the resident-model
+      // governor then starves sparkPoll, so without this the first
+      // turn after a long idle wake would feed stale zeros even
+      // though one small meta read fits before generation starts.
+      // Wait capped at 2.5 seconds, single-flight reads, once per
+      // page load, never during generation. A failure or timeout
+      // leaves the honest absent or stale receipt and exact zeros.
+      // Code evidence only; no phone proof is claimed here.
+      if (LIGHT_TALK && !firstTalkSignalFetchDone) {
+        firstTalkSignalFetchDone = true;
+        const signalMetaAgeMs = sparkSignalLast && Number.isFinite(sparkSignalLast.publishedAtMs)
+          ? Date.now() - sparkSignalLast.publishedAtMs : null;
+        if (signalMetaAgeMs === null || signalMetaAgeMs > 300 * 1000) {
+          await Promise.race([sparkPoll(true), sleep(2500)]);
+        }
+      }
+      // Conditioning vector, frozen for this turn, length matching
+      // the served manifest: HER54 slots 0-17, fresh spark vector36
+      // in slots 18-53 (stale or absent exact zeros), and on a 62 pin
+      // step vector8 in slots 54-61 with absent and stale slots exact
+      // zero. HER54 hash features 19-53 are overwritten either way
+      // and never reach the brain. condition54 itself stays the
+      // HER54 state for the hash, archive, and heartbeat records.
       const sparkTurn = await sparkSignalForTurn();
       const sparkEvaluation = sparkTurn.evaluation;
-      const condition54ForBrain = condition54 && sparkTurn.module
-        ? sparkTurn.module.applySparkSignalToCondition54(condition54, sparkEvaluation)
-        : condition54;
+      const stepEvaluation = sparkTurn.stepEvaluation;
+      const conditionDimensions = brain.conditioning && brain.conditioning.dimensions
+        ? brain.conditioning.dimensions
+        : (manifest && manifest.conditioning && manifest.conditioning.dimensions === 62 ? 62 : 54);
+      const assembleForBrain = (her54) => {
+        if (!her54) return her54;
+        if (sparkTurn.conditioningModule) {
+          return sparkTurn.conditioningModule.assembleConditionVector({
+            dimensions: conditionDimensions, her54,
+            sparkEvaluation, stepEvaluation });
+        }
+        // Adapter modules failed to load: HER54 slots 0-17 with exact
+        // zeros elsewhere, labelled absent in the receipt. Never a
+        // wrong-width vector into the graph.
+        const out = Array(conditionDimensions).fill(0);
+        for (let i = 0; i < 18; i++) out[i] = her54[i];
+        return out;
+      };
+      const conditionForBrain = assembleForBrain(condition54);
+      const condition54ForBrain = conditionForBrain;
       const condition54Hash = condition54 ? await (async (values) => {
         const bytes = new Uint8Array(Float32Array.from(values).buffer);
         const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
@@ -1182,9 +1263,7 @@
             throw new Error('HER54 runtime returned an invalid 54D state');
           const her54 = snapshot.state.map((value) =>
             Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
-          return sparkTurn.module
-            ? sparkTurn.module.applySparkSignalToCondition54(her54, sparkEvaluation)
-            : her54;
+          return assembleForBrain(her54);
         };
       };
       // Shared teacher memory flows back into Zeref's own pinned inference,
@@ -1205,9 +1284,14 @@
         onPiece: (t, gen) => { made = gen.length; },
         makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined,
         contextText: contextInfo.text,
+        condition: conditionForBrain,
         condition54: condition54ForBrain,
+        conditionSparkSignal: sparkEvaluation,
         condition54SparkSignal: sparkEvaluation,
+        conditionStepSignal: stepEvaluation,
+        conditionProvider: condition54 ? makeTokenConditionProvider(physicsRuntime, () => { primaryFeedback.advanced = true; }) : undefined,
         condition54Provider: condition54 ? makeTokenConditionProvider(physicsRuntime, () => { primaryFeedback.advanced = true; }) : undefined,
+        conditionDiagnostics: diagnostics,
         condition54Diagnostics: diagnostics,
         maxNewTokens: LIGHT_TALK ? PINNED_MAX_NEW : (/\\b(ascii|draw|drawing|sketch|diagram|text art)\\b/i.test(text) ? 96 : PINNED_MAX_NEW),
       });
@@ -1237,20 +1321,26 @@
           ? independentSnapshot.state.map((value) => Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0)
           : condition54;
         const independentFeedback = { advanced: false };
-        const independentCondition54ForBrain = independentCondition54 && sparkTurn.module
-          ? sparkTurn.module.applySparkSignalToCondition54(independentCondition54, sparkEvaluation)
-          : independentCondition54;
+        const independentConditionForBrain = assembleForBrain(independentCondition54);
+        const independentCondition54ForBrain = independentConditionForBrain;
         independent = await brain.talk(
           [...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }],
           thoughtPrompt,
           {
             makePick: useDice ? qm.dice(brain.record, roll + 1).makePick : undefined,
             contextText: [contextInfo.text, replyPhysicsContext].filter(Boolean).join('\\n\\n'),
+            condition: independentConditionForBrain,
             condition54: independentCondition54ForBrain,
+            conditionSparkSignal: sparkEvaluation,
             condition54SparkSignal: sparkEvaluation,
+            conditionStepSignal: stepEvaluation,
+            conditionProvider: independentCondition54
+              ? makeTokenConditionProvider(physicsRuntime, () => { independentFeedback.advanced = true; })
+              : undefined,
             condition54Provider: independentCondition54
               ? makeTokenConditionProvider(physicsRuntime, () => { independentFeedback.advanced = true; })
               : undefined,
+            conditionDiagnostics: diagnostics,
             condition54Diagnostics: diagnostics,
             maxNewTokens: 48,
           },
@@ -1296,8 +1386,8 @@
         note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
       }
       const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record' });
-      const conditionMode = brain.manifest && brain.manifest.conditioning && brain.manifest.conditioning.input === 'condition54'
-        ? 'onnx_condition54' : 'prompt_only';
+      const conditionMode = brain.conditioning && brain.conditioning.input
+        ? 'onnx_' + brain.conditioning.input : 'prompt_only';
       const heartbeatReceipt = await recordHeartbeat({
         kind: 'zeref',
         inputText: text,
@@ -1305,7 +1395,7 @@
         physicsBefore,
         physicsAfter: physicsSnapshot,
         model: { id: 'bb-deada969', name: 'Zeref pinned browser brain', source: 'pinned_browser_onnx', dtype: null, device: 'browser_wasm', checkpoint: step, conditioning: conditionMode },
-        condition54: conditionMode === 'onnx_condition54' ? condition54 : null,
+        condition54: conditionMode !== 'prompt_only' ? condition54 : null,
         feedback: {
           runtimeAdvanced: !!(physicsSnapshot && physicsBefore && physicsSnapshot.tick > physicsBefore.tick),
           independentThought: !!(independent && independent.text.trim()),
@@ -1369,7 +1459,20 @@
         ? sparkTurn.module.sparkSignalReceiptLine(sparkEvaluation)
         : 'spark_signal: applied false, absent, slots 18-53 exact zero'
           + ' · state/derivative SIMULATED (rigetti.sim.qvm, not QPU), respark RECORDED-derived'
-          + ' · columns 18-53 are zero until a gate-promoted pin with trained columns lands, so feeding them today is function-preserving');
+          + ' · columns 18-53 live status unavailable from the manifest; no zero-column claim is made');
+      if (conditionDimensions === 62) {
+        receiptLines.push(sparkTurn.stepModule
+          ? sparkTurn.stepModule.stepSignalReceiptLine(stepEvaluation)
+          : 'step_signal: applied false, absent, slots 54-61 exact zero'
+            + ' · pin/cycle/lessons DERIVED, runner RECORDED-derived, round DERIVED'
+            + ' · frozen per turn');
+      }
+      receiptLines.push('conditioning: ' + (brain.conditioning
+        ? brain.conditioning.input + ' ' + brain.conditioning.dimensions + 'D '
+          + brain.conditioning.path : 'prompt only')
+        + ' · frozen per turn (prefill and every decode step, not per-token dynamic)'
+        + (manifest && manifest.conditioning && manifest.conditioning.per_token_dynamic === true
+          ? ' · manifest per_token_dynamic field is stale and was not served' : ''));
       const promptKept = (kind) => serving && Array.isArray(serving.contextSections)
         ? serving.contextSections.filter((s) => s.kind === kind).length : null;
       const kept = serving

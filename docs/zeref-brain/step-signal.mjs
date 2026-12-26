@@ -1,0 +1,379 @@
+// Step signal into condition62 slots 54-61.
+//
+// Producer contract (Beast lane): the Onyxx meta publishes a
+// step_signal block {schema beastbox-step-signal/v1, vector8, mask8,
+// counters {pin_step, cycle, runner_t, lessons, applied_in_round},
+// labels, generated_at and/or age_seconds, presence}. Talk reads it
+// from the same meta fetch sparkPoll already makes; no new polling.
+//
+// Slot map and labels are canonical here and never upgraded from the
+// block's own label strings:
+//   54 pin_step_log        DERIVED            tanh(log10(pin_step/14000))
+//   55 cycle_log           DERIVED            tanh(log10(cycle/10))
+//   56 runner_t_log        RECORDED-derived   tanh((log10(runner_t)-9)/2)
+//   57 runner_phase_sin    RECORDED-derived   0.5 sin(2pi (t mod 1e6)/1e6)
+//   58 runner_phase_cos    RECORDED-derived   0.5 cos(2pi (t mod 1e6)/1e6)
+//   59 round_phase_sin     DERIVED            0.5 sin(2pi (applied mod 320)/320)
+//   60 round_phase_cos     DERIVED            0.5 cos(2pi (applied mod 320)/320)
+//   61 lessons_log         DERIVED            tanh(log10(lessons/1000))
+//
+// Freshness: runner and round slots (56-60) are fed only while the
+// block is at most 480 seconds old, the same threshold as spark
+// (producer age plus poll slack). Stale, absent, or invalid feeds
+// exact zeros in 56-60 and the receipt says so. Pin, cycle, and
+// lessons are slow counters: when the block is absent or stale they
+// are computed client-side from the served manifest provenance and
+// ledger (or a live card when the caller supplies one), labelled
+// DERIVED with the source age shown. Runner t is never faked from a
+// display counter. The one other runner source allowed is a HER54
+// receipt spark_live_step whose own generated_at stamp is fresh
+// inside 480 seconds, labelled RECORDED-derived; round slots stay
+// exact zero ABSENT in that path because no applied counter rides it.
+import { stepColumnsNote } from './conditioning.mjs?v=step1';
+
+export const STEP_SIGNAL_SCHEMA = 'beastbox-step-signal/v1';
+export const STEP_SIGNAL_STALE_AFTER_SECONDS = 480;
+
+export const STEP_SLOT_MAP = Object.freeze([
+  Object.freeze({ slot: 54, name: 'pin_step_log', label: 'DERIVED', counter: 'pin_step' }),
+  Object.freeze({ slot: 55, name: 'cycle_log', label: 'DERIVED', counter: 'cycle' }),
+  Object.freeze({ slot: 56, name: 'runner_t_log', label: 'RECORDED-derived', counter: 'runner_t' }),
+  Object.freeze({ slot: 57, name: 'runner_phase_sin', label: 'RECORDED-derived', counter: 'runner_t' }),
+  Object.freeze({ slot: 58, name: 'runner_phase_cos', label: 'RECORDED-derived', counter: 'runner_t' }),
+  Object.freeze({ slot: 59, name: 'round_phase_sin', label: 'DERIVED', counter: 'applied_in_round' }),
+  Object.freeze({ slot: 60, name: 'round_phase_cos', label: 'DERIVED', counter: 'applied_in_round' }),
+  Object.freeze({ slot: 61, name: 'lessons_log', label: 'DERIVED', counter: 'lessons' }),
+]);
+
+const finite = (value) => typeof value === 'number' && Number.isFinite(value);
+const zeros8 = () => Array(8).fill(0);
+const noMask = () => Array(8).fill(false);
+
+// The contract transforms. A counter that is missing or out of domain
+// leaves its slots masked off (exact zero when fed), never guessed.
+// applied_in_round may be 0: phase zero is a real value (sin 0, cos
+// 0.5), so its mask is on. Pin, cycle, lessons, and runner_t must be
+// positive for their log transforms.
+export function stepSignalVectorFromCounters(counters) {
+  const c = counters && typeof counters === 'object' ? counters : {};
+  const vector8 = zeros8();
+  const mask8 = noMask();
+  const set = (index, value) => {
+    if (finite(value) && Math.abs(value) <= 1) {
+      vector8[index] = value;
+      mask8[index] = true;
+    }
+  };
+  if (finite(c.pin_step) && c.pin_step > 0) {
+    set(0, Math.tanh(Math.log10(c.pin_step / 14000)));
+  }
+  if (finite(c.cycle) && c.cycle > 0) {
+    set(1, Math.tanh(Math.log10(c.cycle / 10)));
+  }
+  if (finite(c.runner_t) && c.runner_t > 0) {
+    set(2, Math.tanh((Math.log10(c.runner_t) - 9) / 2));
+    const phase = 2 * Math.PI * ((c.runner_t % 1e6) / 1e6);
+    set(3, 0.5 * Math.sin(phase));
+    set(4, 0.5 * Math.cos(phase));
+  }
+  if (finite(c.applied_in_round) && c.applied_in_round >= 0) {
+    const phase = 2 * Math.PI * ((c.applied_in_round % 320) / 320);
+    set(5, 0.5 * Math.sin(phase));
+    set(6, 0.5 * Math.cos(phase));
+  }
+  if (finite(c.lessons) && c.lessons > 0) {
+    set(7, Math.tanh(Math.log10(c.lessons / 1000)));
+  }
+  return { vector8, mask8 };
+}
+
+function sanitizedCounters(counters) {
+  const c = counters && typeof counters === 'object' ? counters : {};
+  const out = {};
+  for (const key of ['pin_step', 'cycle', 'runner_t', 'lessons', 'applied_in_round']) {
+    out[key] = finite(c[key]) && c[key] >= 0 ? c[key] : null;
+  }
+  return out;
+}
+
+function stampMs(value) {
+  if (finite(value)) return value > 1e12 ? value : value * 1000;
+  const parsed = Date.parse(value || '');
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+// Age of a published block in seconds, or null when no honest age can
+// be computed. age_seconds on the block is its age at publish (the
+// spark tick_age_seconds pattern), so time since the publish stamp
+// adds to it. Without age_seconds, age is time since generated_at.
+// A stamp more than 60 seconds ahead of this device clock is a feed
+// or clock mismatch and returns null, which the caller treats stale.
+function blockAgeSeconds(block, publishedAtMs, nowMs) {
+  const generatedMs = stampMs(block.generated_at ?? block.generated_at_utc
+    ?? block.published_at ?? block.published_at_utc);
+  const publishMs = finite(publishedAtMs) ? publishedAtMs : generatedMs;
+  const declaredAge = finite(block.age_seconds) && block.age_seconds >= 0
+    ? block.age_seconds
+    : (finite(block.source_age_seconds) && block.source_age_seconds >= 0
+      ? block.source_age_seconds : null);
+  if (!finite(nowMs)) return null;
+  if (publishMs !== null && finite(publishMs)) {
+    const elapsed = (nowMs - publishMs) / 1000;
+    if (elapsed < -60) return null;
+    return (declaredAge ?? 0) + Math.max(0, elapsed);
+  }
+  return declaredAge;
+}
+
+function cycleFromManifest(manifest) {
+  const conditioning = manifest && manifest.conditioning;
+  if (conditioning && Number.isInteger(conditioning.cycle) && conditioning.cycle > 0) {
+    return conditioning.cycle;
+  }
+  const provenance = manifest && manifest.provenance;
+  if (provenance && Number.isInteger(provenance.cycle) && provenance.cycle > 0) {
+    return provenance.cycle;
+  }
+  const tag = provenance && typeof provenance.release_tag === 'string'
+    ? provenance.release_tag : '';
+  const match = /cycle-(\d+)/.exec(tag);
+  return match ? Number(match[1]) : null;
+}
+
+// Slow-counter fallback sources, in priority order per counter. The
+// served manifest is first for pin and lessons because those slots
+// describe the pin actually answering; a live card is the fallback
+// and its age is shown either way.
+function fallbackCounters(manifest, liveCard, nowMs) {
+  const provenance = (manifest && manifest.provenance) || {};
+  const conditioning = (manifest && manifest.conditioning) || {};
+  const ledger = (manifest && manifest.ledger_accounting) || {};
+  const manifestAge = (() => {
+    const exportedMs = stampMs(provenance.exported_at);
+    return exportedMs !== null && finite(nowMs)
+      ? Math.max(0, (nowMs - exportedMs) / 1000) : null;
+  })();
+  const cardAge = (() => {
+    if (!liveCard || typeof liveCard !== 'object') return null;
+    const cardMs = stampMs(liveCard.generated_at ?? liveCard.generated_at_utc
+      ?? liveCard.at ?? liveCard.updated_at);
+    return cardMs !== null && finite(nowMs)
+      ? Math.max(0, (nowMs - cardMs) / 1000) : null;
+  })();
+  const card = liveCard && typeof liveCard === 'object' ? liveCard : {};
+  const pick = (candidates) => {
+    for (const candidate of candidates) {
+      if (finite(candidate.value) && candidate.value > 0) return candidate;
+    }
+    return { value: null, source: null, ageSeconds: null };
+  };
+  return {
+    pin_step: pick([
+      { value: provenance.training_steps, source: 'manifest provenance.training_steps', ageSeconds: manifestAge },
+      { value: conditioning.trained_steps, source: 'manifest conditioning.trained_steps', ageSeconds: manifestAge },
+      { value: card.pin_step ?? card.pinStep ?? card.training_steps, source: 'live card pin_step', ageSeconds: cardAge },
+    ]),
+    cycle: pick([
+      { value: cycleFromManifest(manifest), source: 'manifest provenance release_tag cycle', ageSeconds: manifestAge },
+      { value: card.cycle, source: 'live card cycle', ageSeconds: cardAge },
+    ]),
+    lessons: pick([
+      { value: ledger.S_taught_lessons, source: 'manifest ledger_accounting.S_taught_lessons', ageSeconds: manifestAge },
+      { value: conditioning.lessons, source: 'manifest conditioning.lessons', ageSeconds: manifestAge },
+      { value: card.lessons ?? card.lesson_count, source: 'live card lessons', ageSeconds: cardAge },
+    ]),
+  };
+}
+
+// Evaluate the published step_signal block for one turn.
+// Options: publishedAtMs (meta generated_at_utc in epoch ms), nowMs,
+// manifest (served browser manifest, for the slow-counter fallback
+// and the columns note), liveCard (optional), her54Receipt (optional,
+// spark_live_step used only when its stamp is fresh inside 480s).
+export function evaluateStepSignal(block, {
+  publishedAtMs = null,
+  nowMs = Date.now(),
+  manifest = null,
+  liveCard = null,
+  her54Receipt = null,
+} = {}) {
+  const vector8 = zeros8();
+  const mask8 = noMask();
+  const slotSources = Array(8).fill(null);
+  const slotAges = Array(8).fill(null);
+  const slotStatus = Array(8).fill('absent');
+  let counters = sanitizedCounters(null);
+  let presence = null;
+  let ageSeconds = null;
+  let blockStatus = 'absent';
+  let source = 'absent';
+
+  const validBlock = block && typeof block === 'object'
+    && block.schema === STEP_SIGNAL_SCHEMA;
+  if (validBlock) {
+    presence = typeof block.presence === 'string' ? block.presence : null;
+    counters = sanitizedCounters(block.counters);
+    ageSeconds = blockAgeSeconds(block, publishedAtMs, nowMs);
+    const vectorValid = Array.isArray(block.vector8) && block.vector8.length === 8
+      && block.vector8.every((value) => finite(value) && Math.abs(value) <= 1);
+    const maskValid = Array.isArray(block.mask8) && block.mask8.length === 8
+      && block.mask8.every((value) => typeof value === 'boolean');
+    if (block.applied === false || presence === 'ABSENT') {
+      blockStatus = 'absent';
+    } else if (ageSeconds === null || ageSeconds > STEP_SIGNAL_STALE_AFTER_SECONDS) {
+      blockStatus = 'stale';
+    } else if (vectorValid && maskValid) {
+      blockStatus = 'fresh';
+      source = 'step_signal_block';
+      for (let i = 0; i < 8; i++) {
+        if (block.mask8[i] === true) {
+          vector8[i] = block.vector8[i];
+          mask8[i] = true;
+          slotSources[i] = 'step_signal block vector8';
+          slotAges[i] = ageSeconds;
+          slotStatus[i] = 'fresh';
+        }
+      }
+    } else if (Object.values(counters).some((value) => value !== null)) {
+      // Fresh block, unusable vector: recompute from its own counters
+      // with the contract transforms rather than feeding bad values.
+      blockStatus = 'fresh';
+      source = 'step_signal_counters_recomputed';
+      const recomputed = stepSignalVectorFromCounters(counters);
+      for (let i = 0; i < 8; i++) {
+        if (recomputed.mask8[i]) {
+          vector8[i] = recomputed.vector8[i];
+          mask8[i] = true;
+          slotSources[i] = 'step_signal block counters, contract transforms';
+          slotAges[i] = ageSeconds;
+          slotStatus[i] = 'fresh';
+        }
+      }
+    } else {
+      blockStatus = 'invalid';
+    }
+  }
+
+  if (blockStatus !== 'fresh') {
+    // Runner and round slots stay exact zero. Slow counters are
+    // computed from the manifest or live card, labelled with age.
+    for (let i = 2; i <= 6; i++) slotStatus[i] = blockStatus === 'stale' ? 'stale' : 'absent';
+    const fallback = fallbackCounters(manifest, liveCard, nowMs);
+    const slow = [
+      [0, fallback.pin_step, 'pin_step'],
+      [1, fallback.cycle, 'cycle'],
+      [7, fallback.lessons, 'lessons'],
+    ];
+    let anySlow = false;
+    for (const [index, picked, key] of slow) {
+      if (picked.value !== null) {
+        const computed = stepSignalVectorFromCounters({ [key]: picked.value });
+        if (computed.mask8[index]) {
+          vector8[index] = computed.vector8[index];
+          mask8[index] = true;
+          slotSources[index] = picked.source;
+          slotAges[index] = picked.ageSeconds;
+          slotStatus[index] = 'derived_fallback';
+          counters[key] = picked.value;
+          anySlow = true;
+        }
+      }
+    }
+    if (anySlow) source = 'manifest_fallback';
+
+    // HER54 receipt runner step, fresh stamp only. This is the only
+    // non-block runner source, and it never fills the round slots.
+    const receipt = her54Receipt && typeof her54Receipt === 'object' ? her54Receipt : null;
+    const receiptStep = receipt && finite(receipt.spark_live_step)
+      && receipt.spark_live_step > 0 ? receipt.spark_live_step : null;
+    const receiptMs = receipt
+      ? stampMs(receipt.generated_at ?? receipt.generated_at_utc ?? receipt.at) : null;
+    const receiptAge = receiptMs !== null && finite(nowMs)
+      ? (nowMs - receiptMs) / 1000 : null;
+    if (receiptStep !== null && receiptAge !== null
+        && receiptAge >= -60 && receiptAge <= STEP_SIGNAL_STALE_AFTER_SECONDS) {
+      const computed = stepSignalVectorFromCounters({ runner_t: receiptStep });
+      for (let i = 2; i <= 4; i++) {
+        vector8[i] = computed.vector8[i];
+        mask8[i] = true;
+        slotSources[i] = 'HER54 receipt spark_live_step';
+        slotAges[i] = Math.max(0, receiptAge);
+        slotStatus[i] = 'fresh';
+      }
+      counters.runner_t = receiptStep;
+      source = source === 'manifest_fallback'
+        ? 'manifest_fallback+her54_receipt' : 'her54_receipt';
+    }
+  }
+
+  const applied = mask8.some(Boolean);
+  const runnerLive = mask8[2] || mask8[3] || mask8[4];
+  const status = blockStatus === 'fresh'
+    ? (mask8.every(Boolean) ? 'fresh' : 'partial')
+    : (applied ? 'partial' : blockStatus);
+  const slots = STEP_SLOT_MAP.map((slot, i) => ({
+    slot: slot.slot,
+    name: slot.name,
+    label: slot.label,
+    value: mask8[i] ? vector8[i] : 0,
+    masked: mask8[i],
+    status: slotStatus[i],
+    source: slotSources[i],
+    ageSeconds: slotAges[i],
+  }));
+  return {
+    applied,
+    status,
+    blockStatus,
+    presence,
+    vector8: vector8.map((value, i) => (mask8[i] ? value : 0)),
+    mask8,
+    counters,
+    ageSeconds,
+    staleAfterSeconds: STEP_SIGNAL_STALE_AFTER_SECONDS,
+    source,
+    runnerLive,
+    slots,
+    columnsNote: stepColumnsNote(manifest),
+  };
+}
+
+// Place an evaluated step signal into a condition62 vector. Slots
+// 0-53 keep their values; slots 54-61 become the masked vector8.
+export function applyStepSignalToCondition62(condition62, evaluation) {
+  if (!Array.isArray(condition62) || condition62.length !== 62
+      || !condition62.every((value) => finite(value) && Math.abs(value) <= 1)) {
+    throw new Error('condition62 must contain 62 finite values in [-1,1]');
+  }
+  const out = condition62.slice();
+  const vector = evaluation && evaluation.applied === true
+    && Array.isArray(evaluation.vector8) && evaluation.vector8.length === 8
+    ? evaluation.vector8 : zeros8();
+  const mask = evaluation && Array.isArray(evaluation.mask8)
+    && evaluation.mask8.length === 8 ? evaluation.mask8 : null;
+  for (let i = 0; i < 8; i++) out[54 + i] = mask && mask[i] !== true ? 0 : vector[i];
+  return out;
+}
+
+const fmtAge = (seconds) => (finite(seconds) ? Math.round(seconds) + 's' : 'age unavailable');
+
+// One collapsed-receipt line naming every step slot with its value,
+// label, status, and age. The summary shape of the Talk receipt is
+// unchanged; this line rides inside the expandable body.
+export function stepSignalReceiptLine(evaluation) {
+  const e = evaluation && typeof evaluation === 'object' ? evaluation : null;
+  if (!e || !Array.isArray(e.slots)) {
+    return 'step_signal: applied false, absent, slots 54-61 exact zero'
+      + ' · pin/cycle/lessons DERIVED, runner RECORDED-derived, round DERIVED'
+      + ' · frozen per turn';
+  }
+  const slotText = e.slots.map((slot) => slot.slot + ' ' + slot.name + '='
+    + slot.value.toFixed(3) + ' ' + slot.label + ' ' + slot.status.toUpperCase()
+    + ' ' + fmtAge(slot.ageSeconds)).join('; ');
+  return 'step_signal: applied ' + (e.applied === true) + ', ' + e.status
+    + ', source ' + e.source
+    + ' · slots 54-61 [' + slotText + ']'
+    + ' · runner/round stale after ' + STEP_SIGNAL_STALE_AFTER_SECONDS + 's'
+    + ' · ' + e.columnsNote
+    + ' · frozen per turn';
+}

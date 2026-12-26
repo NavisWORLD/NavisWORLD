@@ -16,6 +16,11 @@
 // quantum-record dice (qrec.mjs, sha256 over RECORDED IBM shot records; default since Cory's 2026-11-21 7:00 PM CT
 // decision). There is no unseeded randomness anywhere: with the same thread and the same receipt, a reply replays exactly.
 import { allocateContextText, CONTEXT_CHAR_BUDGET } from './context-budget.mjs?v=talkfix1';
+import {
+  resolveConditioningSpec, sparkColumnsNote, stepColumnsNote,
+} from './conditioning.mjs?v=step1';
+
+export { resolveConditioningSpec, sparkColumnsNote, stepColumnsNote };
 
 export const MAX_NEW_TOKENS = 64;
 export const MAX_PROMPT_TOKENS = 448;
@@ -30,21 +35,28 @@ export const PAD_ID = 0;
 export const BOS_ID = 1;
 export const UNK_ID = 3;
 export const BANNED_SPECIAL_IDS = Object.freeze([PAD_ID, BOS_ID, UNK_ID]);
-// Training support for condition54 is slots 0-17 (HER54 DERIVED) as one
-// constant vector per sequence, plus slots 18-53 from the published
+// Training support is one constant conditioning vector per sequence:
+// slots 0-17 HER54 DERIVED, slots 18-53 from the published
 // spark_signal block (state 18-29 and derivative 30-41 SIMULATED,
-// respark 42-53 RECORDED-derived; see spark-signal.mjs). HER54 hash
-// features in slots 19-53 are text-hash leakage and must never reach
-// the brain: they are masked to zero unless the caller passes a fresh
-// spark-labelled evaluation, in which case slots 18-53 carry the spark
-// vector36 exactly. Pin 52,784 columns 18-53 are still zero weights, so
-// feeding them today is function-preserving; a gate-promoted pin with
-// trained columns makes the same feed live with no page change. The
-// vector is frozen for the whole turn.
+// respark 42-53 RECORDED-derived; see spark-signal.mjs), and on a
+// condition62 pin slots 54-61 from the step_signal block (see
+// step-signal.mjs). HER54 hash features in slots 19-53 are text-hash
+// leakage and must never reach the brain: they are masked to zero
+// unless the caller passes a fresh spark-labelled evaluation, in
+// which case slots 18-53 carry the spark vector36 exactly. Step
+// slots survive the mask only with a step evaluation whose mask
+// already zeroed absent and stale slots. Whether columns 18-53 or
+// 54-61 are trained live is read from the served manifest, never
+// asserted here: at pin 54,704 columns 18-53 are live (norm
+// 0.046310). The vector is frozen for the whole turn, prefill and
+// every decode step, whatever a stale manifest per_token_dynamic
+// field says.
 export const COND54_LIVE_SLOTS = 18;
 export const COND54_HER54_LABEL = 'HER54 DERIVED slots 0-17';
 export const COND54_SPARK_LABEL = 'spark_signal slots 18-53: state/derivative SIMULATED (rigetti.sim.qvm, not QPU), respark RECORDED-derived';
 export const COND54_LABEL = COND54_HER54_LABEL + '; slots 18-53 exact zero unless a fresh spark_signal block is fed';
+export const COND62_STEP_LABEL = 'step_signal slots 54-61: pin/cycle/lessons/round DERIVED, runner RECORDED-derived';
+export const COND62_LABEL = COND54_LABEL + '; slots 54-61 exact zero unless a step_signal evaluation is fed';
 
 export function formatPrompt(messages) {
   return messages.map((m) => `${m.role}: ${m.content}`).join('\n') + '\nassistant:';
@@ -177,21 +189,38 @@ async function conditionHash(values) {
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-// Validate, then mask to the trained support. Default (every non-spark
-// vector, including the raw HER54 state): slots 0-17 live, 18-53 zero,
-// so HER54 hash features 19-53 can never leak into the brain. Only a
-// caller that already placed a fresh, spark-labelled vector36 into
-// slots 18-53 (spark-signal.mjs evaluateSparkSignal plus
-// applySparkSignalToCondition54) may pass { sparkSignal: true } to keep
-// those slots. There is no other way to open slots 18-53.
-export function maskCondition54(values, { sparkSignal = false } = {}) {
+// Validate, then mask to the trained support. Default (every
+// unlabelled vector, including the raw HER54 state): slots 0-17 live,
+// 18-53 zero, 54-61 zero, so HER54 hash features 19-53 can never leak
+// into the brain. Only a caller that already placed a fresh,
+// spark-labelled vector36 into slots 18-53 may pass
+// { sparkSignal: true } to keep those slots, and only a caller with
+// an evaluated step_signal vector8 (mask already applied, absent and
+// stale slots exact zero) may pass { stepSignal: true } to keep
+// slots 54-61. There is no other way to open those slots.
+export function maskConditionVector(values, { dimensions, sparkSignal = false, stepSignal = false } = {}) {
   const state = Float32Array.from(values || []);
-  if (state.length !== 54 || !state.every((value) => Number.isFinite(value) && Math.abs(value) <= 1))
-    throw new Error('condition54 must contain 54 finite values in [-1,1]');
+  const dims = dimensions ?? state.length;
+  if ((dims !== 54 && dims !== 62) || state.length !== dims
+      || !state.every((value) => Number.isFinite(value) && Math.abs(value) <= 1)) {
+    throw new Error('condition' + dims + ' must contain ' + dims
+      + ' finite values in [-1,1]');
+  }
   if (sparkSignal !== true) {
     for (let i = COND54_LIVE_SLOTS; i < 54; i++) state[i] = 0;
   }
+  if (dims === 62 && stepSignal !== true) {
+    for (let i = 54; i < 62; i++) state[i] = 0;
+  }
   return state;
+}
+
+export function maskCondition54(values, { sparkSignal = false } = {}) {
+  return maskConditionVector(values, { dimensions: 54, sparkSignal });
+}
+
+export function maskCondition62(values, { sparkSignal = false, stepSignal = false } = {}) {
+  return maskConditionVector(values, { dimensions: 62, sparkSignal, stepSignal });
 }
 
 function makeCache(ort, L, H, Dh, W, n, fastValues) {
@@ -209,49 +238,103 @@ function disposeTensor(tensor) {
   }
 }
 
-// session: an onnxruntime InferenceSession of the step graph; dims: manifest.dims.
-// condition54Provider, when supplied, is called once at prefill to read the
-// turn's HER54 DERIVED state with any fresh spark_signal vector already
-// placed in slots 18-53. condition54SparkSignal is that spark evaluation
-// (spark-signal.mjs); slots 18-53 survive the mask only when it applied.
-// The masked vector is then frozen for every decode step, matching the
-// constant-vector training support. Diagnostics
-// optionally run a parallel zero-state pass to measure the actual per-step
-// logit shift; this approximately doubles inference work.
-export async function generate(ort, session, dims, promptIds, {
-  maxNewTokens = MAX_NEW_TOKENS,
-  onPiece,
-  pick = null,
-  initialFastState = null,
-  initialCondition54 = null,
-  condition54Provider = null,
-  condition54SparkSignal = null,
-  condition54Diagnostics = false,
-  onCondition54Receipt = null,
-} = {}) {
+// session: an onnxruntime InferenceSession of the step graph; dims:
+// manifest.dims. Conditioning options (generic names, with the old
+// condition54 names kept as aliases for existing callers):
+//   conditioning: resolved spec from resolveConditioningSpec, or a
+//     manifest / conditioning block to resolve here. When supplied,
+//     the graph must carry exactly that input; a 62 manifest into a
+//     54 graph (or the reverse) is refused before any step runs.
+//   initialCondition / initialCondition54: the assembled vector.
+//   conditionProvider / condition54Provider: called once at prefill
+//     to read the turn vector; never called again on decode steps.
+//   conditionSparkSignal / condition54SparkSignal: spark evaluation;
+//     slots 18-53 survive the mask only when it applied fresh.
+//   conditionStepSignal: step evaluation; slots 54-61 survive the
+//     mask only when it applied, with its mask already zeroing absent
+//     and stale slots.
+// The masked vector is frozen for prefill and every decode step,
+// matching the constant-vector training support. Diagnostics
+// optionally run a parallel zero-state pass to measure the actual
+// per-step logit shift; this approximately doubles inference work.
+export async function generate(ort, session, dims, promptIds, opts = {}) {
+  const {
+    maxNewTokens = MAX_NEW_TOKENS,
+    onPiece,
+    pick = null,
+    initialFastState = null,
+  } = opts;
+  const initialCondition = opts.initialCondition ?? opts.initialCondition54 ?? null;
+  const conditionProvider = opts.conditionProvider ?? opts.condition54Provider ?? null;
+  const sparkEvaluation = opts.conditionSparkSignal ?? opts.condition54SparkSignal ?? null;
+  const stepEvaluation = opts.conditionStepSignal ?? null;
+  const diagnosticsWanted = (opts.conditionDiagnostics ?? opts.condition54Diagnostics) === true;
+  const onConditionReceipt = opts.onConditionReceipt ?? opts.onCondition54Receipt ?? null;
   const { n_layers: L, n_heads: H, head_dim: Dh, state_width: W, hebbian_dim: n, eos_id } = dims;
   const bos_id = Number.isInteger(dims.bos_id) ? dims.bos_id : BOS_ID;
   if (promptIds.length + maxNewTokens > dims.max_seq_len) throw new Error('context limit exceeded');
   const fastValues = initialFastState == null ? new Float32Array(n * n) : Float32Array.from(initialFastState);
   if (fastValues.length !== n * n || !fastValues.every(Number.isFinite)) throw new Error('invalid persisted Hebbian fast-state vector');
-  if (condition54Provider !== null && typeof condition54Provider !== 'function')
-    throw new Error('condition54Provider must be a function');
-  const sparkApplied = !!(condition54SparkSignal && condition54SparkSignal.applied === true
-    && condition54SparkSignal.status === 'fresh');
-  const maskOptions = { sparkSignal: sparkApplied };
-  let conditionValues = initialCondition54 == null ? null : maskCondition54(initialCondition54, maskOptions);
-  if (condition54Provider) {
-    const initial = await condition54Provider({ stage: 'prefill', stepIndex: 0, tokenIds: [] });
-    if (initial !== null && initial !== undefined) conditionValues = maskCondition54(initial, maskOptions);
+  if (conditionProvider !== null && typeof conditionProvider !== 'function')
+    throw new Error('conditionProvider must be a function');
+
+  // Geometry resolution, fail-closed. A declared spec decides; the
+  // graph must carry exactly that one condition input. Without a
+  // spec, the graph input names decide, and both inputs at once is
+  // ambiguous and refused. A supplied vector whose length disagrees
+  // with the geometry is refused by the mask below.
+  let spec = null;
+  if (opts.conditioning != null) {
+    spec = typeof opts.conditioning === 'object' && 'sparkSlotsLive' in opts.conditioning
+      ? opts.conditioning
+      : resolveConditioningSpec(opts.conditioning);
   }
-  // A caller with no HER54 DERIVED signal (the parity lane) gets the
+  const inputNames = session && Array.isArray(session.inputNames) ? session.inputNames : null;
+  const graphHas54 = inputNames ? inputNames.includes('condition54') : null;
+  const graphHas62 = inputNames ? inputNames.includes('condition62') : null;
+  if (spec && inputNames) {
+    const graphHasSpec = spec.dimensions === 62 ? graphHas62 : graphHas54;
+    const graphHasOther = spec.dimensions === 62 ? graphHas54 : graphHas62;
+    if (!graphHasSpec || graphHasOther) {
+      throw new Error('manifest requires ' + spec.input + ' (' + spec.dimensions
+        + 'D, ' + spec.path + ') but the ONNX session inputs are ['
+        + inputNames.join(', ') + ']; refusing a mismatched conditioning geometry');
+    }
+  }
+  if (!spec && graphHas54 && graphHas62) {
+    throw new Error('ONNX session carries both condition54 and condition62 inputs; '
+      + 'refusing an ambiguous conditioning geometry');
+  }
+  const dimensions = spec ? spec.dimensions
+    : (graphHas62 ? 62 : (graphHas54 ? 54
+      : (initialCondition != null ? initialCondition.length : null)));
+  const inputName = dimensions === 62 ? 'condition62'
+    : (dimensions === 54 ? 'condition54' : null);
+  if (dimensions !== null && dimensions !== 54 && dimensions !== 62) {
+    throw new Error('conditioning dimensions must be 54 or 62, got ' + dimensions);
+  }
+
+  const sparkApplied = !!(sparkEvaluation && sparkEvaluation.applied === true
+    && sparkEvaluation.status === 'fresh');
+  const stepApplied = dimensions === 62 && !!(stepEvaluation
+    && stepEvaluation.applied === true);
+  const maskOptions = { dimensions, sparkSignal: sparkApplied, stepSignal: stepApplied };
+  let conditionValues = initialCondition == null
+    ? null : maskConditionVector(initialCondition, maskOptions);
+  if (conditionProvider) {
+    const initial = await conditionProvider({ stage: 'prefill', stepIndex: 0, tokenIds: [] });
+    if (initial !== null && initial !== undefined) {
+      conditionValues = maskConditionVector(initial, maskOptions);
+    }
+  }
+  // A caller with no conditioning signal (the parity lane) gets the
   // explicit zero state when the graph requires the feed, never an
   // invented signal and never a missing-feed crash.
-  if (conditionValues === null && session && Array.isArray(session.inputNames)
-      && session.inputNames.includes('condition54')) {
-    conditionValues = new Float32Array(54);
+  if (conditionValues === null && inputName !== null && inputNames
+      && inputNames.includes(inputName)) {
+    conditionValues = new Float32Array(dimensions);
   }
-  const diagnostics = condition54Diagnostics === true && conditionValues !== null;
+  const diagnostics = diagnosticsWanted && conditionValues !== null;
   const primary = makeCache(ort, L, H, Dh, W, n, fastValues);
   const baseline = diagnostics ? makeCache(ort, L, H, Dh, W, n, fastValues) : null;
   const receipts = [];
@@ -261,9 +344,10 @@ export async function generate(ort, session, dims, promptIds, {
 
   const runCache = async (cache, tokenIds, condition) => {
     const idsTensor = new ort.Tensor('int64', BigInt64Array.from(tokenIds.map(BigInt)), [1, tokenIds.length]);
-    const conditionTensor = condition === null ? null : new ort.Tensor('float32', Float32Array.from(condition), [1, 54]);
+    const conditionTensor = condition === null ? null
+      : new ort.Tensor('float32', Float32Array.from(condition), [1, dimensions]);
     const inputs = { ids: idsTensor, ...cache };
-    if (conditionTensor) inputs.condition54 = conditionTensor;
+    if (conditionTensor && inputName) inputs[inputName] = conditionTensor;
     let output;
     try {
       output = await session.run(inputs);
@@ -282,49 +366,86 @@ export async function generate(ort, session, dims, promptIds, {
   };
 
   const step = async (tokenIds, stage, stepIndex) => {
-    // Frozen per turn: the provider is not called again on decode steps,
-    // so the same masked vector conditions prefill and every token.
+    // Frozen per turn: the provider is not called again on decode
+    // steps, so the same masked vector conditions prefill and every
+    // token. This is the contract even when a stale manifest field
+    // claims per_token_dynamic.
     logits = await runCache(primary, tokenIds, conditionValues);
     let maxLogitShift = null;
     if (baseline) {
-      const zero = new Float32Array(54);
+      const zero = new Float32Array(dimensions);
       const baselineLogits = await runCache(baseline, tokenIds, zero);
       let max = 0;
       for (let i = 0; i < logits.length; i++) max = Math.max(max, Math.abs(logits[i] - baselineLogits[i]));
       maxLogitShift = max;
     }
     if (conditionValues) {
+      const hash = await conditionHash(conditionValues);
+      const liveSlots = COND54_LIVE_SLOTS
+        + (sparkApplied ? 36 : 0)
+        + (stepApplied && Array.isArray(stepEvaluation.mask8)
+          ? stepEvaluation.mask8.filter(Boolean).length : 0);
       const receipt = {
         stage,
         stepIndex,
-        label: sparkApplied
-          ? COND54_HER54_LABEL + '; ' + COND54_SPARK_LABEL
-          : COND54_LABEL,
-        live_slots: sparkApplied ? 54 : COND54_LIVE_SLOTS,
-        masked_slots: sparkApplied
-          ? 'none; HER54 hash features 19-53 replaced by spark_signal vector36'
-          : '18-53 zero',
-        spark_signal: condition54SparkSignal && typeof condition54SparkSignal === 'object'
+        input: inputName,
+        dimensions,
+        label: COND54_HER54_LABEL
+          + (sparkApplied ? '; ' + COND54_SPARK_LABEL
+            : '; slots 18-53 exact zero unless a fresh spark_signal block is fed')
+          + (dimensions === 62
+            ? (stepApplied ? '; ' + COND62_STEP_LABEL
+              : '; slots 54-61 exact zero unless a step_signal evaluation is fed')
+            : ''),
+        live_slots: liveSlots,
+        masked_slots: [
+          sparkApplied
+            ? 'none; HER54 hash features 19-53 replaced by spark_signal vector36'
+            : '18-53 zero',
+          ...(dimensions === 62
+            ? [stepApplied
+              ? '54-61 masked by step_signal mask8; absent and stale slots exact zero'
+              : '54-61 zero']
+            : []),
+        ].join('; '),
+        spark_signal: sparkEvaluation && typeof sparkEvaluation === 'object'
           ? {
             applied: sparkApplied,
-            status: typeof condition54SparkSignal.status === 'string' ? condition54SparkSignal.status : 'absent',
-            norm: Number.isFinite(condition54SparkSignal.norm) ? condition54SparkSignal.norm : null,
-            saturation_fraction: Number.isFinite(condition54SparkSignal.saturationFraction)
-              ? condition54SparkSignal.saturationFraction : null,
-            tick: Number.isInteger(condition54SparkSignal.tick) ? condition54SparkSignal.tick : null,
-            age_seconds: Number.isFinite(condition54SparkSignal.ageSeconds)
-              ? condition54SparkSignal.ageSeconds : null,
+            status: typeof sparkEvaluation.status === 'string' ? sparkEvaluation.status : 'absent',
+            norm: Number.isFinite(sparkEvaluation.norm) ? sparkEvaluation.norm : null,
+            saturation_fraction: Number.isFinite(sparkEvaluation.saturationFraction)
+              ? sparkEvaluation.saturationFraction : null,
+            tick: Number.isInteger(sparkEvaluation.tick) ? sparkEvaluation.tick : null,
+            age_seconds: Number.isFinite(sparkEvaluation.ageSeconds)
+              ? sparkEvaluation.ageSeconds : null,
             label: 'state/derivative SIMULATED (rigetti.sim.qvm, not QPU), respark RECORDED-derived',
-            columns_note: 'columns 18-53 are zero until a gate-promoted pin with trained columns lands, so feeding them today is function-preserving',
+            columns_note: sparkEvaluation.columnsNote || sparkColumnsNote(spec),
           }
-          : { applied: false, status: 'absent' },
+          : { applied: false, status: 'absent', columns_note: sparkColumnsNote(spec) },
+        step_signal: dimensions === 62
+          ? (stepEvaluation && typeof stepEvaluation === 'object'
+            ? {
+              applied: stepApplied,
+              status: typeof stepEvaluation.status === 'string' ? stepEvaluation.status : 'absent',
+              source: typeof stepEvaluation.source === 'string' ? stepEvaluation.source : 'absent',
+              counters: stepEvaluation.counters || null,
+              age_seconds: Number.isFinite(stepEvaluation.ageSeconds)
+                ? stepEvaluation.ageSeconds : null,
+              stale_after_seconds: 480,
+              slots: Array.isArray(stepEvaluation.slots) ? stepEvaluation.slots : [],
+              columns_note: stepEvaluation.columnsNote || stepColumnsNote(spec),
+            }
+            : { applied: false, status: 'absent', columns_note: stepColumnsNote(spec) })
+          : null,
         frozen_per_turn: true,
-        c54_hash: await conditionHash(conditionValues),
+        per_token_dynamic: false,
+        condition_hash: hash,
+        c54_hash: hash,
         max_logit_shift: maxLogitShift,
         logit_shift_measured: maxLogitShift !== null,
       };
       receipts.push(receipt);
-      if (typeof onCondition54Receipt === 'function') onCondition54Receipt(receipt);
+      if (typeof onConditionReceipt === 'function') onConditionReceipt(receipt);
     }
   };
 
@@ -356,7 +477,11 @@ export async function generate(ort, session, dims, promptIds, {
       tokenIds: gen,
       stopReason,
       fastState: Float32Array.from(primary.fast.data),
+      conditionReceipts: receipts,
       condition54Receipts: receipts,
+      conditioning: spec
+        ? { input: spec.input, dimensions: spec.dimensions, path: spec.path, frozenPerTurn: true }
+        : (inputName ? { input: inputName, dimensions, frozenPerTurn: true } : null),
     };
   } finally {
     for (const cache of [primary, baseline]) {
@@ -387,8 +512,12 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
   const dice = opts.makePick ? await opts.makePick(promptIds) : null; // null = greedy
   const generated = await generate(ort, session, dims, promptIds, {
     ...opts, maxNewTokens, pick: dice ? dice.pick : null,
-    initialCondition54: opts.initialCondition54,
   });
+  const sparkEval = opts.conditionSparkSignal ?? opts.condition54SparkSignal ?? null;
+  const stepEval = opts.conditionStepSignal ?? null;
+  const sparkLive = !!(sparkEval && sparkEval.applied === true && sparkEval.status === 'fresh');
+  const stepLive = !!(stepEval && stepEval.applied === true);
+  const condDims = generated.conditioning ? generated.conditioning.dimensions : null;
   return {
     text: tokenizer.decode(generated.tokenIds),
     messages: assembled.messages,
@@ -396,7 +525,9 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
     tokenIds: generated.tokenIds,
     stopReason: generated.stopReason,
     fastState: generated.fastState,
+    conditionReceipts: generated.conditionReceipts,
     condition54Receipts: generated.condition54Receipts,
+    conditioning: generated.conditioning,
     servingReceipt: {
       promptTokens: assembled.promptTokens,
       maxPromptTokens,
@@ -406,14 +537,26 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
       contextSections: assembled.allocation.kept.map((s) => ({ kind: s.kind, chars: s.chars, truncated: s.truncated })),
       contextDropped: assembled.allocation.dropped.map((s) => s.kind),
       stopReason: generated.stopReason,
-      condition54Label: opts.condition54SparkSignal && opts.condition54SparkSignal.applied === true
-        && opts.condition54SparkSignal.status === 'fresh'
+      conditioning: generated.conditioning,
+      conditionLabel: COND54_HER54_LABEL
+        + (sparkLive ? '; ' + COND54_SPARK_LABEL
+          : '; slots 18-53 exact zero unless a fresh spark_signal block is fed')
+        + (condDims === 62
+          ? (stepLive ? '; ' + COND62_STEP_LABEL
+            : '; slots 54-61 exact zero unless a step_signal evaluation is fed')
+          : ''),
+      conditionLiveSlots: COND54_LIVE_SLOTS + (sparkLive ? 36 : 0)
+        + (stepLive && Array.isArray(stepEval.mask8)
+          ? stepEval.mask8.filter(Boolean).length : 0),
+      condition54Label: sparkLive
         ? COND54_HER54_LABEL + '; ' + COND54_SPARK_LABEL
         : COND54_LABEL,
-      condition54LiveSlots: opts.condition54SparkSignal && opts.condition54SparkSignal.applied === true
-        && opts.condition54SparkSignal.status === 'fresh' ? 54 : COND54_LIVE_SLOTS,
-      sparkSignal: opts.condition54SparkSignal || null,
+      condition54LiveSlots: sparkLive ? 54 : COND54_LIVE_SLOTS,
+      sparkSignal: sparkEval,
+      stepSignal: stepEval,
+      conditionFrozenPerTurn: true,
       condition54FrozenPerTurn: true,
+      perTokenDynamic: false,
     },
     receipt: dice ? dice.receipt : { mode: 'greedy' },
   };

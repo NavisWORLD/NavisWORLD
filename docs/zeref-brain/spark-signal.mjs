@@ -1,4 +1,4 @@
-// Spark signal into condition54 slots 18-53.
+// Spark signal into condition slots 18-53 (condition54 and condition62).
 //
 // Producer: beastbox/spark_signal.py (Beast PR #1423) publishes a
 // spark_signal block in zeref/onyxx-latest.json and zeref/onyxx-meta.json
@@ -12,10 +12,11 @@
 // SIMULATED (Rigetti rigetti.sim.qvm, not QPU); respark is
 // RECORDED-derived. There is no live quantum link in this feed.
 //
-// Honest bound: pin 52,784 columns 18-53 are still zero weights, so
-// feeding slots 18-53 on Talk today is function-preserving (multiplied
-// by zero). The feed becomes live automatically when a gate-promoted
-// pin with trained columns 18-53 lands. Nothing here forces promotion.
+// Honest bound: whether columns 18-53 are trained live is read from
+// the served manifest (spark_slots_18_53_live and the cond_in column
+// norm), never asserted from a fixed string. At pin 54,704 the norm
+// is 0.046310 and the columns are live, so the old fixed zero-column
+// note was false and is gone. Nothing here forces promotion.
 //
 // Freshness: the producer zeroes the signal when its tick is older than
 // 180 seconds at publish time. Talk adds 300 seconds of poll slack (the
@@ -24,6 +25,7 @@
 // at publish plus time since the meta generated_at_utc stamp, is at
 // most 480 seconds. Stale, absent, or invalid blocks feed exact zeros
 // in slots 18-53 and the receipt says so. Nothing is faked.
+import { sparkColumnsNote } from './conditioning.mjs?v=step1';
 
 export const SPARK_SIGNAL_SCHEMA = 'beastbox-spark-signal/v1';
 export const SPARK_SIGNAL_PRODUCER_STALE_SECONDS = 180;
@@ -32,9 +34,9 @@ export const SPARK_SIGNAL_STALE_AFTER_SECONDS =
   SPARK_SIGNAL_PRODUCER_STALE_SECONDS + SPARK_SIGNAL_POLL_SLACK_SECONDS;
 export const SPARK_SIGNAL_LABEL =
   'spark state/derivative SIMULATED (rigetti.sim.qvm, not QPU); respark RECORDED-derived';
-export const SPARK_SIGNAL_COLUMNS_NOTE =
-  'columns 18-53 are zero until a gate-promoted pin with trained columns lands, '
-  + 'so feeding them today is function-preserving';
+export { sparkColumnsNote };
+// Default when no manifest is supplied: unavailable, not a zero claim.
+export const SPARK_SIGNAL_COLUMNS_NOTE = sparkColumnsNote(null);
 
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
 const zeros36 = () => Array(36).fill(0);
@@ -49,7 +51,7 @@ function blockNorm(blocks, name) {
 // Returns a receipt-ready evaluation. vector36 is the exact vector to
 // feed into slots 18-53: the published vector (mask36 applied) when
 // fresh, exact zeros otherwise.
-export function evaluateSparkSignal(block, { publishedAtMs = null, nowMs = Date.now() } = {}) {
+export function evaluateSparkSignal(block, { publishedAtMs = null, nowMs = Date.now(), manifest = null } = {}) {
   const base = {
     applied: false,
     status: 'absent',
@@ -63,7 +65,7 @@ export function evaluateSparkSignal(block, { publishedAtMs = null, nowMs = Date.
     staleAfterSeconds: SPARK_SIGNAL_STALE_AFTER_SECONDS,
     label: SPARK_SIGNAL_LABEL,
     blockNorms: { state: null, derivative: null, respark: null },
-    columnsNote: SPARK_SIGNAL_COLUMNS_NOTE,
+    columnsNote: sparkColumnsNote(manifest),
   };
   if (!block || typeof block !== 'object' || block.schema !== SPARK_SIGNAL_SCHEMA) return base;
   base.presence = typeof block.presence === 'string' ? block.presence : null;
@@ -111,7 +113,8 @@ export function evaluateSparkSignal(block, { publishedAtMs = null, nowMs = Date.
   return base;
 }
 
-// Place an evaluated spark signal into condition54. Slots 0-17 keep the
+// Place an evaluated spark signal into a condition54 vector. Slots
+// 0-17 keep the
 // HER54 DERIVED values. Slots 18-53 become the spark vector36 when the
 // evaluation applied, exact zeros otherwise. HER54 hash features in
 // slots 19-53 are always overwritten here, never fed to the brain.
@@ -143,7 +146,7 @@ export function sparkSignalReceiptLine(evaluation) {
       + ' · tick ' + tick
       + ' · age ' + age
       + ' · state/derivative SIMULATED (rigetti.sim.qvm, not QPU), respark RECORDED-derived'
-      + ' · ' + SPARK_SIGNAL_COLUMNS_NOTE;
+      + ' · ' + (e.columnsNote || SPARK_SIGNAL_COLUMNS_NOTE);
   }
   const status = e.status === 'stale' ? 'stale' : 'absent';
   return 'spark_signal: applied false, ' + status + ', slots 18-53 exact zero'
@@ -155,5 +158,5 @@ export function sparkSignalReceiptLine(evaluation) {
     + SPARK_SIGNAL_PRODUCER_STALE_SECONDS + 's plus '
     + SPARK_SIGNAL_POLL_SLACK_SECONDS + 's poll slack)'
     + ' · state/derivative SIMULATED (rigetti.sim.qvm, not QPU), respark RECORDED-derived'
-    + ' · ' + SPARK_SIGNAL_COLUMNS_NOTE;
+    + ' · ' + (e.columnsNote || SPARK_SIGNAL_COLUMNS_NOTE);
 }
