@@ -1,10 +1,10 @@
 {
  "schema": "onyxx-her54-receipt/v1",
  "title": "HER54 Phase 2 verified receipt",
- "generated_at_utc": "2026-12-26T06:38:18Z",
- "run_id": "box-her54-live-20261226T063802Z",
+ "generated_at_utc": "2026-12-26T06:48:24Z",
+ "run_id": "box-her54-live-20261226T064807Z",
  "run_url": "https://github.com/NavisWORLD/The-beast-box-/commit/45b31e7b791205fbc371a73bfe29c08e5d34e795",
- "dedicated_her54_run_id": "box-her54-live-20261226T063802Z",
+ "dedicated_her54_run_id": "box-her54-live-20261226T064807Z",
  "dedicated_her54_run_url": "https://github.com/NavisWORLD/The-beast-box-/commit/45b31e7b791205fbc371a73bfe29c08e5d34e795",
  "commit": "45b31e7b791205fbc371a73bfe29c08e5d34e795",
  "tested_commit": "45b31e7b791205fbc371a73bfe29c08e5d34e795",
@@ -79,16 +79,16 @@
  },
  "publisher_artifact": {
   "publisher": "her54-live-refresh (box)",
-  "run_id": "box-her54-live-20261226T063802Z",
+  "run_id": "box-her54-live-20261226T064807Z",
   "commit": "45b31e7b791205fbc371a73bfe29c08e5d34e795",
-  "receipt_sha256": "abd9f0159091cd0d9a4b9eb21f764812af66b8162a62875a9f4f44bef7b8645f",
+  "receipt_sha256": "5bd889be3dca98aac47071f2efddc13ea667e167078c0f6031ea31ab9204cc2a",
   "receipt_sha256_scope": "sha256 of the receipt document with publisher_artifact removed, serialized as json.dumps(indent=1), utf-8"
  },
  "phase1_physics_unchanged": true,
  "phase1_test_frozen": true,
  "governance": "Pin governed separately by rawrphos-public-pin.json on Beast Box main; no pin step is hard-coded here. HER54 receipt refreshes every 10 minutes from the live loop on current main.",
- "spark_live_step": 1108530000,
- "spark_live_step_at": "2026-12-26T06:38:18Z",
- "spark_prev_step": 1108210000,
- "spark_prev_step_at": "2026-12-26T06:28:13Z"
+ "spark_live_step": 1109490000,
+ "spark_live_step_at": "2026-12-26T06:48:24Z",
+ "spark_prev_step": 1108530000,
+ "spark_prev_step_at": "2026-12-26T06:38:18Z"
 }
