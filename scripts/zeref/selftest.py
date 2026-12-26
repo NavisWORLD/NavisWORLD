@@ -397,10 +397,11 @@ check("__onyxxPhysicsRuntime" in host_js and "restorePhysicsRuntime" in host_js
       and "physicsRuntime.feedback(answer)" in models_js and "latest.snapshot" in host_js
       and "runtime.feedback(clean)" not in js,
       "pinned and guest model mouths restore bounded HER54 snapshots with exactly-once output feedback")
-check("initialCondition54" in cjs and "conditionTensor" in cjs and "session.inputNames" in bjs
-      and "conditionSpec.path !== 'cond54_direct'" in bjs and "physicsSnapshot.state" in js
-      and "condition54," in js,
-      "verified HER54 54D runtime state is passed as a real condition54 tensor to the pinned ONNX brain")
+check("initialCondition" in cjs and "conditionTensor" in cjs and "session.inputNames" in bjs
+      and "cond54_direct" in bjs and "cond62_direct" in bjs
+      and "resolveConditioningSpec" in bjs and "physicsSnapshot.state" in js
+      and "condition: conditionForBrain" in js,
+      "verified HER54 runtime state is assembled into the manifest-width condition tensor (54 rollback, 62 step slots) for the pinned ONNX brain, mismatch refused")
 check("__zerefLiveLedger" in ledger_js and "diceBit" in ledger_js and "diceTableSha" in ledger_js and "condition54Max" in ledger_js,
       "ledger publishes its live snapshot for the guest prompt")
 check("META_URL" in ledger_js and "LATEST_URL" in ledger_js and "LEDGER_URL" not in ledger_js
