@@ -134,13 +134,15 @@ assert.ok(guestShelfSource.includes("from './her54-runtime-host.mjs?v=talkfix1'"
 assert.ok(!browserSource.includes("conditionSpec.per_token_dynamic !== true"),
   'per-token dynamic feed is outside training support and must not be required');
 assert.ok(browserSource.includes('frozen for the whole turn'));
-assert.ok(browserSource.includes("conditionSpec.direct_weight_std"));
-assert.ok(browserSource.includes("conditionSpec.direct_weight_spectral_norm"));
+assert.ok(browserSource.includes("rawConditioning.direct_weight_std"));
+assert.ok(browserSource.includes("rawConditioning.direct_weight_spectral_norm"));
 assert.ok(!browserSource.includes('refusing static-only conditioning'),
   'static frozen conditioning is the trained geometry, not a refusal case');
 assert.ok(browserSource.includes("decodeTokenIds: (ids) => tokenizer.decode(ids)"));
 assert.ok(chatSource.includes("runtime.feedbackToken(tokenText)"));
-assert.ok(chatSource.includes("condition54Provider: condition54 ? makeTokenConditionProvider"));
+assert.ok(chatSource.includes("conditionProvider: condition54 ? makeTokenConditionProvider"));
+assert.ok(browserSource.includes("condition62"), '62 geometry accepted beside 54 rollback');
+assert.ok(chatSource.includes("conditionStepSignal: stepEvaluation"));
 assert.ok(physicsSource.includes("function feedbackToken(tokenText)"));
 assert.ok(modelAdapterSource.includes("feedbackToken(tokenText) {"));
 assert.ok(modelAdapterSource.includes("return physicsRuntime.feedbackToken(tokenText);"));

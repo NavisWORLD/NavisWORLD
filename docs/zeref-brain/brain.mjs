@@ -5,7 +5,7 @@
 import * as ort from './ort/ort.wasm.min.mjs';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply } from './core.mjs?v=spark1';
+import { reply, resolveConditioningSpec } from './core.mjs?v=step1';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState } from './adaptive-state.mjs';
 
@@ -156,31 +156,55 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     session = await ort.InferenceSession.create(await buf.arrayBuffer(), sessionOptions);
     buf = null;
   }
-  const conditionSpec = man.conditioning || null;
-  const expectsCondition54 = !!conditionSpec && conditionSpec.input === 'condition54';
-  const hasCondition54 = Array.isArray(session.inputNames) && session.inputNames.includes('condition54');
-  const conditionWeightGate = expectsCondition54
-    && conditionSpec.weight_gate === 'passed'
-    && Number.isInteger(conditionSpec.trained_steps) && conditionSpec.trained_steps > 0
-    && Number.isFinite(conditionSpec.direct_weight_l2) && conditionSpec.direct_weight_l2 > 0
-    && Number.isFinite(conditionSpec.direct_weight_std) && conditionSpec.direct_weight_std >= 1e-4
-    && conditionSpec.direct_weight_std <= 2.0
-    && Number.isFinite(conditionSpec.direct_weight_spectral_norm) && conditionSpec.direct_weight_spectral_norm > 0
-    && Number.isFinite(conditionSpec.nonzero_input_logit_max_abs_delta) && conditionSpec.nonzero_input_logit_max_abs_delta > 0;
-  // Serving geometry: HER54 DERIVED slots 0-17 plus, only when a fresh
-  // spark-labelled evaluation is passed, spark_signal slots 18-53
-  // (state/derivative SIMULATED, respark RECORDED-derived). HER54 hash
-  // features 19-53 stay masked out in core.mjs, frozen for the whole turn,
-  // whatever the manifest's per_token_dynamic field
-  // says. The old per-token dynamic feed was outside training support.
-  if (expectsCondition54 && (!hasCondition54 || conditionSpec.path !== 'cond54_direct'
-      || conditionSpec.dimensions !== 54 || !conditionWeightGate)) {
+  // Conditioning geometry, fail-closed both ways. Old pins declare
+  // condition54 / 54 / cond54_direct and must still load (rollback).
+  // New pins declare condition62 / 62 / cond62_direct. The graph must
+  // carry exactly the declared input: a 62 manifest served into a 54
+  // graph, a 54 manifest into a 62 graph, both inputs at once, or an
+  // undeclared condition input all refuse before she speaks. That
+  // sequencing is why this adapter lands before the first 62 pin
+  // export: the page must never refuse a brain it was not ready for,
+  // and must never silently feed the wrong width either.
+  let conditionSpec = null;
+  try {
+    conditionSpec = resolveConditioningSpec(man);
+  } catch (err) {
     try { session.release(); } catch { /* failed capability check */ }
-    throw new Error('manifest requires trained condition54 direct input, but the verified ONNX session does not provide it');
+    throw err;
   }
-  if (!expectsCondition54 && hasCondition54) {
+  const inputNames = Array.isArray(session.inputNames) ? session.inputNames : [];
+  const hasCondition54 = inputNames.includes('condition54');
+  const hasCondition62 = inputNames.includes('condition62');
+  const rawConditioning = man.conditioning || null;
+  const conditionWeightGate = !!conditionSpec
+    && rawConditioning.weight_gate === 'passed'
+    && Number.isInteger(rawConditioning.trained_steps) && rawConditioning.trained_steps > 0
+    && Number.isFinite(rawConditioning.direct_weight_l2) && rawConditioning.direct_weight_l2 > 0
+    && Number.isFinite(rawConditioning.direct_weight_std) && rawConditioning.direct_weight_std >= 1e-4
+    && rawConditioning.direct_weight_std <= 2.0
+    && Number.isFinite(rawConditioning.direct_weight_spectral_norm) && rawConditioning.direct_weight_spectral_norm > 0
+    && Number.isFinite(rawConditioning.nonzero_input_logit_max_abs_delta) && rawConditioning.nonzero_input_logit_max_abs_delta > 0;
+  // Serving geometry: HER54 DERIVED slots 0-17, spark_signal slots
+  // 18-53 only from a fresh spark-labelled evaluation, and on a 62
+  // pin step_signal slots 54-61 only from an evaluated step block
+  // (mask already applied). HER54 hash features 19-53 stay masked out
+  // in core.mjs. The vector is frozen for the whole turn, whatever
+  // the manifest's per_token_dynamic field says; a true value there
+  // is a stale export field, not the served contract. The old
+  // per-token dynamic feed was outside training support.
+  if (conditionSpec) {
+    const graphHasSpec = conditionSpec.dimensions === 62 ? hasCondition62 : hasCondition54;
+    const graphHasOther = conditionSpec.dimensions === 62 ? hasCondition54 : hasCondition62;
+    if (!graphHasSpec || graphHasOther || !conditionWeightGate) {
+      try { session.release(); } catch { /* failed capability check */ }
+      throw new Error('manifest requires trained ' + conditionSpec.input
+        + ' direct input (' + conditionSpec.dimensions + 'D, ' + conditionSpec.path
+        + '), but the verified ONNX session does not provide it');
+    }
+  }
+  if (!conditionSpec && (hasCondition54 || hasCondition62)) {
     try { session.release(); } catch { /* failed capability check */ }
-    throw new Error('ONNX session has an undeclared condition54 input; refusing an ambiguous model contract');
+    throw new Error('ONNX session has an undeclared condition input; refusing an ambiguous model contract');
   }
   const cached = stored;
   const sessionKey = 'bb-deada969';
@@ -193,7 +217,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     : new Float32Array(man.dims.hebbian_dim * man.dims.hebbian_dim);
   let adaptiveStepCount = restored.status === 'OK' ? restored.stepCount : 0;
   return {
-    manifest: man, from, cached, seconds: (performance.now() - t0) / 1000,
+    manifest: man, conditioning: conditionSpec, from, cached, seconds: (performance.now() - t0) / 1000,
     sha256: man.onnx.sha256, record, recordError,
     adaptiveState: {
       restored: restored.status === 'OK',
@@ -204,19 +228,30 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     decodeTokenIds: (ids) => tokenizer.decode(ids),
     countTokens: (text) => tokenizer.encode(String(text), true).length,
     talk: async (history, text, opts = {}) => {
-      const condition54 = expectsCondition54 ? opts.condition54 : null;
-      if (expectsCondition54 && (!Array.isArray(condition54) || condition54.length !== 54))
-        throw new Error('HER54 runtime did not provide the 54D condition vector required by this brain');
-      // No per-token provider is required: core reads the provider once
-      // at prefill when one is supplied, masks slots 18-53 to zero unless
-      // a fresh spark_signal evaluation was passed with the spark vector
-      // already placed there, and freezes the vector for the turn,
-      // matching training support.
+      const condition = conditionSpec
+        ? (opts.condition ?? opts.condition54 ?? null) : null;
+      if (conditionSpec && (!Array.isArray(condition)
+          || condition.length !== conditionSpec.dimensions))
+        throw new Error('HER54 runtime did not provide the ' + conditionSpec.dimensions
+          + 'D condition vector required by this brain');
+      // No per-token provider is required: core reads the provider
+      // once at prefill when one is supplied, masks slots 18-53 to
+      // zero unless a fresh spark_signal evaluation was passed with
+      // the spark vector already placed there, masks slots 54-61 to
+      // zero unless a step_signal evaluation was passed, and freezes
+      // the vector for the turn, matching training support.
       const result = await reply(ort, session, man.dims, tokenizer, history, text,
-        { ...opts, initialFastState: adaptiveFastState, initialCondition54: condition54,
-          condition54Provider: expectsCondition54 ? opts.condition54Provider : null,
-          condition54SparkSignal: expectsCondition54 ? (opts.condition54SparkSignal || null) : null,
-          condition54Diagnostics: expectsCondition54 && opts.condition54Diagnostics === true });
+        { ...opts, initialFastState: adaptiveFastState,
+          conditioning: conditionSpec,
+          initialCondition: condition,
+          conditionProvider: conditionSpec
+            ? (opts.conditionProvider ?? opts.condition54Provider ?? null) : null,
+          conditionSparkSignal: conditionSpec
+            ? (opts.conditionSparkSignal ?? opts.condition54SparkSignal ?? null) : null,
+          conditionStepSignal: conditionSpec && conditionSpec.dimensions === 62
+            ? (opts.conditionStepSignal ?? null) : null,
+          conditionDiagnostics: !!conditionSpec
+            && (opts.conditionDiagnostics ?? opts.condition54Diagnostics) === true });
       try {
         const nextStepCount = adaptiveStepCount + 1;
         const saved = await saveHebbianFastState({

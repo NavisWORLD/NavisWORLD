@@ -277,7 +277,7 @@ assert.match(js, /zeref-talk-lessons\/zeref\/instruct-turns\.jsonl/);
 assert.match(js, /zeref-talk-lessons\/zeref\/talk-lessons-ledger\.jsonl/);
 assert.match(js, /zeref-talk-lessons\/zeref\/talk-hebbian-state\.json/);
 assert.match(js, /rejected quality/);
-assert.match(html, /onyxx-console\.js\?v=spark1/);
+assert.match(html, /onyxx-console\.js\?v=step1/);
 assert.match(js, /runs\?per_page=1&branch=main/);
 assert.doesNotMatch(js, /(counter-talk-turns|counter-talk-admission|counter-talk-hebbian)'[^)]*'\d/);
 console.log('Public Talk loop counters contract: PASS');
@@ -287,3 +287,18 @@ assert.match(js, /Two different wires/);
 assert.doesNotMatch(js, /mouth not wired yet|remaining wire is the cond54 bank/);
 assert.match(js, /due\('respark', 300000\)/);
 assert.match(js, /deadline covers the body/);
+
+// Step signal card contract: condition62 slots 54-61 counters,
+// canonical labels, manifest-driven columns note, frozen per turn.
+for (const id of ['step-signal-applied','step-signal-detail','step-signal-vector','step-signal-counters','step-signal-age','step-signal-labels','step-signal-columns','step-signal-age-tag'])
+  assert.ok(html.includes('id="' + id + '"'), 'missing step signal element: ' + id);
+assert.match(js, /meta\.step_signal/);
+assert.match(js, /beastbox-step-signal\/v1/);
+assert.match(html, /STEP SIGNAL \/ CONDITION62 SLOTS 54-61/);
+assert.match(html, /runner slots are RECORDED-derived/);
+assert.match(html, /frozen per turn, not per-token dynamic/);
+assert.match(js, /step_slots_54_61_live/);
+assert.match(js, /spark_slots_18_53_live/);
+assert.ok(!html.includes('Columns 18-53 are zero until'), 'fixed zero-column claim gone from console');
+assert.ok(!js.includes('Columns 18-53 are zero until'), 'fixed zero-column claim gone from console js');
+console.log('Onyxx step signal card contract: PASS');

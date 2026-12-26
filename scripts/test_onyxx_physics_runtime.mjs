@@ -57,4 +57,13 @@ const sparse = projectObservation({ ledger: {}, receipt: {}, card: {}, senses: {
 assert.equal(sparse.slice(0, 19).filter(Number.isFinite).length, 0);
 assert.equal(sparse.slice(19).filter(Number.isFinite).length, 0);
 
-console.log('Onyxx physics runtime: 54D projection, bounded recurrence, deterministic replay, feedback, and sparse inputs passed.');
+// HER54 core slots 8 and 10 keep their trained tanh scales and sit
+// near zero at current counters; step counters ride condition62
+// slots 54-61 separately and never enter this recurrence.
+assert.ok(Math.abs(projected[8] - Math.tanh(50864 / 1000000)) < 1e-12);
+assert.ok(Math.abs(projected[10] - Math.tanh(48304 / 1000000)) < 1e-12);
+assert.ok(Math.abs(projected[8]) < 0.06 && Math.abs(projected[10]) < 0.06,
+  'world-step and pin slots near dead at HER54 scale, by design documented');
+assert.equal(first.dimensions, 54, 'physics runtime stays HER54, no step slots');
+
+console.log('Onyxx physics runtime: 54D projection, bounded recurrence, deterministic replay, feedback, sparse inputs, and near-dead step slots documented passed.');

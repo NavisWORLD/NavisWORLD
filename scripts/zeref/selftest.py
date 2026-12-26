@@ -247,7 +247,7 @@ bman = json.loads((brain_dir / "manifest.json").read_text(encoding="utf-8"))
 # HER54 receipt (timer fix, 2026-12-04). Anything else, including the old door, fails here.
 _chat_fetches = set(re.findall(r"fetch\((\w+)", js))
 check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"bust"} and all(n in js for n in ("fetchFresh(FEED)", "fetchFresh(LIVE)", "fetchFresh(DIARY_URL)", "fetchFresh(PIN_URL)", "fetchFresh(LATEST_URL)", "fetchFresh(META_URL)", "fetchFresh(LESSON_URL)"))
-      and "zeref-brain/brain.mjs?v=spark1" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
+      and "zeref-brain/brain.mjs?v=step1" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
 check("failed its sha256 check" in bjs and "(await sha256Hex(buf)) !== ch.sha256" in bjs and "new Blob(parts" in bjs and "tokenizer failed its sha256 check" in bjs
       and "new URL(ch.file, BASE)" in bjs and "new URL(man.tokenizer.file, BASE)" in bjs
       and "RELEASE_BASE" not in bjs,
@@ -397,10 +397,11 @@ check("__onyxxPhysicsRuntime" in host_js and "restorePhysicsRuntime" in host_js
       and "physicsRuntime.feedback(answer)" in models_js and "latest.snapshot" in host_js
       and "runtime.feedback(clean)" not in js,
       "pinned and guest model mouths restore bounded HER54 snapshots with exactly-once output feedback")
-check("initialCondition54" in cjs and "conditionTensor" in cjs and "session.inputNames" in bjs
-      and "conditionSpec.path !== 'cond54_direct'" in bjs and "physicsSnapshot.state" in js
-      and "condition54," in js,
-      "verified HER54 54D runtime state is passed as a real condition54 tensor to the pinned ONNX brain")
+check("initialCondition" in cjs and "conditionTensor" in cjs and "session.inputNames" in bjs
+      and "cond54_direct" in bjs and "cond62_direct" in bjs
+      and "resolveConditioningSpec" in bjs and "physicsSnapshot.state" in js
+      and "condition: conditionForBrain" in js,
+      "verified HER54 runtime state is assembled into the manifest-width condition tensor (54 rollback, 62 step slots) for the pinned ONNX brain, mismatch refused")
 check("__zerefLiveLedger" in ledger_js and "diceBit" in ledger_js and "diceTableSha" in ledger_js and "condition54Max" in ledger_js,
       "ledger publishes its live snapshot for the guest prompt")
 check("META_URL" in ledger_js and "LATEST_URL" in ledger_js and "LEDGER_URL" not in ledger_js

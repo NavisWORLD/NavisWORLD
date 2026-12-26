@@ -197,4 +197,39 @@ assert.ok(built.text.indexOf('landed teacher lesson') < built.text.indexOf('OPEN
   || !built.text.includes('OPEN-LICENSE KNOWLEDGE'), 'teacher section prints before bank');
 invalidateLightContext();
 
+// Condition62 geometry: same frozen contract at 62D, step slots
+// masked without a step evaluation, kept with one.
+const spec62 = { input: 'condition62', dimensions: 62, path: 'cond62_direct',
+  sparkSlotsLive: true, stepSlotsLive: true,
+  columnNorms: { slots_0_11: 0.245, slots_12_17: 0.051, slots_18_53: 0.04631, slots_54_61: 0.021 },
+  frozenPerTurn: true, perTokenDynamic: false, stalePerTokenDynamicField: true };
+const cond62 = Array.from({ length: 62 }, (_, i) => ((i % 20) - 10) / 25);
+const seen62 = [];
+const session62 = {
+  inputNames: ['ids', 'condition62'],
+  run: async (inputs) => {
+    seen62.push(Array.from(inputs.condition62.data));
+    const t = () => ({ dispose() {} });
+    return { nk: t(), nv: t(), ns: t(),
+      nfast: { data: new Float32Array(1), dispose() {} },
+      logits: { data: seen62.length === 1
+        ? new Float32Array([0, 0, 0, 0, 0, 5, 0, 0])
+        : new Float32Array([0, 0, 5, 0, 0, 0, 0, 0]) } };
+  },
+};
+const stepEval = { applied: true, status: 'partial', source: 'manifest_fallback',
+  vector8: cond62.slice(54), mask8: [true, true, false, false, false, false, false, true],
+  counters: { pin_step: 54704 }, slots: [], columnsNote: 'columns 54-61 trained live' };
+const gen62 = await generate(fakeOrt, session62, DIMS, [1, 100], {
+  maxNewTokens: 4, conditioning: spec62, initialCondition: cond62,
+  conditionStepSignal: stepEval,
+});
+assert.equal(seen62[0].length, 62);
+assert.ok(seen62[0].slice(18, 54).every((v) => v === 0),
+  'spark slots masked without a fresh spark evaluation at 62D');
+assert.deepEqual(seen62[0].slice(54), Array.from(Float32Array.from(cond62.slice(54))),
+  'step slots kept with a step evaluation');
+assert.deepEqual(seen62[0], seen62[1], 'cond62 frozen per turn');
+assert.equal(gen62.conditionReceipts[0].per_token_dynamic, false);
+
 console.log('Serving geometry test passed: allocator teacher-first inside 1600, system plus last-6 plus clean user inside 448 tokens, DERIVED hash54 masked and frozen, specials banned, eos/cap stop receipted, light pack kept counted after allocation');

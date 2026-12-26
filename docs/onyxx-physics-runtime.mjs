@@ -1,5 +1,13 @@
 // Onyxx Physics-First Runtime
-// Deterministic 54-channel state coordinator for browser guest-model adapters.
+// Deterministic 54-channel HER54 state coordinator for browser
+// guest-model adapters. This runtime is HER54 only: step_signal
+// slots 54-61 on a condition62 pin are assembled in Talk from the
+// published step block (zeref-brain/step-signal.mjs) and never enter
+// this recurrence. Core slots 8 (world steps), 9 (diary tick), and
+// 10 (pin step) keep their trained tanh scales here; at current
+// counters slots 8 and 10 sit near zero by that scale, which is
+// exactly why the step counters also ride their own log-scaled
+// slots 54-61 instead of being read out of HER54.
 // Transformers.js receives a compact state context in its prompt. This adapter
 // does not claim to inject tensors into model weights or ONNX internals.
 
