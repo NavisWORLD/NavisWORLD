@@ -1,14 +1,14 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-26T18:58:59Z",
+ "fetched_at": "2026-12-26T19:41:45Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
-   "error": "HTTP 503"
+   "error": null
   },
   "pin": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-   "error": "HTTP 503"
+   "error": null
   },
   "spark_onyxx": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json",
@@ -17,43 +17,52 @@
   "live_tick": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/latest.json",
    "head_url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/head.json",
-   "error": "HTTP 503"
+   "error": null
   },
   "last_said": {
    "error": null
   }
  },
  "heartbeat": {
-  "state": "DOWN",
-  "label": "SIMULATED per-second tick unavailable or identity mismatch",
-  "recorded_tick": null,
-  "xp_live": null,
-  "signals": null
+  "state": "CONNECTED",
+  "label": "SIMULATED per-second tick, deterministic",
+  "recorded_tick": 2370,
+  "xp_live": 29253.0734,
+  "signals": {
+   "energy": 76.32,
+   "signal": 51.89,
+   "memory": 99.46,
+   "resonance": 87.77
+  },
+  "batch_age_seconds": 837.0,
+  "record_age_seconds": 837.0,
+  "head_age_seconds": 542.4856159687042,
+  "lag_ticks": 1
  },
  "diary": {
-  "label": null,
-  "tick": null,
-  "stage_name": null,
-  "mood": null,
-  "place": null,
-  "place_tick": null,
-  "last_tick_at": null,
-  "seed_label": null
+  "label": "RECORDED (zeref-diary branch, hash-chained)",
+  "tick": 2371,
+  "stage_name": "Crescent Sovereign",
+  "mood": "content",
+  "place": "Echo Prism",
+  "place_tick": 2371,
+  "last_tick_at": "2026-12-26T19:41:30.246Z",
+  "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 88553, 65.0s old",
-  "tick": 88553,
-  "source_updated_at": "2026-12-26T18:57:55Z"
+  "label": "Rigetti SIMULATED tick 88596, 51.2s old",
+  "tick": 88596,
+  "source_updated_at": "2026-12-26T19:40:55Z"
  },
  "brain": {
-  "label": null,
+  "label": "PINNED (GitHub Actions published checkpoint)",
   "live_step": null,
   "live_sha_prefix": null,
-  "pin_step": null,
-  "pin_sha_prefix": null,
-  "pin_release": null
+  "pin_step": 55664,
+  "pin_sha_prefix": "3b75250d0746",
+  "pin_release": "zeref-006-cycle-117-3b75250d0746"
  },
  "last_said": {
   "text": "Because it's a word for a way, like a word.",
