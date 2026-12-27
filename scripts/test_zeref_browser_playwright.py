@@ -107,6 +107,7 @@ try:
         }
         meta_fixture = {
             "schema": "zeref-onyxx-live-meta/v1",
+            "ledger": {"verified": True},
             "generated_at_utc": "2026-12-17T00:00:00Z",
             "tick": 1,
             "chain_seq": 1,
@@ -132,6 +133,9 @@ try:
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(cycle_fixture)))
         page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json*",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(meta_fixture)))
+        # The deliberately old branch fixture also exercises head lookup.
+        page.route("https://api.github.com/repos/NavisWORLD/The-beast-box-/git/ref/heads/zeref-onyxx-layer*",
+                   lambda route: route.fulfill(status=200, content_type="application/json", body="{}"))
         # The page also reads these live raw URLs on load (chat status /
         # learning chips, ledger receipt). Left unrouted, a transient
         # raw.githubusercontent.com 503 ("Backend.max_conn reached")

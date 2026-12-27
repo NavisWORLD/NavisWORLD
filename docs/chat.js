@@ -379,14 +379,14 @@
   // Stale, absent, or fetch failure feeds exact zeros in the gated
   // slots and the receipt says so. The World Spark display step is
   // never used as runner t.
-  let sparkSignalLast = null, sparkSignalModule = null;
+  let runnerReceipt = null, sparkSignalLast = null, sparkSignalModule = null;
   let stepSignalLast = null, stepSignalModule = null, conditioningModule = null;
   async function signalModules() {
     if (!sparkSignalModule || !stepSignalModule || !conditioningModule) {
       const loaded = await Promise.all([
         import('./zeref-brain/spark-signal.mjs?v=step1b'),
-        import('./zeref-brain/step-signal.mjs?v=step2b'),
-        import('./zeref-brain/conditioning.mjs?v=step1'),
+        import('./zeref-brain/step-signal.mjs?v=step2c'),
+        import('./zeref-brain/conditioning.mjs?v=step1c'),
       ]);
       sparkSignalModule = loaded[0];
       stepSignalModule = loaded[1];
@@ -415,9 +415,11 @@
       { publishedAtMs: stepSignalLast ? stepSignalLast.publishedAtMs : null,
         nowMs, manifest,
         liveCard: (() => { try { return window.__zerefLiveCard || null; } catch { return null; } })(),
-        her54Receipt: (() => { try { return window.__zerefLiveReceipt || null; } catch { return null; } })() });
+        her54Receipt: (() => { try { return modules.step.newestRunnerReceipt(
+          [runnerReceipt, lastHer54Receipt, window.__zerefLiveReceipt], nowMs); } catch { return null; } })() });
     return { module: modules.spark, stepModule: modules.step,
-      conditioningModule: modules.conditioning, evaluation, stepEvaluation };
+      conditioningModule: modules.conditioning, evaluation, stepEvaluation,
+      pair: sparkSignalLast?.pair };
   }
   function ageText(ts) {
     const ms = typeof ts === 'number' ? ts : Date.parse(ts || '');
@@ -478,13 +480,18 @@
     lastSignalAttemptMs = Date.now();
     sparkFlight = (async () => {
     try {
-      const responses = await Promise.all([
-        fetchFresh(LATEST_URL),
-        fetchFresh(META_URL)
+      const parse = async r => {
+        if (!r.ok) throw new Error('Onyxx feed unavailable');
+        return r.json();
+      };
+      const [latest, stamp, reader] = await Promise.all([
+        fetchFresh(LATEST_URL).then(parse).catch(() => null),
+        fetchFresh(META_URL).then(parse).catch(() => null),
+        import('./zeref-brain/onyxx-pair.mjs?v=1'),
       ]);
-      if (!responses[0].ok || !responses[1].ok) throw new Error('latest Onyxx cycle unavailable');
-      const values = await Promise.all([responses[0].json(), responses[1].json()]);
-      const cycle = values[0], meta = values[1];
+      const pair = await reader.freshestPair(latest, stamp, url => fetchFresh(url).then(parse));
+      runnerReceipt = pair.receipt;
+      const cycle = pair.latest, meta = pair.meta;
       const info = cycle && cycle.world_spark && cycle.world_spark.info;
       const at = Date.parse((meta && meta.generated_at_utc) || '');
       if (!cycle || cycle.schema !== 'zeref-onyxx-layer-cycle/v1' || cycle.chain_verified !== true
@@ -501,6 +508,7 @@
       }
       sparkLast = {step: info.steps, at, gain: info.p};
       sparkSignalLast = {
+        pair: 'Onyxx cycle ' + meta.tick + ' · ' + pair.source,
         block: (meta && meta.spark_signal) || (cycle && cycle.spark_signal) || null,
         publishedAtMs: at,
       };
@@ -1574,6 +1582,7 @@
       if (conditionDimensions === 62 && condition54 && sparkTurn.conditioningModule) {
         const built = sparkTurn.conditioningModule.assembleCondition62({
           her54: condition54, sparkEvaluation, stepEvaluation });
+        if (sparkTurn.pair) receiptLines.push(sparkTurn.pair);
         receiptLines.push('cond62 · width ' + built.vector62.length + ' · present '
           + built.presentMask.filter(Boolean).length + '/62 · spark '
           + built.presentMask.slice(18,54).filter(Boolean).length + '/36 · step '
