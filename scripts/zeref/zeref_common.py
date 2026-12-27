@@ -89,10 +89,25 @@ def _valid_public_pin(pin):
             and all(ch in "0123456789abcdef" for ch in pin["checkpoint_sha256"]))
 
 
-def get_public_pin(token=None):
-    """Return (pin, error, transport, raw_error); no stale pin or guessed value."""
+def _verified_contents_json(blob):
+    """Decode one bounded Git contents response and verify its Git blob ID."""
     import base64
 
+    if (not isinstance(blob, dict) or blob.get("type") != "file"
+            or blob.get("encoding") != "base64"
+            or type(blob.get("size")) is not int or not 0 < blob["size"] <= 200_000):
+        raise ValueError("unexpected contents response")
+    raw = base64.b64decode("".join(blob["content"].split()), validate=True)
+    if len(raw) != blob["size"]:
+        raise ValueError("blob size mismatch")
+    git_sha = hashlib.sha1(("blob %d\0" % len(raw)).encode("ascii") + raw).hexdigest()
+    if git_sha != blob.get("sha"):
+        raise ValueError("blob hash mismatch")
+    return json.loads(raw)
+
+
+def get_public_pin(token=None):
+    """Return (pin, error, transport, raw_error); no stale pin or guessed value."""
     pin, raw_error = get_json(PIN_JSON, timeout=10, max_bytes=200_000)
     if raw_error is None and _valid_public_pin(pin):
         return pin, None, "raw", None
@@ -101,22 +116,32 @@ def get_public_pin(token=None):
     if api_error:
         return None, api_error, "unavailable", raw_error
     try:
-        if (not isinstance(blob, dict) or blob.get("type") != "file"
-                or blob.get("encoding") != "base64"
-                or type(blob.get("size")) is not int or not 0 < blob["size"] <= 200_000):
-            raise ValueError("unexpected pin content response")
-        raw = base64.b64decode("".join(blob["content"].split()), validate=True)
-        if len(raw) != blob["size"]:
-            raise ValueError("pin size mismatch")
-        git_sha = hashlib.sha1(("blob %d\0" % len(raw)).encode("ascii") + raw).hexdigest()
-        if git_sha != blob.get("sha"):
-            raise ValueError("pin blob hash mismatch")
-        pin = json.loads(raw)
+        pin = _verified_contents_json(blob)
         if not _valid_public_pin(pin):
             raise ValueError("invalid public pin")
     except (KeyError, TypeError, ValueError, AttributeError):
         return None, "invalid pin contents response", "unavailable", raw_error
     return pin, None, "github_contents_verified_blob", raw_error
+
+
+def get_verified_live_tick_pair(token=None):
+    """Read both heartbeat files from one immutable data-branch commit."""
+    repo = "/repos/NavisWORLD/The-beast-box-"
+    ref, err = gh_api("GET", repo + "/git/ref/heads/zeref-live-tick", token, timeout=10)
+    obj = ref.get("object") if isinstance(ref, dict) else None
+    sha = obj.get("sha") if isinstance(obj, dict) else None
+    if err or not isinstance(sha, str) or len(sha) != 40 or any(c not in "0123456789abcdef" for c in sha):
+        return None, None, None, err or "invalid live tick ref"
+    values = []
+    for path in ("live/latest.json", "live/head.json"):
+        blob, err = gh_api("GET", repo + "/contents/" + path + "?ref=" + sha, token, timeout=10)
+        if err:
+            return None, None, sha, err
+        try:
+            values.append(_verified_contents_json(blob))
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return None, None, sha, "invalid live tick contents response"
+    return values[0], values[1], sha, None
 
 
 def get_text(url: str, timeout: float = 30, max_bytes: int = 2_000_000):

@@ -77,6 +77,26 @@ with _patch.object(z, "get_json", return_value=(_pin_fixture, None)), _patch.obj
     check(z.get_public_pin() == (_pin_fixture, None, "raw", None) and not fallback.called,
           "healthy raw pin does not duplicate network work")
 
+# A failed raw pair retries both files at one immutable Git commit.
+def _fixture_blob(obj):
+    raw = json.dumps(obj).encode()
+    return {"type":"file","encoding":"base64","size":len(raw),
+            "content":_base64.b64encode(raw).decode(),
+            "sha":_hashlib.sha1(("blob %d\0"%len(raw)).encode()+raw).hexdigest()}
+_tick_sha = "b"*40
+_tick_pair = [{"recorded_tick": 23}, {"recorded_tick": 23, "at_ms": 1000}]
+with _patch.object(z, "gh_api", side_effect=[({"object":{"sha":_tick_sha}},None),
+                                           (_fixture_blob(_tick_pair[0]),None),
+                                           (_fixture_blob(_tick_pair[1]),None)]) as _api:
+    check(z.get_verified_live_tick_pair() == (*_tick_pair,_tick_sha,None)
+          and all(call.args[1].endswith("?ref="+_tick_sha) for call in _api.call_args_list[1:]),
+          "heartbeat fallback reads original pair at one verified commit")
+with _patch.object(z, "gh_api", side_effect=[({"object":{"sha":_tick_sha}},None),
+                                           (_fixture_blob(_tick_pair[0]),None),
+                                           ({**_fixture_blob(_tick_pair[1]),"sha":"0"*40},None)]):
+    check(z.get_verified_live_tick_pair() == (None,None,_tick_sha,"invalid live tick contents response"),
+          "heartbeat fallback rejects corrupted second file as a whole")
+
 # issue-form parsing keeps only the visitor's words
 check(t.visitor_text("### What do you want to say to Zeref?\n\nHello Zeref\n") == "Hello Zeref", "form parse")
 check(t.visitor_text("### What do you want to say to Zeref?\n\n_No response_") == "", "no response")
@@ -613,10 +633,20 @@ check(seed_js.get("schema") == "navisworld-zeref-spark-motion-seed/v1" and seed_
 # but it must be a valid recorded tick and must never be ahead of the live tick.
 seed_heartbeat_tick = seed_heartbeat.get("recorded_tick")
 live_heartbeat_tick = live_heartbeat.get("recorded_tick")
-check(isinstance(seed_heartbeat_tick, int) and seed_heartbeat_tick > 0
-      and isinstance(live_heartbeat_tick, int) and live_heartbeat_tick > 0
-      and seed_heartbeat_tick <= live_heartbeat_tick,
-      "motion-seed heartbeat snapshot is valid and not ahead of live card")
+if live_heartbeat_tick is None:
+    # A real feed outage is not a recorded heartbeat. Check explicit error
+    # and exact null snapshot instead of demanding an invented tick.
+    check(bool(live_js.get("sources", {}).get("live_tick", {}).get("error"))
+          and live_heartbeat.get("state") == "DOWN"
+          and seed_heartbeat == live_heartbeat
+          and seed_js.get("fetched_at") == live_js.get("fetched_at")
+          and live_heartbeat.get("xp_live") is None and live_heartbeat.get("signals") is None,
+          "unavailable heartbeat is explicitly documented and snapshot remains null")
+else:
+    check(type(seed_heartbeat_tick) is int and seed_heartbeat_tick > 0
+          and type(live_heartbeat_tick) is int and live_heartbeat_tick > 0
+          and seed_heartbeat_tick <= live_heartbeat_tick,
+          "motion-seed heartbeat snapshot is valid and not ahead of live card")
 check(seed_diary.get("tick", 0) > 0 and seed_diary.get("tick", 0) <= live_diary.get("tick", 0), "motion-seed diary snapshot is valid and not ahead of live card")
 # The seed is a snapshot and can be older than the auto-updating live card:
 # Zeref's diary moves places as she lives, so the seed's place need not equal
@@ -631,7 +661,14 @@ check(isinstance(seed_diary.get("stage_name"), str) and seed_diary.get("stage_na
       "motion-seed records a diary stage and an honest place (string or null, never invented)")
 # Same staleness as the diary check above: the pin moves, so the seed's pin
 # need not equal the live one. It must be a recorded pin, not from the future.
-check(isinstance(seed_brain.get("pin_step"), int) and 0 < seed_brain.get("pin_step") <= live_brain.get("pin_step", 0) and isinstance(seed_brain.get("pin_sha_prefix"), str) and len(seed_brain.get("pin_sha_prefix")) >= 8, "motion-seed brain pin is recorded and not ahead of live card")
+if live_brain.get("pin_step") is None:
+    check(bool(live_js.get("sources", {}).get("pin", {}).get("error"))
+          and seed_brain == live_brain
+          and seed_js.get("fetched_at") == live_js.get("fetched_at")
+          and all(live_brain.get(key) is None for key in ("label","pin_sha_prefix","pin_release")),
+          "unavailable pin is explicitly documented and snapshot stays null")
+else:
+    check(type(seed_brain.get("pin_step")) is int and 0 < seed_brain.get("pin_step") <= live_brain.get("pin_step", 0) and isinstance(seed_brain.get("pin_sha_prefix"), str) and len(seed_brain.get("pin_sha_prefix")) >= 8, "motion-seed brain pin is recorded and not ahead of live card")
 check(_sh.which("node"), "node is available to run the motion planner")
 probe = r"""
 import { canonicalSeed, planFromHex, poseAt } from './docs/robot/motion.mjs';
