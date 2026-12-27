@@ -234,9 +234,29 @@ try:
             const { evaluateSparkSignal } = await import('./zeref-brain/spark-signal.mjs');
             const { evaluateStepSignal } = await import('./zeref-brain/step-signal.mjs');
             const at = Date.parse(replay.generated_at_utc);
-            const clock = { nowMs: at, publishedAtMs: at, manifest };
+            // Reconstruct the identity of the archived producer, not the
+            // mutable model manifest of the current deployment. A historical
+            // replay must still reproduce exactly after any pin promotion.
+            const archived = replay.step_signal.counters;
+            const archiveManifest = {
+              provenance: { training_steps: archived.pin_step, cycle: archived.cycle },
+              ledger_accounting: { S_taught_lessons: archived.lessons },
+              conditioning: manifest.conditioning,
+            };
+            const clock = { nowMs: at, publishedAtMs: at, manifest: archiveManifest };
             const spark = evaluateSparkSignal(replay.spark_signal, clock);
             const step = evaluateStepSignal(replay.step_signal, clock);
+            // Separately exercise the actual serving guard. Foreign round
+            // slots must be zero and independent fresh runner slots preserved.
+            const serving = evaluateStepSignal(replay.step_signal, {...clock, manifest});
+            if (manifest.provenance.training_steps !== archived.pin_step) {
+              if (serving.source !== 'served_manifest_pin_mismatch' ||
+                  serving.counters.pin_step !== manifest.provenance.training_steps ||
+                  [5,6].some(i => serving.mask8[i] || serving.vector8[i] !== 0) ||
+                  [2,3,4].some(i => serving.mask8[i] !== step.mask8[i] || serving.vector8[i] !== step.vector8[i])) {
+                throw Error('foreign pin guard failed in browser replay');
+              }
+            }
             const built = assembleCondition62({
               her54: replay.vector62.slice(0,18).concat(Array(36).fill(0)),
               sparkEvaluation: spark, stepEvaluation: step, nowMs: at });
