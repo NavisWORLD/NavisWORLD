@@ -27,6 +27,8 @@ jobs:
         run: node scripts/test_onyxx_console.mjs
       - name: Onyxx voice and growing parity contract
         run: node scripts/test_onyxx_voice_parity.mjs
+      - name: Zeref fluid call and deterministic audio engine contract
+        run: node scripts/test_zeref_call_engine.mjs
       - name: Talk receipt cleanup contract
         run: node scripts/test_talk_receipt_cleanup.mjs
       - name: Verify workshop artwork is reproducible
