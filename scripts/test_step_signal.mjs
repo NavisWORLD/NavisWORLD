@@ -348,7 +348,7 @@ assert.ok(chat.includes('stepSignalReceiptLine(stepEvaluation)'));
 assert.ok(chat.includes('shouldRefreshTurnSignals'), 'bounded refresh policy is wired');
 assert.ok(chat.includes('sparkPoll(true)'), 'bounded first-turn fetch bypasses governor once');
 assert.ok(chat.includes('sleep(2500)'), 'first-turn wait bounded');
-assert.ok(chat.includes("step-signal.mjs?v=step2"), 'step module cache bust');
+assert.ok(chat.includes("step-signal.mjs?v=step3-clock"), 'step module cache bust');
 assert.ok(chat.includes("brain.mjs?v=lean2"), 'brain cache bust');
 assert.ok(index.includes('chat.js?v=devicewire1'), 'chat cache bust');
 assert.ok(consoleHtml.includes('onyxx-console.js?v=galaxy3'), 'console cache bust');

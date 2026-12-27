@@ -333,24 +333,29 @@ export function evaluateStepSignal(block, {
 
   // A runner can expire before its carrier. Repair only a missing
   // triple, never substitute a display counter or renew round slots.
-  if (!mask8.slice(2, 5).some(Boolean)) {
-    // HER54 receipt runner step, fresh stamp only. This is the only
-    // non-block runner source, and it never fills the round slots.
+  {
+    // A verified independent checkpoint can replace stale or older
+    // runner slots without touching the pin/cycle/round/lesson slots.
     const receipt = validRunnerReceipt(her54Receipt, nowMs) ? her54Receipt : null;
-    const receiptStep = receipt?.spark_live_step ?? null;
-    const receiptAge = receipt ? (nowMs-Date.parse(receipt.spark_live_step_at))/1000 : null;
-    if (receiptStep !== null && (!finite(counters.runner_t) || receiptStep >= counters.runner_t)) {
+    const fields = runnerFields(receipt);
+    const receiptStep = fields?.step ?? null;
+    const receiptAge = fields ? (nowMs-Date.parse(fields.at))/1000 : null;
+    const completeRunner = mask8.slice(2,5).every(Boolean);
+    const advancing = !finite(counters.runner_t) || receiptStep > counters.runner_t;
+    if (receiptStep !== null && (!finite(counters.runner_t) || receiptStep >= counters.runner_t)
+        && (!completeRunner || (advancing && (slotAges[2] === null || receiptAge < slotAges[2])))) {
       const computed = stepSignalVectorFromCounters({ runner_t: receiptStep });
       for (let i = 2; i <= 4; i++) {
         vector8[i] = computed.vector8[i];
         mask8[i] = true;
-        slotSources[i] = 'HER54 receipt spark_live_step';
+        slotSources[i] = fields.source;
         slotAges[i] = Math.max(0, receiptAge);
         slotStatus[i] = 'fresh';
       }
       counters.runner_t = receiptStep;
       source = (source === 'manifest_fallback' || source === 'served_manifest_pin_mismatch' || blockStatus === 'fresh')
-        ? source + '+her54_receipt' : 'her54_receipt';
+        ? source + (receipt.schema === 'zeref-runner-checkpoint/v2' ? '+independent_runner' : '+her54_receipt')
+        : (receipt.schema === 'zeref-runner-checkpoint/v2' ? 'independent_runner' : 'her54_receipt');
     }
   }
 
@@ -449,11 +454,29 @@ export function stepSignalReceiptLine(evaluation) {
 }
 
 // Same strict original clocks and PASS provenance as the server builder.
+const RUNNER_API = 'https://api.github.com/repos/NavisWORLD/The-beast-box-';
+const RUNNER_REF = 'refs/heads/zeref-runner-heartbeat';
+const RUNNER_PATH = 'zeref/runner-step.json';
+const HASH64 = /^[0-9a-f]{64}$/;
+const HASH40 = /^[0-9a-f]{40}$/;
+function runnerFields(r) {
+  if (r?.schema === 'onyxx-her54-receipt/v1' && r.phase2?.status === 'PASS')
+    return {step:r.spark_live_step, at:r.spark_live_step_at, source:'HER54 receipt spark_live_step'};
+  if (r?.schema === 'zeref-runner-checkpoint/v2'
+      && r.source === 'forever-checkpoint' && r.label === 'RECORDED-derived'
+      && r.clock_source === 'checkpoint_payload' && r.pin_scope === 'pin-independent-runner'
+      && HASH64.test(r.state_sha256 || '') && HASH64.test(r.checkpoint_sha256 || '')
+      && (r.parent_state_sha256 === null || HASH64.test(r.parent_state_sha256 || ''))
+      && r.transport?.method === 'github_checkpoint_blob_verified'
+      && HASH40.test(r.transport.source_commit || '') && HASH40.test(r.transport.source_blob_sha || '')
+      && HASH64.test(r.transport.source_bytes_sha256 || ''))
+    return {step:r.live_step, at:r.step_at, source:'verified independent runner checkpoint'};
+  return null;
+}
 function validRunnerReceipt(r, nowMs) {
-  if (r?.schema !== 'onyxx-her54-receipt/v1' || r.phase2?.status !== 'PASS'
-      || !Number.isSafeInteger(r.spark_live_step) || r.spark_live_step <= 0
-      || !finite(nowMs)) return false;
-  const original = r.spark_live_step_at, generated = r.generated_at_utc;
+  const f = runnerFields(r);
+  if (!f || !Number.isSafeInteger(f.step) || f.step <= 0 || !finite(nowMs)) return false;
+  const original = f.at, generated = r.generated_at_utc;
   if (typeof original !== 'string' || typeof generated !== 'string'
       || !/(Z|[+-]\d{2}:\d{2})$/.test(original) || !/(Z|[+-]\d{2}:\d{2})$/.test(generated))
     return false;
@@ -462,6 +485,45 @@ function validRunnerReceipt(r, nowMs) {
     && (nowMs-a)/1000 <= STEP_SIGNAL_STALE_AFTER_SECONDS;
 }
 export function newestRunnerReceipt(candidates, nowMs) {
+  // An independently attested checkpoint takes precedence for the same t,
+  // because observation time is not a new checkpoint time.
   return candidates.filter(r => validRunnerReceipt(r, nowMs))
-    .sort((a,b) => Date.parse(b.spark_live_step_at) - Date.parse(a.spark_live_step_at))[0] || null;
+    .sort((a,b) => runnerFields(b).step - runnerFields(a).step
+      || Number(b.schema === 'zeref-runner-checkpoint/v2') - Number(a.schema === 'zeref-runner-checkpoint/v2')
+      || Date.parse(runnerFields(b).at) - Date.parse(runnerFields(a).at))[0] || null;
 }
+function hex(bytes) {
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('');
+}
+export async function readIndependentRunnerReceipt(read, nowMs = Date.now()) {
+  // matching-refs returns [] before activation; no 404 probe or token in browser.
+  try {
+    const refs = await read(RUNNER_API + '/git/matching-refs/heads/zeref-runner-heartbeat');
+    const ref = Array.isArray(refs) ? refs.find(r => r.ref === RUNNER_REF) : null;
+    const commit = ref?.object?.sha;
+    if (ref?.object?.type !== 'commit' || !HASH40.test(commit || '')) return null;
+    const file = await read(RUNNER_API + '/contents/' + RUNNER_PATH + '?ref=' + commit);
+    if (file?.type !== 'file' || file.encoding !== 'base64' || file.path !== RUNNER_PATH
+        || !Number.isInteger(file.size) || file.size <= 0 || file.size > 4096
+        || typeof file.content !== 'string' || file.content.length > 8192) return null;
+    const raw = Uint8Array.from(atob(file.content.replace(/\s/g,'')), c => c.charCodeAt(0));
+    if (raw.length !== file.size) return null;
+    const prefix = new TextEncoder().encode('blob ' + raw.length + '\0');
+    const blob = new Uint8Array(prefix.length+raw.length); blob.set(prefix); blob.set(raw,prefix.length);
+    const sha = hex(await crypto.subtle.digest('SHA-1',blob));
+    if (sha !== file.sha) return null;
+    const data = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
+    data.transport = {method:'github_checkpoint_blob_verified', source_commit:commit,
+      source_blob_sha:sha, source_bytes_sha256:hex(await crypto.subtle.digest('SHA-256',raw)),
+      read_at:new Date(nowMs).toISOString()};
+    return validRunnerReceipt(data, nowMs) ? data : null;
+  } catch { return null; }
+}
+export async function readRunnerFallback(read, legacyUrl, nowMs = Date.now()) {
+  const [direct, legacy] = await Promise.all([
+    readIndependentRunnerReceipt(read, nowMs),
+    Promise.resolve().then(() => read(legacyUrl)).catch(() => null),
+  ]);
+  return newestRunnerReceipt([direct, legacy],nowMs);
+}
+
