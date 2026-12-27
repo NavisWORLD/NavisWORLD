@@ -34,7 +34,13 @@
     guard.attempt = null; // the page was closed cleanly, not killed
   }
   function saveGuard() {
-    try { localStorage.setItem(GUARD_KEY, JSON.stringify(guard)); } catch (e) { /* private mode */ }
+    try {
+      // Normal visits write nothing: the marker exists only while a
+      // load is in flight or after a failed load, so localStorage
+      // stays empty for a healthy page.
+      if (!guard.attempt && !guard.failures.length) localStorage.removeItem(GUARD_KEY);
+      else localStorage.setItem(GUARD_KEY, JSON.stringify(guard));
+    } catch (e) { /* private mode */ }
   }
   saveGuard();
   var safe = crashes >= 2 || guard.failures.length >= 2 || /[?&]safe=1(?:&|$)/.test(location.search);
