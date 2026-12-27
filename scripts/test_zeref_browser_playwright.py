@@ -194,12 +194,12 @@ try:
             const requests = performance.getEntriesByType('resource').filter(x => x.name.includes('zeref-step')).map(x => ({name:x.name, duration:x.duration, transferSize:x.transferSize}));
             throw new Error('production model download failed: ' + String(error) + '; requests: ' + JSON.stringify(requests));
           }
-          const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await model.blob.arrayBuffer())), b => b.toString(16).padStart(2, '0')).join('');
-          if (model.blob.size !== manifest.onnx.bytes || digest !== manifest.onnx.sha256) {
+          const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', model.buf)), b => b.toString(16).padStart(2, '0')).join('');
+          if (model.buf.byteLength !== manifest.onnx.bytes || digest !== manifest.onnx.sha256) {
             throw new Error('production modelBytes returned an invalid ONNX buffer');
           }
           const ort = brainModule.ort;
-          const session = await ort.InferenceSession.create(URL.createObjectURL(model.blob), {
+          const session = await ort.InferenceSession.create(model.buf, {
             executionProviders: ['wasm'],
             graphOptimizationLevel: 'disabled',
             executionMode: 'sequential',

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {MIB,deviceBudget,planModelPreflight,collectDeviceInputs,cachedPinnedBytes,cachedHelperBytes} from '../docs/model-preflight.mjs';
+import {MIB,deviceBudget,planModelPreflight,collectDeviceInputs,cachedPinnedBytes,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from '../docs/model-preflight.mjs';
 const phone={isIOS:true,modelBytes:100849358,quota:1024*MIB,usage:200*MIB,kind:'pinned',contextTokens:448,device:'wasm'};
 const pinned=planModelPreflight(phone);
 assert.equal(pinned.allowed,true);assert.equal(pinned.status,'tight');assert.equal(pinned.threads,1);
@@ -30,7 +30,7 @@ const helpers={keys:async()=>['transformers-cache'],open:async()=>({match:async 
 assert.equal(await cachedHelperBytes('owner/model',[{path:'tokenizer.json',bytes:25},{path:'onnx/model.onnx',bytes:100}],helpers),25);
 const read=f=>fs.readFileSync(new URL('../docs/'+f,import.meta.url),'utf8');
 const chat=read('chat.js'),modelJs=read('onyxx-models.mjs'),boot=read('boot-guard.js'),brain=read('zeref-brain/brain.mjs'),live=read('live-math.html');
-assert.ok(chat.indexOf('if(!plan.allowed)throw')<chat.indexOf("import('./zeref-brain/brain.mjs?v=preflight1')"));
+assert.ok(chat.indexOf('if(!plan.allowed)throw')<chat.indexOf("import('./zeref-brain/brain.mjs?v=lean1')"));
 assert.match(chat,/await brain.release\(\)/);assert.match(brain,/await session.release\(\)/);
 assert.match(chat,/brainLoadAbort\?\.abort/);assert.match(chat,/45000/);
 assert.match(modelJs,/attempts=attempts.filter\(a=>a.preflight.allowed\)/);
@@ -43,4 +43,36 @@ assert.match(chat,/__zerefAcquireModelLease\('brain'\)/);
 assert.match(modelJs,/__zerefAcquireModelLease\('guest'\)/);
 assert.match(boot,/if \(safe && name==='models' && !window\.__zerefAllowSmallHelperOnce\)/);
 assert.match(live,/if\(!plan.allowed\)\{revokeHost\(\);return\}/);
+// Lean pinned load: no Blob, no object URL, no third weight copy at
+// the session-build peak. That peak was the iPhone tab kill.
+assert.ok(!brain.includes('createObjectURL'),'no blob URL third copy in the brain load');
+assert.ok(!brain.includes('new Blob('),'no Blob parts copy in the brain load');
+assert.match(brain,/getReader\(\)/,'chunks stream into one buffer');
+assert.match(brain,/InferenceSession\.create\(bytes, sessionOptions\)/);
+assert.match(chat,/evictStaleModelCaches/);
+assert.match(modelJs,/evictStaleModelCaches/);
+assert.ok(!modelJs.includes("plan.peakPlan + ' MB'"),'peak plan object print fixed');
+// Cache eviction: stale brain pins, old brain caches, and other
+// teacher copies go; current brain and chosen teacher stay.
+{
+  const store=new Map();
+  const add=(name,urls)=>store.set(name,new Map(urls.map(u=>[u,1000])));
+  add('zeref-brain-v1',['https://x/zeref-step.onnx?sha256=current','https://x/zeref-step.onnx?sha256=oldpin']);
+  add('zeref-brain-v0',['https://x/zeref-step.onnx?sha256=ancient']);
+  add('transformers-cache',[
+    'https://huggingface.co/onnx-community/SmolLM2-135M/resolve/main/onnx/model_q4.onnx',
+    'https://huggingface.co/Xenova/gpt2/resolve/main/onnx/model_q4.onnx']);
+  const fake={keys:async()=>[...store.keys()],delete:async n=>store.delete(n),
+    open:async n=>({keys:async()=>[...store.get(n).keys()].map(url=>({url})),
+      match:async req=>({headers:{get:()=>String(store.get(n).get(req.url))}}),
+      delete:async req=>store.get(n).delete(req.url)})};
+  const receipt=await evictStaleModelCaches({cachesImpl:fake,keepBrainSha:'current',
+    keepTeacherId:'onnx-community/SmolLM2-135M',teacherMode:'others'});
+  assert.equal(receipt.deletedEntries,2,'old pin plus other teacher');
+  assert.equal(receipt.deletedCaches,1,'old brain cache set');
+  assert.ok(store.get('zeref-brain-v1').has('https://x/zeref-step.onnx?sha256=current'));
+  assert.equal(store.get('transformers-cache').size,1,'chosen teacher kept');
+  assert.match(evictReceiptText(receipt),/Cleaned old saved model copies/);
+  assert.match(evictReceiptText(receipt),/were kept/);
+}
 console.log('Model preflight: PASS pinned budget, oversized refusal, storage/cache, GPU limits, battery/data, one measured variant and crash recovery contracts');
