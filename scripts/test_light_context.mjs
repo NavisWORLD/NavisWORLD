@@ -272,7 +272,7 @@ assert.match(models, /err\.code = 'teacher_timeout'/);
 assert.match(models, /Teacher assist: none loaded, so she answers on her own/);
 assert.match(models, /but off, so she answers on her own this turn/);
 assert.ok(!index.includes('No teacher assist loaded'));
-assert.match(index, /chat\.js\?v=sections2/);
+assert.match(index, /chat\.js\?v=preflight1/);
 const worker = readFileSync(new URL('../docs/onyxx-model-worker.js', import.meta.url), 'utf8');
 assert.match(worker, /msg\.greedy === true/);
 assert.match(worker, /Math\.min\(msg\.maxNew \|\| 48, 96\)/);
@@ -321,8 +321,8 @@ assert.match(brain, /dice table not loaded on this device/);
 // and safe mode still defines the tap loader.
 {
   const vm = await import('node:vm');
-  const runBoot = (stored) => {
-    const store = new Map(stored ? [['zeref-boot-v1', stored]] : []);
+  const runBoot = (stored, peak=null) => {
+    const store = new Map(stored ? [['zeref-boot-v1', stored]] : []);if(peak)store.set('zeref-model-peak-v1',peak);
     const listeners = {};
     const el = () => ({ addEventListener: () => {}, textContent: '', classList: { add: () => {}, toggle: () => {} } });
     const sandbox = {
@@ -347,6 +347,9 @@ assert.match(brain, /dice table not loaded on this device/);
   assert.equal(first.sandbox.__zerefSafeMode, false);
   const unclean = first.store.get('zeref-boot-v1');
   assert.equal(JSON.parse(unclean).clean, false, 'a live boot stays unclean until pagehide');
+  const interrupted = runBoot(null,JSON.stringify({kind:'guest',id:'oversized',at:Date.now()}));
+  assert.equal(interrupted.sandbox.__zerefSafeMode,true,'one interrupted model allocation triggers safe mode');
+  assert.equal(interrupted.sandbox.__zerefAllowSmallHelperOnce,false);
   const second = runBoot(unclean);
   const third = runBoot(second.store.get('zeref-boot-v1'));
   assert.equal(third.sandbox.__zerefSafeMode, true, 'two killed boots engage safe mode');

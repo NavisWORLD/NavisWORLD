@@ -459,7 +459,7 @@ async function storeModel(man, blob) {
     const c = await caches.open(CACHE);
     for (const req of await c.keys()) if (!req.url.endsWith(man.onnx.sha256)) await c.delete(req); // older pins
     await c.put(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href,
-      new Response(blob, { headers: { 'Content-Type': 'application/octet-stream' } }));
+      new Response(blob, { headers: { 'Content-Type': 'application/octet-stream', 'X-Zeref-Bytes': String(man.onnx.bytes) } }));
     return true;
   } catch { return false; }
 }
@@ -841,7 +841,7 @@ function refresh(){
  $('count').textContent=text.value.length+' / 700'
 }
 // No persisted compute grant. Only a user action may start an inference worker.
-let hosting=false,afterConsent=null;
+let hosting=false,afterConsent=null,preflightBusy=false;
 function hostState(allowed){
  hosting=allowed;
  $('hosting').textContent=allowed?'Stop using this device':'Use this device';
@@ -871,7 +871,17 @@ $('agree').onclick=()=>{
  say('Local compute allowed for this visit. Stop to revoke.');
  action?.()
 };
-function release(){clearTimeout(timer);clearTimeout(idle);worker?.terminate();worker=null}
+const MODEL_PEAK_KEY='zeref-live-math-model-peak-v1';
+let releaseModelLease=null;
+async function acquireModelLease(){
+ if(releaseModelLease)return true;
+ if(!navigator.locks?.request)return true;
+ return new Promise(resolve=>navigator.locks.request('zeref-model-resident-v1',{mode:'exclusive',ifAvailable:true},lock=>{
+  if(!lock){resolve(false);return}resolve(true);return new Promise(done=>{releaseModelLease=done})
+ }).catch(()=>resolve(false)))
+}
+function release(){clearTimeout(timer);clearTimeout(idle);worker?.terminate();worker=null;if(releaseModelLease){const done=releaseModelLease;releaseModelLease=null;setTimeout(done,1800)}try{sessionStorage.removeItem(MODEL_PEAK_KEY)}catch{}}
+try{if(sessionStorage.getItem(MODEL_PEAK_KEY))say('Prior model session ended unexpectedly. Device is off; choose Use this device to check memory again.')}catch{}
 function reset(){busy=false;$('send').disabled=!active;text.readOnly=false;clearTimeout(timer)}
 function stop(reason='Stopped. Draft kept.'){
  revokeHost();release();endCall();if(!committing){if(busy)say(reason,true);reset()}
@@ -881,13 +891,30 @@ async function send(){
  if(!active||busy||!text.value.trim()||$('lab').open)return;
  if(document.hidden)return;
  if(!hosting)return requestHost(send);
+ if(!worker){
+  if(preflightBusy)return;
+  preflightBusy=true;say('Checking device memory and storage before model load…');
+  try{
+   const p=await import('./model-preflight.mjs?v=1');
+   const man=await parity(),device=await p.collectDeviceInputs();
+   const cachedBytes=await p.cachedPinnedBytes(man,new URL('zeref-brain/',site));
+   const plan=p.planModelPreflight({...device,kind:'pinned',device:'wasm',modelBytes:man.onnx.bytes,cachedBytes,contextTokens:320});
+   say('Preflight: '+p.preflightText(plan));
+   if(!plan.allowed){revokeHost();return}
+  }catch(e){revokeHost();say('Model preflight unavailable: '+e.message,true);return}
+  finally{preflightBusy=false}
+ }
+ if(!hosting||busy||document.hidden)return;
  if(recognizer)endCall();
  const d=active,input=text.value,word=secret(d.word,input);
  if(!write('pending'+d.id,JSON.stringify({head:d.head,text:input})))return say('Cannot checkpoint the draft. Enable local storage.',true);
  busy=true;text.readOnly=true;$('send').disabled=true;clearTimeout(idle);say('Verifying model and pin…');watch(150000);
  try{
   if(!worker){
+   if(!await acquireModelLease()){stop('Another tab has a model loaded. Stop it before using this device.');return}
+   if(!hosting||!busy||document.hidden){release();return}
    const url=blobURL($('runtime').textContent);
+   try{sessionStorage.setItem(MODEL_PEAK_KEY,JSON.stringify({at:Date.now(),kind:'pinned'}))}catch{}
    worker=new Worker(url,{type:'module'});URL.revokeObjectURL(url)
   }
   const w=worker;

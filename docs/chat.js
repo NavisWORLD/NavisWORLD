@@ -761,11 +761,22 @@
   async function hasCached(man) {
     try { return 'caches' in window && !!(await (await caches.open('zeref-brain-v1')).match(new URL('zeref-brain/zeref-step.onnx?sha256=' + man.onnx.sha256, location.href).href)); } catch { return false; }
   }
+  async function pinnedPreflight(man) {
+    const m = await import('./model-preflight.mjs?v=1');
+    const device = await m.collectDeviceInputs();
+    const cachedBytes = await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href));
+    return {plan:m.planModelPreflight({...device,isIOS:IS_IOS,kind:'pinned',device:'wasm',modelBytes:man?.onnx?.bytes,cachedBytes,contextTokens:448,safeMode:window.__zerefSafeMode}),text:m.preflightText};
+  }
   // A newer approved checkpoint the pin poll found. It is loaded only when
   // the user taps the brain button, never on its own: loading a second 96.7 MB
   // brain while the first session is still alive doubles peak memory on a phone.
-  let pendingCandidate = null;
-  const BRAIN_TEARDOWN_MS = LIGHT_TALK ? 1500 : 700; // same teardown pause the guest shelf uses: let a terminated worker die before the next session builds
+  let pendingCandidate = null, brainIdleTimer=null, brainLoadAbort=null;
+  const bStop=$('brain-stop');
+  if(bStop)bStop.addEventListener('click',async()=>{if(loading){brainLoadAbort?.abort();bLine.textContent='Stopping model load…';return}if(busy){bLine.textContent='Finish the current reply before releasing the model.';return}await window.__zerefUnloadBrain()});
+  function armBrainIdle(){clearTimeout(brainIdleTimer);brainIdleTimer=setTimeout(()=>{if(!busy&&!loading&&brain)window.__zerefUnloadBrain()},45000)}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){brainLoadAbort?.abort();if(!busy&&!loading&&brain)window.__zerefUnloadBrain()}});
+  window.addEventListener('pagehide',()=>{brainLoadAbort?.abort();if(!busy&&!loading&&brain)window.__zerefUnloadBrain()});
+  const BRAIN_TEARDOWN_MS = LIGHT_TALK ? 2500 : 700; // same teardown pause the guest shelf uses: let a terminated worker die before the next session builds
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // Release the resident mouth so the incoming brain starts on a freed
   // budget. A guest voice is terminated in its worker with the teardown
@@ -776,12 +787,13 @@
     if (busy) return false;
     try {
       const g = window.__zerefLocalModel;
-      if (g && typeof g.unloadAsync === 'function') await g.unloadAsync();
+      if (g && typeof g.unloadAsync === 'function') { if(!await g.unloadAsync()) return false; }
       else if (g && typeof g.unload === 'function') { g.unload(); await sleep(BRAIN_TEARDOWN_MS); }
-    } catch { /* a failed guest unload must not block her brain */ }
+    } catch { return false; }
     if (brain) {
-      try { if (typeof brain.release === 'function') brain.release(); } catch { /* already released */ }
-      brain = null;
+      try { if (typeof brain.release === 'function') await brain.release(); else return false; } catch { return false; }
+      brain = null;window.__zerefLastModelRelease={owner:'brain',method:'session.release completed',at:Date.now()};window.__zerefClearModelPeak?.('brain');
+      await sleep(BRAIN_TEARDOWN_MS);
     }
     setResident(false, 'brain');
     if (!guestMouth()) setResident(false, 'guest');
@@ -795,15 +807,15 @@
   window.__zerefUnloadBrain = async () => {
     if (busy) return false;
     if (brain) {
-      try { if (typeof brain.release === 'function') brain.release(); } catch { /* already released */ }
-      brain = null;
+      try { if (typeof brain.release === 'function') await brain.release(); else return false; } catch { return false; }
+      brain = null;window.__zerefLastModelRelease={owner:'brain',method:'session.release completed',at:Date.now()};window.__zerefClearModelPeak?.('brain');
     }
     setResident(false, 'brain');
     send.disabled = true;
     if (manifest && manifest.onnx) {
-      bLine.textContent = "Her brain is resting while a teacher model is loaded behind glass, so only one model stays ready at a time. Zeref still speaks every visible reply; tap Wake to bring her brain back from this device.";
+      bLine.textContent = "Her brain is resting to free device memory. Tap Wake to bring her pinned mouth back.";
       bGo.textContent = 'Wake on-device mouth (' + mb(manifest.onnx.bytes) + ')';
-      bGo.hidden = false;
+      bGo.hidden = false;if(bStop)bStop.hidden=true;
     }
     await sleep(BRAIN_TEARDOWN_MS);
     return true;
@@ -820,6 +832,7 @@
     }
     const target = pendingCandidate || manifest;
     bGo.hidden = true; bWarn.hidden = true; bBar.hidden = false; bBar.value = 0;
+    brainLoadAbort=new AbortController();if(bStop)bStop.hidden=false;
     // Wake tap, before any model is resident or peak busy: if the spark
     // and step signal blocks have not landed yet (light boot defers
     // counters), reuse the existing sparkPoll once so the first turn
@@ -835,14 +848,24 @@
     // is released before the new one builds. The retry button runs this
     // same path, so a retry no longer repeats the out-of-memory start.
     setPeak(true);
-    loading = Promise.resolve(sparkWarm).then(() => unloadResidentForBrain()).then((freed) => {
+    loading = Promise.resolve(sparkWarm).then(async () => {
+      const {plan,text} = await pinnedPreflight(target);
+      bLine.textContent='Preflight: '+text(plan);
+      if(!plan.allowed)throw new Error(text(plan));
+      if(brainLoadAbort.signal.aborted)throw new Error('Model load stopped');
+      return unloadResidentForBrain();
+    }).then(async (freed) => {
       if (!freed) throw new Error('she is answering right now; tap again when she finishes');
-      return import('./zeref-brain/brain.mjs?v=fold1');
+      if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
+      if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
+      window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
+      return import('./zeref-brain/brain.mjs?v=preflight1');
     }).then((m) => m.loadBrain(target, (p) => {
       bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
-    }, { skipDiceTable: LIGHT_TALK && !dice })).then((b) => {
-      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; setResident(true, 'brain');
+    }, { skipDiceTable: LIGHT_TALK && !dice, signal: brainLoadAbort.signal })).then(async (b) => {
+      if(brainLoadAbort.signal.aborted||document.hidden){await b.release();throw new Error('Model stopped and released')}
+      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; setResident(true, 'brain');armBrainIdle();
       bLine.textContent = 'Her brain is awake in this browser: pinned checkpoint step ' + manifest.provenance.training_steps.toLocaleString('en-US') +
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
         ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser would not keep a saved copy, so the next wake downloads again.' : '.');
@@ -851,12 +874,14 @@
       send.disabled = false;
       return b;
     }).catch((err) => {
-      bBar.hidden = true; bGo.hidden = false; bGo.textContent = 'Try loading her brain again';
+      if(!brain)window.__zerefClearModelPeak?.('brain');
+      if(bStop)bStop.hidden=true;
+      bBar.hidden = true; bGo.hidden = false; bGo.textContent = 'Check device and try again';
       bLine.textContent = 'Her brain could not start in this browser: ' + (err && err.message ? err.message : 'unknown error') + '. Nothing was made up in her place. Tap Try again, or use the GitHub chat link below.';
       throw err;
     }).finally(() => {
       // A completed load must not be reused after a guest unloads the resident brain.
-      loading = null; setPeak(false);
+      loading = null;brainLoadAbort=null;setPeak(false);
     });
     return loading;
   }
@@ -886,6 +911,7 @@
     bGo.textContent = cached ? 'Wake on-device mouth (saved, ' + mb(size) + ')' : 'Download on-device mouth (' + mb(size) + ' once)';
     bLine.classList.remove('is-loading'); bLine.setAttribute('aria-busy', 'false');
     bGo.hidden = false;
+    try { const {plan,text}=await pinnedPreflight(manifest);if(!brain&&!loading){bWarn.hidden=false;bWarn.textContent='Preflight: '+text(plan);} } catch {}
   }
   const exportMemoryButton = $('export-git-memory');
   const importMemoryButton = $('import-git-memory');
@@ -1083,7 +1109,7 @@
   }
 
   async function talk(text, resumedAfterTeacher = false) {
-    busy = true; setPeak(true); send.disabled = true;
+    clearTimeout(brainIdleTimer);busy = true; setPeak(true); send.disabled = true;
     if (!resumedAfterTeacher) {
       bubble('me', 'you · ' + hhmm(new Date()), text);
       signal('listen');
@@ -1123,10 +1149,10 @@
         await talk(text, true);
       } catch (err) {
         note('Teacher help was recorded behind glass (TEACHER_NOT_BEAST_VOICE), but Zeref could not load her pinned brain to write the final answer (' + (err && err.message ? err.message : 'load failed') + '). No teacher words were shown as a speaker, and the candidate stays saved on this device for her next pinned turn.');
-        busy = false; setPeak(false); clearPending();
+        busy = false; setPeak(false);if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} clearPending();
         send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK) msg.focus();
       }
-      busy = false; setPeak(false); clearPending();
+      busy = false; setPeak(false);if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} clearPending();
       return;
     }
     try {
@@ -1533,7 +1559,7 @@
       note('Her brain hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Nothing was made up in her place.');
       signal('error');
     } finally {
-      clearInterval(tick); state.textContent = ''; busy = false; setPeak(false); clearPending(); send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK) msg.focus();
+      clearInterval(tick); state.textContent = ''; busy = false; setPeak(false);if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} clearPending(); send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK) msg.focus();
     }
   }
 

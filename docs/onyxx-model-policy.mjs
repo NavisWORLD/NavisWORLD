@@ -1,19 +1,5 @@
-// Device model policy: no hard size block (Cory steering 2026-12-19).
-//
-// Any model may load. The old conservative budget is now only a comfort
-// guide that picks a mode:
-//   resident  - fits comfortably, normal lean session
-//   streaming - bigger than comfortable: chunked download with progress,
-//               smallest published quantization first, one model resident
-//               at a time, folded context, serialized generation
-//   slow      - far bigger than comfortable: same streaming path, with a
-//               warning gate (tap twice) and tighter context and reply caps
-// Honest bounds: resident memory is bounded by keeping one lean session
-// and the smallest published quantization; total model size is unbounded.
-// Speed scales with model size and device. Incompressible weights still
-// cost bandwidth and storage, and a monolithic ONNX session still holds
-// its chosen quantization in worker memory while it runs. The governor
-// estimates that peak and says so plainly instead of blocking the load.
+// Device model policy: estimates choose a mode, but measured preflight
+// must admit the selected variant before any model weights load.
 export function createDeviceModelProfile(input = {}) {
   const isIOS = input.isIOS === true;
   const lowMemory = input.lowMemory === true;
@@ -74,29 +60,19 @@ export function modelMode(model, profile = null) {
 
 export function modelModeLabel(mode) {
   if (mode === 'resident') return 'Resident mode: fits this device comfortably.';
-  if (mode === 'slow') return 'Slow streaming mode: much bigger than this device comfort guide. It still loads, in chunks, with the smallest published version. Expect a long first download and slow replies.';
-  return 'Streaming mode: bigger than this device comfort guide. It still loads, in chunks, with the smallest published version. Expect a longer first download and slower replies.';
+  if (mode === 'slow') return 'Slow streaming mode: much bigger than this device comfort guide. Only a measured variant which fits may load. Expect a long first download and slow replies.';
+  return 'Streaming mode: bigger than this device comfort guide. Only a measured variant which fits may load. Expect a longer first download and slower replies.';
 }
 
-// No hard block on size, ever. Unknown size is measured by the Hub probe
-// before any download, so it is not a block either. Kept as an export so
-// older callers keep working; it always allows the load attempt.
+// Conservative shelf estimate, not a substitute for measured preflight.
 export function modelBlockReason(model, profile = null) {
-  void model; void profile;
-  return '';
+  return estimatePeakMB(model) > peakBudgetMB(profile)
+    ? 'Estimated peak is above budget; inspect measured variants before trying a smaller one.' : '';
 }
 
 export function modelLoadWarning(model, profile) {
-  const size = estimateModelMB(model);
-  const mode = modelMode(model, profile);
-  if (mode === 'resident') return '';
-  const comfort = profile && Number.isFinite(profile.comfortableResidentMB)
-    ? profile.comfortableResidentMB : 4096;
-  const peak = estimatePeakMB(model);
-  const sizeText = Number.isFinite(size) ? 'About ' + size + ' MB' : 'Size measured at load';
-  const peakText = Number.isFinite(peak) ? ', peak memory about ' + peak + ' MB' : '';
-  return sizeText + ' is above this device comfort guide of ' + comfort + ' MB' + peakText
-    + '. Not blocked: ' + modelModeLabel(mode);
+  const reason = modelBlockReason(model, profile);
+  return reason || '';
 }
 
 // Attempts prefer the smallest published quantization. fp32 is the last
@@ -141,11 +117,11 @@ export function modelLoadAttempts(model, profile, availableDtypes = null, measur
   }
   if (profile && profile.isIOS) {
     const filtered = attempts.filter((a) => !['fp32','q8','int8','uint8','bnb4','auto'].includes(a.dtype));
-    const lean = filtered.length ? filtered : attempts;
+    const lean = filtered;
     // Default iOS path fits the budget with ONE smallest-measured attempt.
     // Retry storms rebuild sessions at the peak; extra attempts exist only
     // behind the tap-twice warning for over-budget models.
-    return estimatePeakMB(model) > peakBudgetMB(profile) ? lean.slice(0, 3) : lean.slice(0, 1);
+    return lean.slice(0, 1);
   }
   return attempts;
 }

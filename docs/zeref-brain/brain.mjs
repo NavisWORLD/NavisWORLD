@@ -49,7 +49,7 @@ async function storeModel(man, blob) {
     const c = await caches.open(CACHE);
     for (const req of await c.keys()) if (!req.url.endsWith(man.onnx.sha256)) await c.delete(req); // older pins
     await c.put(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href,
-      new Response(blob, { headers: { 'Content-Type': 'application/octet-stream' } }));
+      new Response(blob, { headers: { 'Content-Type': 'application/octet-stream', 'X-Zeref-Bytes': String(man.onnx.bytes) } }));
     return true;
   } catch { return false; }
 }
@@ -74,7 +74,8 @@ async function cachedModelUrl(man) {
 // The verified ONNX bytes for a manifest (cache first when useCache, else download + sha256 checks).
 // Shared by loadBrain and the replay test page (parity.html), which passes useCache:false so a test
 // build never replaces the page's cached brain. onProgress({phase, loaded, total})
-export async function modelBytes(man, onProgress = () => {}, { useCache = true } = {}) {
+export async function modelBytes(man, onProgress = () => {}, { useCache = true, signal = null } = {}) {
+  if(signal?.aborted)throw Error('Stopped before model download');
   let blob = useCache ? await cachedModel(man) : null, from = 'cache';
   if (blob) onProgress({ phase: 'verified from this device cache', loaded: man.onnx.bytes, total: man.onnx.bytes });
   else {
@@ -85,13 +86,15 @@ export async function modelBytes(man, onProgress = () => {}, { useCache = true }
     const parts = [];
     let off = 0;
     for (const ch of man.onnx.chunks) {
-      const r = await fetch(new URL(ch.file, BASE), { cache: 'no-cache' });
+      if(signal?.aborted)throw Error('Stopped before next model chunk');
+      const r = await fetch(new URL(ch.file, BASE), { cache: 'no-cache', signal: signal||undefined });
       if (!r.ok) throw new Error(ch.file + ' HTTP ' + r.status);
       // One resident copy per chunk: hash the buffer, then hand that same
       // buffer to the Blob and drop our reference. The old path held the
       // Blob part and its arrayBuffer copy at once, doubling a 47 MB chunk
       // at the peak.
       let buf = new Uint8Array(await r.arrayBuffer());
+      if(signal?.aborted)throw Error('Stopped before model verification');
       if (buf.byteLength !== ch.bytes) throw new Error(ch.file + ' size mismatch');
       if ((await sha256Hex(buf)) !== ch.sha256) throw new Error(ch.file + ' failed its sha256 check');
       parts.push(new Blob([buf], { type: 'application/octet-stream' })); off += buf.byteLength;
@@ -117,7 +120,8 @@ export async function verifiedTokenizer(man) {
 // onProgress({phase, loaded, total})
 export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   const t0 = performance.now();
-  let { buf, from } = await modelBytes(man, onProgress);
+  let { buf, from } = await modelBytes(man, onProgress,{signal:opts.signal});
+  if(opts.signal?.aborted)throw Error('Stopped before tokenizer');
   const tokenizer = await verifiedTokenizer(man);
   // The quantum-record dice (default reply mode). If the record can't be read or verified, the page says so
   // and replies stay greedy; nothing is invented in its place.
@@ -137,6 +141,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   // copy, the WASM heap copy, and the WASM compile spike all peaked together
   // and iOS Safari killed the tab. When the cache entry is unavailable for
   // any reason, fall back to creating from the buffer we still hold.
+  if(opts.signal?.aborted)throw Error('Stopped before model allocation');
   let sessionUrl = null;
   const stored = from === 'download' ? await storeModel(man, buf) : true;
   sessionUrl = URL.createObjectURL(buf);
@@ -156,6 +161,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     session = await ort.InferenceSession.create(await buf.arrayBuffer(), sessionOptions);
     buf = null;
   }
+  if(opts.signal?.aborted){await session.release();throw Error('Stopped and model released')}
   // Conditioning geometry, fail-closed both ways. Old pins declare
   // condition54 / 54 / cond54_direct and must still load (rollback).
   // New pins declare condition62 / 62 / cond62_direct. The graph must
@@ -271,8 +277,8 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     // Release the live session so another mouth can start on a freed
     // budget. The fast state is already persisted after every talk turn,
     // so a later load restores it from IndexedDB.
-    release() {
-      try { session.release(); } catch { /* session already released */ }
+    async release() {
+      await session.release();
     },
   };
 }
