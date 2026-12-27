@@ -248,7 +248,7 @@ export function buildCond62({ scope, nowMs = null, dyn12 = null,
     stepPart.blockAgeS, null, stepPart.reason);
   stepReceipt.slot_names = ['pin_step', 'cycle', 'runner_t', 'runner_phase_sin',
     'runner_phase_cos', 'round_phase_sin', 'round_phase_cos', 'lessons'];
-  stepReceipt.slot_labels = ['DERIVED', 'DERIVED', 'RECORDED-derived',
+  stepReceipt.labels = stepReceipt.slot_labels = ['DERIVED', 'DERIVED', 'RECORDED-derived',
     'RECORDED-derived', 'RECORDED-derived', 'DERIVED', 'DERIVED', 'DERIVED'];
   stepReceipt.slot_presence = stepPart.slotPresence;
   stepReceipt.slot_ages_seconds = stepPart.slotAges;
