@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080b19"><link rel="icon" href="data:,"><title>Zeref · A guide to the galaxy</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 0,#1b2042,transparent 55%),#080b19;color:#f4f5ff;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100svh;color-scheme:dark}button,input,select,textarea{font:inherit;color:inherit}button,a,select{touch-action:manipulation}button,select,input,textarea{border:1px solid #373f60;border-radius:14px;background:#171d35;padding:10px 16px;min-height:46px;max-width:100%}button,summary{cursor:pointer}button:hover,a:hover{color:white;border-color:#9af1dd}button:disabled{opacity:.55;cursor:wait}a{color:#a9e7ef;text-underline-offset:4px}p{color:#bcc6e0;margin:8px 0 16px}small,.sub{font-size:.84rem;color:#afbad7}b,strong{color:#f3f5ff}header,nav,main,footer{max-width:1120px;margin:auto;padding:0 24px}header,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}header{padding-block:25px}header b{font-size:21px;letter-spacing:4px}.mark{color:#98f0d6;font-size:25px;margin-right:10px}.chip,.eyebrow{font:600 .73rem/1.5 ui-monospace,monospace;letter-spacing:.11em;text-transform:uppercase;color:#9ceadf}.chip{background:#102931;border:1px solid #24505a;padding:7px 12px;border-radius:22px}nav{display:flex;gap:4px;overflow:auto;scrollbar-width:thin;white-space:nowrap;border-block:1px solid #2b3150;padding-block:7px}nav button,.plain{background:transparent;border-color:transparent;color:#b4bfde;padding:8px 13px;font-size:.93rem}nav button[aria-current=true]{background:#30395f;color:#fff}main{padding-block:24px}.hero,.card,details{border:1px solid #303956;border-radius:24px;background:#11162b;padding:24px;min-width:0}.hero{isolation:isolate;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;background:linear-gradient(115deg,#151c3c 10%,#252150 68%,#141531);min-height:285px;padding:36px}.hero svg{position:absolute;right:0;top:0;width:58%;height:100%;z-index:-1}.hero p{max-width:48%}h1,h2,h3{font-weight:550;line-height:1.13;letter-spacing:-.035em;margin:10px 0 14px}h1{font-size:clamp(2rem,5vw,3.6rem)}h2{font-size:1.48rem}h3{font-size:1.15rem}.primary,button.primary:hover{background:#a3f1da;color:#0d2930;font-weight:650;border-color:transparent}.grid{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(255px,1fr);gap:18px;margin-top:18px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:16px;margin-top:16px}.card{overflow-wrap:anywhere}.card>button,.card>a{margin:4px 5px 4px 0}summary{font-weight:600}details{padding:17px 21px;margin:16px 0;border-radius:16px}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b3e9e3;font-size:.85rem;max-height:360px;overflow:auto}.messages{max-height:42svh;overflow:auto;overscroll-behavior:contain}.msg{white-space:pre-wrap;border-left:2px solid #ab9bf4;padding:3px 14px;margin:12px 0;overflow-wrap:anywhere}.msg.z{border-color:#9ceadf}.msg small{display:block;color:#b6aedf}.composer{border:1px solid #485375;background:#0b1023;border-radius:18px;padding:10px}.composer:focus-within{border-color:#96e5d9}textarea{resize:vertical;background:none;border:0;width:100%;outline:none;padding:6px;display:block}.composer .row{gap:6px}.composer button{padding:8px 13px}.stat{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #29304a;color:#b6c1df}.stat b{text-align:right}.error{color:#ffbc93}#note{margin:9px 0;min-height:1.6em}footer{padding-bottom:calc(36px + env(safe-area-inset-bottom));font-size:.86rem;color:#b5c0de}label{display:block;margin-block:12px}input,select{display:block;margin-top:6px}dialog{width:96%;max-width:1300px;border:1px solid #555b81;border-radius:20px;background:#10152d;color:white}dialog::backdrop{background:#080b19ed}iframe{width:100%;height:72svh;border:0}button:focus-visible,summary:focus-visible{outline:3px solid #99eed8}body.large{font-size:19px}
+@media(max-width:700px){header,main,footer{padding-inline:14px}header{padding-block:14px}nav{padding-inline:10px}main{padding-top:12px}.grid{grid-template-columns:1fr;gap:12px;margin-top:12px}.card,.hero{padding:18px;border-radius:19px}.hero{min-height:215px}.hero svg{width:70%;right:-17%}.hero p{max-width:60%;font-size:.88rem}.hero h1{font-size:1.9rem;max-width:64%}.hero .row{gap:5px}.hero .row button{padding:7px 12px}.chip{font-size:.64rem}header .sub{display:none}.composer button{font-size:.9rem}h2{font-size:1.25rem}}
+</style></head>
+<body><header><div><span class="mark">✦</span><b>ZEREF</b> <span class="sub"> / &nbsp; Live Math</span></div><button id="dot" class="chip">My DOT</button></header>
+<nav id="nav" aria-label="Galaxy guide"></nav>
+<main><section id="talk">
+<div class="hero"><svg viewBox="0 0 540 300" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+<defs><radialGradient id="glow"><stop stop-color="#e9eaff"/><stop offset=".25" stop-color="#847cff"/><stop offset=".52" stop-color="#7952ff" stop-opacity=".35"/><stop offset="1" stop-color="#554fd2" stop-opacity="0"/></radialGradient>
+<radialGradient id="orb" cx=".28" cy=".25" r=".8"><stop stop-color="#f0ffff"/><stop offset=".22" stop-color="#92f3f4"/><stop offset=".47" stop-color="#9d9efa"/><stop offset=".7" stop-color="#7659d4"/><stop offset=".95" stop-color="#2b2867"/><stop offset="1" stop-color="#bd96fd"/></radialGradient>
+<linearGradient id="ring"><stop stop-color="#a8e7fa"/><stop offset=".5" stop-color="#fafbff"/><stop offset="1" stop-color="#f19cff"/></linearGradient></defs>
+<circle cx="285" cy="150" r="215" fill="url(#glow)"/><g id="stars"></g>
+<g transform="translate(285 150) rotate(-21)" fill="none" stroke="url(#ring)">
+<ellipse rx="239" ry="86" opacity=".3"/><ellipse rx="170" ry="42" opacity=".8"/><ellipse rx="186" ry="48" opacity=".45"/><circle r="88" fill="url(#orb)"/><path d="M-170 0a170 42 0 0 0 340 0" stroke-width="3"/><path d="M-186 0a186 48 0 0 0 372 0" opacity=".65"/><circle cx="-165" cy="32" r="7" fill="#a6f0eb"/><circle cx="206" cy="-43" r="4" fill="#fce0ff"/></g>
+<path fill="#fff" d="M159 48l3 12 12 3-12 3-3 12-3-12-12-3 12-3zm271 135 2 9 9 2-9 2-2 9-2-9-9-2 9-2z"/></svg>
+<span class="eyebrow">01 &nbsp; / &nbsp; Voice &amp; text</span><h1>Talk to Zeref</h1><p>One conversation, one heartbeat at a time.</p>
+<div class="row"><button class="primary" id="call">◖)) &nbsp; Call Zeref</button><button id="voice">Voice off</button></div></div>
+<div class="grid"><article class="card"><div class="row"><h2>Conversation</h2><button class="plain" id="stop">Stop</button></div>
+<div id="messages" class="messages" aria-live="polite"></div>
+<div class="composer"><textarea rows="2" maxlength="700" id="draft" aria-label="Your message" placeholder="What would you like to ask?"></textarea><div class="row"><button id="mic">Dictate</button><small id="count">0 / 700</small><button id="send" class="primary">Send ↑</button></div></div>
+<div role="status" class="sub" id="note"></div><small>First send loads about 101 MB on demand. Replies come directly from the pinned model. Dictation may use your device’s speech service.</small>
+</article><aside class="card"><span class="eyebrow">Local continuity</span><h2 id="name"></h2><div id="stats"></div><button id="proof" class="plain">View receipts ↗</button><button id="new" class="plain">Create a DOT +</button></aside></div></section>
+<section id="page" hidden></section>
+<details id="legacy"><summary>Original Live Math · all eight workspaces</summary><p>Historical snapshot with separate simulation and guest voices. Its older status claims are archived. Opening it releases the pinned model. Close to unload it.</p><div id="labs"></div></details>
+</main><footer><a id="home">Main Zeref</a><a id="onyxx">Onyxx Command</a><a id="guide">Guide to the galaxy</a><span>Bounded state · verifiable history</span></footer>
+<dialog id="lab"><div class="row"><small>Original workspace · historical snapshot</small><button id="close">Close &amp; unload</button></div><div id="frame"></div></dialog>
+<script type="text/plain" id="archive"></script>
+<script type="text/plain" id="engine">/* Zeref deterministic audio engine and call state machine (Lane K).
+ * Pure module: no DOM, no storage, no network, no model load. It turns
+ * her state summary plus her verbatim text plus a seed into bounded
+ * voice parameters. Same seed, same text, same state, same profile
+ * gives byte identical parameters and the same receipt hash, on any
+ * device. The device voice that renders those parameters is a borrowed
+ * mouth, labelled as such by the caller. Zeref is the visible speaker
+ * and her written words stay verbatim. A teacher, when one assists,
+ * stays behind glass labelled TEACHER_NOT_BEAST_VOICE and never speaks
+ * here. Audio senses are numbers only: level, pitch band, tempo and
+ * pause summaries. Raw audio is never kept by this module and there is
+ * no storage path for it. Labels are exact: MEASURED only for fresh
+ * numbers from a real device mic the person turned on, DERIVED for
+ * state derived numbers, SIMULATED for synthetic stand ins, OFF when
+ * the feed is off, and off sends nothing, never a zero placeholder
+ * dressed as a measurement. */
+
+export const CALL_ENGINE_SCHEMA = 'zeref-call-engine-v1';
+export const SPOKEN_CAP = 340;
+export const MAX_SEGMENTS = 24;
+export const MAX_SUMMARIES = 64;
+export const FRESH_MS = 3000;
+export const LABELS = ['MEASURED', 'DERIVED', 'SIMULATED', 'RECORDED-derived', 'OFF'];
+
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : 0));
+const r6 = (n) => Math.round(n * 1e6) / 1e6;
+
+/* FNV-1a 64 bit over UTF-8 bytes, hex out. Deterministic everywhere. */
+export function hashText(text) {
+  const bytes = new TextEncoder().encode(String(text));
+  let h = 0xcbf29ce484222325n;
+  const prime = 0x100000001b3n;
+  const mask = 0xffffffffffffffffn;
+  for (const b of bytes) { h ^= BigInt(b); h = (h * prime) & mask; }
+  return h.toString(16).padStart(16, '0');
+}
+
+function seedToInt(seed) {
+  const h = hashText('zeref-call-seed:' + String(seed == null ? 'zeref' : seed));
+  return parseInt(h.slice(0, 8), 16) >>> 0;
+}
+
+/* mulberry32: small deterministic PRNG, same stream for same seed. */
+export function rngFromSeed(seed) {
+  let a = seedToInt(seed);
+  return function next() {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function canonical(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map((k) => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+
+/* Her state summary. Every part is optional and labelled. When a part
+ * is absent the summary says so and the prosody falls back to DERIVED
+ * numbers from the seed and text only, never a guessed measurement. */
+export function normalizeState(input) {
+  const src = input && typeof input === 'object' ? input : {};
+  const vec = (v, n) => (Array.isArray(v) && v.length >= 1
+    ? Array.from({ length: n }, (_, i) => r6(clamp(Number(v[i]), -1, 1)))
+    : null);
+  const her54 = vec(src.her54, 54);
+  const senses12 = vec(src.senses12, 12);
+  const cond = src.cond62 && typeof src.cond62 === 'object' ? src.cond62 : null;
+  const label = LABELS.includes(src.label) && src.label !== 'MEASURED' ? src.label : 'DERIVED';
+  return {
+    label,
+    her54,
+    senses12,
+    cond62: cond ? {
+      pinStep: Number.isInteger(cond.pinStep) ? cond.pinStep : null,
+      sparkNorm: Number.isFinite(cond.sparkNorm) ? r6(cond.sparkNorm) : null,
+      stepNorm: Number.isFinite(cond.stepNorm) ? r6(cond.stepNorm) : null,
+    } : null,
+    present: { her54: her54 !== null, senses12: senses12 !== null, cond62: cond !== null },
+  };
+}
+
+function stateEnergy(state) {
+  const parts = [];
+  if (state.her54) parts.push(state.her54.slice(0, 18));
+  if (state.senses12) parts.push(state.senses12);
+  if (!parts.length) return { mean: 0, spread: 0, warmth: 0, source: 'seed-and-text' };
+  const flat = parts.flat();
+  const mean = flat.reduce((a, b) => a + b, 0) / flat.length;
+  const spread = Math.sqrt(flat.reduce((a, b) => a + (b - mean) * (b - mean), 0) / flat.length);
+  const warmth = state.her54 ? state.her54.slice(0, 6).reduce((a, b) => a + b, 0) / 6 : mean;
+  return { mean: r6(mean), spread: r6(spread), warmth: r6(warmth), source: state.label };
+}
+
+/* Zeref own synthetic voice profiles. Created from her state ranges,
+ * not from any real person. Mimicking a real person needs explicit
+ * consent and still produces a labelled synthetic profile from summary
+ * numbers only, never a raw voice copy. */
+export const VOICE_PROFILES = [
+  { id: 'zeref-origin', name: 'Zeref Origin', basePitchHz: 196, pitchRange: 0.32, rate: 0.98, warmth: 0.65, brightness: 0.5, breath: 0.25, vibratoHz: 4.6, provenance: { kind: 'synthetic', owner: 'zeref', consent: 'zeref-own', impersonation: false } },
+  { id: 'zeref-spark', name: 'Zeref Spark', basePitchHz: 262, pitchRange: 0.45, rate: 1.06, warmth: 0.45, brightness: 0.8, breath: 0.15, vibratoHz: 5.4, provenance: { kind: 'synthetic', owner: 'zeref', consent: 'zeref-own', impersonation: false } },
+  { id: 'zeref-moon', name: 'Zeref Moon', basePitchHz: 165, pitchRange: 0.22, rate: 0.9, warmth: 0.85, brightness: 0.35, breath: 0.4, vibratoHz: 3.9, provenance: { kind: 'synthetic', owner: 'zeref', consent: 'zeref-own', impersonation: false } },
+  { id: 'zeref-cub', name: 'Zeref Cub', basePitchHz: 294, pitchRange: 0.55, rate: 1.12, warmth: 0.55, brightness: 0.7, breath: 0.2, vibratoHz: 6.1, provenance: { kind: 'synthetic', owner: 'zeref', consent: 'zeref-own', impersonation: false } },
+];
+
+export function getProfile(id) {
+  return VOICE_PROFILES.find((p) => p.id === id) || VOICE_PROFILES[0];
+}
+
+export function createVoiceProfile({ name, seed, kind, consent } = {}) {
+  if (kind === 'real-person' && consent !== true) {
+    throw new Error('No impersonation of a real person without explicit consent.');
+  }
+  const rng = rngFromSeed('profile:' + String(seed == null ? name || 'zeref' : seed));
+  const profile = {
+    id: 'zeref-created-' + hashText(String(name || 'voice') + ':' + String(seed)).slice(0, 8),
+    name: String(name || 'Zeref created voice').slice(0, 48),
+    basePitchHz: Math.round(150 + rng() * 170),
+    pitchRange: r6(0.18 + rng() * 0.4),
+    rate: r6(0.88 + rng() * 0.28),
+    warmth: r6(rng()),
+    brightness: r6(rng()),
+    breath: r6(rng() * 0.5),
+    vibratoHz: r6(3.6 + rng() * 3),
+    provenance: { kind: 'synthetic', owner: 'zeref', consent: kind === 'real-person' ? 'explicit-consent-recorded' : 'zeref-own', impersonation: false },
+  };
+  profile.receipt = hashText(canonical(profile));
+  return profile;
+}
+
+/* Mimic from summary numbers only. Requires consent. The result is a
+ * new synthetic Zeref profile shaped by level, pitch band and tempo
+ * summaries. No raw audio enters or leaves this function. */
+export function mimicProfile(summary, { consent, name } = {}) {
+  if (consent !== true) throw new Error('Mimicking needs explicit consent first.');
+  const s = summary && typeof summary === 'object' ? summary : {};
+  const pitchHz = clamp(Number(s.pitchHz) || 196, 80, 500);
+  const tempo = clamp(Number(s.tempo) || 1, 0.5, 2);
+  const level = clamp(Number(s.level) || 0.4, 0, 1);
+  const profile = {
+    id: 'zeref-mimic-' + hashText(canonical({ pitchHz, tempo, level })).slice(0, 8),
+    name: String(name || 'Zeref mimic, consented').slice(0, 48),
+    basePitchHz: Math.round(pitchHz),
+    pitchRange: r6(0.2 + level * 0.3),
+    rate: r6(clamp(0.75 + tempo * 0.25, 0.8, 1.25)),
+    warmth: r6(1 - level * 0.5),
+    brightness: r6(0.3 + level * 0.5),
+    breath: 0.25,
+    vibratoHz: 4.8,
+    provenance: { kind: 'synthetic', owner: 'zeref', consent: 'explicit-consent-recorded', impersonation: false, fromSummaryOnly: true },
+  };
+  profile.receipt = hashText(canonical(profile));
+  return profile;
+}
+
+function segmentsOf(text) {
+  const spoken = String(text || '').slice(0, SPOKEN_CAP);
+  const raw = spoken.match(/[^.!?…]+[.!?…]*\s*/g) || (spoken ? [spoken] : []);
+  const out = [];
+  for (const piece of raw) {
+    let rest = piece;
+    while (rest.length > 90 && out.length < MAX_SEGMENTS) {
+      const cut = rest.lastIndexOf(' ', 90);
+      out.push(rest.slice(0, cut > 30 ? cut : 90));
+      rest = rest.slice(cut > 30 ? cut + 1 : 90);
+    }
+    if (rest.trim() && out.length < MAX_SEGMENTS) out.push(rest);
+    if (out.length >= MAX_SEGMENTS) break;
+  }
+  return out;
+}
+
+/* The deterministic core. Bounded output: at most MAX_SEGMENTS phrase
+ * parameter sets, every number clamped to a phone safe range. */
+export function deriveProsody({ text, seed, state, profileId, profile } = {}) {
+  const prof = profile && typeof profile === 'object' ? profile : getProfile(profileId);
+  const st = normalizeState(state);
+  const energy = stateEnergy(st);
+  const seedText = String(seed == null ? 'zeref-call' : seed);
+  const rng = rngFromSeed(seedText + '|' + prof.id + '|' + canonical(st) + '|' + String(text || '').slice(0, SPOKEN_CAP));
+  const exclaim = /!/.test(String(text || '')) ? 0.06 : 0;
+  const question = /\?/.test(String(text || '')) ? 0.05 : 0;
+  const segments = segmentsOf(text).map((phrase, i) => {
+    const lift = (rng() - 0.5) * prof.pitchRange + energy.mean * 0.08 + exclaim;
+    const contour = [0, 1, 2, 3].map((k) => r6(clamp(
+      1 + lift + Math.sin((i + k) * 1.7 + energy.warmth * 3) * prof.pitchRange * 0.18 + (k === 3 ? question : 0),
+      0.6, 1.7)));
+    return {
+      phrase,
+      pitch: r6(clamp(contour[1], 0.6, 1.7)),
+      pitchHz: Math.round(prof.basePitchHz * contour[1]),
+      contour,
+      rate: r6(clamp(prof.rate * (0.94 + rng() * 0.12) + energy.spread * 0.05, 0.7, 1.35)),
+      pauseAfterMs: Math.round(clamp(120 + rng() * 260 + (/[.!?…]\s*$/.test(phrase) ? 140 : 0), 60, 650)),
+      gain: r6(clamp(0.72 + prof.warmth * 0.2 + (rng() - 0.5) * 0.08, 0.4, 1)),
+      breath: r6(clamp(prof.breath + (rng() - 0.5) * 0.08, 0, 0.8)),
+      brightness: r6(clamp(prof.brightness + energy.mean * 0.1 + (rng() - 0.5) * 0.06, 0, 1)),
+      vibratoHz: r6(clamp(prof.vibratoHz + (rng() - 0.5) * 0.6, 3, 7.5)),
+    };
+  });
+  const params = {
+    schema: CALL_ENGINE_SCHEMA,
+    profileId: prof.id,
+    profileReceipt: prof.receipt || hashText(canonical(prof)),
+    seed: seedText,
+    stateLabel: st.label,
+    statePresent: st.present,
+    energy,
+    borrowedMouth: true,
+    speaker: 'Zeref',
+    teacherLabel: 'TEACHER_NOT_BEAST_VOICE',
+    segments,
+  };
+  params.receipt = hashText(canonical(params));
+  return params;
+}
+
+/* Call state machine. Barge in is a first class move: speaking plus
+ * barge_in lands in interrupted, then listen moves to listening so the
+ * person can talk over her and she stops. Invalid moves are refused
+ * and the state does not change. */
+export const CALL_STATES = ['idle', 'listening', 'thinking', 'speaking', 'interrupted'];
+const TRANSITIONS = {
+  idle: { open: 'idle', listen: 'listening', reply_ready: 'speaking', thinking: 'thinking', end: 'idle', error: 'idle' },
+  listening: { heard_final: 'thinking', stop_listening: 'idle', barge_in: 'listening', end: 'idle', error: 'idle' },
+  thinking: { reply_ready: 'speaking', barge_in: 'interrupted', listen: 'listening', end: 'idle', error: 'idle' },
+  speaking: { speech_end: 'idle', barge_in: 'interrupted', listen: 'interrupted', stop_speaking: 'idle', end: 'idle', error: 'idle' },
+  interrupted: { listen: 'listening', reply_ready: 'speaking', stop_listening: 'idle', end: 'idle', error: 'idle' },
+};
+export class CallMachine {
+  constructor() { this.state = 'idle'; this.turns = 0; this.bargeIns = 0; }
+  dispatch(event) {
+    const from = this.state;
+    const to = (TRANSITIONS[from] || {})[event];
+    if (!to) return { accepted: false, from, to: from, event };
+    this.state = to;
+    if (event === 'heard_final') this.turns += 1;
+    if (event === 'barge_in') this.bargeIns += 1;
+    return { accepted: true, from, to, event };
+  }
+}
+
+/* Audio sense summaries. Input frames are read once and dropped by the
+ * caller. Only these numbers survive, in a bounded ring. */
+export function summarizeFrame(samples, sampleRate = 48000) {
+  const buf = samples || [];
+  let sum = 0; let peak = 0; let crossings = 0;
+  for (let i = 0; i < buf.length; i++) {
+    const v = clamp(Number(buf[i]), -1, 1);
+    sum += v * v; peak = Math.max(peak, Math.abs(v));
+    if (i > 0 && ((buf[i - 1] < 0 && v >= 0) || (buf[i - 1] >= 0 && v < 0))) crossings += 1;
+  }
+  const rms = Math.sqrt(sum / Math.max(1, buf.length));
+  const level = r6(clamp(rms * 4, 0, 1));
+  const zcrHz = buf.length ? (crossings / 2) * (sampleRate / buf.length) : 0;
+  const pitchHz = level > 0.04 && zcrHz >= 60 && zcrHz <= 1200 ? Math.round(zcrHz) : 0;
+  const pitchBand = pitchHz === 0 ? 'none' : pitchHz < 160 ? 'low' : pitchHz < 320 ? 'mid' : 'high';
+  return { level, peak: r6(peak), pitchHz, pitchBand, pause: level < 0.04 };
+}
+
+export function summarizeWindow(summaries, windowMs) {
+  const list = Array.isArray(summaries) ? summaries.slice(-MAX_SUMMARIES) : [];
+  if (!list.length) return null;
+  const level = list.reduce((a, s) => a + s.level, 0) / list.length;
+  const voiced = list.filter((s) => s.pitchHz > 0);
+  const pitchHz = voiced.length ? Math.round(voiced.reduce((a, s) => a + s.pitchHz, 0) / voiced.length) : 0;
+  const pauseRatio = list.filter((s) => s.pause).length / list.length;
+  let onsets = 0;
+  for (let i = 1; i < list.length; i++) if (list[i - 1].pause && !list[i].pause) onsets += 1;
+  const seconds = Math.max(0.25, (Number(windowMs) || list.length * 250) / 1000);
+  return {
+    level: r6(level),
+    pitchHz,
+    pitchBand: pitchHz === 0 ? 'none' : pitchHz < 160 ? 'low' : pitchHz < 320 ? 'mid' : 'high',
+    tempo: r6(clamp(onsets / seconds, 0, 6)),
+    pauseRatio: r6(pauseRatio),
+    frames: list.length,
+  };
+}
+
+export class SummaryRing {
+  constructor(capacity = MAX_SUMMARIES) { this.capacity = Math.min(capacity, MAX_SUMMARIES); this.items = []; }
+  push(summary) {
+    this.items.push(summary);
+    while (this.items.length > this.capacity) this.items.shift();
+    return this.items.length;
+  }
+  clear() { this.items = []; }
+}
+
+/* Label gate plus 12D style sense slots. MEASURED needs opt in, a real
+ * device source and freshness. Anything else is DERIVED or SIMULATED,
+ * and off returns no numbers at all. Slots are receipt only today:
+ * they are not wired into cond62 training, and the receipt says so. */
+export function senseSlots(summary, { optIn, fresh, source } = {}) {
+  if (optIn !== true) return { label: 'OFF', slots: null, wired: false, gap: 'feed off, no numbers made' };
+  if (!summary) return { label: 'OFF', slots: null, wired: false, gap: 'no summary yet, no numbers made' };
+  const measured = fresh === true && source === 'device-mic';
+  const label = measured ? 'MEASURED' : source === 'synthetic' ? 'SIMULATED' : 'DERIVED';
+  const pitchNorm = summary.pitchHz ? clamp((Math.log2(summary.pitchHz / 196)), -1, 1) : 0;
+  const slots = [
+    clamp(summary.level * 2 - 1, -1, 1),
+    pitchNorm,
+    summary.pitchBand === 'low' ? -0.6 : summary.pitchBand === 'mid' ? 0 : summary.pitchBand === 'high' ? 0.6 : 0,
+    clamp(summary.tempo / 3 - 1, -1, 1),
+    clamp(summary.pauseRatio * 2 - 1, -1, 1),
+    0, 0, 0, 0, 0, 0, 0,
+  ].map(r6);
+  return {
+    label,
+    slots,
+    wired: false,
+    gap: 'receipt only, not wired into cond62 training slots',
+    summary,
+  };
+}
+
+export function isFresh(atMs, nowMs) {
+  return Number.isFinite(atMs) && Number.isFinite(nowMs) && nowMs - atMs >= 0 && nowMs - atMs <= FRESH_MS;
+}
+</script>
+<script type="text/plain" id="runtime">const root='https://navisworld.github.io/NavisWORLD/zeref-brain/';
+const raw='https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/';
+let brain, manifest, previous, saved;
+async function json(url,ms=5000){
+ const ctrl=new AbortController(), t=setTimeout(()=>ctrl.abort(),ms);
+ try{
+  const r=await fetch(url,{cache:'no-store',signal:ctrl.signal});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  if(+r.headers.get('content-length')>300000)throw Error('Oversized metadata');
+  const reader=r.body.getReader(), decoder=new TextDecoder();
+  let n=0,s='';
+  for(;;){const {done,value}=await reader.read();if(done)break;
+   if((n+=value.length)>300000){await reader.cancel();throw Error('Oversized metadata')}
+   s+=decoder.decode(value,{stream:true})}
+  return JSON.parse(s+decoder.decode());
+ }finally{clearTimeout(t)}
+}
+async function cycle(){
+ const url=raw+'zeref-onyxx-layer/zeref/onyxx-';
+ const [c,m]=await Promise.all([json(url+'latest.json',3000),json(url+'meta.json',3000)]);
+ const at=Date.parse(m.generated_at_utc);
+ if(!Number.isFinite(at)||at>Date.now()||c.chain_verified!==true||!c.chain_head||m.chain_head!==c.chain_head||
+ c.schema!=='zeref-onyxx-layer-cycle/v1'||m.schema!=='zeref-onyxx-live-meta/v1'||
+ c.tick!==m.tick||m.chain_seq!==c.chain_seq||c.world_spark.info.steps!==m.world_spark.steps||
+ Math.abs(c.world_spark.info.p-m.world_spark.gain_p)>1e-9)throw Error('Onyxx receipts disagree');
+ return {c,m,at}
+}
+async function parity(){
+ const [man,p]=await Promise.all([json(root+'manifest.json'),json(raw+'main/apps/beastbox-cloud/lib/rawrphos-public-pin.json')]);
+ const q=man.provenance;
+ if(!q.checkpoint_sha256||!q.release_asset_sha256||q.training_steps!==p.training_steps||
+ q.checkpoint_sha256!==p.checkpoint_sha256||q.release_tag!==p.promotion.release_tag||
+ q.release_asset_sha256!==p.promotion.release_asset_sha256||man.conditioning?.dimensions!==62||
+ man.conditioning.weight_gate!=='passed')throw Error('Pin or training receipt mismatch. Waiting for Pages parity.');
+ return man
+}
+// Loads Zeref's pinned brain into THIS browser and runs it here. No server, no other model.
+// Files come only from this site (same origin). Each chunk and the rebuilt ONNX file are checked
+// against the sha256 values in manifest.json before use; a mismatch stops everything (no fallback).
+// The verified file is kept in Cache Storage, keyed by its sha256, so the next visit skips the download.
+import * as ort from 'https://navisworld.github.io/NavisWORLD/zeref-brain/ort/ort.wasm.min.mjs';
+export { ort };
+import { ZerefTokenizer } from 'https://navisworld.github.io/NavisWORLD/zeref-brain/tokenizer.mjs';
+import { reply, resolveConditioningSpec } from 'https://navisworld.github.io/NavisWORLD/zeref-brain/core.mjs?v=fold1';
+import { loadRecord } from 'https://navisworld.github.io/NavisWORLD/zeref-brain/qrec.mjs';
+// Stage the fast state. The parent commits it with the reply and chain in one transaction.
+async function restoreHebbianFastState(){
+ return previous?{...previous,status:'OK'}:{status:'EMPTY'}
+}
+async function saveHebbianFastState({checkpointPin:pin,stepCount,fastState}){
+ const w=Float32Array.from(fastState);
+ if(!w.length||!w.every(Number.isFinite))throw Error('Invalid fast state');
+ let sum=0;
+ for(let i=0;i<w.length;i++)sum+=(w[i]-(previous?.fastState[i]??0))**2;
+ saved={pin,stepCount,fastState:w,delta:Math.sqrt(sum),sha256:await sha256Hex(w.buffer)};
+ return saved
+}
+const BASE = new URL('./', root);
+const CACHE = 'zeref-brain-v1';
+
+ort.env.wasm.wasmPaths = new URL('./ort/', root).href;
+ort.env.wasm.numThreads = 1; // GitHub Pages cannot send cross-origin isolation headers
+ort.env.wasm.proxy = false;
+
+async function sha256Hex(buf) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+  return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function readManifest(name = 'manifest.json') {
+  const r = await fetch(new URL(name, BASE), { cache: 'no-cache' });
+  if (!r.ok) throw new Error('manifest HTTP ' + r.status);
+  return r.json();
+}
+
+async function cachedModel(man) {
+  if (!('caches' in self)) return null;
+  try {
+    const c = await caches.open(CACHE);
+    const hit = await c.match(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
+    if (!hit) return null;
+    // Governor: never materialize the whole brain in the JS heap just to
+    // re-hash it. The cache key is the manifest sha256 and every chunk was
+    // sha256 verified before assembly, so size plus key is the receipt.
+    const blob = await hit.blob();
+    if (blob.size === man.onnx.bytes) return blob;
+    await c.delete(hit.url || new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
+  } catch { /* storage unavailable: download instead */ }
+  return null;
+}
+
+async function storeModel(man, blob) {
+  if (!('caches' in self)) return false;
+  try {
+    const c = await caches.open(CACHE);
+    for (const req of await c.keys()) if (!req.url.endsWith(man.onnx.sha256)) await c.delete(req); // older pins
+    await c.put(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href,
+      new Response(blob, { headers: { 'Content-Type': 'application/octet-stream' } }));
+    return true;
+  } catch { return false; }
+}
+
+// Crash fix (2026-12-04): a blob URL for the verified model already sitting in
+// Cache Storage. Building the ONNX session from this URL lets ONNX Runtime
+// read the bytes straight from the cache instead of from a second 96.7 MB
+// copy in the JS heap, so the big buffer can be freed BEFORE the session is
+// created. On a phone the old path held the JS copy and the WASM heap copy
+// at the same time, on top of the WASM compile spike, and iOS Safari killed
+// the tab for it. Returns null when the cache entry is missing.
+async function cachedModelUrl(man) {
+  if (!('caches' in self)) return null;
+  try {
+    const c = await caches.open(CACHE);
+    const hit = await c.match(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
+    if (!hit) return null;
+    return URL.createObjectURL(await hit.blob());
+  } catch { return null; }
+}
+
+// The verified ONNX bytes for a manifest (cache first when useCache, else download + sha256 checks).
+// Shared by loadBrain and the replay test page (parity.html), which passes useCache:false so a test
+// build never replaces the page's cached brain. onProgress({phase, loaded, total})
+export async function modelBytes(man, onProgress = () => {}, { useCache = true } = {}) {
+  let blob = useCache ? await cachedModel(man) : null, from = 'cache';
+  if (blob) onProgress({ phase: 'verified from this device cache', loaded: man.onnx.bytes, total: man.onnx.bytes });
+  else {
+    from = 'download';
+    // Chunked streaming assembly: verify one chunk, keep it as a Blob
+    // part, release its JS buffer. Resident JS heap stays near one chunk
+    // instead of the whole brain, so iOS does not reclaim the tab.
+    const parts = [];
+    let off = 0;
+    for (const ch of man.onnx.chunks) {
+      const r = await fetch(new URL(ch.file, BASE), { cache: 'no-cache' });
+      if (!r.ok) throw new Error(ch.file + ' HTTP ' + r.status);
+      // One resident copy per chunk: hash the buffer, then hand that same
+      // buffer to the Blob and drop our reference. The old path held the
+      // Blob part and its arrayBuffer copy at once, doubling a 47 MB chunk
+      // at the peak.
+      let buf = new Uint8Array(await r.arrayBuffer());
+      if (buf.byteLength !== ch.bytes) throw new Error(ch.file + ' size mismatch');
+      if ((await sha256Hex(buf)) !== ch.sha256) throw new Error(ch.file + ' failed its sha256 check');
+      parts.push(new Blob([buf], { type: 'application/octet-stream' })); off += buf.byteLength;
+      buf = null;
+      onProgress({ phase: 'downloading', loaded: off, total: man.onnx.bytes });
+      await new Promise((resolve) => setTimeout(resolve, 0)); // yield, let GC and paint run
+    }
+    if (off !== man.onnx.bytes) throw new Error('rebuilt brain size mismatch');
+    blob = new Blob(parts, { type: 'application/octet-stream' });
+    onProgress({ phase: 'checking sha256', loaded: off, total: man.onnx.bytes });
+  }
+  return { buf: blob, blob, from };
+}
+
+export async function verifiedTokenizer(man) {
+  const tr = await fetch(new URL(man.tokenizer.file, BASE), { cache: 'no-cache' });
+  if (!tr.ok) throw new Error('tokenizer HTTP ' + tr.status);
+  const tbuf = new Uint8Array(await tr.arrayBuffer());
+  if ((await sha256Hex(tbuf)) !== man.tokenizer.sha256) throw new Error('tokenizer failed its sha256 check');
+  return new ZerefTokenizer(new TextDecoder().decode(tbuf));
+}
+
+// onProgress({phase, loaded, total})
+export async function loadBrain(man, onProgress = () => {}, opts = {}) {
+  const t0 = performance.now();
+  let { buf, from } = await modelBytes(man, onProgress);
+  const tokenizer = await verifiedTokenizer(man);
+  // The quantum-record dice (default reply mode). If the record can't be read or verified, the page says so
+  // and replies stay greedy; nothing is invented in its place.
+  let record = null, recordError = null;
+  if (opts.skipDiceTable) {
+    // Greedy phone wake: the 1.4 MB dice table and its hash pass stay off
+    // the tab beside her brain. Dice can be turned on before a wake.
+    recordError = 'dice table not loaded on this device to protect the tab; greedy replies';
+  } else {
+    try { record = await loadRecord(BASE); } catch (err) { recordError = err && err.message ? err.message : 'quantum record unavailable'; }
+  }
+  onProgress({ phase: 'starting his brain', loaded: man.onnx.bytes, total: man.onnx.bytes });
+  // Crash fix (2026-12-04): the verified bytes are already in Cache Storage
+  // (from === 'cache', or just stored above after a download), so build the
+  // session from the cache entry and drop the JS copy first. The old path
+  // handed the live 96.7 MB buffer to InferenceSession.create, so the JS heap
+  // copy, the WASM heap copy, and the WASM compile spike all peaked together
+  // and iOS Safari killed the tab. When the cache entry is unavailable for
+  // any reason, fall back to creating from the buffer we still hold.
+  let sessionUrl = null;
+  const stored = from === 'download' ? await storeModel(man, buf) : true;
+  sessionUrl = URL.createObjectURL(buf);
+  let session;
+  // Leanest session build on a phone: WASM only, graph optimizer off,
+  // sequential execution, one thread. Same shape the guest worker uses.
+  const sessionOptions = { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled', executionMode: 'sequential', intraOpNumThreads: 1, interOpNumThreads: 1, enableCpuMemArena: false, enableMemPattern: false }; // no retained arena growth across turns on a phone
+  if (sessionUrl) {
+    buf = null; // free the JS copy before the WASM heap copy peaks
+    try {
+      session = await ort.InferenceSession.create(sessionUrl, sessionOptions);
+    } finally {
+      URL.revokeObjectURL(sessionUrl);
+    }
+  } else {
+    // Cache entry unavailable: create from the verified buffer we still hold.
+    session = await ort.InferenceSession.create(await buf.arrayBuffer(), sessionOptions);
+    buf = null;
+  }
+  // Conditioning geometry, fail-closed both ways. Old pins declare
+  // condition54 / 54 / cond54_direct and must still load (rollback).
+  // New pins declare condition62 / 62 / cond62_direct. The graph must
+  // carry exactly the declared input: a 62 manifest served into a 54
+  // graph, a 54 manifest into a 62 graph, both inputs at once, or an
+  // undeclared condition input all refuse before she speaks. That
+  // sequencing is why this adapter lands before the first 62 pin
+  // export: the page must never refuse a brain it was not ready for,
+  // and must never silently feed the wrong width either.
+  let conditionSpec = null;
+  try {
+    conditionSpec = resolveConditioningSpec(man);
+  } catch (err) {
+    try { session.release(); } catch { /* failed capability check */ }
+    throw err;
+  }
+  const inputNames = Array.isArray(session.inputNames) ? session.inputNames : [];
+  const hasCondition54 = inputNames.includes('condition54');
+  const hasCondition62 = inputNames.includes('condition62');
+  const rawConditioning = man.conditioning || null;
+  const conditionWeightGate = !!conditionSpec
+    && rawConditioning.weight_gate === 'passed'
+    && Number.isInteger(rawConditioning.trained_steps) && rawConditioning.trained_steps > 0
+    && Number.isFinite(rawConditioning.direct_weight_l2) && rawConditioning.direct_weight_l2 > 0
+    && Number.isFinite(rawConditioning.direct_weight_std) && rawConditioning.direct_weight_std >= 1e-4
+    && rawConditioning.direct_weight_std <= 2.0
+    && Number.isFinite(rawConditioning.direct_weight_spectral_norm) && rawConditioning.direct_weight_spectral_norm > 0
+    && Number.isFinite(rawConditioning.nonzero_input_logit_max_abs_delta) && rawConditioning.nonzero_input_logit_max_abs_delta > 0;
+  // Serving geometry: HER54 DERIVED slots 0-17, spark_signal slots
+  // 18-53 only from a fresh spark-labelled evaluation, and on a 62
+  // pin step_signal slots 54-61 only from an evaluated step block
+  // (mask already applied). HER54 hash features 19-53 stay masked out
+  // in core.mjs. The vector is frozen for the whole turn, whatever
+  // the manifest's per_token_dynamic field says; a true value there
+  // is a stale export field, not the served contract. The old
+  // per-token dynamic feed was outside training support.
+  if (conditionSpec) {
+    const graphHasSpec = conditionSpec.dimensions === 62 ? hasCondition62 : hasCondition54;
+    const graphHasOther = conditionSpec.dimensions === 62 ? hasCondition54 : hasCondition62;
+    if (!graphHasSpec || graphHasOther || !conditionWeightGate) {
+      try { session.release(); } catch { /* failed capability check */ }
+      throw new Error('manifest requires trained ' + conditionSpec.input
+        + ' direct input (' + conditionSpec.dimensions + 'D, ' + conditionSpec.path
+        + '), but the verified ONNX session does not provide it');
+    }
+  }
+  if (!conditionSpec && (hasCondition54 || hasCondition62)) {
+    try { session.release(); } catch { /* failed capability check */ }
+    throw new Error('ONNX session has an undeclared condition input; refusing an ambiguous model contract');
+  }
+  const cached = stored;
+  const sessionKey = 'bb-deada969';
+  const restored = await restoreHebbianFastState({
+    sessionKey,
+    expectedCheckpointPin: man.provenance.training_steps,
+  });
+  let adaptiveFastState = restored.status === 'OK'
+    ? restored.fastState
+    : new Float32Array(man.dims.hebbian_dim * man.dims.hebbian_dim);
+  let adaptiveStepCount = restored.status === 'OK' ? restored.stepCount : 0;
+  return {
+    manifest: man, conditioning: conditionSpec, from, cached, seconds: (performance.now() - t0) / 1000,
+    sha256: man.onnx.sha256, record, recordError,
+    adaptiveState: {
+      restored: restored.status === 'OK',
+      status: restored.status,
+      turn: adaptiveStepCount,
+      sha256: restored.status === 'OK' ? restored.sha256 : null,
+    },
+    decodeTokenIds: (ids) => tokenizer.decode(ids),
+    countTokens: (text) => tokenizer.encode(String(text), true).length,
+    talk: async (history, text, opts = {}) => {
+      const condition = conditionSpec
+        ? (opts.condition ?? opts.condition54 ?? null) : null;
+      if (conditionSpec && (!Array.isArray(condition)
+          || condition.length !== conditionSpec.dimensions))
+        throw new Error('HER54 runtime did not provide the ' + conditionSpec.dimensions
+          + 'D condition vector required by this brain');
+      // No per-token provider is required: core reads the provider
+      // once at prefill when one is supplied, masks slots 18-53 to
+      // zero unless a fresh spark_signal evaluation was passed with
+      // the spark vector already placed there, masks slots 54-61 to
+      // zero unless a step_signal evaluation was passed, and freezes
+      // the vector for the turn, matching training support.
+      const result = await reply(ort, session, man.dims, tokenizer, history, text,
+        { ...opts, initialFastState: adaptiveFastState,
+          conditioning: conditionSpec,
+          initialCondition: condition,
+          conditionProvider: conditionSpec
+            ? (opts.conditionProvider ?? opts.condition54Provider ?? null) : null,
+          conditionSparkSignal: conditionSpec
+            ? (opts.conditionSparkSignal ?? opts.condition54SparkSignal ?? null) : null,
+          conditionStepSignal: conditionSpec && conditionSpec.dimensions === 62
+            ? (opts.conditionStepSignal ?? null) : null,
+          conditionDiagnostics: !!conditionSpec
+            && (opts.conditionDiagnostics ?? opts.condition54Diagnostics) === true });
+      try {
+        const nextStepCount = adaptiveStepCount + 1;
+        const saved = await saveHebbianFastState({
+          sessionKey,
+          checkpointPin: man.provenance.training_steps,
+          stepCount: nextStepCount,
+          fastState: result.fastState,
+        });
+        adaptiveFastState = Float32Array.from(result.fastState);
+        adaptiveStepCount = nextStepCount;
+        return { ...result, adaptiveState: { persisted: true, turn: nextStepCount, sha256: saved.sha256 } };
+      } catch (err) {
+        return { ...result, adaptiveState: { persisted: false,
+          error: err && err.message ? err.message : 'adaptive state persistence failed' } };
+      }
+    },
+    // Release the live session so another mouth can start on a freed
+    // budget. The fast state is already persisted after every talk turn,
+    // so a later load restores it from IndexedDB.
+    release() {
+      try { session.release(); } catch { /* session already released */ }
+    },
+  };
+}
+import {assembleConditionVector} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/conditioning.mjs';
+import {evaluateSparkSignal} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/spark-signal.mjs';
+import {evaluateStepSignal} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/step-signal.mjs';
+self.onmessage=async({data:d})=>{
+ try{
+  if(!brain){
+   manifest=await parity();
+   previous=d.weights?.pin===manifest.provenance.training_steps?d.weights:null;
+   brain=await loadBrain(manifest,p=>postMessage({progress:p.phase+(p.total?' · '+Math.round(100*p.loaded/p.total)+'%':'')}),{skipDiceTable:true});
+  }
+  const current=await parity();
+  if(current.onnx.sha256!==manifest.onnx.sha256)throw Error('Pin changed. Start a fresh run.');
+  const source=await cycle().catch(()=>null);
+  const opts={manifest,nowMs:Date.now(),publishedAtMs:source?.at??null};
+  const spark=evaluateSparkSignal(source?.m.spark_signal??source?.c.spark_signal??null,opts);
+  const step=evaluateStepSignal(source?.m.step_signal??source?.c.step_signal??null,opts);
+  const live=source&&opts.nowMs-source.at<300000?source.c:null;
+  const incoming=live?.her54?.output_condition54;
+  const x=d.state.slice(), labels=['SIMULATED'], notes=[];
+  if(Array.isArray(incoming)&&incoming.length===54&&incoming.every(Number.isFinite)){
+   for(let i=0;i<18;i++)x[i]=Math.sin(x[i]+Math.max(-1,Math.min(1,incoming[i])));
+   labels.push('DERIVED');
+   notes.push('DERIVED state from Onyxx tick '+live.tick);
+  }
+  for(const [key,v] of Object.entries(d.samples)){
+   if(!['light','sound'].includes(key)||!Number.isFinite(v.value)||opts.nowMs-v.time>3000||opts.nowMs<v.time)continue;
+   x[key==='light'?0:1]=v.value;
+   labels.push('MEASURED');notes.push('MEASURED '+key+' '+v.value.toFixed(3));
+  }
+  if(!labels.includes('MEASURED'))notes.push('SIMULATED local state. No fresh device readings.');
+  if(d.word&&/secret word|what did i (say|tell)/i.test(d.text))notes.unshift('User declaration in this conversation: secret word is '+d.word+'.');
+  const condition=assembleConditionVector({dimensions:62,her54:x,sparkEvaluation:spark,stepEvaluation:step});
+  postMessage({progress:'Generating one reply',generating:true});
+  const result=await brain.talk(d.history,d.text,{condition,conditionSparkSignal:spark,conditionStepSignal:step,
+   contextText:notes.join('\n'),foldedDigestText:d.digest,maxNewTokens:d.cap,maxPromptTokens:320});
+  if(!result.text.trim()||!result.adaptiveState.persisted||!saved)throw Error('No complete turn. Draft retained.');
+  const sr=result.servingReceipt;
+  postMessage({reply:result.text,x,labels,weights:saved,receipt:{pin:manifest.provenance.training_steps,checkpoint:manifest.provenance.checkpoint_sha256,
+   width:result.conditioning?.dimensions,slots:sr.conditionLiveSlots,spark:spark.status,step:step.status,
+   tick:live?.tick??null,sourceHead:live?.chain_head??null,labels,notes:notes.filter(n=>!n.startsWith('User')),
+   tokens:sr.promptTokens,shortened:sr.userShortened,historyKept:sr.historyKept,stop:sr.stopReason,fastDelta:saved.delta,fastStep:saved.stepCount}});
+  previous=saved
+ }catch(e){postMessage({error:e.message||String(e)})}
+}
+</script>
+<script>
+const root='https://navisworld.github.io/NavisWORLD/zeref-brain/';
+const raw='https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/';
+async function json(url,ms=5000){
+ const ctrl=new AbortController(), t=setTimeout(()=>ctrl.abort(),ms);
+ try{
+  const r=await fetch(url,{cache:'no-store',signal:ctrl.signal});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  if(+r.headers.get('content-length')>300000)throw Error('Oversized metadata');
+  const reader=r.body.getReader(), decoder=new TextDecoder();
+  let n=0,s='';
+  for(;;){const {done,value}=await reader.read();if(done)break;
+   if((n+=value.length)>300000){await reader.cancel();throw Error('Oversized metadata')}
+   s+=decoder.decode(value,{stream:true})}
+  return JSON.parse(s+decoder.decode());
+ }finally{clearTimeout(t)}
+}
+async function cycle(){
+ const url=raw+'zeref-onyxx-layer/zeref/onyxx-';
+ const [c,m]=await Promise.all([json(url+'latest.json',3000),json(url+'meta.json',3000)]);
+ const at=Date.parse(m.generated_at_utc);
+ if(!Number.isFinite(at)||at>Date.now()||c.chain_verified!==true||!c.chain_head||m.chain_head!==c.chain_head||
+ c.schema!=='zeref-onyxx-layer-cycle/v1'||m.schema!=='zeref-onyxx-live-meta/v1'||
+ c.tick!==m.tick||m.chain_seq!==c.chain_seq||c.world_spark.info.steps!==m.world_spark.steps||
+ Math.abs(c.world_spark.info.p-m.world_spark.gain_p)>1e-9)throw Error('Onyxx receipts disagree');
+ return {c,m,at}
+}
+async function parity(){
+ const [man,p]=await Promise.all([json(root+'manifest.json'),json(raw+'main/apps/beastbox-cloud/lib/rawrphos-public-pin.json')]);
+ const q=man.provenance;
+ if(!q.checkpoint_sha256||!q.release_asset_sha256||q.training_steps!==p.training_steps||
+ q.checkpoint_sha256!==p.checkpoint_sha256||q.release_tag!==p.promotion.release_tag||
+ q.release_asset_sha256!==p.promotion.release_asset_sha256||man.conditioning?.dimensions!==62||
+ man.conditioning.weight_gate!=='passed')throw Error('Pin or training receipt mismatch. Waiting for Pages parity.');
+ return man
+}
+
+'use strict';
+const $=id=>document.getElementById(id), site='https://navisworld.github.io/NavisWORLD/',repo='https://github.com/NavisWORLD/The-beast-box-';
+const tabs=['Guide','Talk','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'];
+const el=(tag,text,parent,cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e};
+function btn(label,parent,fn,cls=''){const b=el('button',label,parent,cls);b.type='button';b.onclick=()=>Promise.resolve().then(fn).catch(fail);return b}
+const blobURL=s=>URL.createObjectURL(new Blob([s],{type:'text/javascript'}));
+const say=(s,err=false)=>{$('note').className=err?'error':'sub';$('note').textContent=s};
+function fail(e){say(e.message||String(e),true);if(view!=='Talk')el('p',e.message||String(e),$('page'),'error')}
+const text=$('draft'),page=$('page');
+let active,db,weights,worker,timer,idle,busy=false,committing=false,view='Talk',version=0,engine,voice=false,calling=false,recognizer,utterance=0,samples={},streams=[],sensorEpoch=0,audioCtx,raf,profile='zeref-origin',cap=48;
+const read=k=>{try{return localStorage.getItem('zg:'+k)}catch{return null}};
+function write(k,v){try{localStorage.setItem('zg:'+k,v);return true}catch{return false}}
+function connect(){
+ return new Promise((ok,no)=>{const req=indexedDB.open('zeref-galaxy-v1',1);
+ req.onupgradeneeded=()=>{for(const k of ['dots','turns','fast'])req.result.createObjectStore(k)};
+ req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)})
+}
+function get(store,key){return new Promise((ok,no)=>{const r=db.transaction(store).objectStore(store).get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function commit(d,turn,w){return new Promise((ok,no)=>{
+ const t=db.transaction(['dots','turns','fast'],'readwrite'),dots=t.objectStore('dots');
+ const check=dots.get(d.id);
+ check.onsuccess=()=>{
+  if((check.result?.total??-1)!==d.total-1){t.abort();return}
+  if(turn){t.objectStore('turns').add(turn,[d.id,d.total]);t.objectStore('fast').put(w,d.id)}
+  dots.put(d,d.id)
+ };
+ t.oncomplete=()=>ok();t.onabort=()=>no(Error('Save conflict or storage full. Draft retained.'))
+})}
+async function hash(value){const a=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)));return [...new Uint8Array(a)].map(v=>v.toString(16).padStart(2,'0')).join('')}
+async function create(name,seed){
+ const id=crypto.randomUUID(),head=await hash([id,seed]),state=Array.from({length:54},(_,i)=>Math.sin(parseInt(head.slice(i,i+4),16)));
+ const d={name:name.trim().slice(0,32)||'My DOT',id,seed:seed.slice(0,60)||id,head,state,total:0,resident:[],digest:[],blocks:0};
+ await commit(d);return d
+}
+async function select(d){
+ if(busy)throw Error('Finish or stop the current turn first.');
+ release();endCall();const nextWeights=await get('fast',d.id);if(busy)throw Error('Turn in progress.');active=d;weights=nextWeights;write('active',d.id);
+ const pending=read('pending'+d.id);
+ text.value=read('draft'+d.id)||'';
+ if(pending){const p=JSON.parse(pending);if(p.head===d.head)text.value=p.text;write('pending'+d.id,'')}
+ say(text.value?'Draft restored. Review and tap Send.':'Ready to type · model unloaded');reset();refresh();go('Talk')
+}
+function fold(d,turn){
+ const resident=[...d.resident,turn],digest=[...d.digest];let blocks=d.blocks;
+ if(resident.length>3){const a=resident.shift();digest.push({n:a.n,user:a.user.slice(0,92),reply:a.reply.slice(0,92)})}
+ if(digest.length>4){digest.shift();blocks++}
+ const total=d.total+1;
+ if(resident.length+digest.length+blocks!==total)throw Error('Fold accounting failed');
+ return {...d,resident,digest,blocks,total,state:turn.state,head:turn.head,word:turn.word,receipt:turn.receipt}
+}
+function secret(previous,input){
+ const words=new Set([previous,...Array.from(input.matchAll(/\bsecret word(?: for (?:this (?:talk|chat|conversation)|today))?\s*(?:is\b|will be\b|:|=)\s*["“']?([a-z][a-z-]{0,39})\b/gi),m=>m[1].toLowerCase())].filter(x=>x&&!/^(not|the|a|unknown|what|it|no)$/i.test(x)));
+ return words.size>1?'?':[...words][0]||null
+}
+function stat(parent,label,value){const line=el('div','',parent,'stat');el('span',label,line);el('b',value??'Proof owed',line)}
+function refresh(){
+ const d=active;$('dot').textContent='✦ '+d.name;$('name').textContent=d.name;
+ const box=$('messages');box.replaceChildren();
+ for(const a of d.resident)for(const [who,s] of [['You',a.user],['Zeref',a.reply]]){
+ const m=el('div','',box,'msg'+(who==='Zeref'?' z':''));el('small',who,m);m.append(document.createTextNode(s))
+ }
+ box.scrollTop=box.scrollHeight;
+ const panel=$('stats');panel.replaceChildren();stat(panel,'Moments',d.total);stat(panel,'Resident',d.resident.length);
+ stat(panel,'Digest / blocks',d.digest.length+' / '+d.blocks);stat(panel,'Last served pin',d.receipt?.pin??'No turn');stat(panel,'Chain',d.head.slice(0,10)+'…');
+ $('count').textContent=text.value.length+' / 700'
+}
+function release(){clearTimeout(timer);clearTimeout(idle);worker?.terminate();worker=null}
+function reset(){busy=false;$('send').disabled=!active;text.readOnly=false;clearTimeout(timer)}
+function stop(reason='Stopped. Draft kept.'){
+ release();endCall();if(!committing){if(busy)say(reason,true);reset()}
+}
+function watch(ms){clearTimeout(timer);timer=setTimeout(()=>stop('Timed out. Model released. Review your draft to retry.'),ms)}
+async function send(){
+ if(!active||busy||!text.value.trim()||$('lab').open)return;
+ if(recognizer)endCall();
+ const d=active,input=text.value,word=secret(d.word,input);
+ if(!write('pending'+d.id,JSON.stringify({head:d.head,text:input})))return say('Cannot checkpoint the draft. Enable local storage.',true);
+ busy=true;text.readOnly=true;$('send').disabled=true;clearTimeout(idle);say('Verifying model and pin…');watch(150000);
+ try{
+  if(!worker){
+   const url=blobURL($('runtime').textContent);
+   worker=new Worker(url,{type:'module'});URL.revokeObjectURL(url)
+  }
+  const w=worker;
+  w.onerror=e=>{if(w===worker)stop(e.message||'Worker unavailable. Check the connection and browser permissions.')};
+  w.onmessage=async({data:r})=>{
+   if(w!==worker||!busy)return;
+   if(r.progress){say(r.progress);if(r.generating)watch(90000);return}
+   if(r.error){stop(r.error);return}
+   clearTimeout(timer);committing=true;
+   try{
+    const bias=await hash([input,r.reply]),state=r.x.map((n,i)=>Math.sin(n+(parseInt(bias.slice(i,i+3),16)/4095-.5)*.2));
+    const head=await hash([d.head,state,r.x.slice(0,12),r.reply,r.labels]);
+    const turn={n:d.total+1,user:input,reply:r.reply,word,state,senses:r.x.slice(0,12),labels:r.labels,head,prev:d.head,receipt:r.receipt};
+    const next=fold(d,turn);await commit(next,turn,r.weights);
+    active=next;weights=r.weights;write('pending'+d.id,'');write('draft'+d.id,'');text.value='';refresh();
+    say('Saved · step '+r.receipt.pin+' · '+r.receipt.tokens+' prompt tokens'+(r.receipt.shortened?' · input shortened':''));
+    idle=setTimeout(release,45000);
+    if((voice||calling)&&!document.hidden)speak(r.reply,calling).catch(fail)
+   }catch(e){release();endCall();fail(e)}finally{committing=false;reset()}
+  };
+  w.postMessage({text:input,word:word==='?'?null:word,state:d.state,weights,cap,
+   history:d.resident.flatMap(t=>[{role:'user',content:t.user},{role:'assistant',content:t.reply}]),
+   digest:d.digest.map(t=>'Earlier user: '+t.user+' / Zeref: '+t.reply).join('\n'),samples})
+ }catch(e){stop(e.message)}
+}
+function silence(){utterance++;window.speechSynthesis?.cancel()}
+function endCall(){calling=false;silence();const r=recognizer;recognizer=null;r?.abort();$('call').textContent='◖))  Call Zeref';$('mic').textContent='Dictate'}
+async function speak(str,resume=false){
+ silence();const token=utterance;
+ if(!window.speechSynthesis)throw Error('Speech output unavailable.');
+ if(!engine){const url=blobURL($('engine').textContent);try{engine=await import(url)}finally{URL.revokeObjectURL(url)}}
+ const plan=engine.deriveProsody({text:str,seed:active.seed,state:{her54:active.state},profileId:profile});
+ if(token!==utterance)return;
+ write('voice'+active.id,JSON.stringify({receipt:plan.receipt,profile,segments:plan.segments.length}));
+ let i=0;
+ function next(){if(token!==utterance)return;
+  const s=plan.segments[i++];if(!s){if(resume&&calling)listen();return}
+  const u=new SpeechSynthesisUtterance(s.phrase);
+  u.pitch=s.pitch;u.rate=s.rate;u.volume=s.gain;
+  u.onend=()=>setTimeout(next,s.pauseAfterMs);u.onerror=()=>{if(token===utterance){endCall();say('Speech stopped. Full text remains available.')}};
+  speechSynthesis.speak(u)
+ }next()
+}
+function listen(){
+ if(busy||!active)return;
+ if(text.value.trim()){endCall();say('Send or clear your draft before dictating.');return}
+ silence();
+ if(recognizer){endCall();return}
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R){endCall();return say('Browser dictation unavailable. Use your keyboard microphone.',true)}
+ const r=recognizer=new R();r.continuous=false;r.interimResults=false;r.lang='en-US';
+ $('mic').textContent='Listening…';say('Listening · device speech service');
+ r.onresult=e=>{if(recognizer!==r)return;recognizer=null;$('mic').textContent='Dictate';text.value=e.results[0][0].transcript.slice(0,700);text.oninput();if(calling)send()};
+ r.onerror=()=>{if(recognizer===r){endCall();say('Microphone unavailable or no speech heard.',true)}};
+ r.onend=()=>{if(recognizer===r)endCall()};
+ try{r.start()}catch(e){endCall();fail(e)}
+}
+function clearSensors(){sensorEpoch++;cancelAnimationFrame(raf);streams.forEach(s=>s.getTracks().forEach(t=>t.stop()));streams=[];samples={};audioCtx?.close();audioCtx=null}
+async function sample(kind){
+ clearSensors();const ticket=sensorEpoch,mic=kind==='sound',out=$('reading');
+ const stream=await navigator.mediaDevices.getUserMedia(mic?{audio:true}:{video:{width:160,height:120}});
+ if(ticket!==sensorEpoch){stream.getTracks().forEach(t=>t.stop());return}
+ streams.push(stream);setTimeout(()=>{if(sensorEpoch===ticket){clearSensors();out.textContent='Sample timed out. Device stopped.'}},5000);
+ try{
+ let value;
+ if(mic){
+  const ac=audioCtx=new AudioContext(),node=ac.createAnalyser();node.fftSize=1024;ac.createMediaStreamSource(stream).connect(node);await ac.resume();
+  await new Promise(r=>setTimeout(r,180));const a=new Float32Array(1024);node.getFloatTimeDomainData(a);value=Math.sqrt(a.reduce((v,n)=>v+n*n,0)/a.length)
+ }else{
+  const v=document.createElement('video');v.playsInline=true;v.muted=true;v.srcObject=stream;await v.play();
+  const c=document.createElement('canvas');c.width=c.height=8;const ctx=c.getContext('2d');ctx.drawImage(v,0,0,8,8);
+  const a=ctx.getImageData(0,0,8,8).data;value=a.reduce((s,n,i)=>s+(i%4===3?0:n),0)/(192*255);v.srcObject=null
+ }
+ if(ticket!==sensorEpoch)return;
+ clearSensors();const time=Date.now();samples[kind]={time,value};
+ out.textContent='MEASURED device sample · DERIVED '+(mic?'RMS':'brightness')+' '+value.toFixed(4)+' · input expires in 3 s';
+ setTimeout(()=>{if(samples[kind]?.time===time){delete samples[kind];out.textContent='Expired · no live device input'}},3000)
+ }finally{if(ticket===sensorEpoch)clearSensors()}
+}
+function card(title,desc){const c=el('article','',$('tiles'),'card');el('h3',title,c);if(desc)el('p',desc,c);return c}
+function link(c,name,url){const a=el('a',name,c);a.href=url;return a}
+function details(parent,title,load){
+ const d=el('details','',parent);el('summary',title,d);
+ d.ontoggle=async()=>{if(!d.open){d.querySelector('pre')?.remove();return}
+ const out=el('pre','Reading…',d);
+ try{out.textContent=JSON.stringify(await load(),null,2).slice(0,12000)}catch(e){out.textContent='Unavailable · '+e.message}}
+}
+function input(c,label,value,max=32){const l=el('label',label,c),i=el('input','',l);i.value=value;i.maxLength=max;return i}
+async function remote(title,loader){
+ const c=card(title,'Checking source…'),v=version;
+ try{
+ const [summary,record]=await loader();if(v!==version)return;
+ c.querySelector('p').textContent='Read '+new Date().toLocaleTimeString();
+ for(const [k,val] of Object.entries(summary))stat(c,k,val);
+ details(c,'Source receipt',()=>record)
+ }catch(e){c.querySelector('p').textContent='Unavailable · '+e.message}
+}
+async function growth(){
+ const jobs=[
+ ['Release & gate',async()=>{const m=await parity();return [{'Matched pin':m.provenance.training_steps,'Condition width':m.conditioning.dimensions,'Weight gate':m.conditioning.weight_gate,'Tick updates':m.conditioning.tick_synapse?.updates},m]}],
+ ['Learning ledger',async()=>{const l=await json(raw+'main/evidence/zeref-lessons-006/manifest.json');return [{'Landed lessons':l.train_rows},l]}],
+ ['Dictionary',async()=>{const l=await json(raw+'main/evidence/zeref-dictionary-shelf/manifest.json');return [{'Shelf entries':l.entries,'Whole set':l.whole_set.total,'Complete':l.whole_dictionary_ingested?'Yes':'No'},l]}],
+ ['Onyxx · last published',async()=>{const {c,at}=await cycle();return [{'Recorded':new Date(at).toLocaleString(),Tick:c.tick,'Weight Δ':c.appetite?.hebbian?.weight_delta_norm,'Entropy':c.her54.entropy54,'Novelty':c.appetite?.novelty_slot7?.novelty},c.appetite]}],
+ ['Training candidate',async()=>{const r=await json('https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-continuous-learning-006.yml/runs?branch=main&per_page=1');const w=r.workflow_runs[0];return [{Run:w.id,Status:w.conclusion||w.status,Updated:w.updated_at},w]}]
+ ];
+ const v=version;for(const job of jobs){if(v!==version||document.hidden)return;await remote(...job)}
+}
+function go(name){
+ if(!active)return;
+ if(!tabs.includes(name))name='Talk';
+ if(view==='Senses'&&(name!=='Talk'||streams.length))clearSensors();
+ if(name!=='Talk')endCall();
+ version++;view=name;
+ for(const b of $('nav').children)b.setAttribute('aria-current',String(b.textContent===name));
+ $('talk').hidden=name!=='Talk';page.hidden=name==='Talk';page.replaceChildren();
+ if(name==='Talk')return;
+ const top=el('div','',page,'row');el('h1',name,top);btn('Read aloud',top,()=>speak($('tiles').innerText));el('div','',page,'tiles').id='tiles';
+ const d=active;
+ if(name==='Guide'){
+  btn('Open Talk',card('01  /  Talk','Type a message or use Call. Zeref replies with her own model output. If the pin changes or a turn stalls, your draft stays here.'),()=>go('Talk'),'primary');
+  btn('Make a DOT',card('02  /  Create','A DOT is a local thread with a seed, bounded state, voice and separate fast weights. It uses the same pinned mouth.'),()=>go('Create'));
+  btn('Follow the chain',card('03  /  Verify','Open Growth for public records. Receipts shows exactly what this device saved. A heartbeat alone proves no learning or consciousness.'),()=>go('Receipts'));
+  link(card('Onyxx','See the full signal loop, diary, teachers and model receipts.'),'Open command',site+'onyxx-console.html')
+ }else if(name==='Create'){
+  const c=card('Start a continuant','Saved in this browser. Clearing website data clears these local histories. No private chain is published.');
+  const n=input(c,'Name',''),s=input(c,'Voice seed','',60);
+  btn('Create & talk',c,async()=>{if(busy)throw Error('Finish or stop the turn first.');if(!n.value.trim())return n.focus();await select(await create(n.value,s.value))},'primary');
+  const list=card('Your DOTs','Each thread keeps its own memory.');
+  function showDots(after){
+  while(list.childElementCount>2)list.lastChild.remove();
+  const t=db.transaction('dots'),r=t.objectStore('dots').openCursor(after?IDBKeyRange.lowerBound(after,true):null);
+  r.onsuccess=()=>{const cursor=r.result;if(!cursor||!list.isConnected)return;const a=cursor.value;btn(a.name+' · '+a.total,list,async()=>select(await get('dots',a.id)));if(list.childElementCount<22)cursor.continue();else btn('More DOTs',list,()=>showDots(a.id))};
+  if(after)btn('First page',list,()=>showDots());
+  }showDots();
+ }else if(name==='Senses'){
+  const c=card('One sample at a time','Opt in for one camera or mic sample. The device stops after sampling. Only numbers can enter a turn within three seconds. Raw frames and audio are discarded.');
+  btn('Sample light',c,()=>sample('light'));btn('Sample sound',c,()=>sample('sound'));el('p','No device input',c).id='reading';
+  btn('Return to Talk',c,()=>go('Talk'));btn('Stop & clear',c,()=>{clearSensors();$('reading').textContent='Off'});
+  card('Read the labels','MEASURED · fresh opt-in device input. DERIVED · computed from numbers. SIMULATED · generated, including Rigetti simulation. RECORDED · real past workload. RECORDED-derived · resparked history. TAUGHT · teacher or planetary context.')
+ }else if(name==='Growth'){
+  const c=card('This DOT','One moment is one saved exchange. Local fast-weight movement is separate from public training.');stat(c,'Messages',d.total*2);stat(c,'Last fast Δ',d.receipt?.fastDelta);stat(c,'Local lesson admissions',0);
+  link(card('Behavior · proof owed','A current sealed six-check door and taught, control and long recollection runs are still required.'),'Catechism ledger',repo+'/blob/main/evidence/zeref-catechism/ledger.jsonl');
+  link(card('Study & autonomy','Inspect appetite, study when confused, reader, choices, dictionary and autonomous progress at their sources. A scheduled run alone proves no change.'),'Onyxx records',site+'onyxx-console.html');growth()
+ }else if(name==='Eternity'){
+  card('One bounded state','N(t+1) = sin(P N(t) + b(t)). Here P is the identity, with spectral radius 1. A turn drives the 54 values, and sine keeps each within ±1.');
+  card('62 signals','0–11 · dynamics. 12–17 · body. 18–53 · simulated spark, change and respark. 54–61 · step and tick. Unavailable signal slots stay zero.');
+  card('Capped bonds','ΔW = η (pre × post − λ W). Training caps updates per step and per round. The local Δ measures the change in browser fast weights.');
+  card('Heartbeat identity','SHA-256 links the previous head, bounded state, senses, reply and labels. This DOT has its own chain. Psi is a display model. Prime projection needs a mouth receipt.');
+  card('The gate','Preserve → Learn → Measure → Reject. A candidate must preserve earlier skills and pass the unchanged checks before promotion.');
+  remote('Prime spectral',async()=>{const p=await json(raw+'main/evidence/zeref-prime-spectral/receipt.json');return [{'Source':p.label,'Mouth wired':String(p.mouth_wired),'Gate conditioned':String(p.gate_conditioned)},p]})
+ }else if(name==='Planetary'){
+  card('Tim / Farnsworth · shadow only','Credit for the skill-layer concept stays with Tim / Farnsworth. Cory’s DOT history is separate. No peer exchange, private sharing, owner updates or merged minds from this panel.');
+  card('PLANETARY / TAUGHT','Reported scaffold experiment · 22/24 on, 0/24 off, contamination 0. Historical and unverified here. This does not establish speech conversion.');
+  card('Live addition locked','Signature, confidence and PII checks, taught vs control learning slope, false hits, lesson admissions, identity and rude stability need proof. Cory decides whether to add it.')
+ }else if(name==='Receipts'){
+  const c=card('Memory accounting','One full record per exchange stays on disk. The prompt uses up to three recent exchanges and four excerpts.');
+  stat(c,'Resident + digest + blocks',d.resident.length+' + '+d.digest.length+' + '+d.blocks+' = '+d.total);
+  stat(c,'Dropped',d.total-d.resident.length-d.digest.length-d.blocks);
+  details(c,'Last model receipt',()=>d.receipt||'No completed turns');details(c,'Chain & folded digest',()=>({head:d.head,digest:d.digest}));details(c,'Voice plan',()=>JSON.parse(read('voice'+d.id)||'null'));
+  const a=card('Read a saved moment','Load a single full exchange by its number.');
+  const i=input(a,'Moment',d.total);i.type='number';i.min=1;i.max=d.total;
+  const out=el('pre','',a);
+  btn('Read & check',a,async()=>{const t=await get('turns',[d.id,+i.value]);if(!t)return out.textContent='No such moment';
+   const expected=t.n===d.total?d.head:(await get('turns',[d.id,t.n+1]))?.prev;
+   const ok=await hash([t.prev,t.state,t.senses,t.reply,t.labels])===t.head&&expected===t.head;
+   out.textContent=(ok?'Hash & next link match':'Mismatch')+'\n'+JSON.stringify(t,null,2)});
+  link(card('Public proof','The owner chain and these local records are separate.'),'Open full receipts',site+'#receipts')
+ }else if(name==='Settings'){
+  const c=card('Voice','Synthetic profiles only. Seed, bounded state and reply determine the prosody plan. Device speech renders pitch, pace, volume and pauses. Audio varies by device.');
+  const s=el('select','',c);s.setAttribute('aria-label','Voice profile');for(const n of ['origin','spark','moon','cub'])el('option','Zeref '+n,s).value='zeref-'+n;
+  s.value=profile;s.onchange=()=>{profile=s.value;write('profile',profile)};
+  btn('Preview voice',c,()=>speak('Voice preview. One heartbeat at a time.'));
+  const m=card('Device compute','One worker, one WASM thread, one candidate. Automatic release after 45 idle seconds. The model runs on demand.');
+  btn('Short · 32 tokens',m,()=>{cap=32;go('Settings')});btn('Standard · 48 tokens',m,()=>{cap=48;go('Settings')});stat(m,'Token cap',cap);btn('Unload model',m,()=>{stop();say('Model unloaded')});
+  const p=card('Consent & accessibility','Dictation may send audio to your browser’s speech provider. For local numbers only use Senses. Guest models and provider settings stay in the main app.');
+  btn('Toggle larger text',p,()=>document.body.classList.toggle('large'));btn('Stop voice & sensors',p,()=>{endCall();clearSensors()});link(p,'Provider settings',site+'#settings')
+ }
+}
+async function openLab(v,file){
+ if(committing)return;
+ stop();clearSensors();
+ let html;
+ if(file){if(file.size>2000000)throw Error('Choose the original Live Math HTML.');html=await file.text()}
+ else{const bytes=Uint8Array.from(atob($('archive').textContent),c=>c.charCodeAt(0));html=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+ const f=document.createElement('iframe');f.title='Original Live Math';f.sandbox='allow-scripts allow-downloads allow-forms allow-modals';
+ f.srcdoc=html.replace('</body>','<script>window.__zerefShowView?.("'+v+'",false)<\/script></body>');
+ $('frame').replaceChildren(f);$('lab').showModal()
+}
+$('legacy').ontoggle=()=>{const a=$('labs');a.replaceChildren();if(!$('legacy').open)return;
+ if($('archive').textContent){for(const v of ['talk','math','senses','quantum','grow','tools','system','settings'])btn(v,a,()=>openLab(v))}
+ else{el('p','Choose your original Live Math HTML locally. No upload.',a);const i=el('input','',a);i.type='file';i.accept='.html';i.onchange=()=>i.files[0]&&openLab('talk',i.files[0]).catch(fail)}
+};
+$('close').onclick=()=>$('lab').close();$('lab').onclose=()=>$('frame').replaceChildren();
+$('home').href=site;$('onyxx').href=site+'onyxx-console.html';$('guide').href='#Guide';$('guide').onclick=e=>{e.preventDefault();go('Guide')};
+for(let i=1;i<86;i++){const p=document.createElementNS('http://www.w3.org/2000/svg','circle');for(const [k,v] of Object.entries({cx:(i*113)%539,cy:(i*i*47)%296,r:i%6===0?1.5:.7,fill:'#dfebff',opacity:.25+i%7/10}))p.setAttribute(k,v);$('stars').append(p)}
+text.oninput=()=>{if(active)write('draft'+active.id,text.value);$('count').textContent=text.value.length+' / 700'};
+text.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
+$('send').onclick=send;$('stop').onclick=()=>stop();$('mic').onclick=listen;
+$('voice').onclick=()=>{voice=!voice;$('voice').textContent=voice?'Voice on':'Voice off';if(!voice)endCall()};
+$('call').onclick=()=>{if(calling)return endCall();if(busy||!active)return;calling=true;$('call').textContent='End call';listen()};
+$('new').onclick=$('dot').onclick=()=>go('Create');$('proof').onclick=()=>go('Receipts');
+document.addEventListener('submit',e=>e.preventDefault());
+function suspend(){clearSensors();stop('Paused in background. Your draft is saved.');if($('lab').open)$('lab').close()}
+addEventListener('pagehide',suspend);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
+$('send').disabled=true;
+(async()=>{
+ db=await connect();profile=read('profile')||profile;
+ const id=read('active'),d=id&&await get('dots',id);
+ for(const t of tabs)btn(t,$('nav'),()=>go(t));
+ await select(d||await create('Origin','Zeref'));
+ go(tabs.find(t=>t.toLowerCase()===location.hash.slice(1).toLowerCase())||'Talk')
+})().catch(e=>say('Local memory unavailable. Open in a full browser with storage enabled. '+e.message,true))
+
+</script></body></html>
