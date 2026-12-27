@@ -23,7 +23,7 @@ export function residentSecret(history, text) {
   return word;
 }
 
-export function turnGrounding(history, text, { device, spark, derived } = {}) {
+export function turnGrounding(history, text, { device, spark, derived, declaration } = {}) {
   const facts = [], sources = [];
   if (/\b(?:sense[sd]?|sensing|sensors?|measure[ds]?|simulated|derived|light|sound)\b/i.test(text)) {
     if (Number.isFinite(device?.sight?.brightness)) {
@@ -50,10 +50,15 @@ export function turnGrounding(history, text, { device, spark, derived } = {}) {
     }
   }
   if (/\b(?:secret word|remember|recall|which word|what word)\b/i.test(text)) {
-    const word = residentSecret(history, text);
+    const local = residentSecret(history, text);
+    const saved = declaration?.complete && !declaration.conflict ? declaration.word : null;
+    const stored = /^[a-z][a-z-]{0,47}$/i.test(saved || '') ?
+      residentSecret([{ role:'user', content:'Secret word: ' + saved }], text) : null;
+    const word = declaration?.conflict || (declaration && !declaration.complete) ? null :
+      saved ? (stored && (!local || local.toLowerCase() === stored.toLowerCase()) ? stored : null) : local;
     if (word) {
       facts.push('In your own words: I remember, the secret word is ' + word + '.');
-      sources.push('resident user declaration');
+      sources.push(local ? 'resident user declaration' : 'indexed user declaration');
     }
   }
   return { content: facts.length ? 'Grounded facts, answer in your own words. Full sentences are welcome, keep your Rawr voice: ' + facts.join(' ') : '', sources };

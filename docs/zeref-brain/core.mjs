@@ -16,7 +16,7 @@
 // quantum-record dice (qrec.mjs, sha256 over RECORDED IBM shot records; default since Cory's 2026-11-21 7:00 PM CT
 // decision). There is no unseeded randomness anywhere: with the same thread and the same receipt, a reply replays exactly.
 import { allocateContextText, CONTEXT_CHAR_BUDGET } from './context-budget.mjs?v=fold1';
-import { turnGrounding } from './turn-grounding.mjs';
+import { turnGrounding } from './turn-grounding.mjs?v=user2';
 import { foldConversation } from './folded-continuity.mjs?v=fold1';
 import {
   resolveConditioningSpec, sparkColumnsNote, stepColumnsNote,

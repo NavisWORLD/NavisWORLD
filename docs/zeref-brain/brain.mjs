@@ -5,7 +5,7 @@
 import * as ort from './ort/ort.wasm.min.mjs';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply, resolveConditioningSpec } from './core.mjs?v=fold1b';
+import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from './adaptive-state.mjs?v=heb1';
 
@@ -44,11 +44,9 @@ async function cachedBytes(man, onProgress) {
     const c = await caches.open(CACHE);
     const hit = await c.match(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
     if (!hit) return null;
-    // The cache key is the manifest sha256 and every chunk was sha256
-    // verified before the copy was saved, so size plus key is the
-    // receipt. Read the saved copy straight into one buffer.
+    // Never trust a key and size alone. Hash the actual saved bytes.
     const bytes = new Uint8Array(await hit.arrayBuffer());
-    if (bytes.byteLength === man.onnx.bytes) {
+    if (bytes.byteLength === man.onnx.bytes && await sha256Hex(bytes) === man.onnx.sha256) {
       onProgress({ phase: 'verified from this device cache', loaded: man.onnx.bytes, total: man.onnx.bytes });
       return bytes;
     }
@@ -115,6 +113,7 @@ export async function modelBytes(man, onProgress = () => {}, { useCache = true, 
   }
   if (off !== man.onnx.bytes) throw new Error('rebuilt brain size mismatch');
   onProgress({ phase: 'checking sha256', loaded: off, total: man.onnx.bytes });
+  if (await sha256Hex(bytes) !== man.onnx.sha256) throw new Error('rebuilt brain sha256 mismatch');
   return { bytes, buf: bytes, blob: null, from: 'download' };
 }
 
@@ -134,7 +133,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   const restoreState=custom?custom.restore:restoreHebbianFastState,saveState=custom?custom.save:saveHebbianFastState;
   let { bytes, from } = await modelBytes(man, onProgress, { signal: opts.signal || null });
   if (opts.signal && opts.signal.aborted) { bytes = null; throw new Error('Stopped before tokenizer'); }
-  const tokenizer = await verifiedTokenizer(man);
+  let tokenizer = await verifiedTokenizer(man);
   // The quantum-record dice (default reply mode). If the record can't be read or verified, the page says so
   // and replies stay greedy; nothing is invented in its place.
   let record = null, recordError = null;
@@ -147,21 +146,11 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   }
   onProgress({ phase: 'starting his brain', loaded: man.onnx.bytes, total: man.onnx.bytes });
   if (opts.signal && opts.signal.aborted) { bytes = null; throw new Error('Stopped before model allocation'); }
-  // Save the downloaded copy before the session build, then read it
-  // back as the one buffer handed to the runtime. If the build gets
-  // the tab killed, the saved copy is already here and the retry opens
-  // it lean instead of downloading again. When saving fails (quota),
-  // the buffer we hold is used directly and the receipt says so.
-  let stored = from === 'cache';
-  if (from === 'download') {
-    stored = await storeModel(man, bytes);
-    if (stored) {
-      bytes = null; // drop the download buffer before the read-back peak
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      bytes = await cachedBytes(man, () => {});
-      if (!bytes) throw new Error('saved brain copy could not be read back on this device');
-    }
-  }
+  // Cache once and reuse the already verified buffer. An immediate
+  // readback kept another model-sized array alive during session init.
+  const stored = from === 'cache' || await storeModel(man, bytes);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  if (opts.signal?.aborted) { bytes = null; throw new Error('Stopped before session build'); }
   // Leanest session build on a phone: WASM only, graph optimizer off,
   // sequential execution, one thread. The buffer goes straight to the
   // runtime: no blob, no object URL, no fetched third copy.
@@ -291,7 +280,12 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     // budget. The fast state is already persisted after every talk turn,
     // so a later load restores it from IndexedDB.
     async release() {
+      if (!session) return;
       await session.release();
+      session = null;
+      tokenizer = null;
+      record = null;
+      this.record = null;
     },
   };
 }

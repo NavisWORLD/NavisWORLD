@@ -1188,3 +1188,6 @@ async function renderRegistry() {
   scheduleRefresh();
   refresh();
 })();
+import('./growth-status.mjs').then(m => m.mountPolicy()).catch(() => {
+  document.querySelectorAll('[data-growth-policy] summary').forEach(node => {node.textContent = 'Growth policy unavailable';});
+});
