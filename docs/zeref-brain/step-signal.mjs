@@ -354,8 +354,8 @@ export function evaluateStepSignal(block, {
       }
       counters.runner_t = receiptStep;
       source = (source === 'manifest_fallback' || source === 'served_manifest_pin_mismatch' || blockStatus === 'fresh')
-        ? source + (receipt.schema === 'zeref-runner-checkpoint/v2' ? '+independent_runner' : '+her54_receipt')
-        : (receipt.schema === 'zeref-runner-checkpoint/v2' ? 'independent_runner' : 'her54_receipt');
+        ? source + (receipt.schema !== 'onyxx-her54-receipt/v1' ? '+independent_runner' : '+her54_receipt')
+        : (receipt.schema !== 'onyxx-her54-receipt/v1' ? 'independent_runner' : 'her54_receipt');
     }
   }
 
@@ -462,10 +462,14 @@ const HASH40 = /^[0-9a-f]{40}$/;
 function runnerFields(r) {
   if (r?.schema === 'onyxx-her54-receipt/v1' && r.phase2?.status === 'PASS')
     return {step:r.spark_live_step, at:r.spark_live_step_at, source:'HER54 receipt spark_live_step'};
-  if (r?.schema === 'zeref-runner-checkpoint/v2'
+  const observed = r?.schema === 'zeref-runner-checkpoint-observed/v1';
+  if ((r?.schema === 'zeref-runner-checkpoint/v2' || observed)
       && r.source === 'forever-checkpoint' && r.label === 'RECORDED-derived'
-      && r.clock_source === 'checkpoint_payload' && r.pin_scope === 'pin-independent-runner'
-      && HASH64.test(r.state_sha256 || '') && HASH64.test(r.checkpoint_sha256 || '')
+      && r.clock_source === (observed?'prior_verified_observation':'checkpoint_payload') && r.pin_scope === 'pin-independent-runner'
+      && HASH64.test(r.state_sha256 || '') && (observed || HASH64.test(r.checkpoint_sha256 || ''))
+      && (!observed || (HASH40.test(r.transport?.parent_commit || '') && HASH40.test(r.transport?.parent_blob_sha || '')
+          && HASH64.test(r.transport?.parent_bytes_sha256 || '') && finite(Date.parse(r.observed_checkpoint_at))
+          && Date.parse(r.step_at)<=Date.parse(r.observed_checkpoint_at) && Date.parse(r.observed_checkpoint_at)<=Date.parse(r.generated_at_utc)))
       && (r.parent_state_sha256 === null || HASH64.test(r.parent_state_sha256 || ''))
       && r.transport?.method === 'github_checkpoint_blob_verified'
       && HASH40.test(r.transport.source_commit || '') && HASH40.test(r.transport.source_blob_sha || '')
@@ -489,7 +493,7 @@ export function newestRunnerReceipt(candidates, nowMs) {
   // because observation time is not a new checkpoint time.
   return candidates.filter(r => validRunnerReceipt(r, nowMs))
     .sort((a,b) => runnerFields(b).step - runnerFields(a).step
-      || Number(b.schema === 'zeref-runner-checkpoint/v2') - Number(a.schema === 'zeref-runner-checkpoint/v2')
+      || Number(b.schema !== 'onyxx-her54-receipt/v1') - Number(a.schema !== 'onyxx-her54-receipt/v1')
       || Date.parse(runnerFields(b).at) - Date.parse(runnerFields(a).at))[0] || null;
 }
 function hex(bytes) {
@@ -502,20 +506,48 @@ export async function readIndependentRunnerReceipt(read, nowMs = Date.now()) {
     const ref = Array.isArray(refs) ? refs.find(r => r.ref === RUNNER_REF) : null;
     const commit = ref?.object?.sha;
     if (ref?.object?.type !== 'commit' || !HASH40.test(commit || '')) return null;
-    const file = await read(RUNNER_API + '/contents/' + RUNNER_PATH + '?ref=' + commit);
-    if (file?.type !== 'file' || file.encoding !== 'base64' || file.path !== RUNNER_PATH
-        || !Number.isInteger(file.size) || file.size <= 0 || file.size > 4096
-        || typeof file.content !== 'string' || file.content.length > 8192) return null;
-    const raw = Uint8Array.from(atob(file.content.replace(/\s/g,'')), c => c.charCodeAt(0));
-    if (raw.length !== file.size) return null;
-    const prefix = new TextEncoder().encode('blob ' + raw.length + '\0');
-    const blob = new Uint8Array(prefix.length+raw.length); blob.set(prefix); blob.set(raw,prefix.length);
-    const sha = hex(await crypto.subtle.digest('SHA-1',blob));
-    if (sha !== file.sha) return null;
-    const data = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
-    data.transport = {method:'github_checkpoint_blob_verified', source_commit:commit,
-      source_blob_sha:sha, source_bytes_sha256:hex(await crypto.subtle.digest('SHA-256',raw)),
-      read_at:new Date(nowMs).toISOString()};
+    async function blobAt(refSha) {
+      const file = await read(RUNNER_API + '/contents/' + RUNNER_PATH + '?ref=' + refSha);
+      if (file?.type !== 'file' || file.encoding !== 'base64' || file.path !== RUNNER_PATH
+          || !Number.isInteger(file.size) || file.size <= 0 || file.size > 4096
+          || typeof file.content !== 'string' || file.content.length > 8192) throw Error('receipt metadata');
+      const raw = Uint8Array.from(atob(file.content.replace(/\s/g,'')), c => c.charCodeAt(0));
+      if (raw.length !== file.size) throw Error('receipt size');
+      const prefix = new TextEncoder().encode('blob ' + raw.length + '\0');
+      const blob = new Uint8Array(prefix.length+raw.length); blob.set(prefix); blob.set(raw,prefix.length);
+      const sha = hex(await crypto.subtle.digest('SHA-1',blob));
+      if (sha !== file.sha) throw Error('receipt hash');
+      return {data:JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)),sha,
+        digest:hex(await crypto.subtle.digest('SHA-256',raw))};
+    }
+    const current = await blobAt(commit);
+    let data = current.data;
+    const transport = {method:'github_checkpoint_blob_verified', source_commit:commit,
+      source_blob_sha:current.sha, source_bytes_sha256:current.digest, read_at:new Date(nowMs).toISOString()};
+    if (data?.schema === 'zeref-runner-checkpoint/v1') {
+      const validLegacy = r => r?.schema === 'zeref-runner-checkpoint/v1' && r.source === 'forever-checkpoint'
+        && r.label === 'RECORDED-derived' && Number.isSafeInteger(r.live_step) && r.live_step>0
+        && HASH64.test(r.state_sha256 || '') && /(Z|[+-]\d{2}:\d{2})$/.test(r.step_at || '')
+        && /(Z|[+-]\d{2}:\d{2})$/.test(r.generated_at_utc || '')
+        && finite(Date.parse(r.step_at)) && finite(Date.parse(r.generated_at_utc))
+        && Date.parse(r.step_at)<=Date.parse(r.generated_at_utc) && Date.parse(r.generated_at_utc)<=nowMs;
+      if (!validLegacy(data)) return null;
+      const parentDoc = await read(RUNNER_API + '/git/commits/' + commit);
+      const parentCommit = parentDoc?.parents?.[0]?.sha;
+      if (parentDoc?.sha!==commit || parentDoc?.parents?.length!==1 || !HASH40.test(parentCommit || '')) return null;
+      const prior = await blobAt(parentCommit);
+      if (!validLegacy(prior.data) || data.live_step<=prior.data.live_step
+          || data.state_sha256===prior.data.state_sha256
+          || Date.parse(prior.data.generated_at_utc)>Date.parse(data.step_at)
+          || Date.parse(data.generated_at_utc)<=Date.parse(prior.data.generated_at_utc)) return null;
+      // Conservative clock at the prior verified observation. It is
+      // never the legacy file's current mtime alone, nor a v2 timestamp.
+      Object.assign(transport,{parent_commit:parentCommit,parent_blob_sha:prior.sha,parent_bytes_sha256:prior.digest});
+      data = {...data,schema:'zeref-runner-checkpoint-observed/v1',observed_checkpoint_at:data.step_at,
+        step_at:prior.data.generated_at_utc,clock_source:'prior_verified_observation',
+        parent_state_sha256:prior.data.state_sha256,pin_scope:'pin-independent-runner'};
+    }
+    data.transport=transport;
     return validRunnerReceipt(data, nowMs) ? data : null;
   } catch { return null; }
 }

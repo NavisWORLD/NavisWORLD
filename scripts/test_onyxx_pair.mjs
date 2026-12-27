@@ -99,3 +99,22 @@ file=contents({...checkpoint,step_at:new Date(now-481000).toISOString()});
 assert.equal(await readIndependentRunnerReceipt(exact,now),null);
 assert.equal(await readIndependentRunnerReceipt(async()=>[],now),null);
 console.log('Independent runner v2 PASS: immutable bytes, fresh recovery, stale exact zeros, wrong hash/scope refused');
+
+const priorSha='2'.repeat(40);
+const legacy={schema:'zeref-runner-checkpoint/v1',source:'forever-checkpoint',label:'RECORDED-derived',
+  state_sha256:'c'.repeat(64),live_step:123456789,step_at:stamp,generated_at_utc:stamp};
+const priorLegacy={...legacy,state_sha256:'d'.repeat(64),live_step:123400000,
+  step_at:new Date(now-181000).toISOString(),generated_at_utc:new Date(now-180000).toISOString()};
+const legacyRead=async url=>{
+  if(url.includes('matching-refs')) return [{ref:'refs/heads/zeref-runner-heartbeat',object:{type:'commit',sha}}];
+  if(url.includes('/git/commits/')) return {sha,parents:[{sha:priorSha}]};
+  return contents(url.endsWith('?ref='+priorSha)?priorLegacy:legacy);
+};
+const bounded=await readIndependentRunnerReceipt(legacyRead,now);
+assert.equal(bounded.schema,'zeref-runner-checkpoint-observed/v1');
+assert.equal(bounded.step_at,priorLegacy.generated_at_utc);
+assert.equal(bounded.transport.parent_commit,priorSha);
+assert.equal(evaluateStepSignal(staleBlock,{nowMs:now,publishedAtMs:now,her54Receipt:bounded}).slots[2].ageSeconds,180);
+legacy.live_step=priorLegacy.live_step;
+assert.equal(await readIndependentRunnerReceipt(legacyRead,now),null);
+console.log('Legacy transition PASS: two immutable observations required, conservative age, no repeated-step refresh');
