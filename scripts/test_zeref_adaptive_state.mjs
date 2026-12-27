@@ -133,4 +133,33 @@ assert.match(recalled, /not Zeref, not trained/);
 const tampered = lines.slice(1).map((event) => ({ ...event }));
 tampered[0].content = 'tampered';
 assert.equal((await memory.verifyMemoryLedger(tampered)).valid, false);
+// Persist one synthetic completed-step receipt through the same append-only
+// memory contract; the two older records must keep their exact chain hashes.
+const { createHeartbeatRecord } = await import('../docs/zeref-brain/heartbeat.mjs');
+const proofHash = 'c'.repeat(64);
+const heartbeat = await createHeartbeatRecord({
+  model: { conditioning: 'onnx_condition62', checkpoint: 55984 },
+  conditionReceipts: [
+    { input: 'condition62', dimensions: 62, stage: 'prefill_seq_gt_1',
+      stepIndex: 0, frozen_per_turn: true, per_token_dynamic: false, condition_hash: proofHash },
+    { input: 'condition62', dimensions: 62, stage: 'decode_step_1',
+      stepIndex: 1, frozen_per_turn: true, per_token_dynamic: false, condition_hash: proofHash },
+  ],
+});
+const thirdEvent = await memory.appendMemoryEvent({
+  type: 'zeref_heartbeat', content: heartbeat,
+  metadata: { cycle: 'sense_transduce_integrate_infer_act_remember' }, sessionKey,
+});
+assert.equal(thirdEvent.sequence, 3);
+assert.equal(thirdEvent.previousHash, secondEvent.hash);
+const afterHeartbeat = await memory.verifyMemoryLedger();
+assert.equal(afterHeartbeat.valid, true);
+assert.equal(afterHeartbeat.checked, 3);
+const storedBundle = (await memory.exportGitMemoryBundle()).trim().split(/\r?\n/).map(JSON.parse);
+assert.equal(storedBundle[1].hash, firstEvent.hash);
+assert.equal(storedBundle[2].hash, secondEvent.hash);
+assert.equal(storedBundle[3].hash, thirdEvent.hash);
+assert.deepEqual(JSON.parse(storedBundle[3].content).model.conditionEvidence,
+  heartbeat.model.conditionEvidence, 'evidence survives chain append and export exactly');
+console.log('STUB IndexedDB downstream receipt: width 62, frozen hash preserved, sequence 3, prior chain unchanged.');
 process.stdout.write('ZEREF INDEXEDDB HEBBIAN AND GIT MEMORY TESTS PASSED\n');

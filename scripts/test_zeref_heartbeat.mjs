@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHeartbeatRecord } from '../docs/zeref-brain/heartbeat.mjs';
+import { createHeartbeatRecord, conditionEvidenceLine } from '../docs/zeref-brain/heartbeat.mjs';
 
 const before = {
   identity: 'bb-deada969',
@@ -49,3 +49,48 @@ const invalidCondition = await createHeartbeatRecord({ condition54: Array(54).fi
 assert.equal(invalidCondition.model.condition54Sha256, null);
 assert.equal(invalidCondition.state.after, null);
 console.log('Zeref CNS heartbeat: identity, HER54 dimensions, recurrence, model conditioning, hashes, and disconnected body status passed.');
+
+// New evidence is optional so old v1 heartbeat records and guest callers
+// preserve their shape. A declared graph or raw HER54 snapshot is not proof.
+assert.equal(Object.hasOwn(record.model, 'conditionEvidence'), false);
+assert.equal(Object.hasOwn(conditioned.model, 'conditionEvidence'), false);
+const evidenceFor = async (receipts, mode = 'onnx_condition62') =>
+  (await createHeartbeatRecord({
+    model: { conditioning: mode }, condition54, conditionReceipts: receipts,
+  })).model.conditionEvidence;
+const hash = 'a'.repeat(64);
+const prefill = { stage: 'prefill_seq_gt_1', stepIndex: 0,
+  input: 'condition62', dimensions: 62, condition_hash: hash,
+  frozen_per_turn: true, per_token_dynamic: false };
+const decode = { ...prefill, stage: 'decode_step_1', stepIndex: 1 };
+const passed = await evidenceFor([prefill, decode]);
+assert.deepEqual(passed, {
+  schema: 'zeref-condition-evidence/v1', label: 'DERIVED',
+  scope: 'primary_pinned_talk', present: true, input: 'condition62', width: 62,
+  sha256: hash, hashEncoding: 'float32_bytes_sha256',
+  prefillSteps: 1, decodeSteps: 1, frozenPerTurn: true, reason: null,
+});
+assert.match(conditionEvidenceLine(passed), /condition62 present true, width 62, prefill 1, decode 1/);
+assert.equal((await evidenceFor([prefill])).decodeSteps, 0);
+for (const [receipts, mode, reason] of [
+  [[], 'onnx_condition62', 'no_completed_step_receipts'],
+  [null, 'onnx_condition62', 'no_completed_step_receipts'],
+  [[prefill], 'prompt_only', 'not_onnx_conditioned'],
+  [[prefill], 'onnx_condition54', 'receipt_geometry_or_order_mismatch'],
+  [[{ ...prefill, dimensions: 54 }], 'onnx_condition62', 'receipt_geometry_or_order_mismatch'],
+  [[decode], 'onnx_condition62', 'receipt_geometry_or_order_mismatch'],
+  [[prefill, { ...decode, stepIndex: 3 }], 'onnx_condition62', 'receipt_geometry_or_order_mismatch'],
+  [[prefill, { ...decode, condition_hash: 'b'.repeat(64) }], 'onnx_condition62', 'condition_hash_changed'],
+  [[{ ...prefill, condition_hash: 'invalid' }], 'onnx_condition62', 'condition_hash_missing_or_invalid'],
+  [[{ ...prefill, frozen_per_turn: false }], 'onnx_condition62', 'receipt_not_frozen'],
+  [[{ ...prefill, per_token_dynamic: true }], 'onnx_condition62', 'receipt_not_frozen'],
+  [Array(257).fill(prefill), 'onnx_condition62', 'receipt_bound_exceeded'],
+]) {
+  const rejected = await evidenceFor(receipts, mode);
+  assert.equal(rejected.present, false);
+  assert.equal(rejected.width, null);
+  assert.equal(rejected.sha256, null);
+  assert.equal(rejected.reason, reason);
+  assert.match(conditionEvidenceLine(rejected), /present false, width unavailable/);
+}
+console.log('Condition evidence contract: exact 62 receipt, prefill-only scope, 12 invalid or absent cases, legacy shape preserved.');

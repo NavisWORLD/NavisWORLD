@@ -8,6 +8,8 @@
 // the vector frozen per turn whatever per_token_dynamic says.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createHeartbeatRecord, conditionEvidenceLine } from '../docs/zeref-brain/heartbeat.mjs';
 import {
   resolveConditioningSpec, assembleConditionVector,
   sparkColumnsNote, stepColumnsNote,
@@ -270,12 +272,41 @@ assert.ok(gen62.conditionReceipts[0].spark_signal.columns_note.includes('trained
 assert.equal(gen62.conditionReceipts[0].condition_hash,
   gen62.conditionReceipts[1].condition_hash, 'frozen hash across the turn');
 
+// Producer -> actual feed received by the test session -> completed step
+// receipts -> bounded heartbeat evidence. This is a stub ONNX session,
+// not a live model or a claim that logits/learning changed.
+const fed62 = Float32Array.from(seen62[0].data);
+const feedHash62 = createHash('sha256').update(new Uint8Array(fed62.buffer)).digest('hex');
+const heartbeat62 = await createHeartbeatRecord({
+  model: { conditioning: 'onnx_condition62', checkpoint: 55984 },
+  condition54: Array(54).fill(0.1),
+  conditionReceipts: gen62.conditionReceipts,
+});
+const evidence62 = heartbeat62.model.conditionEvidence;
+assert.equal(evidence62.present, true);
+assert.equal(evidence62.width, 62);
+assert.equal(evidence62.sha256, feedHash62, 'hash from actual received float32 feed');
+assert.equal(evidence62.prefillSteps, 1);
+assert.equal(evidence62.decodeSteps, 1);
+assert.equal(heartbeat62.model.condition54Sha256, null, 'do not conflate legacy snapshot with fed 62 vector');
+assert.ok(!JSON.stringify(evidence62).includes('vector36'), 'no raw vector retained in summary');
+console.log('STUB downstream receipt: ' + conditionEvidenceLine(evidence62));
+
+
 const seen54 = [];
 const gen54 = await generate(fakeOrt, stubSession(['ids', 'condition54'], seen54),
   DIMS, [1, 100], { maxNewTokens: 4, conditioning: spec54,
     initialCondition: assembled54, conditionSparkSignal: sparkFresh });
 assert.deepEqual(seen54[0].dims, [1, 54], 'old 54 pin still served at 54');
 assert.equal(gen54.conditionReceipts[0].step_signal, null);
+const heartbeat54 = await createHeartbeatRecord({
+  model: { conditioning: 'onnx_condition54' }, condition54: Array(54).fill(0.1),
+  conditionReceipts: gen54.conditionReceipts,
+});
+assert.equal(heartbeat54.model.conditionEvidence.width, 54);
+assert.equal(heartbeat54.model.conditionEvidence.present, true);
+assert.equal(heartbeat54.model.condition54Sha256.length, 64, 'legacy hash remains available');
+
 
 await assert.rejects(
   () => generate(fakeOrt, stubSession(['ids', 'condition54'], []), DIMS, [1, 100],
@@ -302,6 +333,17 @@ const index = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8
 assert.ok(chat.includes('meta.step_signal'), 'Talk reads step_signal from the meta poll');
 assert.ok(chat.includes('conditionStepSignal: stepEvaluation'));
 assert.ok(chat.includes('stepSignalReceiptLine(stepEvaluation)'));
+assert.ok(chat.includes('conditionReceipts: r.conditionReceipts ?? []'),
+  'primary reply receipts transported, never independent thought or manifest only');
+assert.ok(chat.includes("recordMemoryEvent('zeref_heartbeat', record,"),
+  'summary carried into the existing append-only heartbeat');
+assert.ok(chat.includes('persisted && record.model.conditionEvidence'),
+  'no persisted evidence claim until append returns a receipt');
+assert.ok(chat.includes('heartbeatReceipt.conditionEvidenceLine'),
+  'per-turn collapsed receipt consumes persisted evidence');
+assert.ok(index.includes('chat.js?v=sections1&amp;wire=cond-proof1'),
+  'new Talk asset query prevents stale heartbeat consumer');
+
 assert.ok(chat.includes('firstTalkSignalFetchDone'), 'one first-turn fetch guard');
 assert.ok(chat.includes('sparkPoll(true)'), 'bounded first-turn fetch bypasses governor once');
 assert.ok(chat.includes('sleep(2500)'), 'first-turn wait bounded');

@@ -638,14 +638,17 @@
 
   async function recordHeartbeat(details) {
     try {
-      const heartbeat = await import('./zeref-brain/heartbeat.mjs');
+      const heartbeat = await import('./zeref-brain/heartbeat.mjs?v=cond-proof1');
       const record = await heartbeat.createHeartbeatRecord(details);
-      return await recordMemoryEvent('zeref_heartbeat', record, {
+      const persisted = await recordMemoryEvent('zeref_heartbeat', record, {
         cycle: 'sense_transduce_integrate_infer_act_remember',
         kind: record.kind,
         tick: record.tick,
         model: record.model.name || record.model.id || 'unknown',
       });
+      if (persisted && record.model.conditionEvidence)
+        return { ...persisted, conditionEvidenceLine: heartbeat.conditionEvidenceLine(record.model.conditionEvidence) };
+      return persisted;
     } catch (err) {
       note('Heartbeat record was not persisted: ' + (err && err.message ? err.message : 'unknown error'));
       return null;
@@ -1413,6 +1416,8 @@
         physicsAfter: physicsSnapshot,
         model: { id: 'bb-deada969', name: 'Zeref pinned browser brain', source: 'pinned_browser_onnx', dtype: null, device: 'browser_wasm', checkpoint: step, conditioning: conditionMode },
         condition54: conditionMode !== 'prompt_only' ? condition54 : null,
+        // The primary reply's completed inference receipts, not the raw HER54 snapshot.
+        conditionReceipts: r.conditionReceipts ?? [],
         feedback: {
           runtimeAdvanced: !!(physicsSnapshot && physicsBefore && physicsSnapshot.tick > physicsBefore.tick),
           independentThought: !!(independent && independent.text.trim()),
@@ -1463,6 +1468,9 @@
         receiptLines.push('Git-ready memory event persisted locally · sequence ' + memoryReceipt.sequence + ' · sha256 ' + memoryReceipt.hash);
       if (heartbeatReceipt)
         receiptLines.push('CNS heartbeat persisted · ledger sequence ' + v(heartbeatReceipt.sequence) + ' · sha256 ' + heartbeatReceipt.hash.slice(0, 16));
+      receiptLines.push(heartbeatReceipt && heartbeatReceipt.conditionEvidenceLine
+        ? heartbeatReceipt.conditionEvidenceLine
+        : 'conditioning evidence: DERIVED, present false, width unavailable (no_persisted_heartbeat_evidence)');
       const serving = r.servingReceipt || null;
       if (serving && Array.isArray(serving.contextSections)) {
         receiptLines.push('serving prompt kept: ' + (serving.contextSections.length
