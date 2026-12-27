@@ -1,6 +1,7 @@
 // The branch CDN can serve latest and meta from different revisions, or
 // keep serving the same pair after the producer has published a new one.
 // Only fixed public URLs are used. No messages or sensor values leave here.
+import {newestRunnerReceipt} from './step-signal.mjs?v=step2d';
 const REF = 'https://api.github.com/repos/NavisWORLD/The-beast-box-/git/ref/heads/zeref-onyxx-layer';
 const RAW = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/';
 const RUNNER = 'live/zeref_pin_weights.json';
@@ -66,10 +67,10 @@ export function pairReader() {
         lastRunner = now;
         runnerFlight = (async () => {
           const r = await read(RUNNER);
-          const stamp = Date.parse(r?.spark_live_step_at);
-          if (r?.schema !== 'onyxx-her54-receipt/v1' || !Number.isSafeInteger(r.spark_live_step)
-              || r.spark_live_step <= 0 || !Number.isFinite(stamp) || stamp > now) return;
-          if (!receipt || stamp > Date.parse(receipt.spark_live_step_at)) receipt = r;
+          const valid = newestRunnerReceipt([r], now);
+          if (!valid) return;
+          if (!receipt || valid.spark_live_step >= receipt.spark_live_step &&
+              Date.parse(valid.spark_live_step_at) > Date.parse(receipt.spark_live_step_at)) receipt = valid;
         })().catch(() => {}).finally(() => { runnerFlight = null; });
       }
       if (runnerFlight) await runnerFlight;

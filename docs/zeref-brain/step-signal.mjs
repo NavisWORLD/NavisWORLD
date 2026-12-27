@@ -304,19 +304,10 @@ export function evaluateStepSignal(block, {
   if (!mask8.slice(2, 5).some(Boolean)) {
     // HER54 receipt runner step, fresh stamp only. This is the only
     // non-block runner source, and it never fills the round slots.
-    const receipt = her54Receipt && typeof her54Receipt === 'object' ? her54Receipt : null;
-    const receiptStep = receipt && finite(receipt.spark_live_step)
-      && receipt.spark_live_step > 0 ? receipt.spark_live_step : null;
-    const receiptMs = !receipt ? null
-      : (receipt.schema === 'onyxx-her54-receipt/v1' || Object.hasOwn(receipt, 'spark_live_step_at'))
-        ? stampMs(receipt.spark_live_step_at)
-        : stampMs(receipt.generated_at ?? receipt.generated_at_utc ?? receipt.at);
-    const receiptAge = receiptMs !== null && finite(nowMs)
-      ? (nowMs - receiptMs) / 1000 : null;
-    if (receiptStep !== null && receiptAge !== null
-        && receiptAge >= 0 && receiptAge <= STEP_SIGNAL_STALE_AFTER_SECONDS
-        && Number.isSafeInteger(receiptStep)
-        && (!finite(counters.runner_t) || receiptStep >= counters.runner_t)) {
+    const receipt = validRunnerReceipt(her54Receipt, nowMs) ? her54Receipt : null;
+    const receiptStep = receipt?.spark_live_step ?? null;
+    const receiptAge = receipt ? (nowMs-Date.parse(receipt.spark_live_step_at))/1000 : null;
+    if (receiptStep !== null && (!finite(counters.runner_t) || receiptStep >= counters.runner_t)) {
       const computed = stepSignalVectorFromCounters({ runner_t: receiptStep });
       for (let i = 2; i <= 4; i++) {
         vector8[i] = computed.vector8[i];
@@ -420,11 +411,20 @@ export function stepSignalReceiptLine(evaluation) {
     + ' · frozen per turn';
 }
 
-// Runner evidence stays separate from the World Spark display.
+// Same strict original clocks and PASS provenance as the server builder.
+function validRunnerReceipt(r, nowMs) {
+  if (r?.schema !== 'onyxx-her54-receipt/v1' || r.phase2?.status !== 'PASS'
+      || !Number.isSafeInteger(r.spark_live_step) || r.spark_live_step <= 0
+      || !finite(nowMs)) return false;
+  const original = r.spark_live_step_at, generated = r.generated_at_utc;
+  if (typeof original !== 'string' || typeof generated !== 'string'
+      || !/(Z|[+-]\d{2}:\d{2})$/.test(original) || !/(Z|[+-]\d{2}:\d{2})$/.test(generated))
+    return false;
+  const a = Date.parse(original), b = Date.parse(generated);
+  return finite(a) && finite(b) && a <= b && b <= nowMs
+    && (nowMs-a)/1000 <= STEP_SIGNAL_STALE_AFTER_SECONDS;
+}
 export function newestRunnerReceipt(candidates, nowMs) {
-  return candidates
-    .filter(r => r?.schema === 'onyxx-her54-receipt/v1'
-      && Number.isSafeInteger(r.spark_live_step) && r.spark_live_step > 0
-      && Date.parse(r.spark_live_step_at) <= nowMs)
+  return candidates.filter(r => validRunnerReceipt(r, nowMs))
     .sort((a,b) => Date.parse(b.spark_live_step_at) - Date.parse(a.spark_live_step_at))[0] || null;
 }

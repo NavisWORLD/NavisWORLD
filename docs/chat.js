@@ -384,8 +384,8 @@
   async function signalModules() {
     if (!sparkSignalModule || !stepSignalModule || !conditioningModule) {
       const loaded = await Promise.all([
-        import('./zeref-brain/spark-signal.mjs?v=step1b'),
-        import('./zeref-brain/step-signal.mjs?v=step2c'),
+        import('./zeref-brain/spark-signal.mjs?v=direct1'),
+        import('./zeref-brain/step-signal.mjs?v=step2d'),
         import('./zeref-brain/conditioning.mjs?v=step1c'),
       ]);
       sparkSignalModule = loaded[0];
@@ -487,7 +487,7 @@
       const [latest, stamp, reader] = await Promise.all([
         fetchFresh(LATEST_URL).then(parse).catch(() => null),
         fetchFresh(META_URL).then(parse).catch(() => null),
-        import('./zeref-brain/onyxx-pair.mjs?v=1'),
+        import('./zeref-brain/onyxx-pair.mjs?v=2'),
       ]);
       const pair = await reader.freshestPair(latest, stamp, url => fetchFresh(url).then(parse));
       runnerReceipt = pair.receipt;
@@ -507,11 +507,12 @@
         throw new Error('latest cycle metadata mismatch');
       }
       sparkLast = {step: info.steps, at, gain: info.p};
-      sparkSignalLast = {
-        pair: 'Onyxx cycle ' + meta.tick + ' · ' + pair.source,
-        block: (meta && meta.spark_signal) || (cycle && cycle.spark_signal) || null,
-        publishedAtMs: at,
-      };
+      const module = (await signalModules()).spark;
+      const transport = await module.resolveSparkTransport(
+        (meta && meta.spark_signal) || (cycle && cycle.spark_signal) || null,
+        at, url => fetchFresh(url).then(parse));
+      sparkSignalLast = {pair: 'Onyxx cycle ' + meta.tick + ' · ' + pair.source,
+        block: transport.block, publishedAtMs: transport.publishedAtMs};
       stepSignalLast = {
         block: (meta && meta.step_signal) || (cycle && cycle.step_signal) || null,
         publishedAtMs: at,

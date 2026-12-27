@@ -217,3 +217,36 @@ assert.ok(!chat.includes('\u2014') && !consoleJs.includes('\u2014') && !consoleH
   'no em dashes');
 
 console.log('Spark signal test passed: fresh vector36 exact into slots 18-53, HER54 hash masked, stale/absent exact zeros, labels exact, console counters, poll reuse');
+
+// The latest matched Onyxx pair may still carry a stale simulator tick.
+// The separate pointer is accepted only with its exact source tick and
+// original clock, from the same producer's hash-chained window.
+const {directSparkReader,DIRECT_SPARK_URL} = await import('../docs/zeref-brain/spark-signal.mjs');
+const directNow = Date.UTC(2026,11,27,9,30);
+const direct = {...block, source:'rigetti_producer_direct', transform:'spark-signal-homeostatic-v1',
+  tick:90000, tick_at_epoch:directNow/1000-10, tick_age_seconds:10,
+  generated_at_epoch:directNow/1000, source_head_tick:90000,
+  source_head_sha256:'a'.repeat(64),source_tick_sha256:'a'.repeat(64),
+  source_tail_sha256:'b'.repeat(64),source_tail_rows:600};
+const carrier = {...block,tick_at_epoch:directNow/1000-481};
+let fetchCount=0;
+const choose=directSparkReader();
+const reader=async url=>{assert.equal(url,DIRECT_SPARK_URL);fetchCount++;return direct};
+const [a,b]=await Promise.all([choose(carrier,directNow-1000,reader,directNow),choose(carrier,directNow-1000,reader,directNow)]);
+assert.equal(fetchCount,1);
+assert.equal(a.block,b.block);
+const directEval=evaluateSparkSignal(a.block,{publishedAtMs:a.publishedAtMs,nowMs:directNow});
+assert.equal(directEval.source,'rigetti_producer_direct');
+assert.equal(directEval.sourceTick,direct.source_tick_sha256);
+assert.deepEqual(directEval.mask36,Array(36).fill(true));
+assert.equal(directEval.ageSeconds,10);
+assert.equal((await choose({...block,tick_at_epoch:directNow/1000-2},directNow,reader,directNow)).block.tick,block.tick);
+assert.equal(fetchCount,1);
+const expired=await choose(carrier,directNow-1000,async()=>{throw Error('offline')},directNow+481000);
+assert.equal(expired.block,carrier);
+assert.deepEqual(evaluateSparkSignal(expired.block,{publishedAtMs:expired.publishedAtMs,nowMs:directNow+481000}).vector36,Array(36).fill(0));
+for(const bad of [{...direct,source_tick_sha256:'z'},{...direct,source_head_sha256:'c'.repeat(64)},
+  {...direct,generated_at_epoch:directNow/1000+1},{...direct,label:'MEASURED'}]){
+  assert.equal((await directSparkReader()(carrier,directNow-1000,async()=>bad,directNow)).block,carrier);
+}
+console.log('Direct spark transport: one bounded fetch, original age, source hash and stale fail-closed PASS');
