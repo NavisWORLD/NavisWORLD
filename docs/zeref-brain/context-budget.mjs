@@ -17,13 +17,14 @@ export const CONTEXT_CHAR_BUDGET = 1600;
 export const SECTION_PRIORITY = Object.freeze({
   teacherSuggestion: 0,
   teacher: 1,
-  memory: 2,
-  physics: 3,
-  skill: 4,
-  bank: 5,
-  knowledge: 5,
-  feed: 6,
-  other: 7,
+  folded: 2,
+  memory: 3,
+  physics: 4,
+  skill: 5,
+  bank: 6,
+  knowledge: 6,
+  feed: 7,
+  other: 8,
 });
 
 // Guaranteed floor per kind, so a long teacher block cannot starve memory
@@ -31,6 +32,7 @@ export const SECTION_PRIORITY = Object.freeze({
 const SECTION_FLOOR = Object.freeze({
   teacherSuggestion: 320,
   teacher: 220,
+  folded: 300,
   memory: 180,
   physics: 120,
   skill: 120,
@@ -45,6 +47,7 @@ const SECTION_FLOOR = Object.freeze({
 const SECTION_CAP = Object.freeze({
   teacherSuggestion: 700,
   teacher: 460,
+  folded: 560,
   memory: 380,
   physics: 220,
   skill: 220,
@@ -125,6 +128,7 @@ export function classifyContextLine(line) {
   if (/Teacher suggestion:|UNTRUSTED TEACHER CANDIDATE/.test(text)) return 'teacherSuggestion';
   if (/Onyxx runtime:|HER54 state|DERIVED hash54/.test(text)) return 'physics';
   if (/^(Conversation skill|Task skill|Reference notes)/.test(text.trim())) return 'skill';
+  if (/^Folded continuity digest/.test(text.trim())) return 'folded';
   if (/TEACHER_NOT_BEAST_VOICE/.test(text)) return 'teacher';
   if (/Retrieved persistent memory|Zeref experience|Prior experimental|Retrieved experimental|persistent memory records/.test(text)) return 'memory';
   if (/OPEN-LICENSE KNOWLEDGE/.test(text)) return 'bank';
