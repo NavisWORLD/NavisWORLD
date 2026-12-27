@@ -37,7 +37,7 @@
 // the verified Transformers.js repo, in its instruct form, which is the
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
-import {collectDeviceInputs,planModelPreflight,preflightText,cachedHelperBytes} from './model-preflight.mjs?v=1';
+import {collectDeviceInputs,planModelPreflight,preflightText,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=lean1';
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=talkfix1';
 import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=preflight1';
@@ -347,7 +347,7 @@ async function loadModel(entry) {
   renderShelf();
   showProgress(true);
   const plan = memoryGovernorPlan(entry, DEVICE_PROFILE);
-  setStatus('Freeing her pinned brain first, then checking the smallest published version of ' + entry.name + '. Governor plan: ' + plan.mode + ' mode, ' + Math.round(plan.chunkBytes / 1048576) + ' MB chunks, one model resident, ' + plan.residentTokens + ' resident context tokens, reply cap ' + plan.replyTokens + ', dropped 0, peak plan about ' + plan.peakPlan + ' MB against a ' + peakBudgetMB(DEVICE_PROFILE) + ' MB budget.');
+  setStatus('Freeing her pinned brain first, then checking the smallest published version of ' + entry.name + '. Governor plan: ' + plan.mode + ' mode, ' + Math.round(plan.chunkBytes / 1048576) + ' MB chunks, one model resident, ' + plan.residentTokens + ' resident context tokens, reply cap ' + plan.replyTokens + ', dropped 0, peak plan about ' + plan.peakPlan.peakMB + ' MB against a ' + peakBudgetMB(DEVICE_PROFILE) + ' MB budget.');
   if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
     const freedFirst = await window.__zerefUnloadBrain();
     if (!freedFirst) { window.__zerefClearModelPeak?.('guest'); loading = null; setPeak(false); document.body.classList.remove('model-loading'); showProgress(false); setStatus('Zeref is answering right now; try again when she finishes.'); renderShelf(); return; }
@@ -355,6 +355,14 @@ async function loadModel(entry) {
   if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
   killWorker(); // never orphan a previous worker beside the new session
   if (cancelled()) return;
+  {
+    // Stale saved copies go before the new download needs the space,
+    // with a plain receipt. The chosen teacher and current brain stay.
+    const receipt = await evictStaleModelCaches({ keepTeacherId: entry.id, teacherMode: 'others' });
+    const text = evictReceiptText(receipt);
+    if (text) setStatus(text + ' Loading ' + entry.name + ' next. One model at a time.');
+    if (cancelled()) return;
+  }
   if(window.__zerefAcquireModelLease && !await window.__zerefAcquireModelLease('guest')){loading=null;setPeak(false);showProgress(false);document.body.classList.remove('model-loading');setStatus('Another tab holds a model. Close or stop it first.');renderShelf();return;}
   if(cancelled()){window.__zerefClearModelPeak?.('guest');return;}
   window.__zerefMarkModelPeak?.('guest',entry.id);
