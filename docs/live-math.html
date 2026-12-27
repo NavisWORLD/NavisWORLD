@@ -1109,7 +1109,7 @@ $('legacy').ontoggle=()=>{const a=$('labs');a.replaceChildren();if(!$('legacy').
 };
 $('close').onclick=()=>$('lab').close();$('lab').onclose=()=>$('frame').replaceChildren();
 $('home').href=site;$('onyxx').href=site+'onyxx-console.html';$('guide').href='#Guide';$('guide').onclick=e=>{e.preventDefault();go('Guide')};
-for(let i=1;i<86;i++){const p=document.createElementNS('http://www.w3.org/2000/svg','circle');for(const [k,v] of Object.entries({cx:(i*113)%539,cy:(i*i*47)%296,r:i%6===0?1.5:.7,fill:'#dfebff',opacity:.25+i%7/10}))p.setAttribute(k,v);$('stars').append(p)}
+for(let i=1;i<37;i++){const p=document.createElementNS('http://www.w3.org/2000/svg','circle');for(const [k,v] of Object.entries({cx:(i*113)%539,cy:(i*i*47)%296,r:i%6===0?1.5:.7,fill:'#dfebff',opacity:.25+i%7/10}))p.setAttribute(k,v);$('stars').append(p)}
 text.oninput=()=>{if(active)write('draft'+active.id,text.value);$('count').textContent=text.value.length+' / 700'};
 text.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
 $('send').onclick=send;$('stop').onclick=()=>stop();$('mic').onclick=listen;
