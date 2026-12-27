@@ -37,10 +37,10 @@
 // the verified Transformers.js repo, in its instruct form, which is the
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
-import {collectDeviceInputs,planModelPreflight,preflightText,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=lean1';
+import {collectDeviceInputs,planModelPreflight,preflightText,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=peak1';
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=talkfix1';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=preflight1';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan, fitLabel } from './onyxx-model-policy.mjs?v=peak1';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=talkfix1';
 
 'use strict';
@@ -49,8 +49,8 @@ import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeache
 // file is bigger than the 4-bit estimate (a quantized-only file, or a
 // 4-bit-plus-16-bit file). The estimate is labeled "about" on the card.
 const SHELF = [
-  { id: 'HuggingFaceTB/SmolLM2-360M-Instruct', name: 'SmolLM2 360M Instruct', params: 360e6, paramsLabel: '360M', kind: 'chat', sizeMB: 273, license: 'Apache-2.0', verifiedOpen: true },
-  { id: 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA', name: 'SmolLM2 135M Instruct', params: 135e6, paramsLabel: '135M', kind: 'chat', sizeMB: 182, license: 'Apache-2.0', verifiedOpen: true },
+  { id: 'HuggingFaceTB/SmolLM2-360M-Instruct', name: 'SmolLM2 360M Instruct', params: 360e6, paramsLabel: '360M', kind: 'chat', sizeMB: 263, license: 'Apache-2.0', verifiedOpen: true },
+  { id: 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA', name: 'SmolLM2 135M Instruct', params: 135e6, paramsLabel: '135M', kind: 'chat', sizeMB: 115, license: 'Apache-2.0', verifiedOpen: true },
   { id: 'Xenova/distilgpt2', name: 'DistilGPT-2', params: 82e6, paramsLabel: '82M', kind: 'base' },
   { id: 'Xenova/gpt2', name: 'GPT-2', params: 124e6, paramsLabel: '124M', kind: 'base' },
   { id: 'Xenova/gpt-neo-125M', name: 'GPT-Neo 125M', params: 125e6, paramsLabel: '125M', kind: 'base' },
@@ -94,13 +94,28 @@ const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent || '') ||
 const LOW_MEMORY = typeof navigator.deviceMemory === 'number' && navigator.deviceMemory < 4;
 const SMALL_SCREEN = (window.innerWidth || 1024) < 768;
 const HAS_WEBGPU = typeof navigator !== 'undefined' && !!navigator.gpu;
-const DEVICE_PROFILE = createDeviceModelProfile({
-  isIOS: IS_IOS,
-  lowMemory: LOW_MEMORY,
-  smallScreen: SMALL_SCREEN,
-  hasWebGPU: HAS_WEBGPU && !IS_IOS,
-  deviceMemory: typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : null,
-});
+// Whole-device help consent lives in Settings (device compute toggle).
+// It is read fresh at render and load time, never duplicated here: with
+// consent the budget is larger and WebGPU is tried first on iPhone;
+// without it the protective default budget applies. Settings stay in
+// Settings; this shelf only reads the switch.
+function hostConsentOn() {
+  try {
+    const raw = localStorage.getItem('zeref-device-compute-v1');
+    return !!raw && JSON.parse(raw).enabled === true;
+  } catch { return false; }
+}
+function deviceProfile() {
+  return createDeviceModelProfile({
+    isIOS: IS_IOS,
+    lowMemory: LOW_MEMORY,
+    smallScreen: SMALL_SCREEN,
+    hasWebGPU: HAS_WEBGPU,
+    hostConsent: hostConsentOn(),
+    deviceMemory: typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : null,
+  });
+}
+const DEVICE_PROFILE = deviceProfile();
 const LIGHT = IS_IOS || window.__zerefSafeMode === true;
 const TEARDOWN_MS = LIGHT ? 2500 : 700;
 const setPeak = (on) => { try { window.__zerefSetPeakBusy && window.__zerefSetPeakBusy(on); } catch {} };
@@ -146,8 +161,8 @@ function estMB(m) { return estimateModelMB(m); }
 // and never fall through to fp32, which can exhaust Safari's shared memory.
 // Desktop tries WebGPU when available, then WASM. The worker validates every
 // dtype before handing it to Transformers.js.
-function attemptsFor(m, availableDtypes) {
-  return modelLoadAttempts(m, DEVICE_PROFILE, availableDtypes, m.quantizationBytes || null);
+function attemptsFor(m, availableDtypes, profile) {
+  return modelLoadAttempts(m, profile || deviceProfile(), availableDtypes, m.quantizationBytes || null);
 }
 
 function probeModel(entry, reuseWorker) {
@@ -182,7 +197,7 @@ function probeModel(entry, reuseWorker) {
 }
 
 function spawnWorker() {
-  return new Worker('onyxx-model-worker.js?v=preflight1', { type: 'module' });
+  return new Worker('onyxx-model-worker.js?v=peak1', { type: 'module' });
 }
 function killWorker() {
   if (!worker) { window.__zerefClearModelPeak?.('guest'); return; }
@@ -331,7 +346,8 @@ async function loadModel(entry) {
   if (document.hidden) return;
   if (window.__zerefPeakBusy) { setStatus('Another model is loading or answering right now. One model at a time on this device; try again when it finishes.'); return; }
   if (loaded && loaded.id === entry.id) { setMouth('guest'); return; }
-  const mode = modelMode(entry, DEVICE_PROFILE);
+  const profile = deviceProfile();
+  const mode = modelMode(entry, profile);
   if (window.__zerefSafeMode && !window.__zerefAllowSmallHelperOnce) {
     setStatus('Crash recovery: Zeref only. Use the smaller-helper recovery button first.'); return;
   }
@@ -346,8 +362,8 @@ async function loadModel(entry) {
   document.body.classList.add('model-loading');
   renderShelf();
   showProgress(true);
-  const plan = memoryGovernorPlan(entry, DEVICE_PROFILE);
-  setStatus('Freeing her pinned brain first, then checking the smallest published version of ' + entry.name + '. Governor plan: ' + plan.mode + ' mode, ' + Math.round(plan.chunkBytes / 1048576) + ' MB chunks, one model resident, ' + plan.residentTokens + ' resident context tokens, reply cap ' + plan.replyTokens + ', dropped 0, peak plan about ' + plan.peakPlan.peakMB + ' MB against a ' + peakBudgetMB(DEVICE_PROFILE) + ' MB budget.');
+  const plan = memoryGovernorPlan(entry, profile);
+  setStatus('Freeing her pinned brain first, then checking the smallest published version of ' + entry.name + '. Governor plan: ' + plan.mode + ' mode, ' + Math.round(plan.chunkBytes / 1048576) + ' MB chunks, one model resident, ' + plan.residentTokens + ' resident context tokens, reply cap ' + plan.replyTokens + ', dropped 0, peak plan about ' + plan.peakPlan.peakMB + ' MB against a ' + peakBudgetMB(profile) + ' MB budget' + (profile.hostConsent ? ' with device help on' : '') + '.');
   if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
     const freedFirst = await window.__zerefUnloadBrain();
     if (!freedFirst) { window.__zerefClearModelPeak?.('guest'); loading = null; setPeak(false); document.body.classList.remove('model-loading'); showProgress(false); setStatus('Zeref is answering right now; try again when she finishes.'); renderShelf(); return; }
@@ -383,32 +399,34 @@ async function loadModel(entry) {
   entry.quantizationBytes = Object.fromEntries(Object.entries(probe.variants).map(([dtype, item]) => [dtype, item.bytes]));
   const measuredSizes = Object.values(entry.quantizationBytes).filter((bytes) => Number.isFinite(bytes) && bytes > 0);
   if (measuredSizes.length) entry.sizeMB = Math.ceil(Math.min(...measuredSizes) / 1048576);
-  let attempts = attemptsFor(entry, probe.dtypes);
+  let attempts = attemptsFor(entry, probe.dtypes, profile);
   // Streaming and slow modes try the smallest measured version first.
   if (mode !== 'resident' && entry.quantizationBytes) {
     attempts = [...attempts].sort((a, b) =>
       (entry.quantizationBytes[a.dtype] || Infinity) - (entry.quantizationBytes[b.dtype] || Infinity));
   }
-  const deviceInputs = await collectDeviceInputs({wantGPU:!IS_IOS&&HAS_WEBGPU});
+  const deviceInputs = await collectDeviceInputs({wantGPU:HAS_WEBGPU});
   if (cancelled()) return;
   const allowSmallHelper=window.__zerefAllowSmallHelperOnce===true;
   // Every candidate uses its measured bytes; zero/incomplete metadata refuses.
   // iPhone does not attempt a GPU or fp32 retry at the peak.
-  attempts=await Promise.all(attempts.filter(a=>!IS_IOS||a.device==='wasm').map(async a=>{
+  attempts=await Promise.all(attempts.map(async a=>{
     const v=probe.variants[a.dtype]||{};const cachedBytes=await cachedHelperBytes(entry.id,v.fileSizes);
-    return {...a,preflight:planModelPreflight({...deviceInputs,isIOS:IS_IOS,kind:'helper',
+    return {...a,preflight:planModelPreflight({...deviceInputs,isIOS:IS_IOS,kind:'helper',hostConsent:profile.hostConsent,comfortMB:profile.comfortableResidentMB,
       modelBytes:v.complete===false?null:v.bytes,largestFileBytes:v.largestFileBytes,
       device:a.device,cachedBytes,contextTokens:LIGHT?512:2048,safeMode:window.__zerefSafeMode===true,allowSmallHelper})};
   }));
   if(cancelled())return;
   const rejected=attempts.filter(a=>!a.preflight.allowed);
   attempts=attempts.filter(a=>a.preflight.allowed);
-  if (IS_IOS) attempts=attempts.slice(0,1);
+  if (IS_IOS) attempts=attempts.slice(0,2); // WebGPU best, then WASM downshift
   window.__zerefAllowSmallHelperOnce=false;
   if (!attempts.length && rejected.length) {
     killWorker();loading=null;setPeak(false);showProgress(false);
     document.body.classList.remove('model-loading');window.__zerefClearModelPeak?.('guest');
-    clearCheckpoint();setStatus('Too big or unavailable. '+preflightText(rejected[0].preflight)+' Choose a smaller helper or use Zeref.');renderShelf();return;
+    clearCheckpoint();
+    const smaller=SHELF.filter(m=>m.id!==entry.id&&fitLabel(m,profile).fit!=='too-big').sort((a,b)=>estimatePeakMB(a,profile)-estimatePeakMB(b,profile))[0];
+    setStatus('Not loaded. Plain receipt: '+preflightText(rejected[0].preflight)+(smaller?' Downshift that fits this budget: '+smaller.name+' (peak about '+estimatePeakMB(smaller,profile)+' MB).':'')+' Zeref alone in Talk always works, no helper needed.');renderShelf();return;
   }
   if (attempts.length) setStatus('Preflight: '+preflightText(attempts[0].preflight));
   if (!attempts.length) {
@@ -456,7 +474,7 @@ async function loadModel(entry) {
   loading = null; setPeak(false);
   document.body.classList.remove('model-loading');
   showProgress(false);
-  setStatus('Could not finish loading ' + entry.name + ' on this device (' + lastError + '). The page is fine and did not refresh. Saved pieces stay saved, so trying again resumes faster. A smaller voice will be quicker.');
+  setStatus('Not loaded. Plain receipt: ' + entry.name + ' failed with ' + lastError + '. The page is fine and did not refresh. Saved pieces stay saved. Next step: try the smaller helper on the shelf, or Talk with Zeref alone. Nothing retries on its own.');
   renderShelf();
 }
 
@@ -838,7 +856,7 @@ function renderShelf() {
   grid.replaceChildren();
   grid.setAttribute('aria-busy', 'false');
   const checkpoint = readCheckpoint();
-  modelShelfOrder(SHELF, DEVICE_PROFILE).forEach((m) => {
+  modelShelfOrder(SHELF, deviceProfile()).forEach((m) => {
     const card = document.createElement('article');
     card.className = 'model-card' + ((loaded && loaded.id === m.id) ? ' loaded' : '');
     const h = document.createElement('h3');
@@ -850,13 +868,14 @@ function renderShelf() {
     const size = document.createElement('p');
     size.textContent = Number.isFinite(estMB(m)) ? 'About ' + estMB(m).toLocaleString('en-US') + ' MB, first download only; saved on this device after.' : 'Size is measured from the published files before any download.';
     card.append(size);
-    const mode = modelMode(m, DEVICE_PROFILE);
+    const profile = deviceProfile();
+    const mode = modelMode(m, profile);
     const modeLine = document.createElement('p');
     modeLine.className = 'model-mode mode-' + mode;
-    const peak = estimatePeakMB(m);
-    modeLine.textContent = modelModeLabel(mode)
-      + (Number.isFinite(peak) ? ' Peak memory about ' + peak.toLocaleString('en-US') + ' MB.' : '')
-      + ' Comfort guide for this device: ' + DEVICE_PROFILE.comfortableResidentMB.toLocaleString('en-US') + ' MB. A guide, not a block.';
+    // One fit sentence from the same peak math admission uses: fits
+    // comfortably only at or under the comfort guide, tight inside
+    // budget, too big above budget. Mode words carry no fit claim.
+    modeLine.textContent = fitLabel(m, profile).text + ' ' + modelModeLabel(mode);
     card.append(modeLine);
     if (Array.isArray(m.availableDtypes)) {
       const variants = document.createElement('p');
@@ -873,7 +892,7 @@ function renderShelf() {
       need.textContent = HAS_WEBGPU ? 'WebGPU preferred; WASM fallback available.' : 'WebGPU unavailable; trying compatible WASM variants.';
       card.append(need);
     }
-    const warning = modelLoadWarning(m, DEVICE_PROFILE);
+    const warning = modelLoadWarning(m, profile);
     if (warning) {
       const limit = document.createElement('p');
       limit.className = 'model-state';
@@ -1057,13 +1076,13 @@ function init() {
     // Models visit restarted the same load automatically, even for a 14M
     // model, killing the tab again. Resume is a tap, always.
     armedWarningId = null;
-    setStatus('A load of ' + checkpoint.name + ' was interrupted, likely by browser memory reclaim. Nothing restarts on its own. Tap Resume load on its card when you are ready, or load the smallest resident voice first. Peak budget is ' + peakBudgetMB(DEVICE_PROFILE) + ' MB.');
+    setStatus('A load of ' + checkpoint.name + ' was interrupted, likely by browser memory reclaim. Nothing restarts on its own. Tap Resume load on its card when you are ready, or load the smallest resident voice first. Peak budget is ' + peakBudgetMB(deviceProfile()) + ' MB.');
   }
   const discover = $('models-discover');
   if (discover) discover.addEventListener('click', discoverModels);
   const search = $('models-search');
   if (search) search.addEventListener('keydown', (event) => { if (event.key === 'Enter') discoverModels(); });
-  if (!readCheckpoint()) setStatus(SHELF.length + ' teacher models on the shelf, SmolLM2 first for phones. Only measured variants inside this device budget may load. A loaded teacher assists behind glass (TEACHER_NOT_BEAST_VOICE) and Zeref always speaks the visible reply herself.');
+  if (!readCheckpoint()) { const profile = deviceProfile(); setStatus(SHELF.length + ' teacher models on the shelf, SmolLM2 first for phones. Budget ' + peakBudgetMB(profile) + ' MB peak' + (profile.hostConsent ? ' with device help on (Settings switch).' : '. Turn on Use this device to help Zeref think in Settings for the larger device-help budget.') + ' Only measured variants inside budget load, one at a time, pinned brain freed first. A loaded teacher assists behind glass (TEACHER_NOT_BEAST_VOICE) and Zeref always speaks the visible reply herself.'); }
   const sw = $('mouth-switch');
   if (sw) {
     sw.addEventListener('click', () => {
