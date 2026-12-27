@@ -1711,6 +1711,82 @@
     activate(start, false);
   })();
 
+  // Cosmic sections, bit by bit: nine plain sections over the same
+  // panels and routes, nothing removed. A section tap opens its panel
+  // through the existing tab, so the heavy layer for that section
+  // loads on that tap only, then scrolls to its plain target. Hash
+  // aliases (#guide, #create, #senses, #growth, #eternity,
+  // #planetary, #receipts) resolve beside every old hash.
+  (function sections() {
+    var aliases = {
+      guide: ['info', 'info'], talk: ['talk', 'panel-talk'],
+      create: ['settings', 'create-continuant'], senses: ['zeref', 'senses'],
+      growth: ['info', 'status-cards'], eternity: ['math', 'math'],
+      planetary: ['planetary', 'panel-planetary'], receipts: ['math', 'receipts-index'],
+      settings: ['settings', 'settings']
+    };
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-section]'));
+    function open(name, scroll) {
+      var route = aliases[name]; if (!route) return false;
+      var tab = $('tab-' + route[0]); if (tab) tab.click();
+      buttons.forEach(function (b) {
+        if (b.getAttribute('data-section') === name) b.setAttribute('aria-current', 'true');
+        else b.removeAttribute('aria-current');
+      });
+      var note = $('section-note');
+      if (note) note.textContent = name.charAt(0).toUpperCase() + name.slice(1) + ' section. It loaded on your tap, bit by bit. Talk and every old page are still here.';
+      try { history.replaceState(null, '', '#' + name); } catch (e) { /* hash is a courtesy */ }
+      if (scroll) {
+        var target = $(route[1]);
+        if (target) setTimeout(function () { target.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60);
+      }
+      return true;
+    }
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () { open(b.getAttribute('data-section'), true); });
+    });
+    var hash = (location.hash || '').slice(1);
+    if (aliases[hash]) open(hash, false);
+    window.__zerefOpenSection = open;
+  })();
+
+  // Voice everything, gesture only: Talk voice toggle mirrors the
+  // Settings toggle, and guide, create, planetary, and receipts can
+  // be heard aloud. Device speech is a borrowed mouth, labelled so.
+  // Where speech is missing the page says Unavailable plainly, which
+  // covers some iPhone browsers. Nothing speaks on load.
+  (function voiceEverywhere() {
+    var talkToggle = $('talk-voice-toggle'), settingsToggle = $('voice-toggle');
+    function paint() {
+      if (!talkToggle) return;
+      var on = settingsToggle && settingsToggle.getAttribute('aria-pressed') === 'true';
+      talkToggle.textContent = on ? 'Voice: on' : 'Voice: off';
+      talkToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (talkToggle && settingsToggle) {
+      talkToggle.addEventListener('click', function () { settingsToggle.click(); paint(); });
+      settingsToggle.addEventListener('click', function () { setTimeout(paint, 0); });
+      paint();
+    }
+    document.querySelectorAll('[data-voice-read]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var target = $(button.getAttribute('data-voice-read'));
+        var note = $('section-note');
+        if (!('speechSynthesis' in window)) {
+          if (note) note.textContent = 'Voice out is Unavailable in this browser. Nothing is speaking. The words are on screen to read.';
+          return;
+        }
+        var words = target ? String(target.innerText || target.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 340) : '';
+        if (!words) return;
+        speechSynthesis.cancel();
+        var utterance = new SpeechSynthesisUtterance(words);
+        utterance.rate = 0.98; utterance.pitch = 1.05;
+        if (note) note.textContent = 'Speaking with this device voice, a borrowed mouth. Zeref words in Talk stay hers, verbatim.';
+        speechSynthesis.speak(utterance);
+      });
+    });
+  })();
+
   // A guest voice becoming (or leaving) the mouth changes whether the
   // send button is live when her brain is not loaded yet.
   window.addEventListener('zeref-mouth-changed', function () {

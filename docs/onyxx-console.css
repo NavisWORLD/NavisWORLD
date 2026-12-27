@@ -228,3 +228,11 @@ body.larger-text .tab,body.larger-text .metric-card p,body.larger-text .stage p{
 main>section{content-visibility:auto;contain-intrinsic-size:auto 320px}
 .metric-grid .metric{min-width:0}
 .metric-grid .metric *{overflow-wrap:anywhere}
+
+/* Cosmic sections, bit by bit. Core receipts first. */
+.section-bar{display:flex;gap:6px;overflow-x:auto;padding:8px 2px;scrollbar-width:none}
+.section-bar::-webkit-scrollbar{display:none}
+.section-bar button,.section-bar a{flex:none;font:inherit;font-size:14px;font-weight:700;color:var(--text);text-decoration:none;background:linear-gradient(135deg,rgba(103,232,249,.16),rgba(167,139,250,.2));border:1px solid rgba(103,232,249,.55);border-radius:999px;padding:10px 15px;min-height:44px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center}
+.section-bar button[aria-current="true"]{background:linear-gradient(90deg,#67e8f9,#a78bfa,#f0abfc);color:#0b1020;border-color:transparent}
+.section-bar button:focus-visible,.section-bar a:focus-visible{outline:2px solid var(--cyan,#67e8f9);outline-offset:2px}
+.section-note{margin:2px 4px 10px;font-size:12.5px;color:var(--muted)}

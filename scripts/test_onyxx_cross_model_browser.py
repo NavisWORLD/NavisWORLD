@@ -28,6 +28,11 @@ try:
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded", timeout=60000)
+        # Bit by bit: the models layer and HER54 runtime load on the
+        # Models tap, never all at once at idle. Take the real user
+        # path before asking for the runtime.
+        page.click("#tab-models")
+        page.wait_for_function("() => !!window.__onyxxPhysicsRuntime", timeout=60000)
         results = page.evaluate("""async (models) => {
           const hubResponse = await fetch('https://huggingface.co/api/models?pipeline_tag=text-generation&library=transformers.js&limit=5');
           if (!hubResponse.ok) throw new Error('Hugging Face discovery endpoint returned HTTP ' + hubResponse.status);

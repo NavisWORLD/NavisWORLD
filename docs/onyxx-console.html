@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#080b16">
 <title>Onyxx Command · BEAST BOX</title>
 <meta name="description" content="Verified Onyxx, HER54, Appetite, learning ledger and teacher-routing status for BEAST BOX.">
-<link rel="stylesheet" href="onyxx-console.css?v=talkfix1">
+<link rel="stylesheet" href="onyxx-console.css?v=sections1">
 </head>
 <body>
 <canvas id="starfield" aria-hidden="true"></canvas>
@@ -33,6 +33,18 @@
       <div class="connection" id="connection" data-state="loading"><i></i><span id="connection-label">CONNECTING TO PUBLIC FEEDS</span></div>
     </section>
 
+    <nav class="section-bar" aria-label="Cosmic sections, one bit at a time">
+      <button type="button" data-cosmic-section="guide" data-cosmic-tab="help">Guide</button>
+      <a href="index.html#talk">Talk</a>
+      <a href="index.html#create">Create</a>
+      <button type="button" data-cosmic-section="senses" data-cosmic-tab="senses">Senses</button>
+      <button type="button" data-cosmic-section="growth" data-cosmic-tab="learning">Growth</button>
+      <button type="button" data-cosmic-section="eternity" data-cosmic-tab="math">Eternity</button>
+      <button type="button" data-cosmic-section="planetary" data-cosmic-tab="planetary">Planetary</button>
+      <button type="button" data-cosmic-section="receipts" data-cosmic-tab="system">Receipts</button>
+      <button type="button" data-cosmic-section="settings" data-cosmic-tab="system">Settings</button>
+    </nav>
+    <p class="section-note" id="onyxx-section-note" role="status">Receipts load bit by bit, core first, then one secondary source at a time. Voice loads on your first tap in the voice panel. Nothing was removed.</p>
     <nav class="tabs" aria-label="Console sections">
       <button type="button" class="tab active" data-tab="all">All</button>
       <button type="button" class="tab" data-tab="overview">Overview</button>
@@ -41,6 +53,7 @@
       <button type="button" class="tab" data-tab="senses">Senses</button>
       <button type="button" class="tab" data-tab="system">System</button>
       <button type="button" class="tab" data-tab="help">Help</button>
+      <button type="button" class="tab" data-tab="planetary">Planetary</button>
     </nav>
 
     <section class="section-head" data-section="help"><div><p class="eyebrow">START HERE</p><h2>What am I looking at?</h2><p class="plain">Onyxx is Zeref's measure and mirror. This page only reads published receipts. It does not train her, change her, or send anything.</p></div><span class="source-tag">Plain words first</span></section>
@@ -225,11 +238,11 @@
       <article class="help-card"><strong>Create your own continuant</strong><p>Same RAWRPHOS brain, your own chain. Export and restore a verified Git memory bundle in Settings, grow your own creature from her origin brain. A new chain is a new continuant, never a merged mind.</p><a href="index.html#panel-settings">Create in Settings</a></article>
       <article class="help-card"><strong>Explore the full loop</strong><p>HER54, spark and step synapses, eternity and resparking, prime and catechism, appetite and study, diary and chain. Every number sourced or labelled stale, simulated, recorded, or proof owed.</p><button type="button" class="jump" data-goto-tab="math">Go to Math</button></article>
     </section>
-    <section class="teacher-panel" data-section="overview learning" aria-label="Voice and senses, same as the main page">
+    <section class="teacher-panel" id="onyxx-voice-panel" data-section="overview learning senses" data-lazy-voice="onyxx-voice.mjs?v=sections1" aria-label="Voice and senses, same as the main page">
       <div class="teacher-copy">
         <small>VOICE IN AND OUT / SENSES OPT-IN</small>
         <strong>Voice, mirrored from Talk</strong>
-        <p id="onyxx-voice-status" role="status">Checking voice on this device. Nothing plays or listens until you tap.</p>
+        <p id="onyxx-voice-status" role="status">Voice loads on your first tap here, bit by bit. Nothing plays or listens until you tap. Device speech is a borrowed mouth.</p>
         <label for="onyxx-voice-text">Words to speak aloud, or dictated by you</label>
         <textarea id="onyxx-voice-text" rows="2" maxlength="340" placeholder="Type a line, or tap Listen and say it"></textarea>
         <p>
@@ -332,6 +345,12 @@
       <div><small>External Spark</small><b id="external-spark">--</b></div>
     </section>
 
+    <section class="section-head" data-section="planetary"><div><p class="eyebrow">PLANETARY / SHADOW ONLY</p><h2>Planetary loop, shadow status</h2><p class="plain">Shadow tested beside her real loop, additive, nothing removed. It does not steer her or speak for her, and no live peer to peer connection runs from this page. Learning speed and growth are compared in shadow, the real loop keeps deciding, and credit for the planetary idea is held for Cory to decide. Label: SHADOW. Live connection: none.</p></div><span class="source-tag">Shadow only, no live P2P</span></section>
+    <section class="help-grid" data-section="planetary" aria-label="Planetary shadow paths">
+      <article class="help-card"><strong>Read the shadow status</strong><p>Plain words, voice on tap, on the main page Planetary section.</p><a href="index.html#planetary">Open Planetary</a></article>
+      <article class="help-card"><strong>Check real receipts</strong><p>Her pinned brain, diary chain, senses, and gate are unchanged by the shadow.</p><button type="button" class="jump" data-goto-tab="system">Go to Receipts</button></article>
+    </section>
+
     <section class="footer-links">
       <a href="index.html">Open Zeref chat and settings</a>
       <a href="https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl" target="_blank" rel="noopener noreferrer">Onyxx append-only ledger</a>
@@ -342,7 +361,6 @@
   </main>
   <footer><span>BEAST BOX / ONYXX COMMAND</span><span id="updated">Last checked: not yet</span><button id="refresh" type="button">Refresh feeds</button></footer>
 </div>
-<script src="onyxx-console.js?v=step1"></script>
-<script type="module" src="onyxx-voice.mjs?v=guide1"></script>
+<script src="onyxx-console.js?v=sections1"></script>
 </body>
 </html>
