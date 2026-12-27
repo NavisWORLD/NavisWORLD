@@ -279,7 +279,12 @@ function stepBlockFromEvaluation(evaluation) {
     if (status === 'stale') return 'STALE';
     return 'ABSENT';
   });
-  const blockAge = finite(evaluation.ageSeconds) ? evaluation.ageSeconds : 0;
+  // A fresh, independent runner may be the only time-sensitive
+  // source left. Do not charge it the age of a rejected round.
+  const independent = slots[2]?.source === 'HER54 receipt spark_live_step';
+  const runnerOnly = independent && !evaluation.mask8?.[5] && !evaluation.mask8?.[6];
+  const blockAge = runnerOnly ? slots[2].ageSeconds
+    : finite(evaluation.ageSeconds) ? evaluation.ageSeconds : 0;
   const runnerSlotAge = slots[2] && finite(slots[2].ageSeconds)
     ? slots[2].ageSeconds : null;
   return {
@@ -290,7 +295,7 @@ function stepBlockFromEvaluation(evaluation) {
     age_seconds: blockAge,
     runner_age_seconds: runnerSlotAge === null ? null
       : Math.max(0, runnerSlotAge - blockAge),
-    source: 'browser:onyxx_meta_step_signal',
+    source: independent ? 'browser:step_with_her54_receipt' : 'browser:onyxx_meta_step_signal',
   };
 }
 

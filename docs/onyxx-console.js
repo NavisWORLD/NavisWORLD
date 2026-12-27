@@ -392,22 +392,23 @@
   }
   // The dashboard uses the same consumer evaluators as Talk. A source
   // stamp alone cannot establish freshness or a valid signal mask.
-  let signalModules = null;
+  let signalModules = null, signalPair = null;
   async function renderSignals(latest, meta, browserManifest, consistent) {
     if (!signalModules) signalModules = Promise.all([
       import('./zeref-brain/spark-signal.mjs?v=step1b'),
-      import('./zeref-brain/step-signal.mjs?v=step2b'),
+      import('./zeref-brain/step-signal.mjs?v=step2c'),
     ]).catch(error => { signalModules = null; throw error; });
     const [sparkModule, stepModule] = await signalModules;
     const options = { publishedAtMs: Date.parse(meta.generated_at_utc || ''),
-      nowMs: Date.now(), manifest: browserManifest };
+      nowMs: Date.now(), manifest: browserManifest, her54Receipt: signalPair?.receipt };
     const sparkBlock = consistent ? (meta.spark_signal || latest.spark_signal) : null;
     const stepBlock = consistent ? (meta.step_signal || latest.step_signal) : null;
     const spark = sparkModule.evaluateSparkSignal(sparkBlock, options);
     const step = stepModule.evaluateStepSignal(stepBlock, options);
     const signalCoverage = ' · cond62 width 62 · spark '
       + spark.mask36.filter(Boolean).length + '/36 · step ' + step.mask8.filter(Boolean).length
-      + '/8 · input preview, no generation';
+      + '/8 · input preview, no generation'
+      + (signalPair?.meta ? ' · Onyxx cycle ' + signalPair.meta.tick + ' · ' + signalPair.source : '');
     const stamp = value => Number.isFinite(value) ? Math.round(value) + 's' : 'age unavailable';
     const sparkNorm = Math.hypot(...spark.vector36);
     put('spark-signal-applied', 'applied ' + spark.applied + ' / ' + spark.status.toUpperCase());
@@ -983,7 +984,9 @@ async function renderRegistry() {
       const wanted = currentSection;
       const settled = await Promise.allSettled([json(SOURCES.latest), json(SOURCES.meta), browserManifestCached()]);
       const val = (i, fallback) => settled[i].status === 'fulfilled' ? settled[i].value : fallback;
-      const latest = val(0, null), meta = val(1, null);
+      const reader = await import('./zeref-brain/onyxx-pair.mjs?v=1');
+      signalPair = await reader.freshestPair(val(0, null), val(1, null), json);
+      const latest = signalPair.latest, meta = signalPair.meta;
       if (!latest && !meta) throw new Error('Onyxx latest and metadata sources both unavailable');
       let appetite = latest?.appetite || {}, studyText = '', growth = null;
       const learning = wanted === 'learning' || wanted === 'all';

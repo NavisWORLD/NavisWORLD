@@ -298,17 +298,25 @@ export function evaluateStepSignal(block, {
     }
     if (anySlow) source = 'manifest_fallback';
 
+  }
+  // A runner can expire before its carrier. Repair only a missing
+  // triple, never substitute a display counter or renew round slots.
+  if (!mask8.slice(2, 5).some(Boolean)) {
     // HER54 receipt runner step, fresh stamp only. This is the only
     // non-block runner source, and it never fills the round slots.
     const receipt = her54Receipt && typeof her54Receipt === 'object' ? her54Receipt : null;
     const receiptStep = receipt && finite(receipt.spark_live_step)
       && receipt.spark_live_step > 0 ? receipt.spark_live_step : null;
-    const receiptMs = receipt
-      ? stampMs(receipt.generated_at ?? receipt.generated_at_utc ?? receipt.at) : null;
+    const receiptMs = !receipt ? null
+      : (receipt.schema === 'onyxx-her54-receipt/v1' || Object.hasOwn(receipt, 'spark_live_step_at'))
+        ? stampMs(receipt.spark_live_step_at)
+        : stampMs(receipt.generated_at ?? receipt.generated_at_utc ?? receipt.at);
     const receiptAge = receiptMs !== null && finite(nowMs)
       ? (nowMs - receiptMs) / 1000 : null;
     if (receiptStep !== null && receiptAge !== null
-        && receiptAge >= -60 && receiptAge <= STEP_SIGNAL_STALE_AFTER_SECONDS) {
+        && receiptAge >= 0 && receiptAge <= STEP_SIGNAL_STALE_AFTER_SECONDS
+        && Number.isSafeInteger(receiptStep)
+        && (!finite(counters.runner_t) || receiptStep >= counters.runner_t)) {
       const computed = stepSignalVectorFromCounters({ runner_t: receiptStep });
       for (let i = 2; i <= 4; i++) {
         vector8[i] = computed.vector8[i];
@@ -318,8 +326,8 @@ export function evaluateStepSignal(block, {
         slotStatus[i] = 'fresh';
       }
       counters.runner_t = receiptStep;
-      source = source === 'manifest_fallback'
-        ? 'manifest_fallback+her54_receipt' : 'her54_receipt';
+      source = (source === 'manifest_fallback' || blockStatus === 'fresh')
+        ? source + '+her54_receipt' : 'her54_receipt';
     }
   }
 

@@ -352,3 +352,26 @@ console.log('Step signal test passed: 54 rollback and 62 acceptance, mismatch re
   + 'fresh vector8 exact, stale and absent runner zeros, manifest fallback labelled, '
   + 'HER54 receipt gate, columns notes manifest-driven, frozen per turn, console card');
 await import('./test_turn_grounding.mjs');
+
+await import('./test_onyxx_pair.mjs');
+const independent = {schema:'onyxx-her54-receipt/v1',spark_live_step:123500000,
+  spark_live_step_at:new Date(nowMs - 10000).toISOString(),
+  generated_at_utc:new Date(nowMs).toISOString()};
+for (const elapsed of [60,600]) {
+  const recovered = evaluateStepSignal({...freshBlock,runner_age_seconds:430},
+    {nowMs, publishedAtMs:nowMs-1000*elapsed,manifest:manifest62,her54Receipt:independent});
+  assert.equal(recovered.runnerLive,true);
+  assert.equal(recovered.slots[2].ageSeconds,10);
+  assert.equal(recovered.slots[2].label,'RECORDED-derived');
+  assert.equal(recovered.mask8[5],elapsed===60);
+  const sent = assembleConditionVector({dimensions:62,her54,stepEvaluation:recovered,nowMs});
+  assert.deepEqual(sent.slice(54),recovered.vector8.map(Math.fround));
+}
+for (const age of [481,-1,null]) {
+  const r = evaluateStepSignal({...freshBlock,runner_age_seconds:430},
+    {nowMs,publishedAtMs:nowMs-60000,manifest:manifest62,
+      her54Receipt:{...independent,spark_live_step_at:age===null ? null : new Date(nowMs-age*1000).toISOString()}});
+  assert.deepEqual(r.mask8.slice(2,5),[false,false,false]);
+  assert.deepEqual(r.vector8.slice(2,5),[0,0,0]);
+}
+for(const js of [chat,consoleJs]) assert.ok(js.includes('reader.freshestPair('));
