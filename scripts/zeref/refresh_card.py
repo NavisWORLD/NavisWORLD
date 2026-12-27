@@ -252,7 +252,7 @@ def validate_live_tick(live, head, diary, now=None, max_age_seconds=1500):
 def collect(token: str | None) -> dict:
     now = z.iso(z.utc_now())
     diary, diary_err = z.get_json(z.DIARY_LATEST)
-    pin, pin_err = z.get_json(z.PIN_JSON)
+    pin, pin_err, pin_transport, pin_raw_error = z.get_public_pin(token)
     said_issue, said_err = last_said_from_issues(token)
     said_explore = last_said_from_explore()
     said = max([s for s in (said_issue, said_explore) if s and s.get("at")], key=lambda s: s["at"], default=None)
@@ -328,7 +328,8 @@ def collect(token: str | None) -> dict:
         "fetched_at": now,
         "sources": {
             "diary": {"url": z.DIARY_LATEST, "error": diary_err},
-            "pin": {"url": z.PIN_JSON, "error": pin_err},
+            "pin": {"url": z.PIN_JSON, "error": pin_err, "transport": pin_transport,
+                    "raw_error": pin_raw_error},
             "spark_onyxx": {"url": z.SPARK_LATEST if spark_live is not None else z.ONYXX_CYCLES_JSONL, "error": spark_err},
             "live_tick": {"url": z.LIVE_TICK_LATEST, "head_url": z.LIVE_TICK_HEAD, "error": live_tick_err},
             "last_said": {"error": said_err},
