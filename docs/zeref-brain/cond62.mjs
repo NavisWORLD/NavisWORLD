@@ -3,17 +3,28 @@
 // bit-identical float32 vector on browser Talk, server Talk, guest,
 // Onyxx/live-math, and training.
 //
-// Slots 0-11 dyn12, 12-17 HER54 body, 18-29 spark state SIMULATED,
+// Slots 0-11 dyn12, 12-17 declared semantics (contract
+// beastbox-cond62-slots12-17/v1), 18-29 spark state SIMULATED,
 // 30-41 spark derivative SIMULATED, 42-53 respark RECORDED-derived,
-// 54-61 step. Every slot carries a present mask: a legitimate
-// present zero (mask true, value 0) is distinct from an absent or
-// stale zero (mask false, value exactly 0, presence ABSENT or
-// STALE). Freshness ages at use time from an injected nowMs so
-// tests are deterministic. Canonical bounds: dyn12 and HER54 body
-// 900 s, spark 480 s, step runner and round 480 s.
+// 54-61 step. Slots 12-17 are HER54 body DERIVED on the browser
+// and owner/onyxx HER54 routes and routed band DERIVED on the
+// owner routed route; the guest and training routes are the
+// quantum band exception, SIMULATED, never HER54 body. Every slot
+// carries a present mask: a legitimate present zero (mask true,
+// value 0) is distinct from an absent or stale zero (mask false,
+// value exactly 0, presence ABSENT or STALE). Freshness ages at
+// use time from an injected nowMs so tests are deterministic.
+// Canonical bounds: dyn12 and slots 12-17 900 s, spark 480 s,
+// step runner and round 480 s.
 
 export const COND62_SCHEMA = 'beastbox-cond62/v1';
 export const COND62_WIDTH = 62;
+export const SLOTS_12_17_SEMANTICS_CONTRACT =
+  'beastbox-cond62-slots12-17/v1';
+export const SLOTS_12_17_SEMANTICS = Object.freeze([
+  'quantum_band_simulated', 'routed_band_derived',
+  'her54_body_derived', 'absent',
+]);
 export const DYN12_STALE_AFTER_S = 900;
 export const HER54_BODY_STALE_AFTER_S = 900;
 export const SPARK_PRODUCER_STALE_AFTER_S = 180;
@@ -51,6 +62,139 @@ export function parseEpochSeconds(value) {
     return Number.isFinite(ms) ? ms / 1000 : null;
   }
   return null;
+}
+
+// Synchronous pure JS SHA-256 over little-endian float32 bytes.
+// DataView.setFloat32 with littleEndian true matches Python
+// struct.pack('<f', value) per slot, including negative zero,
+// whose sign bit setFloat32 preserves. Exported for parity tests
+// against beastbox cond62 vector_sha256.
+const SHA256_K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+  0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+  0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+  0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+  0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+  0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+  0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+  0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+  0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+export function vectorSha256(vector) {
+  const bytes = new Uint8Array(vector.length * 4);
+  const view = new DataView(bytes.buffer);
+  vector.forEach((value, i) => {
+    view.setFloat32(i * 4, value, true);
+  });
+  const bitLength = bytes.length * 8;
+  const paddedLength = Math.ceil((bytes.length + 9) / 64) * 64;
+  const padded = new Uint8Array(paddedLength);
+  padded.set(bytes);
+  padded[bytes.length] = 0x80;
+  const paddedView = new DataView(padded.buffer);
+  paddedView.setUint32(paddedLength - 4, bitLength >>> 0, false);
+  paddedView.setUint32(paddedLength - 8, Math.floor(bitLength / 4294967296), false);
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const w = new Array(64).fill(0);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let chunk = 0; chunk < paddedLength; chunk += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = paddedView.getUint32(chunk + i * 4, false);
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const sum1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const choose = (e & f) ^ (~e & g);
+      const temp1 = (hh + sum1 + choose + SHA256_K[i] + w[i]) >>> 0;
+      const sum0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const majority = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (sum0 + majority) >>> 0;
+      hh = g; g = f; f = e; e = (d + temp1) >>> 0;
+      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+    }
+    h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0;
+    h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0;
+    h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0;
+    h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+  }
+  return h.map((x) => x.toString(16).padStart(8, '0')).join('');
+}
+
+// Slots 12-17 semantics contract beastbox-cond62-slots12-17/v1.
+// The declared semantics must pair with scope and source, and
+// with the label prefix when a label is supplied. Validation
+// runs before freshness and fails closed with exact zeros and
+// mask false; it never raises. Guest provenance violations
+// still raise in buildCond62 before this runs. The absent
+// semantics is only for no body values and never masks true.
+const SLOTS_12_17_LABEL_PREFIX = {
+  quantum_band_simulated: 'SIMULATED',
+  routed_band_derived: 'DERIVED',
+  her54_body_derived: 'DERIVED',
+};
+const SLOTS_12_17_PAIRINGS = [
+  { scopes: ['training'], source: 'training:routed_quantum_band_12_17',
+    semantics: 'quantum_band_simulated' },
+  { scopes: ['guest'], source: 'guest:routed_quantum_band',
+    producer: 'routed_quantum_band', semantics: 'quantum_band_simulated' },
+  { scopes: ['owner'], source: 'owner:routed_band_12_17',
+    semantics: 'routed_band_derived' },
+  { scopes: ['owner', 'onyxx'],
+    source: 'owner:onyxx_her54_output_condition54_12_17',
+    semantics: 'her54_body_derived' },
+  { scopes: ['browser'], source: 'browser:local_her54_runtime_body_12_17',
+    semantics: 'her54_body_derived' },
+];
+
+function slots1217Part(scope, block, staleAfterS) {
+  const zero = (presence, semantics, reason, source, label, ageS) => ({
+    values: Array(6).fill(0), mask: Array(6).fill(false),
+    presence, semantics, reason, source, label, ageS });
+  if (!block || typeof block !== 'object') {
+    return zero('ABSENT', 'absent', 'block absent', 'NONE', null, null);
+  }
+  const source = String(block.source || 'unnamed');
+  const label = block.label ?? null;
+  const ageS = ageOf(block.age_s ?? block.age_seconds);
+  const declared = typeof block.semantics === 'string' && block.semantics
+    ? block.semantics : null;
+  const hasValues = block.values !== null && block.values !== undefined;
+  if (!hasValues && (declared === null || declared === 'absent')) {
+    return zero('ABSENT', 'absent', 'block values absent', source, label, ageS);
+  }
+  const known = declared !== null
+    && Object.prototype.hasOwnProperty.call(SLOTS_12_17_LABEL_PREFIX, declared);
+  if (!known && declared !== 'absent') {
+    return zero('INVALID', declared ?? 'unknown',
+      'slots_12_17_semantics_unknown', source, label, ageS);
+  }
+  if (declared === 'absent') {
+    return zero('INVALID', 'absent',
+      'slots_12_17_semantics_mismatch', source, label, ageS);
+  }
+  const pairing = SLOTS_12_17_PAIRINGS.find((p) => p.scopes.includes(scope)
+    && p.source === source && p.semantics === declared);
+  const producerOk = !pairing || !pairing.producer || !block.provenance
+    || block.provenance.producer === pairing.producer;
+  const labelOk = label === null || (typeof label === 'string'
+    && label.startsWith(SLOTS_12_17_LABEL_PREFIX[declared]));
+  if (!pairing || !producerOk || !labelOk) {
+    return zero('INVALID', declared,
+      'slots_12_17_semantics_mismatch', source, label, ageS);
+  }
+  if (!hasValues) {
+    return zero('ABSENT', declared, 'block values absent', source, label, ageS);
+  }
+  return { ...simpleBlock(block, 6, staleAfterS), semantics: declared };
 }
 
 function blockReceipt(start, width, label, source, presence, mask, values, ageS, staleAfterS, reason) {
@@ -190,7 +334,8 @@ const guestProvenanceBrand = new WeakSet();
 export const PUBLIC_GUEST_PRODUCERS = new Set([
   'live_routing_public', 'routed_quantum_band', 'guest_routed_d12',
 ]);
-export function guestBlock({ values, age_s, producer, label = null, mask = null } = {}) {
+export function guestBlock({ values, age_s, producer, label = null,
+    mask = null, semantics = null } = {}) {
   if (!PUBLIC_GUEST_PRODUCERS.has(producer)) {
     throw new Error('guest producer ' + JSON.stringify(producer ?? null)
       + ' is not on the public allowlist');
@@ -198,7 +343,8 @@ export function guestBlock({ values, age_s, producer, label = null, mask = null 
   const provenance = { data_scope: 'guest', private_signals: false,
     producer, authorization: 'public_route_no_private_store' };
   guestProvenanceBrand.add(provenance);
-  return { values, mask, age_s, source: 'guest:' + producer, label, provenance };
+  return { values, mask, age_s, source: 'guest:' + producer, label,
+    semantics, provenance };
 }
 
 // Build the cond62 vector, present mask, and receipt. nowMs is
@@ -240,15 +386,25 @@ export function buildCond62({ scope, nowMs = null, dyn12 = null,
     });
   };
 
+  let slots1217Semantics = 'absent';
   for (const [name, start, width, label, bound, block] of [
     ['dyn12', 0, 12, 'DERIVED', DYN12_STALE_AFTER_S, dyn12],
     ['her54_body', 12, 6, 'DERIVED', HER54_BODY_STALE_AFTER_S, her54Body],
   ]) {
-    const part = simpleBlock(block, width, bound);
+    const part = name === 'her54_body'
+      ? slots1217Part(scope, block, bound)
+      : simpleBlock(block, width, bound);
     place(start, part.values, part.mask, part.presence);
-    blocks[name] = blockReceipt(start, width, part.label || label, part.source,
+    const receiptLabel = name === 'her54_body'
+      ? part.label || SLOTS_12_17_LABEL_PREFIX[part.semantics] || null
+      : part.label || label;
+    blocks[name] = blockReceipt(start, width, receiptLabel, part.source,
       part.presence, part.mask, vector.slice(start, start + width),
       part.ageS, bound, part.reason);
+    if (name === 'her54_body') {
+      slots1217Semantics = part.semantics;
+      blocks[name].semantics = part.semantics;
+    }
   }
 
   const sparkPart = sparkParts(spark, nowS);
@@ -297,10 +453,16 @@ export function buildCond62({ scope, nowMs = null, dyn12 = null,
     present: presentMask.some(Boolean),
     present_mask: [...presentMask],
     slot_presence: [...slotPresence],
+    vector_sha256: vectorSha256(vector),
+    slots_12_17_semantics: slots1217Semantics,
+    slots_12_17_semantics_contract: SLOTS_12_17_SEMANTICS_CONTRACT,
     blocks,
-    label: 'cond62: dyn12 DERIVED, HER54 body DERIVED, spark state/derivative '
-      + 'SIMULATED, respark RECORDED-derived, step DERIVED/RECORDED-derived '
-      + 'per slot; absent or stale slots exact zeros with mask false',
+    label: 'cond62: dyn12 DERIVED, slots 12-17 ' + slots1217Semantics
+      + (SLOTS_12_17_LABEL_PREFIX[slots1217Semantics]
+        ? ' ' + SLOTS_12_17_LABEL_PREFIX[slots1217Semantics] : '')
+      + ', spark state/derivative SIMULATED, respark RECORDED-derived, '
+      + 'step DERIVED/RECORDED-derived per slot; absent or stale slots '
+      + 'exact zeros with mask false',
   };
   return { vector62: vector, presentMask, slotPresence, receipt };
 }
