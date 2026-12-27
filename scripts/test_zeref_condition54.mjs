@@ -153,7 +153,8 @@ assert.ok(chatSource.includes("experimental.retrieveExperimentalTurns"));
 // (tests/test_cond62.py in The-beast-box-). Same inputs, injected
 // now, bit-identical float32 vector and present mask.
 {
-  const { buildCond62 } = await import('../docs/zeref-brain/cond62.mjs');
+  const { buildCond62, vectorSha256 } =
+    await import('../docs/zeref-brain/cond62.mjs');
   const { assembleCondition62 } = await import('../docs/zeref-brain/conditioning.mjs');
   const dyn12 = [0.1, -0.2, 0.0, 0.3, -0.4, 0.5, -0.6, 0.7, -0.8, 0.9, -1.0, 0.25];
   const body = [0.0, 0.11, -0.22, 0.33, -0.44, 0.55];
@@ -162,7 +163,10 @@ assert.ok(chatSource.includes("experimental.retrieveExperimentalTurns"));
   const built = buildCond62({
     scope: 'browser', nowMs: 1000000000,
     dyn12: { values: dyn12, age_s: 10, source: 'browser:test', label: 'DERIVED' },
-    her54Body: { values: body, age_s: 10, source: 'browser:test', label: 'DERIVED' },
+    her54Body: { values: body, age_s: 10,
+      source: 'browser:local_her54_runtime_body_12_17',
+      label: 'DERIVED (HER54 body state)',
+      semantics: 'her54_body_derived' },
     spark: { vector36: spark, mask36: Array(36).fill(true), applied: true,
       presence: 'PRESENT', tick: 42, tick_at_epoch: 999990, source: 'test' },
     step: { vector8: step, mask8: Array(8).fill(true),
@@ -177,13 +181,38 @@ assert.ok(chatSource.includes("experimental.retrieveExperimentalTurns"));
   assert.equal(built.presentMask[12], true);
   assert.equal(built.receipt.blocks.step.slot_ages_seconds[2], 110);
   assert.equal(built.receipt.blocks.respark.label, 'RECORDED-derived');
+  // Golden hash parity with GOLDEN_SHA256 in Beast
+  // tests/test_cond62.py for these same inputs.
+  const GOLDEN_SHA256 =
+    '22eee635130e9c804f0a5600290b85bf0db1fed659097bd263fca5989da78627';
+  assert.equal(vectorSha256(built.vector62), GOLDEN_SHA256);
+  assert.equal(built.receipt.vector_sha256, GOLDEN_SHA256);
+  assert.equal(built.receipt.slots_12_17_semantics, 'her54_body_derived');
+  assert.equal(built.receipt.blocks.her54_body.semantics,
+    built.receipt.slots_12_17_semantics);
+  assert.equal(built.receipt.slots_12_17_semantics_contract,
+    'beastbox-cond62-slots12-17/v1');
+  assert.ok(built.receipt.label.includes(
+    'slots 12-17 her54_body_derived DERIVED'));
+  // Negative zero parity constant, derived with Python:
+  // hashlib.sha256(struct.pack('<4f', -0.0, 0.0, 1.0, -1.0)).hexdigest()
+  assert.equal(vectorSha256([-0, 0, 1, -1]),
+    '295aa6acd536a3e76ec3ba068165017c17320289bbdfd73f6ffb969ed4b69ddf');
+  assert.notEqual(vectorSha256([-0, 0, 1, -1]),
+    vectorSha256([0, 0, 1, -1]));
   const stale = buildCond62({
     scope: 'browser', nowMs: 1000000000,
-    her54Body: { values: body, age_s: 901, source: 'browser:test' },
+    her54Body: { values: body, age_s: 901,
+      source: 'browser:local_her54_runtime_body_12_17',
+      label: 'DERIVED', semantics: 'her54_body_derived' },
   });
   assert.deepEqual(stale.vector62.slice(12, 18), Array(6).fill(0));
   assert.deepEqual(stale.presentMask.slice(12, 18), Array(6).fill(false));
   assert.deepEqual(stale.slotPresence.slice(12, 18), Array(6).fill('STALE'));
+  assert.equal(stale.receipt.blocks.her54_body.presence, 'STALE');
+  assert.equal(stale.receipt.slots_12_17_semantics, 'her54_body_derived');
+  assert.equal(stale.receipt.blocks.her54_body.semantics,
+    'her54_body_derived');
   assert.throws(() => buildCond62({
     scope: 'guest', nowMs: 0,
     dyn12: { values: dyn12, age_s: 0, source: 'guest:routed_public_d12' },
@@ -192,9 +221,21 @@ assert.ok(chatSource.includes("experimental.retrieveExperimentalTurns"));
   const guestBuilt = buildCond62({
     scope: 'guest', nowMs: 1000000000,
     dyn12: guestBlock({ values: dyn12, age_s: 10, producer: 'guest_routed_d12' }),
-    her54Body: guestBlock({ values: body, age_s: 10, producer: 'routed_quantum_band' }),
+    her54Body: guestBlock({ values: body, age_s: 10,
+      producer: 'routed_quantum_band',
+      label: 'SIMULATED (routed quantum band)',
+      semantics: 'quantum_band_simulated' }),
   });
   assert.deepEqual(guestBuilt.vector62.slice(0, 18), built.vector62.slice(0, 18));
+  assert.equal(guestBuilt.receipt.slots_12_17_semantics,
+    'quantum_band_simulated');
+  assert.equal(guestBuilt.receipt.blocks.her54_body.semantics,
+    'quantum_band_simulated');
+  assert.equal(guestBuilt.receipt.blocks.her54_body.label,
+    'SIMULATED (routed quantum band)');
+  assert.ok(guestBuilt.receipt.label.includes(
+    'slots 12-17 quantum_band_simulated SIMULATED'));
+  assert.ok(!guestBuilt.receipt.label.includes('HER54 body'));
   assert.throws(() => guestBlock({ values: dyn12, age_s: 0, producer: 'owner_her54' }),
     /allowlist/);
   const assembled = assembleCondition62({
@@ -202,6 +243,166 @@ assert.ok(chatSource.includes("experimental.retrieveExperimentalTurns"));
   assert.deepEqual(assembled.vector62.slice(0, 18),
     [...dyn12, ...body].map((v) => Math.fround(v)));
   assert.equal(assembled.receipt.blocks.her54_body.presence, 'PRESENT');
+  assert.equal(assembled.receipt.slots_12_17_semantics,
+    'her54_body_derived');
+  assert.equal(assembled.receipt.blocks.her54_body.semantics,
+    'her54_body_derived');
+  assert.equal(assembled.receipt.slots_12_17_semantics_contract,
+    'beastbox-cond62-slots12-17/v1');
+  // Slots 12-17 semantics contract beastbox-cond62-slots12-17/v1:
+  // every failure below fails closed with exact zeros, mask
+  // false, presence INVALID, and top and block semantics agree.
+  // The builder does not raise for semantics failures.
+  const invalid1217 = (result, semantics, reason) => {
+    assert.deepEqual(result.vector62.slice(12, 18), Array(6).fill(0));
+    assert.deepEqual(result.presentMask.slice(12, 18), Array(6).fill(false));
+    assert.deepEqual(result.slotPresence.slice(12, 18), Array(6).fill('INVALID'));
+    assert.equal(result.receipt.blocks.her54_body.presence, 'INVALID');
+    assert.equal(result.receipt.blocks.her54_body.reason, reason);
+    assert.equal(result.receipt.slots_12_17_semantics, semantics);
+    assert.equal(result.receipt.blocks.her54_body.semantics, semantics);
+    assert.equal(result.receipt.slots_12_17_semantics_contract,
+      'beastbox-cond62-slots12-17/v1');
+  };
+  const guestHer54Mismatch = buildCond62({
+    scope: 'guest', nowMs: 1000000000,
+    her54Body: guestBlock({ values: body, age_s: 10,
+      producer: 'routed_quantum_band', label: 'DERIVED',
+      semantics: 'her54_body_derived' }),
+  });
+  invalid1217(guestHer54Mismatch, 'her54_body_derived',
+    'slots_12_17_semantics_mismatch');
+  const trainingQuantum = buildCond62({
+    scope: 'training', nowMs: 1000000000,
+    her54Body: { values: body, age_s: 10,
+      source: 'training:routed_quantum_band_12_17',
+      label: 'SIMULATED (training routed quantum band)',
+      semantics: 'quantum_band_simulated' },
+  });
+  assert.deepEqual(trainingQuantum.vector62.slice(12, 18),
+    body.map((v) => Math.fround(v)));
+  assert.deepEqual(trainingQuantum.presentMask.slice(12, 18),
+    Array(6).fill(true));
+  assert.equal(trainingQuantum.receipt.slots_12_17_semantics,
+    'quantum_band_simulated');
+  assert.equal(trainingQuantum.receipt.blocks.her54_body.semantics,
+    'quantum_band_simulated');
+  assert.ok(trainingQuantum.receipt.label.includes(
+    'slots 12-17 quantum_band_simulated SIMULATED'));
+  assert.ok(!trainingQuantum.receipt.label.includes('HER54 body'));
+  const trainingHer54Mismatch = buildCond62({
+    scope: 'training', nowMs: 1000000000,
+    her54Body: { values: body, age_s: 10,
+      source: 'training:routed_quantum_band_12_17', label: 'DERIVED',
+      semantics: 'her54_body_derived' },
+  });
+  invalid1217(trainingHer54Mismatch, 'her54_body_derived',
+    'slots_12_17_semantics_mismatch');
+  const unknownSemantics = buildCond62({
+    scope: 'browser', nowMs: 1000000000,
+    her54Body: { values: body, age_s: 10,
+      source: 'browser:local_her54_runtime_body_12_17',
+      label: 'DERIVED', semantics: 'mystery_band' },
+  });
+  invalid1217(unknownSemantics, 'mystery_band',
+    'slots_12_17_semantics_unknown');
+  const missingSemantics = buildCond62({
+    scope: 'browser', nowMs: 1000000000,
+    her54Body: { values: body, age_s: 10,
+      source: 'browser:local_her54_runtime_body_12_17', label: 'DERIVED' },
+  });
+  invalid1217(missingSemantics, 'unknown',
+    'slots_12_17_semantics_unknown');
+  const absentSemanticsWithValues = buildCond62({
+    scope: 'browser', nowMs: 1000000000,
+    her54Body: { values: body, age_s: 10,
+      source: 'browser:local_her54_runtime_body_12_17',
+      semantics: 'absent' },
+  });
+  invalid1217(absentSemanticsWithValues, 'absent',
+    'slots_12_17_semantics_mismatch');
+  const quantumDerivedLabel = buildCond62({
+    scope: 'training', nowMs: 1000000000,
+    her54Body: { values: body, age_s: 10,
+      source: 'training:routed_quantum_band_12_17', label: 'DERIVED',
+      semantics: 'quantum_band_simulated' },
+  });
+  invalid1217(quantumDerivedLabel, 'quantum_band_simulated',
+    'slots_12_17_semantics_mismatch');
+  const derivedSimulatedLabel = buildCond62({
+    scope: 'browser', nowMs: 1000000000,
+    her54Body: { values: body, age_s: 10,
+      source: 'browser:local_her54_runtime_body_12_17',
+      label: 'SIMULATED', semantics: 'her54_body_derived' },
+  });
+  invalid1217(derivedSimulatedLabel, 'her54_body_derived',
+    'slots_12_17_semantics_mismatch');
+  const ownerRouted = buildCond62({
+    scope: 'owner', nowMs: 1000000000,
+    her54Body: { values: body, age_s: 10,
+      source: 'owner:routed_band_12_17', label: 'DERIVED',
+      semantics: 'routed_band_derived' },
+  });
+  assert.equal(ownerRouted.receipt.blocks.her54_body.presence, 'PRESENT');
+  assert.equal(ownerRouted.receipt.slots_12_17_semantics,
+    'routed_band_derived');
+  const onyxxHer54 = buildCond62({
+    scope: 'onyxx', nowMs: 1000000000,
+    her54Body: { values: body, age_s: 10,
+      source: 'owner:onyxx_her54_output_condition54_12_17',
+      label: 'DERIVED', semantics: 'her54_body_derived' },
+  });
+  assert.equal(onyxxHer54.receipt.blocks.her54_body.presence, 'PRESENT');
+  assert.equal(onyxxHer54.receipt.slots_12_17_semantics,
+    'her54_body_derived');
+  const absentBlock = buildCond62({ scope: 'browser', nowMs: 1000000000 });
+  assert.deepEqual(absentBlock.vector62.slice(12, 18), Array(6).fill(0));
+  assert.deepEqual(absentBlock.presentMask.slice(12, 18),
+    Array(6).fill(false));
+  assert.equal(absentBlock.receipt.blocks.her54_body.presence, 'ABSENT');
+  assert.equal(absentBlock.receipt.slots_12_17_semantics, 'absent');
+  assert.equal(absentBlock.receipt.blocks.her54_body.semantics, 'absent');
+  const declaredAbsent = buildCond62({
+    scope: 'browser', nowMs: 1000000000,
+    her54Body: { values: null, age_s: 10,
+      source: 'browser:local_her54_runtime_body_12_17',
+      semantics: 'absent' },
+  });
+  assert.equal(declaredAbsent.receipt.blocks.her54_body.presence, 'ABSENT');
+  assert.equal(declaredAbsent.receipt.slots_12_17_semantics, 'absent');
+  const declaredValidNoValues = buildCond62({
+    scope: 'browser', nowMs: 1000000000,
+    her54Body: { values: null, age_s: 10,
+      source: 'browser:local_her54_runtime_body_12_17',
+      label: 'DERIVED', semantics: 'her54_body_derived' },
+  });
+  assert.equal(declaredValidNoValues.receipt.blocks.her54_body.presence,
+    'ABSENT');
+  assert.deepEqual(declaredValidNoValues.presentMask.slice(12, 18),
+    Array(6).fill(false));
+  assert.equal(declaredValidNoValues.receipt.slots_12_17_semantics,
+    'her54_body_derived');
+  const declaredMismatchNoValues = buildCond62({
+    scope: 'training', nowMs: 1000000000,
+    her54Body: { values: null, age_s: 10,
+      source: 'training:routed_quantum_band_12_17', label: 'DERIVED',
+      semantics: 'her54_body_derived' },
+  });
+  invalid1217(declaredMismatchNoValues, 'her54_body_derived',
+    'slots_12_17_semantics_mismatch');
+  const presentZero = buildCond62({
+    scope: 'browser', nowMs: 1000000000,
+    her54Body: { values: Array(6).fill(0), age_s: 10,
+      source: 'browser:local_her54_runtime_body_12_17',
+      label: 'DERIVED', semantics: 'her54_body_derived' },
+  });
+  assert.deepEqual(presentZero.vector62.slice(12, 18), Array(6).fill(0));
+  assert.deepEqual(presentZero.presentMask.slice(12, 18),
+    Array(6).fill(true));
+  assert.equal(presentZero.receipt.blocks.her54_body.presence, 'PRESENT');
+  assert.equal(presentZero.receipt.slots_12_17_semantics,
+    'her54_body_derived');
+
 }
 
 console.log('Zeref browser condition54 tensor test passed: HER54 DERIVED masked to slots 0-17 without spark, frozen per turn, state hashes, logit shifts, trained-weight gate, isolated retrieval, bounds, disposal');
