@@ -419,7 +419,7 @@
         <p class="small"><a href="onyxx-console.html">View live teacher workflow and 006 training status ↗</a> · <a href="https://github.com/NavisWORLD/The-beast-box-/blob/main/apps/beastbox-cloud/lib/companion/teacher-router.mjs" target="_blank" rel="noopener noreferrer">Teacher routing source ↗</a></p>
       </section>
       <h2>Teacher models</h2>
-      <p class="small"><b>How to pick:</b> SmolLM2 voices are first because they suit phones. Every card shows its size, its mode on this device, and about how much memory it may peak at. A model only loads if measured size and device budget fit. Larger models may be refused.</p>
+      <p class="small"><b>How to pick:</b> On phones, smaller helpers appear first. Every card shows its size, its mode on this device, and about how much memory it may peak at. A model only loads if measured size and device budget fit. Larger models may be refused.</p>
       <h3>Random API guest on backend activation</h3>
       <details class="more-detail"><summary>More detail</summary><p class="small">The GitHub backend can select one model at random from the live Hugging Face Inference Providers chat catalog for each activation, using the cheapest available provider route for that model. Its short suggestion is labelled untrusted auxiliary context. The pinned Rawrphos (QC67) checkpoint remains the final Zeref voice and its weights are not replaced. The chosen API model ID is recorded in the reply receipt. This needs the server-side GitHub Actions secret HF_TOKEN with Inference Providers permission; no API key is exposed in the browser.</p></details>
       <details class="more-detail"><summary>More detail</summary><p>Free local models that run on this device, in your browser, the same shelf as the Live Math space. They assist behind glass, labelled TEACHER_NOT_BEAST_VOICE in receipts, and never speak to you directly. Zeref is always the model speaking shown to you: her pinned brain writes every visible reply verbatim, learning from and deciphering the teacher candidate along with her senses, respark record, prime-spectral state, chain, Hebbian state, pain signal, dictionary, and catechism receipts. The teacher also gets her live quantum record, math, signals, and a shared 54-channel HER54 runtime state in its prompt. The runtime advances with N_next = sin(pN + input), receives model-load and model-output feedback, and restores verified 54-channel snapshots from the append-only ledger. The Hub probe checks each repository's actual ONNX quantization files and sizes before the runtime attempts a compatible execution path. Missing channels remain unavailable. Transformers.js models receive prompt conditioning here; their weights are not modified and no unsupported tensor injection is claimed.</p></details>
@@ -433,9 +433,9 @@
       <div class="mode-legend" aria-label="What the model load modes mean">
         <span><b class="mode-resident">Resident</b> estimate only</span>
         <span><b class="mode-streaming">Streaming</b> chunks, one at a time</span>
-        <span><b class="mode-slow">Slow</b> tap twice, still loads</span>
+        <span><b class="mode-slow">Slow</b> check budget before loading</span>
       </div>
-      <div class="models-grid" id="models-grid" aria-busy="true"><p class="models-empty is-loading">Reading the free model shelf. SmolLM2 voices come first for phones.</p></div>
+      <div class="models-grid" id="models-grid" aria-busy="true"><p class="models-empty is-loading">Reading the free model shelf. Smaller helpers appear first on phones.</p></div>
       <div class="models-progress" id="models-progress" hidden>
         <progress id="models-bar" max="1" value="0"></progress>
         <p class="small" id="models-progress-text" role="status"></p>
@@ -488,13 +488,13 @@
       </details>
       <div class="settings-group" id="settings-device-compute">
         <h3>Device</h3>
-        <details class="more-detail"><summary>More detail</summary><p class="small">Your phone or computer has a real processor. If you turn this on, Zeref may use this device CPU and GPU, only while this page is open, to help her think and learn: local free teacher lessons, Hebbian bond updates, novelty scoring, folded context, and model replies. It can use battery and make the device warm. Stop any time with the same switch. Nothing runs in the background after you close the page. No data leaves this device from device compute; only lessons you choose to send ever leave.</p></details>
+        <details class="more-detail"><summary>More detail</summary><p class="small">Your phone or computer has a real processor. If you turn this on, Zeref may use this device CPU and GPU, only while this page is open, to help her think and learn: local free teacher lessons, Hebbian bond updates, novelty scoring, folded context, and model replies. It can use battery and make the device warm. The switch permits a larger bounded compute budget, not unlimited physical RAM. Stop any time with the same switch. Nothing runs in the background after you close the page. No data leaves this device from device compute; only lessons you choose to send ever leave.</p></details>
         <div class="settings-row">
           <button type="button" class="brain-go" id="device-compute-toggle" aria-pressed="false">Use this device to help Zeref think: off</button>
-          <button type="button" class="link" id="device-compute-cancel">cancel device work</button>
+          <button type="button" class="link" id="device-compute-cancel">Stop device work</button>
           <button type="button" class="link" id="device-compute-resume" hidden>resume saved device work</button>
         </div>
-        <p class="small" id="device-compute-status" role="status">Off. Nothing runs on your device until you turn this on.</p>
+        <p class="small" id="device-compute-status" role="status">Off. Additional device help is disabled. Wake or Talk still runs only when you choose.</p>
         <p class="small" id="device-compute-progress" role="status"></p>
       </div>
       <div class="settings-group" id="settings-voice">
@@ -646,7 +646,7 @@
     <p><a href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=talk-to-zeref.yml">talk in a GitHub issue instead</a> · <a href="https://github.com/NavisWORLD">back to the profile</a> · <a href="https://github.com/NavisWORLD/The-beast-box-">source (Apache 2.0)</a> · <a href="thoughts.html">watch her thoughts live</a></p>
   </footer>
 </div>
-<script src="boot-guard.js?v=galaxy3"></script>
-<script src="chat.js?v=galaxy3" defer></script>
+<script src="boot-guard.js?v=devicewire1"></script>
+<script src="chat.js?v=devicewire1" defer></script>
 </body>
 </html>

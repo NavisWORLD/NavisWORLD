@@ -7,9 +7,11 @@
 // by model workers when the runtime supports them. Battery and thermal
 // state come from navigator APIs where they exist, else Unavailable.
 
-export const DEVICE_COMPUTE_KEY = 'zeref-device-compute-v1';
+import {deviceBudget,collectDeviceInputs,deviceHostConsent,DEVICE_HOST_KEY} from './model-preflight.mjs?v=devicewire1';
+export const DEVICE_COMPUTE_KEY = DEVICE_HOST_KEY;
 export const DEVICE_COMPUTE_CHECKPOINT_KEY = 'zeref-device-compute-checkpoint-v1';
 export const MAX_WORKERS = 4;
+export const MAX_TASK_CHUNKS=128;
 
 export function workerPoolSize(hardwareConcurrency) {
   const cores = Number.isFinite(hardwareConcurrency) && hardwareConcurrency > 0
@@ -23,14 +25,16 @@ export function deviceComputeConsent(storage) {
     const raw = storage && storage.getItem(DEVICE_COMPUTE_KEY);
     if (!raw) return { enabled: false, consentedAt: null };
     const parsed = JSON.parse(raw);
-    return { enabled: parsed.enabled === true, consentedAt: parsed.consentedAt || null };
+    return { enabled: deviceHostConsent(storage), consentedAt: parsed.consentedAt || null };
   } catch { return { enabled: false, consentedAt: null }; }
 }
 
 export function setDeviceComputeConsent(storage, enabled, now = new Date()) {
   const record = { enabled: enabled === true, consentedAt: enabled ? now.toISOString() : null };
-  try { storage.setItem(DEVICE_COMPUTE_KEY, JSON.stringify(record)); } catch { /* best effort */ }
-  return record;
+  if(!enabled&&typeof window!=='undefined')window.__zerefDeviceHelpRevoked=true;
+  try { storage.setItem(DEVICE_COMPUTE_KEY, JSON.stringify(record)); } catch { return {...deviceComputeConsent(storage),saved:false}; }
+  if(enabled&&typeof window!=='undefined')window.__zerefDeviceHelpRevoked=false;
+  return {...deviceComputeConsent(storage),saved:true};
 }
 
 export async function probeDeviceCompute(nav = globalThis.navigator) {
@@ -38,19 +42,22 @@ export async function probeDeviceCompute(nav = globalThis.navigator) {
     hardwareConcurrency: (nav && nav.hardwareConcurrency) || null,
     workers: workerPoolSize(nav && nav.hardwareConcurrency),
     webgpu: 'Unavailable',
-    wasmThreads: typeof SharedArrayBuffer !== 'undefined' ? 'available' : 'Unavailable',
+    wasmThreads: globalThis.crossOriginIsolated === true && typeof SharedArrayBuffer !== 'undefined' ? 'available' : 'Unavailable',
     battery: 'Unavailable',
     thermal: 'Unavailable',
   };
+  const bounded=async p=>{let t;try{return await Promise.race([Promise.resolve(p),new Promise(r=>{t=setTimeout(()=>r(null),1500)})])}finally{clearTimeout(t)}};
   try {
     if (nav && nav.gpu && typeof nav.gpu.requestAdapter === 'function') {
-      const adapter = await nav.gpu.requestAdapter();
+      const adapter = await bounded(nav.gpu.requestAdapter());
+      out.gpuMaxBuffer=Number.isFinite(adapter?.limits?.maxBufferSize)?adapter.limits.maxBufferSize:null;
+      out.gpuMaxStorageBinding=Number.isFinite(adapter?.limits?.maxStorageBufferBindingSize)?adapter.limits.maxStorageBufferBindingSize:null;
       out.webgpu = adapter ? 'available' : 'Unavailable';
     }
   } catch { out.webgpu = 'Unavailable'; }
   try {
     if (nav && typeof nav.getBattery === 'function') {
-      const b = await nav.getBattery();
+      const b = await bounded(nav.getBattery());if(!b)return out;
       out.battery = Math.round(b.level * 100) + '%'
         + (b.charging ? ', charging' : ', not charging');
       out.batteryLevel = b.level;
@@ -116,6 +123,8 @@ export class DeviceComputeRunner {
     this.onProgress = onProgress || (() => {});
     this.cancelled = false;
     this.workers = [];
+    this.pending=new Set();
+    this.running=false;
   }
 
   saveCheckpoint(cp) {
@@ -133,44 +142,68 @@ export class DeviceComputeRunner {
 
   cancel() {
     this.cancelled = true;
+    for(const finish of [...this.pending])finish(new Error("Device work stopped"));
     this.workers.forEach((w) => { try { w.terminate(); } catch { /* already gone */ } });
     this.workers = [];
   }
 
   runChunk(worker, kind, payload) {
-    return new Promise((resolve, reject) => {
-      const id = Math.random().toString(36).slice(2);
-      const onMsg = (e) => {
-        if (!e.data || e.data.id !== id) return;
-        worker.removeEventListener('message', onMsg);
-        if (e.data.ok) resolve(e.data.result); else reject(new Error(e.data.error));
+    return new Promise((resolve,reject)=>{
+      const id=Math.random().toString(36).slice(2);
+      let settled=false;
+      const finish=(error,result)=>{
+        if(settled)return;settled=true;this.pending.delete(finish);
+        worker.removeEventListener('message',onMsg);
+        worker.removeEventListener('error',onError);
+        if(error)reject(error);else resolve(result);
       };
-      worker.addEventListener('message', onMsg);
-      worker.postMessage({ id, kind, payload });
+      const onMsg=e=>{if(e.data?.id===id)finish(e.data.ok?null:new Error(e.data.error),e.data.result)};
+      const onError=e=>finish(new Error(e.message||'Device worker failed'));
+      this.pending.add(finish);
+      worker.addEventListener('message',onMsg);
+      worker.addEventListener('error',onError);
+      try{worker.postMessage({id,kind,payload})}catch(e){finish(e)}
     });
   }
 
   // chunks: array of payloads for one kind. Returns results in order.
   async run(kind, chunks, { resumeFrom = 0, priorResults = [] } = {}) {
-    this.cancelled = false;
+    if(this.running)throw new Error('Device work already running');
+    if(!Array.isArray(chunks)||chunks.length>MAX_TASK_CHUNKS||priorResults.length>MAX_TASK_CHUNKS||chunks.some(x=>JSON.stringify(x).length>65536))throw new Error('Submit bounded batches of at most 128 small chunks.');
+    if(globalThis.window?.__zerefPeakBusy||globalThis.window?.__zerefDeviceRuntimeStatus?.().modelResident||globalThis.document?.hidden)return {status:'busy',results:priorResults,nextChunk:resumeFrom};
+    if(!deviceComputeConsent(this.storage).enabled)return {status:'denied',results:[],nextChunk:resumeFrom};
+    this.cancelled = false;this.running=true;
     const poolSize = Math.min(workerPoolSize(
       typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 2), chunks.length || 1);
-    this.workers = Array.from({ length: poolSize }, () => this.workerFactory());
+    this.workers = [];
     const results = [...priorResults];
+    let next=resumeFrom;
     try {
-      for (let i = resumeFrom; i < chunks.length; i += 1) {
-        if (this.cancelled) {
-          this.saveCheckpoint({ kind, nextChunk: i, totalChunks: chunks.length, results, savedAt: new Date().toISOString() });
-          return { status: 'cancelled', results, nextChunk: i };
+      for(let i=0;i<poolSize;i++)this.workers.push(this.workerFactory());
+      for(let offset=resumeFrom;offset<chunks.length;offset+=poolSize){
+        if(this.cancelled||!deviceComputeConsent(this.storage).enabled){
+          this.saveCheckpoint({kind,nextChunk:next,totalChunks:chunks.length,results,savedAt:new Date().toISOString()});
+          return {status:'cancelled',results,nextChunk:next};
         }
-        const worker = this.workers[i % this.workers.length];
-        results[i] = await this.runChunk(worker, kind, chunks[i]);
-        this.saveCheckpoint({ kind, nextChunk: i + 1, totalChunks: chunks.length, results, savedAt: new Date().toISOString() });
-        this.onProgress({ done: i + 1, total: chunks.length });
+        // Pure chunks are parallel, but results/checkpoints enter the
+        // completed prefix in source order, without changing model weights.
+        const batch=chunks.slice(offset,offset+poolSize);
+        const done=await Promise.all(batch.map((payload,j)=>this.runChunk(this.workers[j],kind,payload)));
+        for(let j=0;j<done.length;j++){
+          results[offset+j]=done[j];next=offset+j+1;
+          this.saveCheckpoint({kind,nextChunk:next,totalChunks:chunks.length,results,savedAt:new Date().toISOString()});
+          this.onProgress({done:next,total:chunks.length});
+        }
       }
       this.clearCheckpoint();
       return { status: 'done', results, nextChunk: chunks.length };
+    } catch(error){
+      if(!this.cancelled)throw error;
+      this.saveCheckpoint({kind,nextChunk:next,totalChunks:chunks.length,results,savedAt:new Date().toISOString()});
+      return {status:'cancelled',results,nextChunk:next};
     } finally {
+      this.running=false;
+      for(const finish of [...this.pending])finish(new Error('Device work ended'));
       this.workers.forEach((w) => { try { w.terminate(); } catch { /* already gone */ } });
       this.workers = [];
     }
@@ -187,50 +220,58 @@ if (typeof document !== 'undefined' && !window.__zerefDeviceComputeWired) {
     const progress = $('device-compute-progress');
     const cancelBtn = $('device-compute-cancel');
     const resumeBtn = $('device-compute-resume');
-    const storage = window.localStorage;
+    let storage=null;try{storage=window.localStorage}catch{}
     const runner = new DeviceComputeRunner({
       storage,
       onProgress: ({ done, total }) => {
         if (progress) progress.textContent = 'Device compute progress: ' + done + ' of ' + total + ' pieces done. The page did not refresh.';
       },
     });
-    let consent = deviceComputeConsent(storage);
-    const paint = async () => {
-      toggle.textContent = 'Use this device to help Zeref think: ' + (consent.enabled ? 'on' : 'off');
-      toggle.setAttribute('aria-pressed', consent.enabled ? 'true' : 'false');
-      const probe = await probeDeviceCompute();
-      const gov = governorAllows(probe);
-      if (status) {
-        status.textContent = consent.enabled
-          ? 'On, only while this page is open. Workers: ' + probe.workers
-            + ' of ' + (probe.hardwareConcurrency || 'Unavailable') + ' cores. WebGPU: ' + probe.webgpu
-            + '. WASM threads: ' + probe.wasmThreads + '. Battery: ' + probe.battery
-            + '. Thermal: ' + probe.thermal + '. Governor: ' + gov.reason + '.'
-          : 'Off. Nothing runs on your device until you turn this on.';
-      }
-      const cp = runner.readCheckpoint();
-      if (resumeBtn) resumeBtn.hidden = !(consent.enabled && cp && cp.nextChunk < cp.totalChunks);
+    let consent=deviceComputeConsent(storage),facts=null,probe=null;
+    const paint=()=>{
+      consent=deviceComputeConsent(storage);
+      toggle.textContent='Use this device to help Zeref think: '+(consent.enabled?'on':'off');
+      toggle.setAttribute('aria-pressed',String(consent.enabled));
+      if(!status)return;
+      const live=window.__zerefDeviceRuntimeStatus?.()||{};
+      const route=live.helperDevice?live.helper+' / '+live.helperDevice.toUpperCase():live.brain?'Zeref / WASM CPU':live.brainLoading||live.helperLoading?'Model loading':'No model resident';
+      const budget=facts?deviceBudget({...facts,hostConsent:consent.enabled}):null;
+      const ram=Number.isFinite(facts?.deviceMemory)?facts.deviceMemory+' GiB coarse device report':'physical free RAM unavailable';
+      const quota=Number.isFinite(facts?.quota)&&Number.isFinite(facts?.usage)?Math.floor(facts.usage/1048576)+' / '+Math.floor(facts.quota/1048576)+' MiB origin storage':'storage quota unavailable';
+      const cap=probe?'CPU: '+(probe.hardwareConcurrency||'Unavailable')+' reported logical processors, up to '+probe.workers+' auxiliary workers, '+runner.workers.length+' active. WebGPU adapter: '+probe.webgpu+(Number.isFinite(probe.gpuMaxBuffer)?' (max buffer '+Math.floor(probe.gpuMaxBuffer/1048576)+' MiB)':'')+'. WASM threads: '+probe.wasmThreads+'. Battery: '+probe.battery+'. Thermal: '+probe.thermal+'. Governor: '+governorAllows(probe).reason+'.':'Checking browser capabilities.';
+      status.textContent=(consent.enabled?'On for this device, only while a page is open.':'Off: extra device help is disabled. Explicit Wake/Talk may still use the normal bounded budget.')+' '+route+'. '+(budget===null?'RAM budget checking':budget+' MiB policy budget')+', '+ram+'. Last storage check: '+quota+'. '+cap+(live.plan?.peakMB?' Last model peak estimate '+live.plan.peakMB+' MiB.':'')+(live.stopPending?' Release pending until the reply finishes.':'');
+      // Checkpoints require their original producer to supply input again.
+      if(resumeBtn)resumeBtn.hidden=true;
     };
-    toggle.addEventListener('click', async () => {
-      consent = setDeviceComputeConsent(storage, !consent.enabled);
-      if (!consent.enabled) runner.cancel();
-      await paint();
-    });
-    if (cancelBtn) cancelBtn.addEventListener('click', () => {
+    window.__zerefDeviceCompute={run:async(kind,chunks,opts)=>{const guard=governorAllows(probe);if(!guard.allowed||facts?.saveData)return {status:'denied',reason:guard.allowed?'Data saver is on':guard.reason};const task=runner.run(kind,chunks,opts);paint();try{return await task}finally{paint()}},stop:()=>stop(),get activeWorkers(){return runner.workers.length}};
+    async function refresh(){
+      [probe,facts]=await Promise.all([probeDeviceCompute(),collectDeviceInputs()]);
+      paint();
+    }
+    async function stop(){
       runner.cancel();
-      if (progress) progress.textContent = 'Device compute cancelled. Saved pieces stay saved; Resume continues from them. The page did not refresh.';
+      if(progress)progress.textContent='Stopping device work and releasing model sessions. Saved history stays.';
+      try{
+        const receipt=await window.__zerefStopDeviceModels?.();
+        if(progress)progress.textContent=receipt?.pending?receipt.reason:receipt?.reason||'Auxiliary workers stopped. No model controller is active on this page.';
+      }catch(e){if(progress)progress.textContent='Model release not confirmed: '+e.message;}
       paint();
+    }
+    toggle.addEventListener('click',async()=>{
+      const desired=!deviceComputeConsent(storage).enabled;
+      const result=setDeviceComputeConsent(storage,desired);consent=result;
+      if(!desired)await stop();
+      if((result.saved===false||result.enabled!==desired)&&progress)progress.textContent='Permission could not be saved in browser storage.';
+      await refresh();
     });
-    if (resumeBtn) resumeBtn.addEventListener('click', async () => {
-      const cp = runner.readCheckpoint();
-      if (!cp || !consent.enabled) return;
-      // Resume re-runs only the remaining novelty pieces from the checkpoint.
-      const remaining = Math.max(0, cp.totalChunks - cp.nextChunk);
-      if (progress) progress.textContent = 'Resuming device compute: ' + remaining + ' pieces left.';
-      paint();
+    if(cancelBtn)cancelBtn.addEventListener('click',stop);
+    window.addEventListener('storage',event=>{
+      if(event.key===DEVICE_COMPUTE_KEY){if(!deviceComputeConsent(storage).enabled)void stop();else paint();}
     });
-    // Stop everything when the page closes or hides for good.
-    window.addEventListener('pagehide', () => runner.cancel());
-    paint();
+    if(resumeBtn)resumeBtn.addEventListener('click',()=>{if(progress)progress.textContent='Saved work waits for its original task to resume.'});
+    const timer=setInterval(()=>{if(!document.hidden&&!toggle.closest('[hidden]'))paint()},1000);
+    window.addEventListener('visibilitychange',()=>{if(document.hidden)runner.cancel();else void refresh()});
+    window.addEventListener('pagehide',()=>{runner.cancel();clearInterval(timer)});
+    void refresh();
   }
 }

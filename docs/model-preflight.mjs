@@ -2,6 +2,10 @@
 // and neither Safari nor WebGPU exposes free RAM/thermal pressure. Unknown
 // inputs remain unknown; the conservative cap is a policy, not measured RAM.
 export const MIB = 1048576;
+export const DEVICE_HOST_KEY='zeref-device-compute-v1';
+export function deviceHostConsent(storage){
+ try{if(globalThis.window?.__zerefDeviceHelpRevoked===true)return false;if(storage===undefined)storage=globalThis.localStorage;return JSON.parse(storage?.getItem(DEVICE_HOST_KEY)||'null')?.enabled===true;}catch{return false;}
+}
 const valid = x => typeof x === 'number' && Number.isFinite(x) && x >= 0;
 export function deviceBudget({isIOS=false,smallScreen=false,deviceMemory=null,jsHeapLimit=null,jsHeapUsed=null,hostConsent=false}={}) {
   const mobile = isIOS || smallScreen;
