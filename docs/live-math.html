@@ -419,7 +419,7 @@ async function stageLocalState({checkpointPin:pin,stepCount,fastState}){
 }
 import {assembleConditionVector} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/conditioning.mjs';
 import {evaluateSparkSignal, resolveSparkTransport} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/spark-signal.mjs?v=direct1';
-import {evaluateStepSignal} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/step-signal.mjs?v=step2d';
+import {evaluateStepSignal} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/step-signal.mjs?v=step2e-pin';
 import {buildLightContextPack} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/light-context.mjs?v=fold1';
 self.onmessage=async({data:d})=>{
  try{
@@ -830,7 +830,7 @@ function go(name){
    await remote('Signals · cond62',async()=>{const m=await pinPromise,q=m.conditioning,n=q.cond_in_column_norms||{};const her54Norm=(Number.isFinite(n.slots_0_11)&&Number.isFinite(n.slots_12_17))?Math.hypot(n.slots_0_11,n.slots_12_17).toFixed(6):'unavailable';return [{'Pin':m.provenance.training_steps,'HER54 0-17 norm':her54Norm,'HER54 per-turn presence':'See actual Talk receipt; norm alone is not presence','Spark 18-53 norm':q.cond_in_column_norms?.slots_18_53?.toFixed(6),'Step 54-61 norm':q.cond_in_column_norms?.slots_54_61?.toFixed(6),'Spark live':String(q.spark_slots_18_53_live),'Step live':String(q.step_slots_54_61_live),'Tick updates':q.tick_synapse?.updates},m.conditioning]});
    if(v!==version||document.hidden)return;
    await remote('Onyxx freshness',async()=>{const {c:cy,m,at}=await cycle(),nowMs=Date.now(),manifest=await pinPromise;
-    const [{evaluateSparkSignal,resolveSparkTransport},{evaluateStepSignal}]=await Promise.all([import('./zeref-brain/spark-signal.mjs?v=direct1'),import('./zeref-brain/step-signal.mjs?v=step2d')]);
+    const [{evaluateSparkSignal,resolveSparkTransport},{evaluateStepSignal}]=await Promise.all([import('./zeref-brain/spark-signal.mjs?v=direct1'),import('./zeref-brain/step-signal.mjs?v=step2e-pin')]);
     const direct=await resolveSparkTransport(m.spark_signal||cy.spark_signal,at,url=>json(url,2500),nowMs);
     const spark=evaluateSparkSignal(direct.block,{nowMs,publishedAtMs:direct.publishedAtMs,manifest});
     const stepBlock=m.step_signal||cy.step_signal;

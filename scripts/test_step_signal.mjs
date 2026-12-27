@@ -121,6 +121,25 @@ assert.equal(fresh.applied, true);
 assert.deepEqual(fresh.vector8, transformed.vector8);
 assert.equal(fresh.ageSeconds, 60);
 assert.ok(fresh.slots.every((slot) => slot.status === 'fresh'));
+// During a split deployment, the browser still serves older weights.
+// Do not feed a newer checkpoint's pin/cycle/lesson or round slots.
+const newAuthority = { ...counters, pin_step: 56944, cycle: 121, lessons: 6500 };
+const remote = stepSignalVectorFromCounters(newAuthority);
+const mismatch = evaluateStepSignal(
+  {...freshBlock, counters: newAuthority, vector8: remote.vector8, mask8: remote.mask8},
+  {publishedAtMs: nowMs - 60000, nowMs, manifest: manifest62});
+assert.equal(mismatch.pinMismatch, true);
+assert.equal(mismatch.servedPin, 54704);
+assert.equal(mismatch.carrierPin, 56944);
+assert.equal(mismatch.status, 'partial');
+assert.deepEqual(mismatch.mask8, [true,true,true,true,true,false,false,true]);
+assert.deepEqual(mismatch.vector8.slice(0,5), transformed.vector8.slice(0,5));
+assert.deepEqual(mismatch.vector8.slice(5,7), [0,0]);
+assert.equal(mismatch.vector8[7], transformed.vector8[7]);
+assert.equal(mismatch.slots[5].status, 'pin_mismatch');
+assert.equal(mismatch.counters.applied_in_round, null);
+assert.ok(stepSignalReceiptLine(mismatch).includes('served pin 54704 differs from authority 56944'));
+
 // A new publish cannot renew the age of the earlier hardware runner.
 const runnerOld = evaluateStepSignal({...freshBlock, runner_age_seconds: 421},
   {publishedAtMs: nowMs - 60000, nowMs, manifest: manifest62});

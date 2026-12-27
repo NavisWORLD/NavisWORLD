@@ -385,7 +385,7 @@
     if (!sparkSignalModule || !stepSignalModule || !conditioningModule) {
       const loaded = await Promise.all([
         import('./zeref-brain/spark-signal.mjs?v=direct1'),
-        import('./zeref-brain/step-signal.mjs?v=step2d'),
+        import('./zeref-brain/step-signal.mjs?v=step2e-pin'),
         import('./zeref-brain/conditioning.mjs?v=step1c'),
       ]);
       sparkSignalModule = loaded[0];

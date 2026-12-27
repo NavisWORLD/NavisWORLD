@@ -299,6 +299,38 @@ export function evaluateStepSignal(block, {
     if (anySlow) source = 'manifest_fallback';
 
   }
+  // A deployment window may expose a newer backend pin than the actual
+  // browser weights. Never condition one checkpoint with another pin's
+  // identity/cycle/round counters. Preserve the independently fresh runner.
+  const servedPin = manifest?.provenance?.training_steps ?? manifest?.conditioning?.trained_steps;
+  const carrierPin = sanitizedCounters(block?.counters).pin_step;
+  const pinMismatch = finite(servedPin) && servedPin > 0
+    && finite(carrierPin) && carrierPin > 0 && carrierPin !== servedPin;
+  if (pinMismatch) {
+    const fallback = fallbackCounters(manifest, null, nowMs);
+    for (const [i, picked, key] of [
+      [0, fallback.pin_step, 'pin_step'], [1, fallback.cycle, 'cycle'],
+      [7, fallback.lessons, 'lessons'],
+    ]) {
+      const computed = stepSignalVectorFromCounters({ [key]: picked.value });
+      mask8[i] = computed.mask8[i];
+      vector8[i] = mask8[i] ? computed.vector8[i] : 0;
+      slotSources[i] = mask8[i] ? picked.source : null;
+      slotAges[i] = mask8[i] ? picked.ageSeconds : null;
+      slotStatus[i] = mask8[i] ? 'derived_fallback' : 'absent';
+      counters[key] = mask8[i] ? picked.value : null;
+    }
+    for (const i of [5, 6]) {
+      vector8[i] = 0;
+      mask8[i] = false;
+      slotStatus[i] = 'pin_mismatch';
+      slotSources[i] = null;
+      slotAges[i] = null;
+    }
+    counters.applied_in_round = null;
+    source = 'served_manifest_pin_mismatch';
+  }
+
   // A runner can expire before its carrier. Repair only a missing
   // triple, never substitute a display counter or renew round slots.
   if (!mask8.slice(2, 5).some(Boolean)) {
@@ -317,7 +349,7 @@ export function evaluateStepSignal(block, {
         slotStatus[i] = 'fresh';
       }
       counters.runner_t = receiptStep;
-      source = (source === 'manifest_fallback' || blockStatus === 'fresh')
+      source = (source === 'manifest_fallback' || source === 'served_manifest_pin_mismatch' || blockStatus === 'fresh')
         ? source + '+her54_receipt' : 'her54_receipt';
     }
   }
@@ -349,7 +381,10 @@ export function evaluateStepSignal(block, {
     staleAfterSeconds: STEP_SIGNAL_STALE_AFTER_SECONDS,
     source,
     runnerLive,
-    phaseSource: blockStatus === 'fresh' ? block?.counters?.round_phase_source : null,
+    pinMismatch,
+    servedPin: pinMismatch ? servedPin : null,
+    carrierPin: pinMismatch ? carrierPin : null,
+    phaseSource: blockStatus === 'fresh' && !pinMismatch ? block?.counters?.round_phase_source : null,
     slots,
     columnsNote: stepColumnsNote(manifest),
   };
@@ -402,6 +437,8 @@ export function stepSignalReceiptLine(evaluation) {
   return 'step_signal: applied ' + (e.applied === true) + ', ' + e.status
     + ', source ' + e.source
     + ' · slots 54-61 [' + slotText + ']'
+    + (e.pinMismatch ? ' · served pin ' + e.servedPin + ' differs from authority '
+      + e.carrierPin + '; served pin counters only, round phase masked' : '')
     + (e.mask8?.[5] && e.mask8?.[6]
       ? (e.phaseSource === 'pin_cycle_position' ? ' · 59-60 DERIVED pin cycle position, not training progress' : '')
       : ' · 59-60 zero, round phase missing or stale')
