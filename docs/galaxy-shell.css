@@ -68,3 +68,9 @@ body.galaxy-main,body.galaxy-onyxx,body.galaxy-math{background:radial-gradient(e
  .galaxy-onyxx .metric-card.feature{grid-column:1/-1}
 }
 @media(prefers-reduced-motion:reduce){.galaxy-main *,.galaxy-onyxx *,.galaxy-math *{scroll-behavior:auto!important;animation:none!important}}
+
+/* Keep End call reachable in a short phone viewport, even with receipts. */
+.galaxy-main .call-screen{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;justify-content:flex-start;max-height:100dvh}
+.galaxy-main .call-screen>*{flex-shrink:0}
+.galaxy-main .call-actions{position:sticky;bottom:0;z-index:2;background:#0b1020;padding:8px 0 calc(8px + env(safe-area-inset-bottom));width:100%}
+@media(max-width:600px){.galaxy-main .call-screen{gap:8px;padding-top:calc(env(safe-area-inset-top) + 12px)}.galaxy-main .call-avatar{width:104px;height:104px}.galaxy-main .call-screen h2{margin:3px 0}.galaxy-main .call-screen p{margin:4px 0}}
