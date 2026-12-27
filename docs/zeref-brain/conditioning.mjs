@@ -19,6 +19,8 @@
 // metadata is not a contradiction: it is reported unavailable, never
 // filled in with a guessed live flag or norm.
 
+import { buildCond62 } from './cond62.mjs';
+
 export const CONDITIONING_GEOMETRIES = Object.freeze({
   condition54: Object.freeze({ input: 'condition54', dimensions: 54, path: 'cond54_direct' }),
   condition62: Object.freeze({ input: 'condition62', dimensions: 62, path: 'cond62_direct' }),
@@ -244,39 +246,76 @@ function checkedHer54(her54) {
   return her54;
 }
 
-// Assemble the exact vector fed to the graph, length matching the
-// manifest geometry. HER54 slots 0-17 always. Spark slots 18-53 carry
-// the evaluated vector36 only when that evaluation applied (fresh);
-// otherwise exact zeros, and HER54 hash features 19-53 are overwritten
-// either way, never fed. Step slots 54-61 (62 only) carry the
-// evaluated vector8 with its mask already applied by
-// evaluateStepSignal; absent or stale slots arrive as exact zeros.
-export function assembleConditionVector({ dimensions, her54, sparkEvaluation = null, stepEvaluation = null } = {}) {
+// Assemble the exact vector fed to the graph through the one shared
+// cond62 builder (cond62.mjs, mirror of beastbox/cond62.py). HER54
+// state slots 0-11 are dyn12, slots 12-17 the HER54 body, age 0 at
+// use for the local runtime. Spark and step evaluations adapt to
+// published block shapes with their ages, so the builder ages every
+// block at use time and the present mask distinguishes a present
+// zero from an absent or stale zero. Returns the vector only, for
+// existing callers; assembleCondition62 returns mask and receipt.
+function sparkBlockFromEvaluation(evaluation) {
+  if (!evaluation || typeof evaluation !== 'object') return null;
+  const fresh = evaluation.applied === true && evaluation.status === 'fresh';
+  return {
+    vector36: Array.isArray(evaluation.vector36) ? evaluation.vector36 : null,
+    mask36: Array.isArray(evaluation.mask36) ? evaluation.mask36 : null,
+    applied: fresh,
+    presence: fresh ? 'PRESENT'
+      : evaluation.status === 'stale' ? 'STALE' : 'ABSENT',
+    tick: evaluation.tick ?? null,
+    tick_age_seconds: finite(evaluation.ageSeconds) ? evaluation.ageSeconds : null,
+    age_is_at_use: true,
+    source: 'browser:onyxx_meta_spark_signal',
+  };
+}
+
+function stepBlockFromEvaluation(evaluation) {
+  if (!evaluation || typeof evaluation !== 'object') return null;
+  const slots = Array.isArray(evaluation.slots) ? evaluation.slots : [];
+  const slotPresence = Array.from({ length: 8 }, (_, i) => {
+    const status = slots[i] && slots[i].status;
+    if (status === 'fresh' || status === 'derived_fallback') return 'PRESENT';
+    if (status === 'stale') return 'STALE';
+    return 'ABSENT';
+  });
+  const blockAge = finite(evaluation.ageSeconds) ? evaluation.ageSeconds : 0;
+  const runnerSlotAge = slots[2] && finite(slots[2].ageSeconds)
+    ? slots[2].ageSeconds : null;
+  return {
+    vector8: Array.isArray(evaluation.vector8) ? evaluation.vector8 : null,
+    mask8: Array.isArray(evaluation.mask8) ? evaluation.mask8 : null,
+    slot_presence: slotPresence,
+    counters: evaluation.counters ?? null,
+    age_seconds: blockAge,
+    runner_age_seconds: runnerSlotAge === null ? null
+      : Math.max(0, runnerSlotAge - blockAge),
+    source: 'browser:onyxx_meta_step_signal',
+  };
+}
+
+export function assembleCondition62({ her54, sparkEvaluation = null,
+    stepEvaluation = null, nowMs = Date.now() } = {}) {
+  const state = checkedHer54(her54);
+  return buildCond62({
+    scope: 'browser',
+    nowMs,
+    dyn12: { values: state.slice(0, 12), age_s: 0,
+      source: 'browser:local_her54_runtime_dyn12',
+      label: 'DERIVED (local HER54 runtime)' },
+    her54Body: { values: state.slice(12, 18), age_s: 0,
+      source: 'browser:local_her54_runtime_body_12_17',
+      label: 'DERIVED (HER54 body state)' },
+    spark: sparkBlockFromEvaluation(sparkEvaluation),
+    step: stepBlockFromEvaluation(stepEvaluation),
+  });
+}
+
+export function assembleConditionVector({ dimensions, her54, sparkEvaluation = null, stepEvaluation = null, nowMs = Date.now() } = {}) {
   if (dimensions !== 54 && dimensions !== 62) {
     throw new Error('conditioning dimensions must be 54 or 62, got '
       + JSON.stringify(dimensions ?? null));
   }
-  const state = checkedHer54(her54);
-  const out = Array(dimensions).fill(0);
-  for (let i = 0; i < 18; i++) out[i] = state[i];
-  const sparkVector = sparkEvaluation && sparkEvaluation.applied === true
-    && sparkEvaluation.status === 'fresh'
-    && Array.isArray(sparkEvaluation.vector36) && sparkEvaluation.vector36.length === 36
-    && sparkEvaluation.vector36.every((value) => finite(value) && Math.abs(value) <= 1)
-    ? sparkEvaluation.vector36 : null;
-  if (sparkVector) {
-    for (let i = 0; i < 36; i++) out[18 + i] = sparkVector[i];
-  }
-  if (dimensions === 62) {
-    const stepVector = stepEvaluation && stepEvaluation.applied === true
-      && Array.isArray(stepEvaluation.vector8) && stepEvaluation.vector8.length === 8
-      && stepEvaluation.vector8.every((value) => finite(value) && Math.abs(value) <= 1)
-      ? stepEvaluation.vector8 : null;
-    if (stepVector) {
-      const mask = Array.isArray(stepEvaluation.mask8) && stepEvaluation.mask8.length === 8
-        ? stepEvaluation.mask8 : null;
-      for (let i = 0; i < 8; i++) out[54 + i] = mask && mask[i] !== true ? 0 : stepVector[i];
-    }
-  }
-  return out;
+  const built = assembleCondition62({ her54, sparkEvaluation, stepEvaluation, nowMs });
+  return built.vector62.slice(0, dimensions);
 }
