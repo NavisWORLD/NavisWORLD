@@ -17,7 +17,7 @@ assert.match(voice, /onyxx-sensors\.mjs/); assert.match(voice, /setSightOptIn/);
 // Growing receipts: intended versus applied from served manifest.
 assert.match(voice, /tick_synapse/); assert.match(voice, /intended/);
 assert.match(html, /id="grow-spark-synapse"/); assert.match(html, /id="grow-step-synapse"/);
-assert.match(html, /COSMIC GUIDE/); assert.match(html, /Create your own continuant/);
+assert.match(html, /COSMIC GUIDE/); assert.match(html, /Start a beast/);
 assert.match(html, /onyxx-voice\.mjs/);
 assert.doesNotMatch(html + voice, /—/);
 console.log('onyxx voice and growing parity contract: PASS');
