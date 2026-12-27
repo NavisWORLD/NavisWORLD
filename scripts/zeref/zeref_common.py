@@ -76,6 +76,49 @@ def get_json(url: str, timeout: float = 30, headers: dict | None = None, max_byt
         return None, type(e).__name__
 
 
+# Public pin transport only; this does not certify the checkpoint or
+# authorize promotion. Verify the same public Git blob if the raw CDN fails.
+PIN_CONTENTS_PATH = "/repos/NavisWORLD/The-beast-box-/contents/apps/beastbox-cloud/lib/rawrphos-public-pin.json?ref=main"
+
+
+def _valid_public_pin(pin):
+    return (isinstance(pin, dict) and pin.get("schema") == "rawrphos-public-pin-v1"
+            and type(pin.get("training_steps")) is int and pin["training_steps"] > 0
+            and isinstance(pin.get("checkpoint_sha256"), str)
+            and len(pin["checkpoint_sha256"]) == 64
+            and all(ch in "0123456789abcdef" for ch in pin["checkpoint_sha256"]))
+
+
+def get_public_pin(token=None):
+    """Return (pin, error, transport, raw_error); no stale pin or guessed value."""
+    import base64
+
+    pin, raw_error = get_json(PIN_JSON, timeout=10, max_bytes=200_000)
+    if raw_error is None and _valid_public_pin(pin):
+        return pin, None, "raw", None
+    raw_error = raw_error or "invalid public pin"
+    blob, api_error = gh_api("GET", PIN_CONTENTS_PATH, token, timeout=10)
+    if api_error:
+        return None, api_error, "unavailable", raw_error
+    try:
+        if (not isinstance(blob, dict) or blob.get("type") != "file"
+                or blob.get("encoding") != "base64"
+                or type(blob.get("size")) is not int or not 0 < blob["size"] <= 200_000):
+            raise ValueError("unexpected pin content response")
+        raw = base64.b64decode("".join(blob["content"].split()), validate=True)
+        if len(raw) != blob["size"]:
+            raise ValueError("pin size mismatch")
+        git_sha = hashlib.sha1(("blob %d\0" % len(raw)).encode("ascii") + raw).hexdigest()
+        if git_sha != blob.get("sha"):
+            raise ValueError("pin blob hash mismatch")
+        pin = json.loads(raw)
+        if not _valid_public_pin(pin):
+            raise ValueError("invalid public pin")
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None, "invalid pin contents response", "unavailable", raw_error
+    return pin, None, "github_contents_verified_blob", raw_error
+
+
 def get_text(url: str, timeout: float = 30, max_bytes: int = 2_000_000):
     """Return (text, error). Same failure contract as get_json."""
     h = {"User-Agent": USER_AGENT, "Accept": "application/json, text/plain"}

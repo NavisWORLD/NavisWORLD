@@ -53,6 +53,30 @@ live_card_workflow = (root0 / ".github/workflows/zeref-live-card.yml").read_text
 check('cron: "*/5 * * * *"' in live_card_workflow,
       "live card checks public sources every five minutes")
 
+# The CDN can fail independently of GitHub. Only a size/hash-verified
+# public pin blob can restore its display. Neither source is promotion proof.
+import base64 as _base64
+import hashlib as _hashlib
+from unittest.mock import patch as _patch
+_pin_fixture = {"schema": "rawrphos-public-pin-v1", "training_steps": 11,
+                "checkpoint_sha256": "a"*64}
+_pin_bytes = json.dumps(_pin_fixture).encode()
+_pin_blob = {"type": "file", "encoding": "base64", "size": len(_pin_bytes),
+             "content": _base64.b64encode(_pin_bytes).decode(),
+             "sha": _hashlib.sha1(("blob %d\0" % len(_pin_bytes)).encode() + _pin_bytes).hexdigest()}
+with _patch.object(z, "get_json", return_value=(None, "HTTP 503")), _patch.object(z, "gh_api", return_value=(_pin_blob, None)):
+    check(z.get_public_pin() == (_pin_fixture, None, "github_contents_verified_blob", "HTTP 503"),
+          "pin source survives raw CDN 503 using exact verified Git blob")
+with _patch.object(z, "get_json", return_value=(None, "HTTP 503")), _patch.object(z, "gh_api", return_value=({**_pin_blob, "sha": "0"*40}, None)):
+    check(z.get_public_pin() == (None, "invalid pin contents response", "unavailable", "HTTP 503"),
+          "pin source rejects corrupted Git blob without inventing pin")
+with _patch.object(z, "get_json", return_value=(None, "HTTP 503")), _patch.object(z, "gh_api", return_value=(None, "HTTP 503")):
+    check(z.get_public_pin() == (None, "HTTP 503", "unavailable", "HTTP 503"),
+          "pin source labels both transports unavailable")
+with _patch.object(z, "get_json", return_value=(_pin_fixture, None)), _patch.object(z, "gh_api") as fallback:
+    check(z.get_public_pin() == (_pin_fixture, None, "raw", None) and not fallback.called,
+          "healthy raw pin does not duplicate network work")
+
 # issue-form parsing keeps only the visitor's words
 check(t.visitor_text("### What do you want to say to Zeref?\n\nHello Zeref\n") == "Hello Zeref", "form parse")
 check(t.visitor_text("### What do you want to say to Zeref?\n\n_No response_") == "", "no response")
