@@ -515,11 +515,22 @@
     <h2>Zeref</h2>
     <p class="call-state" id="call-state" role="status">Ready. Tap Listen, type in Talk, or end the call.</p>
     <div class="call-wave" id="call-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <p class="call-line" id="call-line"></p>
+    <p class="call-speaker" id="call-speaker">Zeref</p>
+    <p class="call-line" id="call-line" aria-live="polite"></p>
+    <p class="call-user-line" id="call-user-line" aria-live="polite"></p>
+    <label class="call-profile-label" for="call-profile">Zeref voice profile, synthetic, hers</label>
+    <select id="call-profile" aria-label="Zeref voice profile"></select>
+    <p class="small" id="call-sense">Audio senses: OFF. No numbers are made until you turn mic numbers on. Summaries only, no raw audio kept.</p>
+    <p class="small">Teacher help, when loaded, stays behind glass labelled TEACHER_NOT_BEAST_VOICE. Zeref writes and speaks the reply herself, device voice is a borrowed mouth. Her voice parameters come from a deterministic engine seeded by her state, same seed and words give the same voice.</p>
+    <details class="call-receipts" id="call-receipts"><summary>Call receipts</summary><pre id="call-receipt-text">No call receipt yet.</pre></details>
     <p class="small" id="call-measured">Camera and mic numbers: off. Feed off means silence, no numbers are made.</p>
     <video id="call-preview" muted playsinline hidden width="160" height="120" aria-label="Your camera preview, shown only to you"></video>
     <div class="call-actions">
       <button type="button" class="brain-go" id="call-listen" aria-pressed="false">Listen</button>
+      <button type="button" class="brain-go" id="call-interrupt">Interrupt</button>
+      <button type="button" class="brain-go" id="call-mic-numbers" aria-pressed="false">Mic numbers: off</button>
+      <button type="button" class="brain-go" id="call-create-voice">Create Zeref voice</button>
+      <button type="button" class="brain-go" id="call-mimic" disabled>Make consented mimic from my mic numbers</button>
       <button type="button" class="brain-go" id="call-camera" aria-pressed="false">Camera numbers: off</button>
       <button type="button" class="brain-go call-end" id="call-end">End call</button>
     </div>
