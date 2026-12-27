@@ -224,12 +224,12 @@ assert.ok(sparkFresh.columnsNote.includes('trained live'),
 const assembled54 = assembleConditionVector({ dimensions: 54, her54,
   sparkEvaluation: sparkFresh, stepEvaluation: fresh });
 assert.equal(assembled54.length, 54, '54 pin assembles 54, step slots dropped');
-assert.deepEqual(assembled54.slice(0, 18), her54.slice(0, 18));
-assert.deepEqual(assembled54.slice(18), sparkBlock.vector36);
+assert.deepEqual(assembled54.slice(0, 18), her54.slice(0, 18).map((v) => Math.fround(v)));
+assert.deepEqual(assembled54.slice(18), sparkBlock.vector36.map((v) => Math.fround(v)));
 const assembled62 = assembleConditionVector({ dimensions: 62, her54,
   sparkEvaluation: sparkFresh, stepEvaluation: fresh });
 assert.equal(assembled62.length, 62);
-assert.deepEqual(assembled62.slice(54), transformed.vector8);
+assert.deepEqual(assembled62.slice(54), transformed.vector8.map((v) => Math.fround(v)));
 const assembledStale = assembleConditionVector({ dimensions: 62, her54,
   sparkEvaluation: null, stepEvaluation: stale });
 assert.deepEqual(assembledStale.slice(18, 54), Array(36).fill(0),
