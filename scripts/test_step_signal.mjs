@@ -15,7 +15,7 @@ import {
 import {
   evaluateStepSignal, stepSignalVectorFromCounters,
   stepSignalReceiptLine, applyStepSignalToCondition62,
-  STEP_SIGNAL_SCHEMA, STEP_SIGNAL_STALE_AFTER_SECONDS, STEP_SLOT_MAP,
+  STEP_SIGNAL_SCHEMA, STEP_SIGNAL_STALE_AFTER_SECONDS, STEP_SLOT_MAP, shouldRefreshTurnSignals,
 } from '../docs/zeref-brain/step-signal.mjs';
 import { evaluateSparkSignal } from '../docs/zeref-brain/spark-signal.mjs';
 import { generate, maskCondition62, maskConditionVector } from '../docs/zeref-brain/core.mjs';
@@ -121,6 +121,30 @@ assert.equal(fresh.applied, true);
 assert.deepEqual(fresh.vector8, transformed.vector8);
 assert.equal(fresh.ageSeconds, 60);
 assert.ok(fresh.slots.every((slot) => slot.status === 'fresh'));
+// A new publish cannot renew the age of the earlier hardware runner.
+const runnerOld = evaluateStepSignal({...freshBlock, runner_age_seconds: 421},
+  {publishedAtMs: nowMs - 60000, nowMs, manifest: manifest62});
+assert.equal(runnerOld.status, 'partial');
+assert.deepEqual(runnerOld.vector8.slice(2, 5), [0, 0, 0]);
+assert.deepEqual(runnerOld.mask8.slice(2, 5), [false, false, false]);
+assert.equal(runnerOld.slots[2].ageSeconds, 481);
+assert.equal(runnerOld.slots[2].status, 'stale');
+assert.equal(runnerOld.slots[5].status, 'fresh');
+const runnerBoundary = evaluateStepSignal({...freshBlock, runner_age_seconds: 420},
+  {publishedAtMs: nowMs - 60000, nowMs, manifest: manifest62});
+assert.equal(runnerBoundary.status, 'fresh');
+assert.equal(runnerBoundary.slots[2].ageSeconds, 480);
+const badRunner = evaluateStepSignal({...freshBlock, runner_age_seconds: -1},
+  {publishedAtMs: nowMs - 60000, nowMs, manifest: manifest62});
+assert.deepEqual(badRunner.vector8.slice(2, 5), [0, 0, 0]);
+const freshSpark = {status:'fresh', ageSeconds: 60};
+assert.equal(shouldRefreshTurnSignals(freshSpark, fresh, null, nowMs), false);
+assert.equal(shouldRefreshTurnSignals(freshSpark, runnerOld, null, nowMs), true);
+assert.equal(shouldRefreshTurnSignals(freshSpark, runnerOld, nowMs - 29999, nowMs), false);
+assert.equal(shouldRefreshTurnSignals(freshSpark, runnerOld, nowMs - 30000, nowMs), true);
+assert.equal(shouldRefreshTurnSignals({...freshSpark, ageSeconds: 301}, fresh, null, nowMs), true);
+assert.equal(shouldRefreshTurnSignals(freshSpark, runnerBoundary, null, nowMs), true);
+assert.equal(shouldRefreshTurnSignals(null, null, null, nowMs), true);
 const freshLine = stepSignalReceiptLine(fresh);
 for (const needle of ['54 pin_step_log=', 'DERIVED', '56 runner_t_log=',
   'RECORDED-derived', '59 round_phase_sin=', '61 lessons_log=',
@@ -302,13 +326,13 @@ const index = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8
 assert.ok(chat.includes('meta.step_signal'), 'Talk reads step_signal from the meta poll');
 assert.ok(chat.includes('conditionStepSignal: stepEvaluation'));
 assert.ok(chat.includes('stepSignalReceiptLine(stepEvaluation)'));
-assert.ok(chat.includes('firstTalkSignalFetchDone'), 'one first-turn fetch guard');
+assert.ok(chat.includes('shouldRefreshTurnSignals'), 'bounded refresh policy is wired');
 assert.ok(chat.includes('sparkPoll(true)'), 'bounded first-turn fetch bypasses governor once');
 assert.ok(chat.includes('sleep(2500)'), 'first-turn wait bounded');
-assert.ok(chat.includes("step-signal.mjs?v=step1"), 'step module cache bust');
+assert.ok(chat.includes("step-signal.mjs?v=step2"), 'step module cache bust');
 assert.ok(chat.includes("brain.mjs?v=fold1"), 'brain cache bust');
-assert.ok(index.includes('chat.js?v=sections1'), 'chat cache bust');
-assert.ok(consoleHtml.includes('onyxx-console.js?v=sections1'), 'console cache bust');
+assert.ok(index.includes('chat.js?v=sections2'), 'chat cache bust');
+assert.ok(consoleHtml.includes('onyxx-console.js?v=sections2'), 'console cache bust');
 assert.ok(!chat.includes('spark1') && !index.includes('spark1')
   && !consoleHtml.includes('spark1'), 'stale spark1 cache bust gone');
 for (const id of ['step-signal-applied', 'step-signal-detail', 'step-signal-vector',

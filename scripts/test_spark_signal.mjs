@@ -198,9 +198,10 @@ assert.ok(chat.includes('receiptDetails('), 'receipts stay collapsed behind deta
 assert.equal((chat.match(/setInterval/g) || []).length >= 1, true);
 assert.ok(!chat.includes('SPARK_SIGNAL_POLL'), 'no new spark signal polling interval');
 assert.ok(chat.includes('const modelResident ='), 'resident governor still present');
-assert.ok(chat.includes('if (sparkBusy || (!allowPeakOnce && (peakBusy() || modelResident()))) return;'),
-  'sparkPoll governor guard, one bounded first-turn exception only');
-assert.ok(chat.includes('firstTalkSignalFetchDone'), 'first-turn fetch happens once');
+assert.ok(chat.includes('if (!allowPeakOnce && (peakBusy() || modelResident())) return Promise.resolve();'),
+  'sparkPoll governor guard with bounded pre-turn exception');
+assert.ok(chat.includes('if (sparkFlight) return sparkFlight;'), 'concurrent polls share one flight');
+assert.ok(chat.includes('shouldRefreshTurnSignals'), 'long idle turns can refresh');
 assert.ok(chat.includes('meta.step_signal'), 'step signal rides the same meta poll');
 assert.ok(chat.includes('TEACHER_NOT_BEAST_VOICE'), 'teacher behind glass unchanged');
 for (const id of ['spark-signal-applied', 'spark-signal-norm', 'spark-signal-blocks',

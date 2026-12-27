@@ -361,13 +361,13 @@
   const META_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json';
   const SPARK_STALE_MS = 15 * 60 * 1000;
   const SPARK_POLL_MS = LIGHT_TALK ? 5 * 60 * 1000 : 60 * 1000;
-  let sparkLast = null, sparkBusy = false;
+  let sparkLast = null, sparkFlight = null, lastSignalAttemptMs = null;
   // Spark signal for condition slots 18-53 and step signal for
   // condition62 slots 54-61 ride this same poll: the meta sparkPoll
   // already reads carries spark_signal vector36 and, when the Beast
   // lane publishes it, step_signal vector8. No new polling, no new
-  // interval, governor untouched except the one bounded first-turn
-  // fetch below. Both blocks are evaluated per turn (spark-signal.mjs
+  // interval. The resident-model governor has one bounded pre-turn
+  // exception when a signal is missing or aged. Both blocks are evaluated per turn (spark-signal.mjs
   // and step-signal.mjs) and frozen for the turn. Spark is fresh only
   // while tick age plus time since publish is at most 480 seconds
   // (producer 180 plus 300 poll slack); step runner and round slots
@@ -378,12 +378,11 @@
   // never used as runner t.
   let sparkSignalLast = null, sparkSignalModule = null;
   let stepSignalLast = null, stepSignalModule = null, conditioningModule = null;
-  let firstTalkSignalFetchDone = false;
   async function signalModules() {
     if (!sparkSignalModule || !stepSignalModule || !conditioningModule) {
       const loaded = await Promise.all([
         import('./zeref-brain/spark-signal.mjs?v=step1'),
-        import('./zeref-brain/step-signal.mjs?v=step1'),
+        import('./zeref-brain/step-signal.mjs?v=step2'),
         import('./zeref-brain/conditioning.mjs?v=step1'),
       ]);
       sparkSignalModule = loaded[0];
@@ -455,14 +454,15 @@
       + (receiptAge ? ', cycle ' + receiptAge : '')
       + '. SIMULATED on GitHub Actions, a normal computer.');
   }
-  async function sparkPoll(allowPeakOnce = false) {
+  function sparkPoll(allowPeakOnce = false) {
     // Governor: pollers pause beside a resident model. The single
-    // exception is allowPeakOnce, used once before the first Talk
-    // turn on LIGHT_TALK (bounded wait in talk(), single-flight
-    // reads, fail to exact zeros labelled). It never runs during
-    // generation and never repeats per turn.
-    if (sparkBusy || (!allowPeakOnce && (peakBusy() || modelResident()))) return;
-    sparkBusy = true;
+    // exception is allowPeakOnce, used before generation when the
+    // cached signals need refreshing. Single-flight, rate-limited,
+    // never started during generation. Failed reads leave honest zeros.
+    if (sparkFlight) return sparkFlight;
+    if (!allowPeakOnce && (peakBusy() || modelResident())) return Promise.resolve();
+    lastSignalAttemptMs = Date.now();
+    sparkFlight = (async () => {
     try {
       const responses = await Promise.all([
         fetchFresh(LATEST_URL),
@@ -498,8 +498,10 @@
     } catch {
       sparkShow();
     } finally {
-      sparkBusy = false;
+      sparkFlight = null;
     }
+    })();
+    return sparkFlight;
   }
   if (!LIGHT_TALK && !window.__zerefSafeMode) sparkPoll();
   // Pause while hidden: no polling, no reload, bounded small reads only.
@@ -1188,31 +1190,19 @@
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'HER54 runtime unavailable'].filter(Boolean).join('; ');
       }
-      // One bounded signal fetch before the first Talk turn on
-      // LIGHT_TALK. Light boot defers counters and the resident-model
-      // governor then starves sparkPoll, so without this the first
-      // turn after a long idle wake would feed stale zeros even
-      // though one small meta read fits before generation starts.
-      // Wait capped at 2.5 seconds, single-flight reads, once per
-      // page load, never during generation. A failure or timeout
-      // leaves the honest absent or stale receipt and exact zeros.
-      // Code evidence only; no phone proof is claimed here.
-      if (LIGHT_TALK && !firstTalkSignalFetchDone) {
-        firstTalkSignalFetchDone = true;
-        const signalMetaAgeMs = sparkSignalLast && Number.isFinite(sparkSignalLast.publishedAtMs)
-          ? Date.now() - sparkSignalLast.publishedAtMs : null;
-        if (signalMetaAgeMs === null || signalMetaAgeMs > 300 * 1000) {
-          await Promise.race([sparkPoll(true), sleep(2500)]);
-        }
+      // Refresh before generation, not just the first turn. A resident
+      // phone model pauses background pollers indefinitely, so a long
+      // idle session otherwise starves both condition blocks.
+      // At most one attempt per 30s, 2.5s wait, shared in-flight read.
+      // Never re-date old data; stale/absent slots remain exact zero.
+      let sparkTurn = await sparkSignalForTurn();
+      if (sparkTurn.stepModule?.shouldRefreshTurnSignals(sparkTurn.evaluation,
+          sparkTurn.stepEvaluation, lastSignalAttemptMs, Date.now())) {
+        await Promise.race([sparkPoll(true), sleep(2500)]);
+        sparkTurn = await sparkSignalForTurn();
       }
-      // Conditioning vector, frozen for this turn, length matching
-      // the served manifest: HER54 slots 0-17, fresh spark vector36
-      // in slots 18-53 (stale or absent exact zeros), and on a 62 pin
-      // step vector8 in slots 54-61 with absent and stale slots exact
-      // zero. HER54 hash features 19-53 are overwritten either way
-      // and never reach the brain. condition54 itself stays the
-      // HER54 state for the hash, archive, and heartbeat records.
-      const sparkTurn = await sparkSignalForTurn();
+      // Conditioning is frozen for this turn: HER54 0-17, spark 18-53,
+      // step 54-61. Archive and heartbeat still keep the original HER54.
       const sparkEvaluation = sparkTurn.evaluation;
       const stepEvaluation = sparkTurn.stepEvaluation;
       const conditionDimensions = brain.conditioning && brain.conditioning.dimensions
