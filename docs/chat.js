@@ -916,7 +916,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2b');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2b-heb1');
     }).then((m) => m.loadBrain(target, (p) => {
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
@@ -1514,7 +1514,7 @@
       } catch (err) {
         note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
       }
-      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record' });
+      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true });
       const conditionMode = brain.conditioning && brain.conditioning.input
         ? 'onnx_' + brain.conditioning.input : 'prompt_only';
       const heartbeatReceipt = await recordHeartbeat({
@@ -1571,6 +1571,20 @@
       receiptLines.push(adaptive.persisted
         ? 'Hebbian fast state persisted in IndexedDB · turn ' + adaptive.turn + ' · state sha256 ' + adaptive.sha256
         : 'Hebbian state not confirmed persisted' + (adaptive.error ? ' · ' + adaptive.error : ''));
+      const directGrowth = r.adaptiveState?.growth;
+      if (directGrowth) {
+        receiptLines.push('Fast weights DERIVED · applied Δ ' + directGrowth.applied_delta_norm.toPrecision(5)
+          + ' · norm ' + directGrowth.weight_norm_before.toPrecision(5) + ' to '
+          + directGrowth.weight_norm_after.toPrecision(5) + ' · cap 1 · turn '
+          + r.adaptiveState.turn + ' · readback ' + (r.adaptiveState.readback_verified ? 'verified' : 'not verified')
+          + ' · intended pre-cap delta unavailable');
+        const growLine = $('grow-line');
+        if (growLine) growLine.textContent = 'This device, last completed reply: fast weights Δ '
+          + directGrowth.applied_delta_norm.toPrecision(5) + ', norm '
+          + directGrowth.weight_norm_after.toPrecision(5) + ' / 1, turn '
+          + r.adaptiveState.turn + '. ' + (r.adaptiveState.readback_verified
+            ? 'Saved and verified locally.' : 'Local save not verified.') + ' Separate from public training.';
+      }
       if (memoryReceipt)
         receiptLines.push('Git-ready memory event persisted locally · sequence ' + memoryReceipt.sequence + ' · sha256 ' + memoryReceipt.hash);
       if (heartbeatReceipt)

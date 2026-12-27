@@ -241,7 +241,7 @@ try:
               conditionSparkSignal: spark, conditionStepSignal: step };
             // Always start with identical zero caches. Observe raw logits
             // before sampling, penalties, special token masks or EOS.
-            const run = async (lo,hi) => {
+            const run = async (lo,hi,initialFastState=null) => {
               let raw;
               const wrapper = { inputNames, run: async feeds => {
                 const result = await session.run(feeds);
@@ -249,9 +249,9 @@ try:
                 return result;
               }};
               const res = await core.generate(ort,wrapper,manifest.dims,ids,
-                {...opts,maxNewTokens:1,initialCondition:built.vector62.slice().fill(0,lo,hi)});
+                {...opts,maxNewTokens:1,initialFastState,initialCondition:built.vector62.slice().fill(0,lo,hi)});
               if (!raw?.length || !raw.every(Number.isFinite)) throw Error('invalid prefill logits');
-              return {raw, 
+              return {raw, fastState:res.fastState,
                 l2: Math.sqrt(res.fastState.reduce((s,v) => s + v*v,0))};
             };
             const full = await run(0,0);
@@ -266,6 +266,27 @@ try:
               mask:built.presentMask.filter(Boolean).length,
               sparkMaxAbs:await delta(18,54),stepMaxAbs:await delta(54,62),
               fastFromZeroL2:full.l2, step:built.vector62.slice(54), pairs:[] };
+            // Prove the real model's output matrix survives IndexedDB
+            // and affects the next inference. An isolated test session,
+            // never the owner's chain or training state.
+            const fastStore = await import('./zeref-brain/adaptive-state.mjs');
+            const testKey = 'inference-effect-test';
+            const saved = await fastStore.saveVerifiedHebbianTurn({
+              sessionKey:testKey, checkpointPin:manifest.provenance.training_steps, stepCount:1,
+              before:new Float32Array(full.fastState.length), after:full.fastState});
+            const restored = await fastStore.restoreHebbianFastState({
+              sessionKey:testKey, expectedCheckpointPin:manifest.provenance.training_steps});
+            if (!saved.readback_verified || restored.status !== 'OK' ||
+                saved.sha256 !== restored.sha256 || !(saved.growth.applied_delta_norm > 0))
+              throw Error('real fast weight readback failed');
+            const carried = await run(0,0,restored.fastState);
+            const carryLogitDelta = full.raw.reduce((m,v,i) => Math.max(m,Math.abs(v-carried.raw[i])),0);
+            if (!(carryLogitDelta > 0)) throw Error('restored fast weights did not affect next mouth');
+            const next = await fastStore.saveVerifiedHebbianTurn({
+              sessionKey:testKey,checkpointPin:manifest.provenance.training_steps,stepCount:2,
+              before:restored.fastState,after:carried.fastState});
+            signalReplay.fastPersistence = {first:saved.growth, second:next.growth,
+              turn:next.stepCount, sha256:next.sha256, verified:next.readback_verified, carryLogitDelta};
             // Same pin, fresh fast state, same question. No admission or
             // scoring. Preserve the actual output even on a miss.
             for (const [history,text] of [
@@ -358,6 +379,10 @@ try:
         persisted = page.evaluate("""async () => {
           const adaptive = await import('./zeref-brain/adaptive-state.mjs');
           const state = await adaptive.restoreHebbianFastState({ expectedCheckpointPin: 48304 });
+          const manifest = await (await fetch('./zeref-brain/manifest.json')).json();
+          const actual = await adaptive.restoreHebbianFastState({sessionKey:'inference-effect-test',expectedCheckpointPin:48304});
+          if (manifest.conditioning?.dimensions === 62 && (actual.status !== 'OK' || actual.stepCount !== 2))
+            throw Error('real model fast weights did not survive reload');
           const db = await new Promise((resolve, reject) => {
             const request = indexedDB.open('zeref_session_context_v1', 4);
             request.onsuccess = () => resolve(request.result);
@@ -380,7 +405,7 @@ try:
           if (!experimentalCheck.valid || experimentalCheck.checked !== 2 || experimentalRecall.matches.length !== 1)
             throw new Error('separate experimental ledger did not survive reload and retrieval');
           if (Object.keys(localStorage).length !== 0) throw new Error('localStorage is not empty after reload');
-          return { state: state.status, turn: state.stepCount, transcriptIdentity: record.sessionKey,
+          return { state: state.status, turn: state.stepCount, transcriptIdentity: record.sessionKey, actualFastState:actual.status, actualFastTurn:actual.stepCount,
             experimentalEntries: experimentalCheck.checked };
         }""".replace("48304", str(EXPECTED_PIN)))
         if errors:

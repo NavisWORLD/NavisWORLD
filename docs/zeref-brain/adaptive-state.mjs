@@ -85,3 +85,36 @@ export async function restoreHebbianFastState({ sessionKey = DEFAULT_SESSION_KEY
   if (!fastState.every(Number.isFinite)) return { status: 'TAMPER_DETECTED', fastState: null };
   return { status: 'OK', checkpointPin: record.checkpointPin, stepCount: record.stepCount, sha256: actual, fastState };
 }
+
+
+// The ONNX mouth returns the capped fast matrix, not the pre-cap
+// candidate. Measure actual movement in that matrix; do not infer an
+// intended delta from a norm difference or invent a pre-cap value.
+export function measureFastTurn(before, after) {
+  if (!before?.length || before.length !== after?.length) throw new Error('fast weight shape mismatch');
+  let b = 0, a = 0, d = 0;
+  for (let i = 0; i < before.length; ++i) {
+    const x = before[i], y = after[i];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('nonfinite fast weight');
+    b += x*x; a += y*y; d += (y-x)*(y-x);
+  }
+  const normBefore = Math.sqrt(b), normAfter = Math.sqrt(a), appliedDelta = Math.sqrt(d);
+  if (normAfter > 1.00001) throw new Error('ONNX fast weight cap violated');
+  return { schema: 'zeref-browser-fast-turn/v1', label: 'DERIVED',
+    intended_delta_norm: null, intended_status: 'pre-cap matrix not exported by ONNX',
+    applied_delta_norm: appliedDelta, applied: appliedDelta > 0,
+    weight_norm_before: normBefore, weight_norm_after: normAfter, frobenius_cap: 1 };
+}
+
+// Verify the actual durable readback before a turn is called persisted.
+// No additional model, no tensor retention, only the bounded fast matrix.
+export async function saveVerifiedHebbianTurn({sessionKey, checkpointPin, stepCount, before, after}) {
+  const growth = measureFastTurn(before, after);
+  const saved = await saveHebbianFastState({sessionKey, checkpointPin, stepCount, fastState: after});
+  const readback = await restoreHebbianFastState({sessionKey, expectedCheckpointPin: checkpointPin});
+  if (readback.status !== 'OK' || readback.stepCount !== stepCount ||
+      readback.sha256 !== saved.sha256 || readback.fastState.length !== after.length) {
+    throw new Error('Hebbian IndexedDB readback did not match committed turn');
+  }
+  return {...saved, growth, readback_verified: true};
+}

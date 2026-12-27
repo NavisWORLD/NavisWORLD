@@ -7,7 +7,7 @@ export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
 import { reply, resolveConditioningSpec } from './core.mjs?v=fold1b';
 import { loadRecord } from './qrec.mjs';
-import { restoreHebbianFastState, saveHebbianFastState } from './adaptive-state.mjs';
+import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from './adaptive-state.mjs?v=heb1';
 
 const BASE = new URL('./', import.meta.url);
 const CACHE = 'zeref-brain-v1';
@@ -271,15 +271,17 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
             && (opts.conditionDiagnostics ?? opts.condition54Diagnostics) === true });
       try {
         const nextStepCount = adaptiveStepCount + 1;
-        const saved = await saveState({
-          sessionKey,
-          checkpointPin: man.provenance.training_steps,
-          stepCount: nextStepCount,
-          fastState: result.fastState,
-        });
+        const growth = measureFastTurn(adaptiveFastState, result.fastState);
+        const saved = custom
+          ? await saveState({sessionKey, checkpointPin: man.provenance.training_steps,
+              stepCount: nextStepCount, fastState: result.fastState})
+          : await saveVerifiedHebbianTurn({sessionKey, checkpointPin: man.provenance.training_steps,
+              stepCount: nextStepCount, before: adaptiveFastState, after: result.fastState});
         adaptiveFastState = Float32Array.from(result.fastState);
         adaptiveStepCount = nextStepCount;
-        return { ...result, adaptiveState: { persisted: !custom, staged: !!custom, turn: nextStepCount, sha256: saved.sha256 } };
+        return { ...result, adaptiveState: { persisted: !custom && saved.readback_verified === true,
+          staged: !!custom, turn: nextStepCount, sha256: saved.sha256, growth,
+          readback_verified: !custom && saved.readback_verified === true } };
       } catch (err) {
         return { ...result, adaptiveState: { persisted: false,
           error: err && err.message ? err.message : 'adaptive state persistence failed' } };
