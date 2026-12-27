@@ -252,7 +252,7 @@ def validate_live_tick(live, head, diary, now=None, max_age_seconds=1500):
 def collect(token: str | None) -> dict:
     now = z.iso(z.utc_now())
     diary, diary_err = z.get_json(z.DIARY_LATEST)
-    pin, pin_err = z.get_json(z.PIN_JSON)
+    pin, pin_err, pin_transport, pin_raw_error = z.get_public_pin(token)
     said_issue, said_err = last_said_from_issues(token)
     said_explore = last_said_from_explore()
     said = max([s for s in (said_issue, said_explore) if s and s.get("at")], key=lambda s: s["at"], default=None)
@@ -297,10 +297,21 @@ def collect(token: str | None) -> dict:
         elif spark_err is None:
             spark_err = ledger_err
 
-    live_tick, live_tick_err = z.get_json(z.LIVE_TICK_LATEST)
-    live_head, live_head_err = z.get_json(z.LIVE_TICK_HEAD)
+    live_tick, live_tick_err = z.get_json(z.LIVE_TICK_LATEST, timeout=10)
+    live_head, live_head_err = z.get_json(z.LIVE_TICK_HEAD, timeout=10)
     heartbeat = validate_live_tick(live_tick, live_head, diary, now=z.utc_now())
+    live_tick_transport = "raw"
+    live_tick_commit = None
+    live_tick_raw_error = live_tick_err or live_head_err
+    if heartbeat is None and isinstance(diary, dict):
+        live_tick_raw_error = live_tick_raw_error or "raw pair validation failed"
+        tick, head, live_tick_commit, live_tick_err = z.get_verified_live_tick_pair(token)
+        heartbeat = validate_live_tick(tick, head, diary, now=z.utc_now())
+        live_tick_transport = "github_contents_verified_pair" if heartbeat is not None else "unavailable"
+        if heartbeat is not None:
+            live_tick_err = None
     if heartbeat is None:
+        live_tick_transport = "unavailable"
         heartbeat = {
             "state": "DOWN",
             "label": "SIMULATED per-second tick unavailable or identity mismatch",
@@ -328,9 +339,12 @@ def collect(token: str | None) -> dict:
         "fetched_at": now,
         "sources": {
             "diary": {"url": z.DIARY_LATEST, "error": diary_err},
-            "pin": {"url": z.PIN_JSON, "error": pin_err},
+            "pin": {"url": z.PIN_JSON, "error": pin_err, "transport": pin_transport,
+                    "raw_error": pin_raw_error},
             "spark_onyxx": {"url": z.SPARK_LATEST if spark_live is not None else z.ONYXX_CYCLES_JSONL, "error": spark_err},
-            "live_tick": {"url": z.LIVE_TICK_LATEST, "head_url": z.LIVE_TICK_HEAD, "error": live_tick_err},
+            "live_tick": {"url": z.LIVE_TICK_LATEST, "head_url": z.LIVE_TICK_HEAD, "error": live_tick_err,
+                          "transport": live_tick_transport, "source_commit": live_tick_commit,
+                          "raw_error": live_tick_raw_error},
             "last_said": {"error": said_err},
         },
         "heartbeat": heartbeat,
