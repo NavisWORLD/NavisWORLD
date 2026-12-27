@@ -103,7 +103,7 @@
   var groups = {
     presence: ['talking-presence.mjs?v=fold1'],
     models: ['onyxx-models.mjs?v=lean1'],
-    settings: ['onyxx-providers.mjs?v=talkfix1', 'onyxx-device-compute.mjs?v=talkfix1'],
+    settings: ['onyxx-models.mjs?v=fold1', 'onyxx-providers.mjs?v=talkfix1', 'onyxx-device-compute.mjs?v=talkfix1'],
     math: ['onyxx-sender.mjs?v=talkfix1', 'onyxx-ledger.js?v=sections1'],
     ledger: ['onyxx-ledger.js?v=sections1'],
     zeref: ['moonwraith/lazy-panel.mjs?v=talkfix1', 'zeref-brain/git-sync-ui.mjs?v=talkfix1']
@@ -116,13 +116,13 @@
     groups[name].forEach(function (src) { import('./' + src).catch(function () { /* tab stays usable */ }); });
   }
   window.__zerefLoadGroup = loadGroup;
-  var tabGroups = { 'tab-models': 'models', 'tab-settings': 'settings', 'tab-math': 'math', 'tab-zeref': 'zeref', 'tab-info': 'ledger' };
+  var tabGroups = { 'tab-settings': 'settings', 'tab-math': 'math', 'tab-zeref': 'zeref', 'tab-info': 'ledger' };
   Object.keys(tabGroups).forEach(function (id) {
     var t = document.getElementById(id);
     if (t) t.addEventListener('click', function () { loadGroup(tabGroups[id]); }, { once: true });
   });
   var recover = document.getElementById('safe-small-model');
-  if(recover)recover.addEventListener('click',function(){window.__zerefAllowSmallHelperOnce=true;var t=document.getElementById('tab-models');if(t)t.click();loadGroup('models')});
+  if(recover)recover.addEventListener('click',function(){window.__zerefAllowSmallHelperOnce=true;var t=document.getElementById('tab-settings');if(t)t.click();loadGroup('models')});
   var msg = document.getElementById('msg');
   if (msg && !safe) msg.addEventListener('focus', function () {
     // Presence is a layer beside the composer, never a peak beside a
