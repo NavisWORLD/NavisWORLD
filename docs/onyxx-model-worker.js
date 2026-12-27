@@ -75,7 +75,7 @@ self.onmessage = async (e) => {
       env.allowLocalModels = false;
       env.useBrowserCache = true;
       if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
-        env.backends.onnx.wasm.numThreads = 1;
+        env.backends.onnx.wasm.numThreads = 1; // GitHub Pages has no cross-origin isolation, so no SharedArrayBuffer threads; WebGPU is the fast path when present
       }
       const selectedDtype = msg.dtype;
       // Lean session build: no graph optimizer duplication, sequential
@@ -129,6 +129,14 @@ self.onmessage = async (e) => {
     } catch (err) {
       generator = null;
       loadedId = null;
+      // Plain receipt first, raw reason kept: a memory or device
+      // failure must read as a next step, not a stack dump.
+      const raw = err && err.message ? err.message : 'model load failed';
+      const plain = /memory|allocation|out of|oom/i.test(raw)
+        ? 'ran out of memory building this variant; a smaller helper is the downshift. Raw: ' + raw
+        : /webgpu|gpu|adapter|device/i.test(raw) && msg.device === 'webgpu'
+          ? 'WebGPU path failed on this device; the WASM downshift is next when admitted. Raw: ' + raw
+          : raw;
       self.postMessage({
         type: 'error',
         modelId: msg.modelId,
@@ -136,7 +144,7 @@ self.onmessage = async (e) => {
         device: msg.device,
         errorName: err && err.name ? err.name : 'Error',
         stack: err && err.stack ? String(err.stack).slice(0, 2400) : '',
-        message: err && err.message ? err.message : 'model load failed',
+        message: plain,
       });
     }
     return;
