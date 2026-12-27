@@ -762,10 +762,19 @@
     try { return 'caches' in window && !!(await (await caches.open('zeref-brain-v1')).match(new URL('zeref-brain/zeref-step.onnx?sha256=' + man.onnx.sha256, location.href).href)); } catch { return false; }
   }
   async function pinnedPreflight(man) {
-    const m = await import('./model-preflight.mjs?v=1');
+    const m = await import('./model-preflight.mjs?v=lean1');
+    // Stale saved copies go before the space check, with a plain
+    // receipt. A fresh download needs the space, so saved teacher
+    // copies go too; a saved brain only needs old pins cleaned.
+    const cachedFirst = await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href));
+    const receipt = await m.evictStaleModelCaches({
+      keepBrainSha: man && man.onnx ? man.onnx.sha256 : null,
+      teacherMode: cachedFirst ? 'none' : 'all',
+    });
+    const evictText = m.evictReceiptText(receipt);
     const device = await m.collectDeviceInputs();
     const cachedBytes = await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href));
-    return {plan:m.planModelPreflight({...device,isIOS:IS_IOS,kind:'pinned',device:'wasm',modelBytes:man?.onnx?.bytes,cachedBytes,contextTokens:448,safeMode:window.__zerefSafeMode}),text:m.preflightText};
+    return {plan:m.planModelPreflight({...device,isIOS:IS_IOS,kind:'pinned',device:'wasm',modelBytes:man?.onnx?.bytes,cachedBytes,contextTokens:448,safeMode:window.__zerefSafeMode}),text:m.preflightText,evictText};
   }
   // A newer approved checkpoint the pin poll found. It is loaded only when
   // the user taps the brain button, never on its own: loading a second 96.7 MB
@@ -849,8 +858,8 @@
     // same path, so a retry no longer repeats the out-of-memory start.
     setPeak(true);
     loading = Promise.resolve(sparkWarm).then(async () => {
-      const {plan,text} = await pinnedPreflight(target);
-      bLine.textContent='Preflight: '+text(plan);
+      const {plan,text,evictText} = await pinnedPreflight(target);
+      bLine.textContent='Checking this device first. '+(evictText?evictText+' ':'')+text(plan);
       if(!plan.allowed)throw new Error(text(plan));
       if(brainLoadAbort.signal.aborted)throw new Error('Model load stopped');
       return unloadResidentForBrain();
@@ -859,7 +868,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      return import('./zeref-brain/brain.mjs?v=preflight1');
+      return import('./zeref-brain/brain.mjs?v=lean1');
     }).then((m) => m.loadBrain(target, (p) => {
       bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
