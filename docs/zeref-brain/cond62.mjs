@@ -16,7 +16,14 @@ export const COND62_SCHEMA = 'beastbox-cond62/v1';
 export const COND62_WIDTH = 62;
 export const DYN12_STALE_AFTER_S = 900;
 export const HER54_BODY_STALE_AFTER_S = 900;
-export const SPARK_STALE_AFTER_S = 480;
+export const SPARK_PRODUCER_STALE_AFTER_S = 180;
+export const SPARK_TRANSPORT_SLACK_S = 300;
+// Consumer bound: producer bound plus transport slack for the 300
+// to 600 s Onyxx meta cadence, the bound browser Talk already
+// contracted. Age always receipted; past 480 s exact zeros mask
+// false labelled STALE, every route.
+export const SPARK_STALE_AFTER_S =
+  SPARK_PRODUCER_STALE_AFTER_S + SPARK_TRANSPORT_SLACK_S;
 export const STEP_RUNNER_STALE_AFTER_S = 480;
 export const STEP_ROUND_STALE_AFTER_S = 480;
 
@@ -175,6 +182,25 @@ function stepParts(block, nowS) {
     runnerAgeS, blockAgeS };
 }
 
+// Guest isolation by data provenance, not source names. Only
+// guestBlock() at a public producer boundary mints branded
+// provenance; a hand-made block with a guest-looking source name
+// is refused by buildCond62 in guest scope.
+const guestProvenanceBrand = new WeakSet();
+export const PUBLIC_GUEST_PRODUCERS = new Set([
+  'live_routing_public', 'routed_quantum_band', 'guest_routed_d12',
+]);
+export function guestBlock({ values, age_s, producer, label = null, mask = null } = {}) {
+  if (!PUBLIC_GUEST_PRODUCERS.has(producer)) {
+    throw new Error('guest producer ' + JSON.stringify(producer ?? null)
+      + ' is not on the public allowlist');
+  }
+  const provenance = { data_scope: 'guest', private_signals: false,
+    producer, authorization: 'public_route_no_private_store' };
+  guestProvenanceBrand.add(provenance);
+  return { values, mask, age_s, source: 'guest:' + producer, label, provenance };
+}
+
 // Build the cond62 vector, present mask, and receipt. nowMs is
 // injected epoch milliseconds; deterministic in tests.
 export function buildCond62({ scope, nowMs = null, dyn12 = null,
@@ -183,12 +209,18 @@ export function buildCond62({ scope, nowMs = null, dyn12 = null,
     throw new Error('unknown cond62 scope ' + JSON.stringify(scope ?? null));
   }
   if (scope === 'guest') {
-    for (const [name, block] of [['dyn12', dyn12], ['her54_body', her54Body]]) {
+    for (const [name, block] of [['dyn12', dyn12], ['her54Body', her54Body]]) {
       if (block && typeof block === 'object' && block.values != null) {
-        const source = String(block.source || '');
-        if (!/^(guest|public)[:/]/.test(source)) {
-          throw new Error('guest cond62 ' + name + ' source ' + JSON.stringify(source)
-            + ' is not a named guest or public source; owner signals never enter a guest vector');
+        const prov = block.provenance;
+        const ok = prov && typeof prov === 'object'
+          && guestProvenanceBrand.has(prov)
+          && prov.data_scope === 'guest'
+          && prov.private_signals === false
+          && PUBLIC_GUEST_PRODUCERS.has(prov.producer);
+        if (!ok) {
+          throw new Error('guest cond62 ' + name + ' lacks public data '
+            + 'provenance; source names do not authorize guest data and '
+            + 'owner signals never enter a guest vector');
         }
       }
     }
