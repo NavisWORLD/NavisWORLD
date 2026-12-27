@@ -102,7 +102,7 @@
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
     presence: ['talking-presence.mjs?v=fold1'],
-    models: ['onyxx-models.mjs?v=preflight1'],
+    models: ['onyxx-models.mjs?v=lean1'],
     settings: ['onyxx-providers.mjs?v=talkfix1', 'onyxx-device-compute.mjs?v=talkfix1'],
     math: ['onyxx-sender.mjs?v=talkfix1', 'onyxx-ledger.js?v=sections1'],
     ledger: ['onyxx-ledger.js?v=sections1'],
