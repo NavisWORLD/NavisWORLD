@@ -1,0 +1,87 @@
+import assert from 'node:assert';
+import { existsSync, readFileSync } from 'node:fs';
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const index = read('docs/index.html');
+const chat = read('docs/chat.js');
+const boot = read('docs/boot-guard.js');
+const ledger = read('docs/onyxx-ledger.js');
+const onyxx = read('docs/onyxx-console.html');
+const consoleJs = read('docs/onyxx-console.js');
+const sections = ['Guide','Talk','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'];
+
+// Section navigation: nine plain sections on both pages.
+for (const name of sections) {
+  assert.match(index, new RegExp('data-section="' + name.toLowerCase() + '"[^>]*>' + name + '<'), 'index section ' + name);
+  assert.match(onyxx, new RegExp('>' + name + '<'), 'onyxx section ' + name);
+}
+assert.match(index, /class="section-bar"/); assert.match(onyxx, /class="section-bar"/);
+assert.match(chat, /__zerefOpenSection/);
+for (const alias of ['guide','create','senses','growth','eternity','planetary','receipts']) {
+  assert.match(chat, new RegExp(alias + ": \\['"), 'hash alias ' + alias);
+}
+
+// Route preservation: every inventoried page and panel still resolves.
+for (const route of ['docs/index.html','docs/onyxx-console.html','docs/onyxx-her54.html','docs/thoughts.html','docs/universe-model.html','docs/heartbeat-observatory.html','docs/robot/index.html','docs/zeref-brain/parity.html','docs/zeref-brain/manifest.json']) {
+  assert.ok(existsSync(new URL('../' + route, import.meta.url)), 'route kept ' + route);
+}
+for (const id of ['tab-talk','tab-info','tab-zeref','tab-math','tab-models','tab-settings','tab-planetary','panel-talk','panel-info','panel-zeref','panel-math','panel-models','panel-settings','panel-planetary','senses','music','call-screen','create-continuant','receipts-index','planetary']) {
+  assert.match(index, new RegExp('id="' + id + '"'), 'index id kept ' + id);
+}
+for (const tab of ['all','overview','learning','math','senses','system','help','planetary']) {
+  assert.match(onyxx, new RegExp('data-tab="' + tab + '"'), 'onyxx tab kept ' + tab);
+}
+for (const href of ['onyxx-console.html','onyxx-her54.html','thoughts.html','universe-model.html','heartbeat-observatory.html','robot/','zeref-brain/parity.html']) {
+  assert.ok(index.includes('href="' + href + '"'), 'guide link ' + href);
+}
+
+// Lazy loading: heavy modules are not in the initial graph.
+const indexScripts = [...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
+assert.deepEqual(indexScripts, ['boot-guard.js?v=sections1','chat.js?v=sections1'], 'index initial scripts Talk only');
+assert.doesNotMatch(index, /<script[^>]+(onyxx-ledger|onyxx-models|onyxx-voice|moonwraith|ort|onnx)/i);
+const onyxxScripts = [...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
+assert.deepEqual(onyxxScripts, ['onyxx-console.js?v=sections1'], 'onyxx initial scripts core only');
+assert.match(onyxx, /data-lazy-voice="onyxx-voice\.mjs/);
+assert.match(consoleJs, /import\('\.\/onyxx-voice\.mjs\?v=sections1'\)/);
+assert.match(consoleJs, /pointerdown', loadVoice/);
+// Desktop idle loads presence only, never every group at once.
+assert.doesNotMatch(boot, /Object\.keys\(groups\)\.forEach\(loadGroup\)/);
+assert.match(boot, /loadGroup\('presence'\)/);
+assert.match(boot, /ledger: \['onyxx-ledger\.js\?v=sections1'\]/);
+assert.match(boot, /'tab-info': 'ledger'/);
+assert.match(ledger, /openPanel/);
+// Onyxx secondary receipts run one at a time, bit by bit.
+assert.match(consoleJs, /const secondary = \[/);
+assert.match(consoleJs, /for \(const step of secondary\)/);
+assert.doesNotMatch(consoleJs, /Promise\.allSettled\(\[renderTeacher/);
+// No eager heavy assets: song preload none, hidden images lazy.
+assert.match(index, /<audio id="song" preload="none"/);
+assert.doesNotMatch(index, /rel="preload"[^>]+(onnx|wasm|glb|mp3)/i);
+
+// Voice everything, gesture only, borrowed mouth, honest Unavailable.
+for (const id of ['mic','call-open','talk-voice-toggle','voice-toggle','voice-test','voice-stop','call-listen']) {
+  assert.match(index, new RegExp('id="' + id + '"'), 'voice control ' + id);
+}
+assert.ok((index.match(/data-voice-read=/g) || []).length >= 4, 'voice read in guide create planetary receipts');
+assert.match(chat, /borrowed mouth/); assert.match(chat, /Unavailable in this browser/);
+for (const id of ['onyxx-voice-speak','onyxx-voice-stop','onyxx-voice-listen','onyxx-sight-toggle','onyxx-sound-toggle']) {
+  assert.match(onyxx, new RegExp('id="' + id + '"'), 'onyxx voice control ' + id);
+}
+
+// Receipts collapsed, planetary shadow only, create path clear.
+assert.match(index, /<details class="receipts-index" id="receipts-index">/);
+assert.doesNotMatch(index, /<details class="receipts-index"[^>]* open/);
+assert.match(index, /Shadow status only/); assert.match(index, /No live P2P runs here/);
+assert.match(onyxx, /SHADOW/); assert.match(onyxx, /no live P2P/);
+assert.match(index, /Create your own continuant/); assert.match(index, /never a merged mind/);
+assert.match(index, /TEACHER_NOT_BEAST_VOICE/);
+
+// DOM node budget, bounded resident first paint.
+const tags = html => (html.match(/<[a-zA-Z]/g) || []).length;
+assert.ok(tags(index) <= 680, 'index DOM budget ' + tags(index));
+assert.ok(tags(onyxx) <= 900, 'onyxx DOM budget ' + tags(onyxx));
+
+// No em dashes in the changed surfaces.
+for (const [name, text] of [['index',index],['chat',chat],['boot',boot],['onyxx',onyxx],['console',consoleJs]]) {
+  assert.doesNotMatch(text, /—/, 'no em dash in ' + name);
+}
+console.log('sections lazy contract: PASS indexTags=' + tags(index) + ' onyxxTags=' + tags(onyxx));
