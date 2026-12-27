@@ -537,3 +537,10 @@ html.ios-light body{background:#0b0820}
 .receipts-index summary{cursor:pointer;font-weight:700;min-height:44px}
 .create-continuant{border:1px solid rgba(103,232,249,.5);border-radius:16px;padding:12px 14px}
 @media (prefers-reduced-motion: reduce){.section-bar{scroll-behavior:auto}}
+
+/* The call sheet must scroll on a small Safari viewport. A centered fixed
+   flex column clipped End call below the screen when receipts were long. */
+.call-screen{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;justify-content:flex-start;max-height:100dvh}
+.call-screen>*{flex-shrink:0}
+.call-actions{position:sticky;bottom:0;z-index:2;background:#0b1020;padding:8px 0 calc(8px + env(safe-area-inset-bottom));width:100%}
+@media(max-width:600px){.call-screen{gap:8px;padding-top:calc(env(safe-area-inset-top) + 12px)}.call-avatar{width:104px;height:104px}.call-screen h2{margin:3px 0}.call-screen p{margin:4px 0}}

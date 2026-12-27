@@ -5,7 +5,7 @@
 @media(max-width:700px){header,main,footer{padding-inline:14px}header{padding-block:14px}nav{padding-inline:10px}main{padding-top:12px}.grid{grid-template-columns:1fr;gap:12px;margin-top:12px}.card,.hero{padding:18px;border-radius:19px}.hero{min-height:215px}.hero svg{width:70%;right:-17%}.hero p{max-width:60%;font-size:.88rem}.hero h1{font-size:1.9rem;max-width:64%}.hero .row{gap:5px}.hero .row button{padding:7px 12px}.chip{font-size:.64rem}header .sub{display:none}.composer button{font-size:.9rem}h2{font-size:1.25rem}}
 .orb{width:74px;height:74px;border-radius:50%;margin:8px auto;background:radial-gradient(circle at 35% 30%,#fff,#92f3f4 30%,#9d9efa 58%,#2b2867);box-shadow:0 0 42px #847cff}.bars{display:flex;gap:4px;align-items:end;height:54px}.bars i{flex:1;background:linear-gradient(#9ceadf,#847cff);border-radius:4px;min-height:4px}
 #consent{max-width:440px;padding:24px}#hosting{font-size:.9rem;padding:8px 12px}#hosting[aria-pressed=true]{color:#a3f1da;border-color:#589e94}
-</style><link rel="stylesheet" href="galaxy-shell.css?v=1"></head>
+</style><link rel="stylesheet" href="galaxy-shell.css?v=2"></head>
 <body class="galaxy-math"><header><div><span class="mark">✦</span><b>ZEREF</b> <span class="sub"> / &nbsp; Live Math</span></div><button id="beast" class="chip">My beast</button></header>
 <nav id="nav" aria-label="Galaxy guide"></nav>
 <main><section id="talk">
@@ -459,7 +459,7 @@ async function storeModel(man, blob) {
     const c = await caches.open(CACHE);
     for (const req of await c.keys()) if (!req.url.endsWith(man.onnx.sha256)) await c.delete(req); // older pins
     await c.put(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href,
-      new Response(blob, { headers: { 'Content-Type': 'application/octet-stream' } }));
+      new Response(blob, { headers: { 'Content-Type': 'application/octet-stream', 'X-Zeref-Bytes': String(man.onnx.bytes) } }));
     return true;
   } catch { return false; }
 }
@@ -849,7 +849,7 @@ function refresh(){
  $('count').textContent=text.value.length+' / 700'
 }
 // No persisted compute grant. Only a user action may start an inference worker.
-let hosting=false,afterConsent=null;
+let hosting=false,afterConsent=null,preflightBusy=false;
 function updateHostPanel(){const box=$('host-status');if(box)box.textContent=(hosting?'Device on':'Device off')+' · '+(worker?'Worker active (pinned WASM / CPU)':'Model unloaded')+' · '+cap+' reply token cap. Last prompt '+(active?.receipt?.tokens??'not run')+' tokens.'}
 function hostState(allowed){
  hosting=allowed;
@@ -880,7 +880,17 @@ $('agree').onclick=()=>{
  say('Local compute allowed for this visit. Stop to revoke.');
  action?.()
 };
-function release(){clearTimeout(timer);clearTimeout(idle);worker?.terminate();worker=null;updateHostPanel()}
+const MODEL_PEAK_KEY='zeref-live-math-model-peak-v1';
+let releaseModelLease=null;
+async function acquireModelLease(){
+ if(releaseModelLease)return true;
+ if(!navigator.locks?.request)return true;
+ return new Promise(resolve=>navigator.locks.request('zeref-model-resident-v1',{mode:'exclusive',ifAvailable:true},lock=>{
+  if(!lock){resolve(false);return}resolve(true);return new Promise(done=>{releaseModelLease=done})
+ }).catch(()=>resolve(false)))
+}
+function release(){clearTimeout(timer);clearTimeout(idle);worker?.terminate();worker=null;if(releaseModelLease){const done=releaseModelLease;releaseModelLease=null;setTimeout(done,1800)}try{sessionStorage.removeItem(MODEL_PEAK_KEY)}catch{}updateHostPanel()}
+try{if(sessionStorage.getItem(MODEL_PEAK_KEY))say('Prior model session ended unexpectedly. Device is off; choose Use this device to check memory again.')}catch{}
 function reset(){busy=false;$('send').disabled=!active;text.readOnly=false;clearTimeout(timer)}
 function stop(reason='Stopped. Draft kept.'){
  revokeHost();release();endCall();if(!committing){if(busy)say(reason,true);reset()}
@@ -890,8 +900,19 @@ async function send(){
  if(!active||busy||!text.value.trim()||$('lab').open)return;
  if(document.hidden)return;
  if(!hosting)return requestHost(send);
- if(navigator.connection?.saveData && !worker){say('Data saver is on. Disable it before downloading the model, or come back on Wi-Fi.',true);return}
- if(navigator.getBattery){try{const battery=await navigator.getBattery();if(battery.level<=.15&&!battery.charging){stop('Low battery. Model released. Plug in to continue.');return}}catch{}}
+ if(!worker){
+  if(preflightBusy)return;
+  preflightBusy=true;say('Checking device memory and storage before model load…');
+  try{
+   const p=await import('./model-preflight.mjs?v=1');
+   const man=await parity(),device=await p.collectDeviceInputs();
+   const cachedBytes=await p.cachedPinnedBytes(man,new URL('zeref-brain/',site));
+   const plan=p.planModelPreflight({...device,kind:'pinned',device:'wasm',modelBytes:man.onnx.bytes,cachedBytes,contextTokens:320});
+   say('Preflight: '+p.preflightText(plan));
+   if(!plan.allowed){revokeHost();return}
+  }catch(e){revokeHost();say('Model preflight unavailable: '+e.message,true);return}
+  finally{preflightBusy=false}
+ }
  if(!hosting||busy||document.hidden)return;
  if(recognizer)endCall();
  const d=active,input=text.value,word=secret(d.word,input);
@@ -899,7 +920,10 @@ async function send(){
  busy=true;text.readOnly=true;$('send').disabled=true;clearTimeout(idle);say('Verifying model and pin…');watch(150000);
  try{
   if(!worker){
+   if(!await acquireModelLease()){stop('Another tab has a model loaded. Stop it before using this device.');return}
+   if(!hosting||!busy||document.hidden){release();return}
    const url=blobURL($('runtime').textContent);
+   try{sessionStorage.setItem(MODEL_PEAK_KEY,JSON.stringify({at:Date.now(),kind:'pinned'}))}catch{}
    worker=new Worker(url,{type:'module'});URL.revokeObjectURL(url);updateHostPanel()
   }
   const w=worker;
@@ -1040,7 +1064,16 @@ function go(name){
   const orb=el('div','',light,'orb');orb.style.opacity=(.35+.65*glow).toFixed(3);
   const bars=el('div','',light,'bars');
   for(const v of d.state.slice(0,12)){const b=el('i','',bars);b.style.height=Math.round(8+92*Math.abs(v))+'%';b.title=v.toFixed(3)}
-  stat(light,'12D senses','DERIVED');stat(light,'HER54','54 bounded values');
+  stat(light,'12D senses','DERIVED');
+  const her54Line=el('div','',light,'stat');el('span','HER54',her54Line);
+  const her54Value=el('b','checking receipt',her54Line);
+  (async()=>{try{
+   const mod=await import(site+'zeref-brain/her54-status.mjs');
+   const receipt=await json(site+'live/zeref_pin_weights.json');
+   if(!her54Value.isConnected)return;
+   const ev=mod.evaluateHer54Receipt(receipt,Date.now());
+   her54Value.textContent=ev.label.replace(/^HER54 /,'')+' · slots 0-17 DERIVED';
+  }catch{ if(her54Value.isConnected)her54Value.textContent='receipt unavailable · slots 0-17 DERIVED local state'; }})();
   const sense=card('Senses and settings','Camera/light and microphone/sound are off until you choose. Numbers only, no raw kept.');
   btn('Sample light',sense,()=>sample('light'));btn('Sample sound',sense,()=>sample('sound'));
   el('p','Sensors off',sense).id='reading';
@@ -1059,9 +1092,9 @@ function go(name){
   link(models,'Choose, download or delete a helper',site+'#models');
   details(models,'Model boundaries',()=>['TEACHER_NOT_BEAST_VOICE','Guest isolated, never pin, never owner-chain write','Size and license shown in Main shelf before download']);
   card('Privacy','No raw audio or images kept by default. Device senses and local beast history remain here unless you choose a labelled route.');
-  btn('Text size',card('Text size','Change how large the words appear.'),()=>document.body.classList.toggle('large'));
+  btn('Open Settings',card('Settings','Voice, models, storage, privacy and text size stay in Settings.'),()=>go('Settings'));
   (async()=>{const v=version,pinPromise=parity();
-   await remote('Signals · cond62',async()=>{const m=await pinPromise,q=m.conditioning;return [{'Pin':m.provenance.training_steps,'Spark 18-53 norm':q.cond_in_column_norms?.slots_18_53?.toFixed(6),'Step 54-61 norm':q.cond_in_column_norms?.slots_54_61?.toFixed(6),'Spark live':String(q.spark_slots_18_53_live),'Step live':String(q.step_slots_54_61_live),'Tick updates':q.tick_synapse?.updates},m.conditioning]});
+   await remote('Signals · cond62',async()=>{const m=await pinPromise,q=m.conditioning,n=q.cond_in_column_norms||{};const her54Norm=(Number.isFinite(n.slots_0_11)&&Number.isFinite(n.slots_12_17))?Math.hypot(n.slots_0_11,n.slots_12_17).toFixed(6):'unavailable';return [{'Pin':m.provenance.training_steps,'HER54 0-17 norm':her54Norm,'HER54 per-turn presence':'See actual Talk receipt; norm alone is not presence','Spark 18-53 norm':q.cond_in_column_norms?.slots_18_53?.toFixed(6),'Step 54-61 norm':q.cond_in_column_norms?.slots_54_61?.toFixed(6),'Spark live':String(q.spark_slots_18_53_live),'Step live':String(q.step_slots_54_61_live),'Tick updates':q.tick_synapse?.updates},m.conditioning]});
    if(v!==version||document.hidden)return;
    await remote('Onyxx freshness',async()=>{const {c:cy,m,at}=await cycle(),nowMs=Date.now(),manifest=await pinPromise;
     const [{evaluateSparkSignal},{evaluateStepSignal}]=await Promise.all([import('./zeref-brain/spark-signal.mjs?v=step1'),import('./zeref-brain/step-signal.mjs?v=step2')]);

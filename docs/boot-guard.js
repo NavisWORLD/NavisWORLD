@@ -5,13 +5,46 @@
 // keeps the idle load. Nothing reloads; safe mode only removes work.
 'use strict';
 (function () {
-  var KEY = 'zeref-boot-v1';
+  var KEY = 'zeref-boot-v1', PEAK_KEY = 'zeref-model-peak-v1';
   var now = Date.now();
   var prev = null;
   try { prev = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { prev = null; }
   var crashes = 0;
   if (prev && prev.clean === false && now - (prev.at || 0) < 90000) crashes = (prev.crashes || 0) + 1;
-  var safe = crashes >= 2 || /[?&]safe=1(?:&|$)/.test(location.search);
+  var interrupted = null;
+  try { interrupted = JSON.parse(sessionStorage.getItem(PEAK_KEY) || 'null'); } catch (_) {}
+  // A killed allocation is enough to enter safe mode, not two retries.
+  // Session marker survives a Safari reload; a local marker is a fallback
+  // when Safari discarded the tab session itself.
+  if (!interrupted) try { interrupted = JSON.parse(localStorage.getItem(PEAK_KEY) || 'null'); } catch (_) {}
+  var safe = !!interrupted || crashes >= 2 || /[?&]safe=1(?:&|$)/.test(location.search);
+  window.__zerefAllowSmallHelperOnce = false;
+  var releaseLease=null,leaseOwner=null,leaseReleaseTimer=null;
+  // Web Locks (where exposed) are an origin-wide exclusive model lease.
+  // No claim is made about OS memory or other origins. Without Web Locks
+  // the explicit per-tab governor and unclean marker still apply.
+  window.__zerefAcquireModelLease=function(kind){
+    if(leaseOwner){if(leaseOwner===kind&&leaseReleaseTimer){clearTimeout(leaseReleaseTimer);leaseReleaseTimer=null}return Promise.resolve(leaseOwner===kind)}
+    if(!navigator.locks||typeof navigator.locks.request!=='function')return Promise.resolve(true);
+    return new Promise(function(resolve){
+      navigator.locks.request('zeref-model-resident-v1',{mode:'exclusive',ifAvailable:true},function(lock){
+        if(!lock){resolve(false);return}
+        leaseOwner=kind;resolve(true);
+        return new Promise(function(done){releaseLease=done});
+      }).catch(function(){resolve(false)});
+    });
+  };
+  window.__zerefMarkModelPeak = function(kind,id){
+    var value=JSON.stringify({kind:kind,id:String(id||''),at:Date.now()});
+    try{sessionStorage.setItem(PEAK_KEY,value)}catch(_){}
+    try{localStorage.setItem(PEAK_KEY,value)}catch(_){}
+  };
+  window.__zerefClearModelPeak = function(kind){
+    if(leaseOwner===kind&&releaseLease&&!leaseReleaseTimer){leaseReleaseTimer=setTimeout(function(){releaseLease();releaseLease=null;leaseOwner=null;leaseReleaseTimer=null},isIOS?1800:500)}
+    [function(){return sessionStorage},function(){return localStorage}].forEach(function(get){
+      try{var store=get(),marker=JSON.parse(store.getItem(PEAK_KEY)||'null');if(marker&&marker.kind===kind)store.removeItem(PEAK_KEY)}catch(_){}
+    });
+  };
   var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent || '') ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var light = safe || isIOS;
@@ -53,7 +86,8 @@
   if (safe) {
     document.documentElement.classList.add('safe-mode');
     var note = document.getElementById('state');
-    if (note) note.textContent = 'Safe mode: this tab crashed twice, so heavy layers are paused. Talk still works. Reload when ready to try full mode.';
+    if (note) note.textContent = 'Safe mode: a previous model session ended unexpectedly. Talk stays light; helpers are off.';
+    var banner=document.getElementById('safe-model-banner');if(banner)banner.hidden=false;
   }
   // Crash honesty: the old guard marked the boot clean after 8 seconds,
   // so a tab iOS killed at 30 seconds beside a resident model counted as
@@ -68,7 +102,7 @@
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
     presence: ['talking-presence.mjs?v=fold1'],
-    models: ['onyxx-models.mjs?v=galaxy1'],
+    models: ['onyxx-models.mjs?v=galaxy2'],
     settings: ['onyxx-device-compute.mjs?v=talkfix1'],
     providers: ['onyxx-providers.mjs?v=talkfix1'],
     memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],
@@ -79,6 +113,7 @@
   var loaded = {};
   function loadGroup(name) {
     if (loaded[name] || !groups[name]) return;
+    if (safe && name==='models' && !window.__zerefAllowSmallHelperOnce) return;
     loaded[name] = true;
     groups[name].forEach(function (src) { import('./' + src).catch(function () { /* tab stays usable */ }); });
   }
@@ -92,6 +127,8 @@
     var detail = document.getElementById(pair[0]);
     if (detail) detail.addEventListener('toggle', function () { if (detail.open) loadGroup(pair[1]); });
   });
+  var recover = document.getElementById('safe-small-model');
+  if(recover)recover.addEventListener('click',function(){window.__zerefAllowSmallHelperOnce=true;var t=document.getElementById('tab-models');if(t)t.click();loadGroup('models')});
   var msg = document.getElementById('msg');
   if (msg && !safe) msg.addEventListener('focus', function () {
     // Presence is a layer beside the composer, never a peak beside a

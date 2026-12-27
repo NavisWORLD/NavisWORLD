@@ -3,6 +3,7 @@
 // Measure-only: it never changes which build or setting the chat page uses.
 import { ort, readManifest, modelBytes, verifiedTokenizer } from './brain.mjs';
 import { reply } from './core.mjs';
+import {collectDeviceInputs,planModelPreflight,preflightText} from '../model-preflight.mjs?v=1';
 
 const SETTINGS = ['disabled', 'basic', 'all']; // numThreads stays 1: GitHub Pages cannot send cross-origin isolation headers
 const $ = (id) => document.getElementById(id);
@@ -26,6 +27,9 @@ export async function runReplay(onPhase = () => {}) {
   const result = { schema: 'zeref-browser-replay-v1', userAgent: navigator.userAgent, ort: ort.env.versions, runs: [] };
   for (const b of await builds()) {
     if (!b.man) { result.runs.push({ build: b.name, published: false }); continue; }
+    const plan=planModelPreflight({...await collectDeviceInputs(),kind:'pinned',device:'wasm',modelBytes:b.man.onnx.bytes,contextTokens:448});
+    if(!plan.allowed)throw Error(preflightText(plan));
+    onPhase(b.name + ': '+preflightText(plan));
     onPhase(b.name + ': downloading + sha256 check');
     const { blob: buf } = await modelBytes(b.man, (p) => onPhase(b.name + ': ' + p.phase), { useCache: false });
     const tok = await verifiedTokenizer(b.man);

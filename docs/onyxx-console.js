@@ -784,8 +784,15 @@ async function renderRegistry() {
       const measurement = receipt.measurement || {};
       const gates = phase2.gates ? Object.entries(phase2.gates).map(([name, value]) => name + ' ' + value).join(' · ') : 'gates unavailable';
       put('receipt-status', 'Phase 2 ' + (phase2.status || 'unknown'));
+      // Shared HER54 receipt bound: fresh for 30 minutes (producer
+      // cadence about 10 minutes plus slack), same logic as
+      // zeref-brain/her54-status.mjs. Phase2 not PASS is never fresh.
+      const receiptAgeMs = ageMs(receipt.generated_at_utc);
+      const receiptFresh = phase2.status === 'PASS' && receiptAgeMs != null
+        && receiptAgeMs >= 0 && receiptAgeMs <= 30 * 60000;
       markStale('receipt-age', receipt.generated_at_utc, 30 * 60000,
-        'Receipt ' + age(receipt.generated_at_utc) + ' · ' + (receipt.generated_at_utc || 'timestamp unavailable'));
+        'Receipt ' + age(receipt.generated_at_utc) + ' · ' + (receipt.generated_at_utc || 'timestamp unavailable')
+        + (receiptFresh ? ' · FRESH' : ''));
       put('receipt-energy', number(measurement.energy_delta, 6));
       put('receipt-gates', gates + ' · classical simulation receipt, refreshes from the live loop.');
       put('receipt-spark', typeof receipt.spark_live_step === 'number' ? receipt.spark_live_step.toLocaleString() : 'Unavailable');

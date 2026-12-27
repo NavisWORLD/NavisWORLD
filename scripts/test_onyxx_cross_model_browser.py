@@ -31,9 +31,13 @@ try:
         # Bit by bit: the models layer and HER54 runtime load on the
         # Models tap, never all at once at idle. Take the real user
         # path before asking for the runtime.
+        if not page.locator("#tab-models").is_visible():
+            page.locator("details").filter(has=page.locator("#tab-models")).locator("summary").click()
         page.click("#tab-models")
         page.wait_for_function("() => !!window.__onyxxPhysicsRuntime", timeout=60000)
         results = page.evaluate("""async (models) => {
+          const {collectDeviceInputs,planModelPreflight}=await import('./model-preflight.mjs');
+          const deviceInputs=await collectDeviceInputs();
           const hubResponse = await fetch('https://huggingface.co/api/models?pipeline_tag=text-generation&library=transformers.js&limit=5');
           if (!hubResponse.ok) throw new Error('Hugging Face discovery endpoint returned HTTP ' + hubResponse.status);
           const hubModels = await hubResponse.json();
@@ -65,6 +69,8 @@ try:
               if (!Array.isArray(probe.dtypes) || !probe.dtypes.length) throw new Error('Hub reported no ONNX quantizations');
               const dtype = ['q4', 'q4f16', 'q8', 'int8', 'uint8', 'fp32'].find((candidate) => probe.dtypes.includes(candidate));
               if (!dtype) throw new Error('No compatible WASM quantization in ' + probe.dtypes.join(', '));
+              const preflight=planModelPreflight({...deviceInputs,kind:'helper',device:'wasm',modelBytes:probe.variants[dtype]?.bytes,contextTokens:512});
+              if(!preflight.allowed)throw new Error('CI preflight refused: '+preflight.reason);
               let chatTemplate = false;
               const loaded = await new Promise((resolve, reject) => {
                 const timer = setTimeout(() => reject(new Error('model load timed out after 10 minutes')), 600000);
@@ -85,6 +91,7 @@ try:
                 };
                 worker.postMessage({
                   type: 'load',
+                  preflight,
                   modelId: item.id,
                   dtype,
                   device: 'wasm',

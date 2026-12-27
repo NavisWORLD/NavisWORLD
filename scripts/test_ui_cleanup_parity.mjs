@@ -72,9 +72,9 @@ assert.ok(consoleJs.includes('overviewTab.click()'));
 
 // Lazy initial graph and routes preserved, voice controls kept.
 assert.deepEqual([...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]),
-  ['boot-guard.js?v=galaxy1', 'chat.js?v=galaxy1']);
+  ['boot-guard.js?v=galaxy2', 'chat.js?v=galaxy2']);
 assert.deepEqual([...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]),
-  ['onyxx-console.js?v=galaxy1']);
+  ['onyxx-console.js?v=galaxy2']);
 for (const route of ['docs/index.html', 'docs/onyxx-console.html', 'docs/live-math.html',
   'docs/onyxx-her54.html', 'docs/thoughts.html', 'docs/universe-model.html',
   'docs/heartbeat-observatory.html', 'docs/robot/index.html', 'docs/zeref-brain/parity.html']) {
