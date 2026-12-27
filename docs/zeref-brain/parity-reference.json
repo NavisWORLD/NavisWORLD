@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "3b75250d07468304d5cf381378abb938e65593878e414d4ed472be97bb56ae21",
+ "checkpoint_sha256": "e8904c948bccb90bafb05239ffd6f3d841620bf6c8c44f54cf20bdf1354dfc2e",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
@@ -18895,9 +18895,29 @@
     713,
     434,
     17,
+    334,
+    1087,
+    262,
+    419,
+    712,
+    17,
+    334,
+    936,
+    1167,
+    87,
+    260,
+    17,
+    334,
+    835,
+    524,
+    334,
+    900,
+    399,
+    1341,
+    17,
     2
    ],
-   "reply": " I'm a little girl. I'm the next one! I'm Zeref, I don't know. I'll be here. I can do it. I will be my friend.",
+   "reply": " I'm a little girl. I'm the next one! I'm Zeref, I don't know. I'll be here. I can do it. I will be my friend. I am a little scared. I don’the. I just say I'm not here.",
    "onnx_python_ids_equal": true
   }
  ]
