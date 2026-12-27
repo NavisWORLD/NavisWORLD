@@ -41,8 +41,19 @@ export function foldedSnippetScore(message, query = '', index = 0, total = 1) {
 
 function snippet(message, cap = 150) {
   const text = String(message.content || '').replace(/\s+/g, ' ').trim();
-  const body = text.length <= cap ? text : text.slice(0, cap).replace(/\s+\S*$/, '').trim();
-  return message.role + ': ' + body;
+  if (text.length <= cap) return message.role + ': ' + text;
+  // Head plus tail inside the same cap. Planted facts often sit at
+  // the tail of a long declaration; head-only truncation cut them
+  // before allocation even ran.
+  const marker = ' [...] ';
+  const room = Math.max(20, cap - marker.length);
+  const headChars = Math.floor(room * 0.6);
+  const tailChars = room - headChars;
+  const head = text.slice(0, headChars).replace(/\s+\S*$/, '').trim()
+    || text.slice(0, headChars).trim();
+  const tailRaw = text.slice(-tailChars).trim();
+  const tail = tailRaw.replace(/^\S+\s+/, '').trim() || tailRaw;
+  return message.role + ': ' + head + marker + tail;
 }
 
 // Merge candidate snippets into a bounded digest. Candidates are

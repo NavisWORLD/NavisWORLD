@@ -61,9 +61,24 @@ const MIN_KEPT_CHARS = 40;
 
 function truncateAtWord(text, cap) {
   if (text.length <= cap) return text;
-  const head = text.slice(0, cap);
-  const cut = head.replace(/\s+\S*$/, '').trim();
-  return cut.length >= MIN_KEPT_CHARS ? cut : head.trim();
+  if (cap < MIN_KEPT_CHARS + 20) {
+    const head = text.slice(0, cap);
+    const cut = head.replace(/\s+\S*$/, '').trim();
+    return cut.length >= MIN_KEPT_CHARS ? cut : head.trim();
+  }
+  // Head plus tail inside the grant. Memory and teacher units put
+  // the answer after the prompt or metadata, so head-only floors
+  // could keep the question and cut the answer entirely.
+  const marker = ' [...] ';
+  const room = cap - marker.length;
+  const headChars = Math.floor(room * 0.6);
+  const tailChars = room - headChars;
+  const headRaw = text.slice(0, headChars).trim();
+  const head = headRaw.replace(/\s+\S*$/, '').trim() || headRaw;
+  const tailRaw = text.slice(-tailChars).trim();
+  const tail = tailRaw.replace(/^\S+\s+/, '').trim() || tailRaw;
+  const joined = head + marker + tail;
+  return joined.length <= cap ? joined : joined.slice(0, cap).trim();
 }
 
 // units: [{ kind, text, ...meta }]. Returns kept units with allocatedText,
