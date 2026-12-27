@@ -652,10 +652,10 @@
     }
   }
 
-  async function history() {
+  async function history(queryText = '') {
     if (!transcriptMigration) {
       transcriptMigration = (async () => {
-        const tokenInfinity = await import('./zeref-brain/token-infinity.mjs');
+        const tokenInfinity = await import('./zeref-brain/token-infinity.mjs?v=fold1');
         let head = await tokenInfinity.readTranscriptHead({ sessionKey: IDENTITY_KEY });
         if (!head) {
           const existing = await readTranscript();
@@ -678,25 +678,34 @@
           head = await tokenInfinity.readTranscriptHead({ sessionKey: IDENTITY_KEY });
         }
         if (!head) throw new Error('Token Infinity archive head is unavailable');
-        if (transcriptVerifiedRoot !== head.rootHash) {
+        if (!LIGHT_TALK && transcriptVerifiedRoot !== head.rootHash) {
           const verification = await tokenInfinity.verifyTranscript({ sessionKey: IDENTITY_KEY });
           if (!verification.valid) throw new Error('Token Infinity archive verification failed: ' + (verification.reason || 'unknown integrity error'));
           transcriptVerifiedRoot = head.rootHash;
           transcriptVerifiedPages = verification.checkedPages;
         }
+        // Folded continuity read: newest 6 messages resident and hash
+        // verified, older messages folded into one bounded salient
+        // digest, resident plus folded equals total, dropped 0. On a
+        // phone the full archive hash pass no longer runs beside a
+        // resident brain on the first hello; root and resident pages
+        // are verified here, full verification stays a gated pass.
         const recent = await tokenInfinity.readRecentMessages({
           countTokens: (value) => brain.countTokens(value),
-          maxTokens: manifest.dims.max_seq_len - 64,
+          maxTokens: LIGHT_TALK ? 768 : manifest.dims.max_seq_len - 64,
+          residentMessages: 6,
+          digestChars: 560,
+          query: queryText,
           sessionKey: IDENTITY_KEY,
         });
         window.__zerefTranscriptStats = { ...recent.stats, verifiedPages: transcriptVerifiedPages };
-        return { messages: recent.messages, turnCount: recent.stats.turnCount, rootHash: recent.stats.rootHash, stats: recent.stats };
+        return { messages: recent.messages, digestText: recent.digestText || '', foldedReceipt: recent.stats.foldedContinuity || null, turnCount: recent.stats.turnCount, rootHash: recent.stats.rootHash, stats: recent.stats };
       })();
     }
     return transcriptMigration;
   }
   async function rememberTurn(messages, condition54) {
-    const tokenInfinity = await import('./zeref-brain/token-infinity.mjs');
+    const tokenInfinity = await import('./zeref-brain/token-infinity.mjs?v=fold1');
     const clean = cleanHistory(messages);
     const receipt = await tokenInfinity.appendTurn({
       messages: clean,
@@ -794,7 +803,7 @@
     setPeak(true);
     loading = Promise.resolve(sparkWarm).then(() => unloadResidentForBrain()).then((freed) => {
       if (!freed) throw new Error('she is answering right now; tap again when she finishes');
-      return import('./zeref-brain/brain.mjs?v=step1');
+      return import('./zeref-brain/brain.mjs?v=fold1');
     }).then((m) => m.loadBrain(target, (p) => {
       bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
@@ -1087,7 +1096,7 @@
       return;
     }
     try {
-      const archive = await history();
+      const archive = await history(text);
       const h = archive.messages;
       const useDice = dice && !!brain.record;
       const roll = archive.turnCount; // stable across prompt-page reads and reloads
@@ -1112,7 +1121,7 @@
           contextInfo.error = 'persistent memory retrieval unavailable (' + (err && err.message ? err.message : 'unknown error') + ')';
         }
         try {
-          const light = await import('./zeref-brain/light-context.mjs?v=talkfix1');
+          const light = await import('./zeref-brain/light-context.mjs?v=fold1');
           const pack = await light.buildLightContextPack(text, { memoryText, memoryReceipt });
           contextInfo.text = pack.text;
           contextInfo.sources = pack.sources;
@@ -1233,7 +1242,7 @@
       if (condition54Hash) {
         try {
           const experimental = await import('./zeref-brain/experimental-ledger.mjs');
-          const recall = await experimental.retrieveExperimentalTurns(text, condition54Hash, 3);
+          const recall = await experimental.retrieveExperimentalTurns(text, condition54Hash, 3, { maxScan: LIGHT_TALK ? 40 : 120 });
           if (recall.matches.length) {
             const recalledText = recall.matches.map((entry) =>
               'Prior experimental turn #' + entry.sequence + ': prompt "' + String(entry.prompt).slice(0, 300)
@@ -1293,16 +1302,24 @@
         condition54Provider: condition54 ? makeTokenConditionProvider(physicsRuntime, () => { primaryFeedback.advanced = true; }) : undefined,
         conditionDiagnostics: diagnostics,
         condition54Diagnostics: diagnostics,
+        foldedDigestText: archive.digestText || '',
+        foldedReceipt: archive.foldedReceipt || null,
+        yieldBetweenSteps: LIGHT_TALK,
         maxNewTokens: LIGHT_TALK ? PINNED_MAX_NEW : (/\\b(ascii|draw|drawing|sketch|diagram|text art)\\b/i.test(text) ? 96 : PINNED_MAX_NEW),
       });
       if (pendingTeacherUsed) savePendingTeacher(null);
+      // Her verbatim reply lands in the log before durable appends.
+      // The old order held the bubble behind archive, memory, and
+      // heartbeat writes beside a resident brain, so a tab reclaim in
+      // that window looked like a refresh that ate her answer.
+      const step = manifest.provenance.training_steps;
+      const b = bubble('him', 'Zeref · step ' + step + ' · ' + hhmm(new Date()), r.text);
       let replyPhysicsContext = '';
       try {
         if (!primaryFeedback.advanced && physicsRuntime && typeof physicsRuntime.feedback === 'function')
           physicsRuntime.feedback(r.text);
         if (physicsRuntime && typeof physicsRuntime.context === 'function') replyPhysicsContext = physicsRuntime.context();
       } catch { /* the reply remains valid if the optional runtime is unavailable */ }
-      const step = manifest.provenance.training_steps;
       let independent = null;
       let independentError = null;
       if (LIGHT_TALK) independentError = 'light talk: one generation per turn on this device';
@@ -1408,7 +1425,6 @@
       });
       const pinNote = liveStep !== null && liveStep !== step ? ' · her pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
       const how = useDice ? qm.modeLabel(brain.record) : 'greedy (the same thread always gets the same reply)' + (dice && brain.recordError ? '; quantum record unavailable: ' + brain.recordError : '');
-      const b = bubble('him', 'Zeref · step ' + step + ' · ' + hhmm(new Date()), r.text);
       const receiptLines = ['Zeref · unedited direct answer · pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · ' + sensorMetaText() + pinNote];
       receiptLines.push(useDice ? 'receipt: ' + r.receipt.label + ' · ' + r.receipt.shots_by_class.total_in_table.toLocaleString('en-US') + ' archive shots (' + r.receipt.shots_by_class.measured_ibm_hardware.toLocaleString('en-US') + ' IBM hardware + ' + r.receipt.shots_by_class.legacy_unlabelled.toLocaleString('en-US') + ' legacy unlabelled, ' + r.receipt.shots_by_class.other + ' other) · record seed ' + r.receipt.record_seed_sha256.slice(0, 12) + ' · turn seed ' + r.receipt.turn_seed.slice(0, 16) + ' · roll ' + r.receipt.roll + ' · prompt ' + r.receipt.prompt_ids_sha256.slice(0, 12) + ' · T ' + r.receipt.temperature + ' top-k ' + r.receipt.top_k + ' · replayable, not live quantum'
         : 'receipt: greedy (argmax), no dice');
@@ -1454,6 +1470,14 @@
           : 'no context sections')
           + (serving.contextDropped && serving.contextDropped.length ? ' · dropped at prompt budget: ' + serving.contextDropped.join(', ') : ' · dropped at prompt budget: none')
           + ' · prompt ' + serving.promptTokens + ' of ' + serving.maxPromptTokens + ' tokens · stop ' + serving.stopReason);
+      }
+      const foldedReceipt = (serving && serving.foldedContinuity) || archive.foldedReceipt;
+      if (foldedReceipt) {
+        receiptLines.push('folded continuity: ' + foldedReceipt.residentMessages + ' resident + '
+          + foldedReceipt.foldedMessages + ' folded = ' + foldedReceipt.totalMessages
+          + ' total, dropped ' + foldedReceipt.droppedMessages
+          + ', digest ' + foldedReceipt.digestChars + ' of ' + foldedReceipt.digestBoundChars + ' chars'
+          + (LIGHT_TALK ? ', full archive hash pass deferred on this phone, root and resident pages verified' : ''));
       }
       receiptLines.push(sparkTurn.module
         ? sparkTurn.module.sparkSignalReceiptLine(sparkEvaluation)
@@ -1539,7 +1563,7 @@
   diceBtn.addEventListener('click', () => { dice = !dice; diceText(); note(dice ? 'Quantum-record dice on: each word piece is chosen with dice from RECORDED archive shots (every reply shows its receipt).' : 'Greedy on: she picks her single most likely word piece each time; the same thread gets the same reply.'); });
   $('fresh').addEventListener('click', async () => {
     try {
-      const tokenInfinity = await import('./zeref-brain/token-infinity.mjs');
+      const tokenInfinity = await import('./zeref-brain/token-infinity.mjs?v=fold1');
       const receipt = await tokenInfinity.resetTranscript({ sessionKey: IDENTITY_KEY });
       transcriptMigration = Promise.resolve({ messages: [], turnCount: 0, rootHash: receipt.rootHash, stats: receipt });
       transcriptVerifiedRoot = receipt.rootHash;
