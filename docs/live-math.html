@@ -1052,6 +1052,7 @@ function go(name){
   link(card('Teacher behind glass','Teachers help in Main and Onyxx, labelled TEACHER_NOT_BEAST_VOICE. Zeref speaks the reply.'),'Open Onyxx',site+'onyxx-console.html');
   link(card('Behavior · proof owed','Sealed six-check door and recollection runs still required.'),'Catechism ledger',repo+'/blob/main/evidence/zeref-catechism/ledger.jsonl');growth()
  }else if(name==='Eternity'){
+  card('Infinite, bounded','Unbounded total, bounded resident. Folded continuity, dropped 0. Chain, lessons and dictionary grow without infinite DOM or memory.');
   card('One bounded state','N(t+1) = sin(P N(t) + b(t)). Here P is the identity, with spectral radius 1. A turn drives the 54 values, and sine keeps each within ±1.');
   card('62 signals','0–11 · dynamics. 12–17 · body. 18–53 · simulated spark, change and respark. 54–61 · step and tick. Unavailable signal slots stay zero.');
   card('Capped bonds','ΔW = η (pre × post − λ W). Training caps updates per step and per round. The local Δ measures the change in browser fast weights.');
@@ -1089,6 +1090,14 @@ function go(name){
   btn('Stop device',m,()=>{stop();say('Model unloaded');go('Settings')});
   const adv=el('details','',m);el('summary','Advanced',adv);
   btn('Short replies',adv,()=>{cap=32;go('Settings')});btn('Standard replies',adv,()=>{cap=48;go('Settings')});stat(adv,'Reply length',cap+' tokens');
+  const mo=card('Models','Zeref is the speaker here. Helpers stay behind glass.');
+  const pick=el('select','',mo);pick.setAttribute('aria-label','Model picker');
+  for(const [v,t] of [['pinned','Zeref pinned · speaker'],['growing','Zeref growing · Main'],['teacher','Teacher behind glass · TEACHER_NOT_BEAST_VOICE'],['guest','Guest model · isolated']])el('option',t,pick).value=v;
+  pick.value=read('modelpick')||'pinned';
+  const note=el('p','',mo);
+  const showPick=()=>{note.textContent={pinned:'Pinned Zeref answers here, verbatim hers.',growing:'Growing Zeref runs in Main. This page stays pinned.',teacher:'Teacher help runs in Main and Onyxx, behind glass, never her voice.',guest:'Guest models stay isolated in Main, never her chain.'}[pick.value]};
+  pick.onchange=()=>{write('modelpick',pick.value);showPick()};showPick();
+  link(mo,'Open Main models',site+'#settings');link(mo,'Teacher routing',site+'onyxx-console.html');
   const p=card('Privacy and text','Dictation may use a speech service. Senses stays local.');
   btn('Larger text',p,()=>document.body.classList.toggle('large'));btn('Stop voice and sensors',p,()=>{endCall();clearSensors()});link(p,'Main settings',site+'#settings')
  }
