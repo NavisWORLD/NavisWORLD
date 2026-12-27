@@ -1,0 +1,92 @@
+import assert from 'node:assert';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const index = read('docs/index.html');
+const onyxx = read('docs/onyxx-console.html');
+const live = read('docs/live-math.html');
+const consoleJs = read('docs/onyxx-console.js');
+
+// No DOT naming anywhere in public HTML or JS. Visual dot classes and the
+// shader dot product are not naming and stay.
+function walk(dir) {
+  return readdirSync(new URL('../' + dir, import.meta.url), { withFileTypes: true })
+    .flatMap(e => e.isDirectory()
+      ? (['vendor', 'ort'].includes(e.name) ? [] : walk(dir + '/' + e.name))
+      : [dir + '/' + e.name]);
+}
+for (const file of walk('docs').filter(f => /\.(html|js|mjs)$/.test(f))) {
+  const text = read(file);
+  assert.doesNotMatch(text, /\bDOTs?\b/, 'DOT naming in ' + file);
+  assert.doesNotMatch(text, /['"]dots['"]|showDots|My DOT|Your DOT/, 'dot store naming in ' + file);
+}
+for (const [name, text] of [['index', index], ['onyxx', onyxx], ['live', live], ['console', consoleJs]]) {
+  assert.doesNotMatch(text, /—/, 'em dash in ' + name);
+}
+
+// Beast naming, create area reflects the light area.
+for (const text of [index, onyxx, live]) assert.match(text, /Start a beast|Create a beast/);
+for (const token of ['Your beasts', 'Create and talk', "card('Light'", 'Phos', '12D senses',
+  'Signals · cond62', 'Spark 18-53 norm', 'Step 54-61 norm', 'HER54', 'Senses and settings',
+  'Sample light', 'Sample sound', 'no raw kept', 'Voice seed', 'MEASURED', 'DERIVED', 'SIMULATED']) {
+  assert.ok(live.includes(token), 'create light token ' + token);
+}
+// Legacy local beasts migrate, continuity preserved, folded records kept.
+assert.match(live, /indexedDB\.open\('zeref-galaxy-v1',2\)/);
+assert.match(live, /objectStore\('beasts'\)\.put\(c\.value,c\.key\)/);
+assert.match(live, /function fold\(/);
+
+// Live-math parity: every section and feature family present or linked.
+for (const token of ["'Guide','Talk','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'",
+  'Call Zeref', 'Autonomous loops', 'Teacher behind glass', 'TEACHER_NOT_BEAST_VOICE',
+  'Dictionary', 'Door checks', 'Recollection', 'Hebbian weight', 'Landed lessons',
+  'Training candidate', 'Onyxx freshness', 'STALE', 'Planetary · shadow only',
+  'Tim / Farnsworth', 'No live P2P', '22/24', 'Voice', 'Light and signals', 'Senses',
+  'Device', 'Privacy and text', 'Advanced', 'Larger text']) {
+  assert.ok(live.includes(token), 'parity token ' + token);
+}
+// Settings plain, archive tucked collapsed, no nerd wall labels.
+assert.doesNotMatch(live, /Device compute|Token cap|Consent &amp; accessibility|Consent & accessibility|Original Live Math|historical snapshot/);
+assert.match(live, /<details id="legacy"><summary>Archive<\/summary>/);
+assert.doesNotMatch(live, /<details id="legacy"[^>]* open/);
+
+// Planetary one clean card per page, short Tim credit, shadow, no live P2P.
+assert.equal((index.match(/id="planetary"/g) || []).length, 1);
+assert.equal((onyxx.match(/data-section="planetary"/g) || []).length, 1);
+for (const text of [index, onyxx, live]) {
+  assert.match(text, /Tim \/ Farnsworth/);
+  assert.match(text, /[Ss]hadow/);
+  assert.match(text, /no live P2P|No live P2P/);
+  assert.doesNotMatch(text, /history is separate|credit .* held for Cory/);
+}
+
+// Cleanup: receipts and long copy collapsed, Onyxx opens on Overview not All.
+assert.match(index, /<details class="receipts-index" id="receipts-index">/);
+assert.doesNotMatch(index, /<details class="receipts-index"[^>]* open/);
+assert.ok((index.match(/more-detail/g) || []).length >= 8, 'main long copy collapsed');
+assert.ok((onyxx.match(/more-detail/g) || []).length >= 4, 'onyxx long copy collapsed');
+assert.match(onyxx, /class="tab active" data-tab="overview"/);
+assert.ok(consoleJs.includes('overviewTab.click()'));
+
+// Lazy initial graph and routes preserved, voice controls kept.
+assert.deepEqual([...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]),
+  ['boot-guard.js?v=sections1', 'chat.js?v=sections1']);
+assert.deepEqual([...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]),
+  ['onyxx-console.js?v=sections1']);
+for (const route of ['docs/index.html', 'docs/onyxx-console.html', 'docs/live-math.html',
+  'docs/onyxx-her54.html', 'docs/thoughts.html', 'docs/universe-model.html',
+  'docs/heartbeat-observatory.html', 'docs/robot/index.html', 'docs/zeref-brain/parity.html']) {
+  assert.ok(existsSync(new URL('../' + route, import.meta.url)), 'route ' + route);
+}
+for (const id of ['mic', 'call-open', 'talk-voice-toggle', 'call-listen']) {
+  assert.ok(index.includes('id="' + id + '"'), 'voice ' + id);
+}
+for (const id of ['call', 'voice', 'mic', 'send', 'beast']) {
+  assert.ok(live.includes('id="' + id + '"'), 'live voice ' + id);
+}
+// DOM budget.
+const tags = h => (h.match(/<[a-zA-Z]/g) || []).length;
+assert.ok(tags(index) <= 660, 'index tags ' + tags(index));
+assert.ok(tags(onyxx) <= 880, 'onyxx tags ' + tags(onyxx));
+assert.ok(tags(live) <= 130, 'live tags ' + tags(live));
+console.log('ui cleanup parity contract: PASS indexTags=' + tags(index) +
+  ' onyxxTags=' + tags(onyxx) + ' liveTags=' + tags(live));
