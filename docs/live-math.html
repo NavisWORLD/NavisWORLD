@@ -1027,7 +1027,16 @@ function go(name){
   const orb=el('div','',light,'orb');orb.style.opacity=(.35+.65*glow).toFixed(3);
   const bars=el('div','',light,'bars');
   for(const v of d.state.slice(0,12)){const b=el('i','',bars);b.style.height=Math.round(8+92*Math.abs(v))+'%';b.title=v.toFixed(3)}
-  stat(light,'12D senses','DERIVED');stat(light,'HER54','54 bounded values');
+  stat(light,'12D senses','DERIVED');
+  const her54Line=el('div','',light,'stat');el('span','HER54',her54Line);
+  const her54Value=el('b','checking receipt',her54Line);
+  (async()=>{try{
+   const mod=await import(site+'zeref-brain/her54-status.mjs');
+   const receipt=await json(site+'live/zeref_pin_weights.json');
+   if(!her54Value.isConnected)return;
+   const ev=mod.evaluateHer54Receipt(receipt,Date.now());
+   her54Value.textContent=ev.label.replace(/^HER54 /,'')+' · slots 0-17 DERIVED';
+  }catch{ if(her54Value.isConnected)her54Value.textContent='receipt unavailable · slots 0-17 DERIVED local state'; }})();
   const sense=card('Senses and settings','Opt in only. Numbers only, no raw kept.');
   btn('Sample light',sense,()=>sample('light'));btn('Sample sound',sense,()=>sample('sound'));
   el('p','Sensors off',sense).id='reading';
@@ -1037,7 +1046,7 @@ function go(name){
   sel.value=profile;sel.onchange=()=>{profile=sel.value;write('profile',profile)};
   stat(sense,'Voice seed',d.seed);stat(sense,'Labels','MEASURED fresh · DERIVED · SIMULATED');
   (async()=>{const v=version;
-   await remote('Signals · cond62',async()=>{const m=await parity(),q=m.conditioning;return [{'Pin':m.provenance.training_steps,'Spark 18-53 norm':q.cond_in_column_norms?.slots_18_53?.toFixed(6),'Step 54-61 norm':q.cond_in_column_norms?.slots_54_61?.toFixed(6),'Spark live':String(q.spark_slots_18_53_live),'Step live':String(q.step_slots_54_61_live),'Tick updates':q.tick_synapse?.updates},m.conditioning]});
+   await remote('Signals · cond62',async()=>{const m=await parity(),q=m.conditioning,n=q.cond_in_column_norms||{};const her54Norm=(Number.isFinite(n.slots_0_11)&&Number.isFinite(n.slots_12_17))?Math.hypot(n.slots_0_11,n.slots_12_17).toFixed(6):'unavailable';return [{'Pin':m.provenance.training_steps,'HER54 0-17 norm':her54Norm,'HER54 live':her54Norm!=='unavailable'&&Number(her54Norm)>0?'true (from norms, DERIVED)':'unavailable','Spark 18-53 norm':q.cond_in_column_norms?.slots_18_53?.toFixed(6),'Step 54-61 norm':q.cond_in_column_norms?.slots_54_61?.toFixed(6),'Spark live':String(q.spark_slots_18_53_live),'Step live':String(q.step_slots_54_61_live),'Tick updates':q.tick_synapse?.updates},m.conditioning]});
    if(v!==version||document.hidden)return;
    await remote('Onyxx freshness',async()=>{const {c:cy,at}=await cycle(),age=Math.round((Date.now()-at)/60000);return [{'Recorded':new Date(at).toLocaleString(),'Age':age+' min'+(age>15?' · STALE':''),Tick:cy.tick,'Hebbian weight Δ':cy.appetite?.hebbian?.weight_delta_norm},cy.appetite]});
   })();

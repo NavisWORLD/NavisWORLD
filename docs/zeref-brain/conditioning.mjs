@@ -193,6 +193,49 @@ export function stepColumnsNote(manifestOrConditioningOrSpec) {
     + '); no zero-column claim is made';
 }
 
+// Manifest-driven columns note for HER54 slots 0-17. The manifest
+// carries cond_in column norms for slots 0-11 and 12-17 and no
+// her54 live flag, so liveness is read from the norms alone and the
+// note says so. Values are DERIVED bounded state in [-1,1] from the
+// local HER54 runtime or a fresh Onyxx cycle; a stale source feeds
+// exact zeros or stays labelled stale, never held as fresh.
+export function her54ColumnsNote(manifestOrConditioningOrSpec) {
+  let spec = null;
+  try {
+    spec = manifestOrConditioningOrSpec
+      && typeof manifestOrConditioningOrSpec === 'object'
+      && 'columnNorms' in manifestOrConditioningOrSpec
+      ? manifestOrConditioningOrSpec
+      : resolveConditioningSpec(manifestOrConditioningOrSpec);
+  } catch {
+    return 'columns 0-17 live status unavailable (manifest conditioning '
+      + 'contradiction); no zero-column claim is made';
+  }
+  if (!spec) {
+    return 'columns 0-17 live status unavailable from the manifest; '
+      + 'no zero-column claim is made';
+  }
+  const a = spec.columnNorms.slots_0_11;
+  const b = spec.columnNorms.slots_12_17;
+  const combined = finite(a) && finite(b) ? Math.hypot(a, b) : null;
+  if (combined !== null && combined > 0) {
+    return 'columns 0-17 are trained live in the served pin '
+      + '(cond_in column norms slots_0_11 ' + fmtNorm(a)
+      + ', slots_12_17 ' + fmtNorm(b) + ', combined ' + fmtNorm(combined)
+      + '; no her54 live flag in the manifest, read from norms), so '
+      + 'feeding HER54 DERIVED state changes the logits';
+  }
+  if (combined === 0) {
+    return 'columns 0-17 are not live in the served pin '
+      + '(cond_in column norms slots_0_11 ' + fmtNorm(a)
+      + ', slots_12_17 ' + fmtNorm(b)
+      + '), so feeding HER54 DERIVED state is function-preserving for this pin';
+  }
+  return 'columns 0-17 live status unavailable from the manifest '
+    + '(cond_in column norms slots_0_11 ' + fmtNorm(a)
+    + ', slots_12_17 ' + fmtNorm(b) + '); no zero-column claim is made';
+}
+
 function checkedHer54(her54) {
   if (!Array.isArray(her54) || her54.length !== 54
       || !her54.every((value) => finite(value) && Math.abs(value) <= 1)) {

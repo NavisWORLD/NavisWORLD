@@ -503,7 +503,39 @@
     })();
     return sparkFlight;
   }
+  // HER54 receipt stat for the Create area. Same governor as the
+  // spark poll: paused beside a resident model and while hidden,
+  // single small same-origin read, shared freshness logic from
+  // zeref-brain/her54-status.mjs. Stale reads STALE with its age,
+  // a failed read says unavailable, nothing is invented.
+  let her54StatusModule = null, her54Flight = null;
+  function her54ReceiptPoll() {
+    const node = $('her54-create-stat');
+    if (!node || her54Flight) return Promise.resolve();
+    if (peakBusy() || modelResident()) return Promise.resolve();
+    her54Flight = (async () => {
+      try {
+        if (!her54StatusModule) {
+          her54StatusModule = await import('./zeref-brain/her54-status.mjs');
+        }
+        const response = await fetchFresh('live/zeref_pin_weights.json');
+        if (!response.ok) throw new Error('HER54 receipt unavailable');
+        const receipt = await response.json();
+        const ev = her54StatusModule.evaluateHer54Receipt(receipt, Date.now());
+        node.textContent = ev.label
+          + '. Slots 0-17 feed her mouth as DERIVED bounded state.';
+      } catch {
+        node.textContent = 'HER54 receipt unavailable right now. '
+          + 'Slots 0-17 feed her mouth as DERIVED bounded state.';
+      } finally {
+        her54Flight = null;
+      }
+    })();
+    return her54Flight;
+  }
   if (!LIGHT_TALK && !window.__zerefSafeMode) sparkPoll();
+  if (!window.__zerefSafeMode) her54ReceiptPoll();
+  if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) her54ReceiptPoll(); }, SPARK_POLL_MS);
   // Pause while hidden: no polling, no reload, bounded small reads only.
   if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) sparkPoll(); }, SPARK_POLL_MS);
   if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden && !peakBusy() && !modelResident()) sparkShow(); }, LIGHT_TALK ? 30000 : 1000);

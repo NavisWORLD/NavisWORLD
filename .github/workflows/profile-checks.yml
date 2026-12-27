@@ -57,6 +57,8 @@ jobs:
         run: node scripts/test_universe_model_page.mjs
       - name: Zeref browser HER54 tensor injection tests
         run: node scripts/test_zeref_condition54.mjs
+      - name: HER54 freshness and surface parity contract
+        run: node scripts/test_her54_status.mjs
       - name: Zeref serving geometry tests
         run: node scripts/test_serving_geometry.mjs
       - name: Spark signal into condition slots 18-53 tests
