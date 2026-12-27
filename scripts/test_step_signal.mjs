@@ -306,8 +306,8 @@ assert.ok(chat.includes('firstTalkSignalFetchDone'), 'one first-turn fetch guard
 assert.ok(chat.includes('sparkPoll(true)'), 'bounded first-turn fetch bypasses governor once');
 assert.ok(chat.includes('sleep(2500)'), 'first-turn wait bounded');
 assert.ok(chat.includes("step-signal.mjs?v=step1"), 'step module cache bust');
-assert.ok(chat.includes("brain.mjs?v=step1"), 'brain cache bust');
-assert.ok(index.includes('chat.js?v=step1'), 'chat cache bust');
+assert.ok(chat.includes("brain.mjs?v=fold1"), 'brain cache bust');
+assert.ok(index.includes('chat.js?v=fold1'), 'chat cache bust');
 assert.ok(consoleHtml.includes('onyxx-console.js?v=step1'), 'console cache bust');
 assert.ok(!chat.includes('spark1') && !index.includes('spark1')
   && !consoleHtml.includes('spark1'), 'stale spark1 cache bust gone');
