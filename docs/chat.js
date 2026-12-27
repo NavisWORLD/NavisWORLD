@@ -72,6 +72,7 @@
   // argmax) and the toggle can turn dice on. The receipt always says which.
   let dice = new URLSearchParams(location.search).get('greedy') !== '1'
     && !(/iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  if (window.__zerefSafeMode === true) dice = false; // safe mode: Talk Zeref only, lean
   let knowledgeModule = null;
   // Teacher assist behind glass: a loaded teacher/guest model helps her
   // learn and decipher, labelled TEACHER_NOT_BEAST_VOICE in receipts. It is
@@ -776,6 +777,7 @@
     await sleep(BRAIN_TEARDOWN_MS);
     return true;
   };
+  let loadAbort = null; // cancels a brain download in flight
   function load(internal) {
     if (loading) return loading;
     if (!internal && window.__zerefPeakBusy) {
@@ -787,7 +789,15 @@
       return Promise.resolve(null);
     }
     const target = pendingCandidate || manifest;
-    bGo.hidden = true; bWarn.hidden = true; bBar.hidden = false; bBar.value = 0;
+    if (!target || !target.onnx) {
+      bLine.textContent = 'Her brain files are still being read. Tap Wake again in a moment.';
+      return Promise.resolve(null);
+    }
+    bWarn.hidden = true; bBar.hidden = false; bBar.value = 0;
+    // The Wake button becomes Cancel during the load, so a download
+    // can always be stopped before it spends memory or space.
+    loadAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    bGo.hidden = false; bGo.textContent = 'Cancel loading';
     // Wake tap, before any model is resident or peak busy: if the spark
     // and step signal blocks have not landed yet (light boot defers
     // counters), reuse the existing sparkPoll once so the first turn
@@ -796,21 +806,77 @@
     // for the turn, and a failed one leaves the honest absent receipt.
     const sparkWarm = sparkSignalLast ? null
       : Promise.race([sparkPoll(), sleep(4000)]);
+    // Preflight before anything unloads or downloads (2026-12-26 iPhone
+    // crash root fix): read free space and memory facts this browser
+    // will report, clean stale saved model copies, and refuse or go
+    // lean before the peak, in plain words. A refused load leaves the
+    // current model exactly as it was. Unknown facts stay unknown.
+    const preflight = (async () => {
+      const pf = await import('./model-preflight.mjs?v=loadfix2');
+      const facts = await pf.gatherDeviceFacts();
+      const cached = await hasCached(target);
+      let evictText = '';
+      if (!cached) {
+        // A fresh download needs the space: stale brain pins and saved
+        // teacher copies go first, with a plain receipt.
+        const receipt = await pf.evictStaleModelCaches({
+          keepBrainSha: target.onnx.sha256, teacherMode: 'all',
+        });
+        evictText = pf.evictReceiptText(receipt);
+        if (evictText) Object.assign(facts, await pf.gatherDeviceFacts());
+      } else {
+        const receipt = await pf.evictStaleModelCaches({
+          keepBrainSha: target.onnx.sha256, teacherMode: 'none',
+        });
+        evictText = pf.evictReceiptText(receipt);
+      }
+      const estimate = pf.pinnedPeakEstimate({
+        onnxBytes: target.onnx.bytes, dims: target.dims,
+        seqTokens: LIGHT_TALK ? 512 : 2048, copies: 2,
+      });
+      const guardState = window.__zerefLoadGuard ? window.__zerefLoadGuard.state() : { failures: 0 };
+      const plan = pf.planModelLoad({
+        kind: 'pinned', name: 'Her brain',
+        modelBytes: target.onnx.bytes, peakMB: estimate.peakMB,
+        budgetMB: LIGHT_TALK ? pf.PHONE_PEAK_BUDGET_MB : 4096,
+        constrained: LIGHT_TALK, safeMode: window.__zerefSafeMode === true,
+        failures: guardState.failures,
+        storage: facts.storage,
+        alreadyCachedBytes: cached ? target.onnx.bytes : 0,
+        deviceMemoryGB: facts.deviceMemoryGB,
+        hardwareConcurrency: facts.hardwareConcurrency,
+        webgpu: facts.webgpu,
+      });
+      return { plan, evictText };
+    })();
     // One mouth at a time on a phone: a resident guest voice holds a live
-    // WASM session, and starting her 96.7 MB brain on top of it exceeds
-    // the per-tab budget (RangeError: Out of memory). The guest voice is
-    // unloaded first, with the teardown pause, and any old brain session
-    // is released before the new one builds. The retry button runs this
-    // same path, so a retry no longer repeats the out-of-memory start.
+    // WASM session, and starting her brain on top of it exceeds the
+    // per-tab budget. The guest voice is unloaded first, with the
+    // teardown pause, and any old brain session is released before the
+    // new one builds. The retry button runs this same path, so a retry
+    // no longer repeats the out-of-memory start.
     setPeak(true);
-    loading = Promise.resolve(sparkWarm).then(() => unloadResidentForBrain()).then((freed) => {
+    loading = Promise.resolve(sparkWarm).then(() => preflight).then(({ plan, evictText }) => {
+      bLine.textContent = 'Checking this device first. ' + plan.status + (evictText ? ' ' + evictText : '');
+      if (plan.decision === 'refuse') {
+        const err = new Error(plan.status);
+        err.code = 'preflight_refused';
+        throw err;
+      }
+      return unloadResidentForBrain();
+    }).then((freed) => {
       if (!freed) throw new Error('she is answering right now; tap again when she finishes');
-      return import('./zeref-brain/brain.mjs?v=fold1');
+      if (window.__zerefClaimResident && !window.__zerefClaimResident('brain')) {
+        throw new Error('another model is still loaded on this device; unload it first so only one model is ready at a time');
+      }
+      if (window.__zerefLoadGuard) window.__zerefLoadGuard.begin('pinned');
+      return import('./zeref-brain/brain.mjs?v=loadfix2');
     }).then((m) => m.loadBrain(target, (p) => {
       bBar.value = p.total ? p.loaded / p.total : 0;
-      bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
-    }, { skipDiceTable: LIGHT_TALK && !dice })).then((b) => {
-      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; setResident(true, 'brain');
+      bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in pieces: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable. Cancel stops it any time.' : 'Waking her brain: ' + p.phase + '...';
+    }, { skipDiceTable: LIGHT_TALK && !dice, signal: loadAbort ? loadAbort.signal : null })).then((b) => {
+      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; bGo.hidden = true; setResident(true, 'brain');
+      if (window.__zerefLoadGuard) window.__zerefLoadGuard.succeed();
       bLine.textContent = 'Her brain is awake in this browser: pinned checkpoint step ' + manifest.provenance.training_steps.toLocaleString('en-US') +
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
         ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser would not keep a saved copy, so the next wake downloads again.' : '.');
@@ -820,11 +886,24 @@
       return b;
     }).catch((err) => {
       bBar.hidden = true; bGo.hidden = false; bGo.textContent = 'Try loading her brain again';
-      bLine.textContent = 'Her brain could not start in this browser: ' + (err && err.message ? err.message : 'unknown error') + '. Nothing was made up in her place. Tap Try again, or use the GitHub chat link below.';
+      setResident(false, 'brain');
+      if (err && err.code === 'load_cancelled') {
+        if (window.__zerefLoadGuard) window.__zerefLoadGuard.clearAttempt();
+        bLine.textContent = 'Loading cancelled. Nothing crashed and your words are still here. Tap Wake when you are ready.';
+      } else if (err && err.code === 'preflight_refused') {
+        bLine.textContent = err.message;
+      } else {
+        if (window.__zerefLoadGuard) window.__zerefLoadGuard.fail();
+        const guardState = window.__zerefLoadGuard ? window.__zerefLoadGuard.state() : { failures: 0 };
+        bLine.textContent = 'Her brain could not start in this browser: ' + (err && err.message ? err.message : 'unknown error') + '. Nothing was made up in her place. '
+          + (guardState.failures >= 2
+            ? 'That is two failed loads, so safe mode will keep teacher models off next visit and Talk stays Zeref only. '
+            : 'Tap Try again, or use the GitHub chat link below.');
+      }
       throw err;
     }).finally(() => {
       // A completed load must not be reused after a guest unloads the resident brain.
-      loading = null; setPeak(false);
+      loading = null; loadAbort = null; setPeak(false);
     });
     return loading;
   }
@@ -918,7 +997,10 @@
     setTimeout(runLedger, 600000);
   } else verifyLedgerBoot();
 
-  bGo.addEventListener('click', () => { load().catch(() => {}); });
+  bGo.addEventListener('click', () => {
+    if (loading && loadAbort) { loadAbort.abort(); return; } // Cancel during a load
+    load().catch(() => {});
+  });
 
   // Keep the browser brain aligned with the approved public pin. The poll only
   // READS the small manifest and arms the button: a new checkpoint is loaded
