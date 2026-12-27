@@ -30,7 +30,7 @@ assert.ok(boot.includes('onyxx-device-compute.mjs?v=talkfix1') && presence.inclu
 assert.ok(chat.includes('serving prompt kept:'), 'final prompt kept receipt');
 assert.ok(chat.includes('pendingTeacherUsed'), 'teacher candidate cleared only after generation');
 assert.ok(models.includes('activeGenerationFinish'), 'unload settles in-flight teacher generation');
-assert.ok(models.includes("onyxx-model-worker.js?v=preflight1"), 'model worker cache bust');
+assert.ok(models.includes("onyxx-model-worker.js?v=peak1"), 'model worker cache bust');
 // Lane H refresh root contracts: no unbounded archive or ledger pass
 // beside a resident brain, reply lands before durable appends, ORT arena
 // does not retain growth across turns, decode yields on a phone.

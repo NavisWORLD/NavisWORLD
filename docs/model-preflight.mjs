@@ -3,9 +3,13 @@
 // inputs remain unknown; the conservative cap is a policy, not measured RAM.
 export const MIB = 1048576;
 const valid = x => typeof x === 'number' && Number.isFinite(x) && x >= 0;
-export function deviceBudget({isIOS=false,smallScreen=false,deviceMemory=null,jsHeapLimit=null,jsHeapUsed=null}={}) {
+export function deviceBudget({isIOS=false,smallScreen=false,deviceMemory=null,jsHeapLimit=null,jsHeapUsed=null,hostConsent=false}={}) {
   const mobile = isIOS || smallScreen;
-  let budget = isIOS ? 450 : mobile ? 550 : 1600;
+  // Default cap protects an unknown phone. The larger cap exists only
+  // behind the explicit device-help consent in Settings (whole device
+  // helping: CPU, GPU, storage, RAM), still one model resident, pinned
+  // brain unloaded first, abort any time, safe mode after a crash.
+  let budget = isIOS ? (hostConsent ? 900 : 450) : mobile ? (hostConsent ? 1000 : 550) : 1600;
   if(valid(deviceMemory) && deviceMemory>0) budget=Math.min(mobile?budget:4096,Math.floor(deviceMemory*1024*.25));
   if(valid(jsHeapLimit)&&valid(jsHeapUsed)&&jsHeapLimit>jsHeapUsed)
     budget=Math.min(budget,Math.floor((jsHeapLimit-jsHeapUsed)/MIB));
@@ -20,21 +24,27 @@ export function planModelPreflight(input={}) {
   const mobile=input.isIOS===true||input.smallScreen===true;
   const budgetMB=deviceBudget(input);
   // Bound the maximum build phase, not just the quantized file size.
-  // Pinned ONNX lean load holds one buffer plus the WASM weights;
-  // the 1.5 factor keeps a safety margin over that. Helpers may
-  // dequantize and cache buffers, so they plan two extra copies.
+  // Lean sequencing is the contract that makes one extra copy honest:
+  // pinned brain unloaded and awaited first, one model resident, stale
+  // saved copies evicted, download streamed to cache with progress and
+  // cancel. Peak then holds the file buffer plus the session weights:
+  // two copies total, never three. The old helper plan counted three
+  // copies (weights plus two build copies) against a 450 MB cap, which
+  // refused every chat helper on iPhone while the card said the same
+  // model fits comfortably. One formula now feeds card and admission.
   const weightsMB=bytes===null?null:Math.ceil(bytes/MIB);
   const contextTokens=kind==='pinned'?Math.min(512,Math.max(1,input.contextTokens||448)):Math.min(mobile?512:2048,Math.max(1,input.contextTokens||512));
   const kvMB=kind==='pinned'
     ? Math.ceil((2*46*4*64*(contextTokens+64)*4+54*(contextTokens+64)*4)/MIB)
     : mobile?64:128;
-  const parts={weightsMB,buildCopiesMB:weightsMB===null?null:Math.ceil(weightsMB*(kind==='pinned'?1.5:2)),
+  const parts={weightsMB,buildCopiesMB:weightsMB,
     kvMB,tokenizerMB:12,runtimeMB:56,domReceiptsMB:40,headroomMB:32};
   const peakMB=weightsMB===null?null:Object.values(parts).reduce((a,b)=>a+b,0);
   const reserve=missing===null?null:missing>0?Math.ceil(missing*1.25)+64*MIB:0;
   const why=[];
   if(bytes===null)why.push('Model size is not verified');
-  if(peakMB!==null&&peakMB>budgetMB)why.push('Estimated RAM peak exceeds this device budget');
+  const comfortMB=valid(input.comfortMB)&&input.comfortMB>0?Math.floor(input.comfortMB):input.isIOS?300:mobile?450:4096;
+  if(peakMB!==null&&peakMB>budgetMB)why.push('Estimated peak '+peakMB+' MB is above this device budget '+budgetMB+' MB. Pick a smaller helper'+(mobile&&input.hostConsent!==true?', or turn on Use this device to help Zeref think in Settings for the larger device-help budget':'')+'. Zeref alone always works');
   if(reserve>0&&(storageAvailable===null||storageAvailable<reserve))why.push(storageAvailable===null?'Storage quota unavailable for a new download':'Not enough reported storage for download and verification');
   if(input.saveData===true&&missing>0)why.push('Data saver is on');
   if(valid(input.batteryLevel)&&input.batteryLevel<=.15&&input.charging===false)why.push('Battery is low; plug in first');
@@ -44,11 +54,19 @@ export function planModelPreflight(input={}) {
   }
   if(kind==='helper'&&input.safeMode===true&&input.allowSmallHelper!==true)why.push('Crash recovery: Zeref only until you choose a smaller helper');
   if(kind==='helper'&&input.safeMode===true&&bytes!==null&&bytes>75*MIB)why.push('Crash recovery permits only a very small helper');
-  return Object.freeze({schema:'zeref-model-preflight/v1',allowed:why.length===0,status:why.length?'too big / unavailable':peakMB>budgetMB*.8?'tight':'fits',
+  return Object.freeze({schema:'zeref-model-preflight/v1',allowed:why.length===0,status:why.length?'too big / unavailable':peakMB<=comfortMB?'fits comfortably':'tight',comfortMB,hostConsent:input.hostConsent===true,
     reason:why.join('; '),kind,modelBytes:bytes,cachedBytes:cached,downloadBytes:missing,storageAvailable,reserveBytes:reserve,
     budgetMB,peakMB,parts,contextTokens,threads:1,hardwareConcurrency:valid(input.hardwareConcurrency)?input.hardwareConcurrency:null,
     deviceMemory:valid(input.deviceMemory)?input.deviceMemory:null,wasmMemory:'estimated, not measured',thermal:'unavailable; stop if warm',
     gpuMaxBuffer:valid(input.gpuMaxBuffer)?input.gpuMaxBuffer:null,gpuMaxStorageBinding:valid(input.gpuMaxStorageBinding)?input.gpuMaxStorageBinding:null});
+}
+// Canonical peak estimate shared by the shelf card and admission, so
+// the words on the card and the load decision can never disagree.
+// weightsMB is the measured variant size; overhead is KV, tokenizer,
+// runtime, page and headroom from the same parts planModelPreflight uses.
+export function estimatePeakMBForWeights(weightsMB,{mobile=true}={}){
+  if(!valid(weightsMB)||weightsMB<=0)return Infinity;
+  return Math.ceil(weightsMB)*2+(mobile?64:128)+12+56+40+32;
 }
 export async function collectDeviceInputs({nav=globalThis.navigator,perf=globalThis.performance,wantGPU=false}={}){
   nav=nav||{};
@@ -87,7 +105,7 @@ export async function cachedHelperBytes(modelId,files,storage=globalThis.caches)
   }catch{return 0}
 }
 export function preflightText(r){
-  return r.status+' · RAM estimate '+(r.peakMB??'unknown')+'/'+r.budgetMB+' MiB · download '+(r.downloadBytes===null?'unknown':Math.ceil(r.downloadBytes/MIB)+' MiB')+' · storage '+(r.storageAvailable===null?'unknown':Math.floor(r.storageAvailable/MIB)+' MiB free in origin quota')+(r.reason?' · '+r.reason:'')+'.';
+  return r.status+' · peak estimate '+(r.peakMB??'unknown')+' MB, comfort guide '+r.comfortMB+' MB, budget '+r.budgetMB+' MB'+(r.hostConsent?' with device help on':'')+' · download '+(r.downloadBytes===null?'unknown':Math.ceil(r.downloadBytes/MIB)+' MiB')+' · storage '+(r.storageAvailable===null?'unknown':Math.floor(r.storageAvailable/MIB)+' MiB free in origin quota')+(r.reason?' · '+r.reason:'')+'.';
 }
 
 // Delete stale saved model copies and report what went, in plain

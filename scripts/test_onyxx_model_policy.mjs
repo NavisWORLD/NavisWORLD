@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, modelMode, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, decompressFoldedPages, peakPlanMB, teacherGenerationPlan } from '../docs/onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, modelMode, modelModeLabel, fitLabel, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, decompressFoldedPages, peakPlanMB, teacherGenerationPlan } from '../docs/onyxx-model-policy.mjs';
+import { estimatePeakMBForWeights, planModelPreflight, MIB } from '../docs/model-preflight.mjs';
 import { compareLedgerRows } from '../docs/zeref-brain/git-sync.mjs';
 
 const iphone = createDeviceModelProfile({ isIOS: true, hasWebGPU: false, deviceMemory: 6 });
 assert.equal(iphone.constrained, true);
 assert.equal(iphone.maxModelMB, 300);
-const small = { params: 135e6, sizeMB: 182 };
-assert.equal(estimateModelMB(small), 182);
+const small = { params: 135e6, sizeMB: 115 };
+assert.equal(estimateModelMB(small), 115);
 assert.equal(modelBlockReason(small, iphone), '');
 const smol360 = { name: 'SmolLM2 360M', params: 360e6, sizeMB: 369 };
 // Oversized estimates warn before inspection; the measured preflight admits only fitting variants.
@@ -19,13 +20,13 @@ assert.ok(estimatePeakMB(smol360) > 369);
 assert.match(modelLoadWarning(smol360, iphone), /above budget/);
 assert.match(modelLoadWarning({ params: 500e6, sizeMB: 786 }, iphone), /above budget/);
 assert.match(modelBlockReason({ sizeMB: 99999 }, iphone), /above budget/);
-assert.match(modelBlockReason({}, iphone), /above budget/);
+assert.match(modelBlockReason({}, iphone), /measured variant inside budget/);
 // Shelf order: SmolLM2 class first, then resident, chat, smaller.
 const ordered = modelShelfOrder([
   { name: 'Qwen2.5 0.5B', kind: 'base', sizeMB: 786 },
   { name: 'Tiny base', kind: 'base', sizeMB: 29 },
   { name: 'SmolLM2 360M', kind: 'base', sizeMB: 369 },
-  { name: 'SmolLM2 135M Instruct', kind: 'chat', sizeMB: 182 },
+  { name: 'SmolLM2 135M Instruct', kind: 'chat', sizeMB: 115 },
 ], iphone).map((m) => m.name);
 assert.deepEqual(ordered.slice(0, 2), ['SmolLM2 135M Instruct', 'SmolLM2 360M']);
 // Default iOS path: ONE smallest attempt, no retry storm at the peak.
@@ -70,10 +71,13 @@ assert.deepEqual(modelLoadAttempts({ webgpuOnly: true }, desktopCpu), [
   { dtype: 'fp32', device: 'wasm' },
   { dtype: 'auto', device: 'wasm' },
 ]);
-assert.equal(modelLoadWarning({ params: 135e6, sizeMB: 182 }, iphone), '');
+assert.equal(modelLoadWarning({ params: 135e6, sizeMB: 115 }, iphone), '');
 
 const mobileGpu = createDeviceModelProfile({ isIOS: true, hasWebGPU: true, deviceMemory: null });
-assert.deepEqual(modelLoadAttempts(small, mobileGpu), [{ dtype: 'q4f16', device: 'webgpu' }]);
+// iPhone: best WebGPU variant first, best WASM variant as downshift.
+assert.deepEqual(modelLoadAttempts(small, mobileGpu), [{ dtype: 'q4f16', device: 'webgpu' }, { dtype: 'q4', device: 'wasm' }]);
+// WASM prefers plain q4 over the WebGPU-first q4f16 format.
+assert.deepEqual(modelLoadAttempts(small, iphone, ['q4', 'q4f16'], { q4: 178e6, q4f16: 115e6 }), [{ dtype: 'q4', device: 'wasm' }]);
 assert.deepEqual(modelLoadAttempts({}, desktop).slice(0, 2), [
   { dtype: 'q1f16', device: 'webgpu' },
   { dtype: 'q1', device: 'webgpu' },
@@ -81,7 +85,7 @@ assert.deepEqual(modelLoadAttempts({}, desktop).slice(0, 2), [
 
 assert.deepEqual(modelLoadAttempts(small, iphone, ['q8']), []);
 assert.deepEqual(modelLoadAttempts(small, iphone, ['fp32']), []);
-assert.deepEqual(modelLoadAttempts(small, mobileGpu, ['q2f16', 'q1', 'fp32']), [{ dtype: 'q2f16', device: 'webgpu' }]);
+assert.deepEqual(modelLoadAttempts(small, mobileGpu, ['q2f16', 'q1', 'fp32']), [{ dtype: 'q2f16', device: 'webgpu' }, { dtype: 'q1', device: 'wasm' }]);
 assert.deepEqual(modelLoadAttempts(small, desktop, ['q4f16', 'q8']), [
   { dtype: 'q4f16', device: 'webgpu' },
   { dtype: 'q8', device: 'wasm' },
@@ -110,11 +114,12 @@ assert.equal(plan.decompressPagesResident, 1); assert.equal(plan.modelsResident,
 assert.equal(plan.dropped, 0); assert.equal(plan.lifetimeCeiling, null);
 assert.ok(plan.chunkCount > 700); assert.ok(plan.peakMB > 3043);
 assert.equal(peakBudgetMB(iphone), 450);
-// SmolLM2 135M shelf size 182 MB: peak plan 438 MB inside the 450 MB
-// iOS budget, 12 MB headroom, one model resident.
-const smol135 = { name: 'SmolLM2 135M Instruct', sizeMB: 182 };
-assert.equal(estimatePeakMB(smol135), 438);
-assert.equal(peakPlanMB(smol135, iphone).headroomMB, 12);
+// SmolLM2 135M smallest measured variant 115 MB: one peak formula for
+// card and admission, 434 MB, tight inside the 450 MB default budget,
+// never called comfortable above the 300 MB comfort guide.
+const smol135 = { name: 'SmolLM2 135M Instruct', sizeMB: 115 };
+assert.equal(estimatePeakMB(smol135, iphone), 434);
+assert.equal(peakPlanMB(smol135, iphone).headroomMB, 16);
 assert.equal(peakPlanMB(smol135, iphone).fitsWithoutWarning, true);
 assert.equal(modelLoadAttempts(smol135, iphone).length, 1);
 assert.equal(needsPeakWarning(smol360, iphone), true); // peak plan counts page plus session
@@ -125,7 +130,7 @@ assert.equal(peakPlanMB(small, iphone).dropped, 0);
 const hugeLine = foldContextLines(['x'.repeat(100000)], 'slow');
 assert.ok(hugeLine.receipt.residentTokensEstimate <= CONTEXT_CAPS.slow.residentTokens + 8);
 assert.equal(hugeLine.receipt.dropped, 0);
-assert.equal(defaultResidentModel([smol360, small], iphone), small);
+assert.equal(defaultResidentModel([{ name: 'pythia-14m', kind: 'base', sizeMB: 29 }, smol360], iphone).name, 'pythia-14m');
 assert.ok(modelLoadAttempts(smol360, iphone).length <= 3);
 assert.equal([...decompressFoldedPages(many, 'slow')].every((x) => x.dropped === 0 && x.residentPages === 1), true);
 // Buried salient facts survive folding; resident cap is strict.
@@ -147,10 +152,36 @@ console.log('Onyxx model policy: measured preflight refusal, resident/streaming/
 
 // Math teacher shape ported behind glass: complete candidate room,
 // sampled decoding, hard wall clock, never the old 180 second hang.
-const teacher360 = teacherGenerationPlan({ name: 'SmolLM2 360M Instruct', params: 360e6, sizeMB: 273 }, iphone, { light: true });
+const teacher360 = teacherGenerationPlan({ name: 'SmolLM2 360M Instruct', params: 360e6, sizeMB: 263 }, iphone, { light: true });
 assert.equal(teacher360.maxNewTokens, 48);
 assert.equal(teacher360.timeoutMs, 45000);
 assert.equal(teacher360.greedy, false);
 assert.equal(teacher360.temperature, 0.7);
 assert.equal(teacher360.topP, 0.9);
 assert.equal(teacher360.promptMode, 'compact');
+
+// Fit wording math contract: comfortable only at or under comfort,
+// tight inside budget, too big above budget, consent raises budget only.
+{
+  const consent = createDeviceModelProfile({ isIOS: true, hasWebGPU: true, hostConsent: true });
+  assert.equal(peakBudgetMB(iphone), 450);
+  assert.equal(peakBudgetMB(consent), 900);
+  assert.equal(fitLabel({ sizeMB: 29 }, iphone).fit, 'comfortable');
+  assert.match(fitLabel({ sizeMB: 29 }, iphone).text, /Fits comfortably/);
+  assert.equal(fitLabel(smol135, iphone).fit, 'tight');
+  assert.doesNotMatch(fitLabel(smol135, iphone).text, /Fits comfortably/);
+  const smol360i = { name: 'SmolLM2 360M Instruct', sizeMB: 263 };
+  assert.equal(estimatePeakMB(smol360i, iphone), 730);
+  assert.equal(fitLabel(smol360i, iphone).fit, 'too-big');
+  assert.match(fitLabel(smol360i, iphone).text, /Use this device to help Zeref think in Settings/);
+  assert.equal(fitLabel(smol360i, consent).fit, 'tight');
+  assert.doesNotMatch(modelModeLabel('resident'), /comfort/);
+  // Card formula equals admission formula at every size.
+  for (const mb of [23, 60, 115, 178, 263, 374]) {
+    assert.equal(estimatePeakMB({ sizeMB: mb }, iphone), estimatePeakMBForWeights(mb, { mobile: true }));
+    const r = planModelPreflight({ isIOS: true, kind: 'helper', modelBytes: mb * MIB, quota: 8192 * MIB, usage: 0, device: 'wasm', contextTokens: 512 });
+    assert.equal(r.peakMB, estimatePeakMB({ sizeMB: mb }, iphone));
+    assert.equal(r.status === 'fits comfortably', r.peakMB <= 300);
+  }
+}
+console.log('Fit wording: comfortable/tight/too-big math, consent budget, card equals admission peak passed.');
