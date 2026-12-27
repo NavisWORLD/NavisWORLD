@@ -351,3 +351,4 @@ assert.ok(!chat.includes('\u2014') && !consoleJs.includes('\u2014')
 console.log('Step signal test passed: 54 rollback and 62 acceptance, mismatch refusal, '
   + 'fresh vector8 exact, stale and absent runner zeros, manifest fallback labelled, '
   + 'HER54 receipt gate, columns notes manifest-driven, frozen per turn, console card');
+await import('./test_turn_grounding.mjs');

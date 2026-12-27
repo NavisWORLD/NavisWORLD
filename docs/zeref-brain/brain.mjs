@@ -5,7 +5,7 @@
 import * as ort from './ort/ort.wasm.min.mjs';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply, resolveConditioningSpec } from './core.mjs?v=fold1';
+import { reply, resolveConditioningSpec } from './core.mjs?v=fold1b';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState } from './adaptive-state.mjs';
 

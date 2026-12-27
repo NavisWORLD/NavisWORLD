@@ -384,8 +384,8 @@
   async function signalModules() {
     if (!sparkSignalModule || !stepSignalModule || !conditioningModule) {
       const loaded = await Promise.all([
-        import('./zeref-brain/spark-signal.mjs?v=step1'),
-        import('./zeref-brain/step-signal.mjs?v=step2'),
+        import('./zeref-brain/spark-signal.mjs?v=step1b'),
+        import('./zeref-brain/step-signal.mjs?v=step2b'),
         import('./zeref-brain/conditioning.mjs?v=step1'),
       ]);
       sparkSignalModule = loaded[0];
@@ -908,7 +908,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2b');
     }).then((m) => m.loadBrain(target, (p) => {
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
@@ -1310,8 +1310,8 @@
       }
       // Conditioning is frozen for this turn: HER54 0-17, spark 18-53,
       // step 54-61. Archive and heartbeat still keep the original HER54.
-      const sparkEvaluation = sparkTurn.evaluation;
-      const stepEvaluation = sparkTurn.stepEvaluation;
+      let sparkEvaluation = sparkTurn.evaluation;
+      let stepEvaluation = sparkTurn.stepEvaluation;
       const conditionDimensions = brain.conditioning && brain.conditioning.dimensions
         ? brain.conditioning.dimensions
         : (manifest && manifest.conditioning && manifest.conditioning.dimensions === 62 ? 62 : 54);
@@ -1329,8 +1329,6 @@
         for (let i = 0; i < 18; i++) out[i] = her54[i];
         return out;
       };
-      const conditionForBrain = assembleForBrain(condition54);
-      const condition54ForBrain = conditionForBrain;
       const condition54Hash = condition54 ? await (async (values) => {
         const bytes = new Uint8Array(Float32Array.from(values).buffer);
         const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
@@ -1384,9 +1382,18 @@
         contextInfo.error = [contextInfo.error, 'shared teacher memory unavailable'].filter(Boolean).join('; ');
       }
       contextInfo.text = [contextInfo.text, physicsContext].filter(Boolean).join('\n\n');
+      // IndexedDB/context work above can span the cutoff. Age the same
+      // receipt again immediately before prefill, without another fetch.
+      sparkTurn = await sparkSignalForTurn();
+      sparkEvaluation = sparkTurn.evaluation;
+      stepEvaluation = sparkTurn.stepEvaluation;
+      const conditionForBrain = assembleForBrain(condition54);
+      const condition54ForBrain = conditionForBrain;
       const primaryFeedback = { advanced: false };
       const diagnostics = new URLSearchParams(location.search).get('her54-diagnostics') === '1';
       const r = await brain.talk(h, text, {
+        turnEvidence: { device: freshSensorSummary(), spark: sparkEvaluation,
+          derived: !!condition54 },
         onPiece: (t, gen) => { made = gen.length; },
         makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined,
         contextText: contextInfo.text,
@@ -1561,6 +1568,17 @@
       if (heartbeatReceipt)
         receiptLines.push('CNS heartbeat persisted · ledger sequence ' + v(heartbeatReceipt.sequence) + ' · sha256 ' + heartbeatReceipt.hash.slice(0, 16));
       const serving = r.servingReceipt || null;
+      if (serving?.groundingSources?.length) {
+        receiptLines.push('Grounding in prompt only · ' + serving.groundingSources.join(', '));
+      }
+      if (conditionDimensions === 62 && condition54 && sparkTurn.conditioningModule) {
+        const built = sparkTurn.conditioningModule.assembleCondition62({
+          her54: condition54, sparkEvaluation, stepEvaluation });
+        receiptLines.push('cond62 · width ' + built.vector62.length + ' · present '
+          + built.presentMask.filter(Boolean).length + '/62 · spark '
+          + built.presentMask.slice(18,54).filter(Boolean).length + '/36 · step '
+          + built.presentMask.slice(54).filter(Boolean).length + '/8');
+      }
       if (serving && Array.isArray(serving.contextSections)) {
         receiptLines.push('serving prompt kept: ' + (serving.contextSections.length
           ? serving.contextSections.map((s) => s.kind + ' ' + s.chars + ' chars' + (s.truncated ? ' truncated' : '')).join(', ')

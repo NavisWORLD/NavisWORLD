@@ -350,6 +350,7 @@ export function evaluateStepSignal(block, {
     staleAfterSeconds: STEP_SIGNAL_STALE_AFTER_SECONDS,
     source,
     runnerLive,
+    phaseSource: blockStatus === 'fresh' ? block?.counters?.round_phase_source : null,
     slots,
     columnsNote: stepColumnsNote(manifest),
   };
@@ -402,6 +403,10 @@ export function stepSignalReceiptLine(evaluation) {
   return 'step_signal: applied ' + (e.applied === true) + ', ' + e.status
     + ', source ' + e.source
     + ' · slots 54-61 [' + slotText + ']'
+    + (e.mask8?.[5] && e.mask8?.[6]
+      ? (e.phaseSource === 'pin_cycle_position' ? ' · 59-60 DERIVED pin cycle position, not training progress' : '')
+      : ' · 59-60 zero, round phase missing or stale')
+    + (e.runnerLive ? '' : ' · 56-58 zero, runner missing or stale')
     + ' · runner/round stale after ' + STEP_SIGNAL_STALE_AFTER_SECONDS + 's'
     + ' · ' + e.columnsNote
     + ' · frozen per turn';

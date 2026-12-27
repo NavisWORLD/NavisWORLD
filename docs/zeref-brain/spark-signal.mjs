@@ -100,11 +100,20 @@ export function evaluateSparkSignal(block, { publishedAtMs = null, nowMs = Date.
     return base;
   }
   base.ageSeconds = base.tickAgeSeconds + Math.max(0, elapsedSeconds);
+  // A republished block cannot renew the original tick. Epoch is
+  // authoritative on the shared Python/JS builder when available.
+  if (block.tick_at_epoch != null) {
+    const original = finite(block.tick_at_epoch) ? nowMs / 1000 - block.tick_at_epoch : NaN;
+    if (!finite(original) || original < 0) { base.status = 'stale'; return base; }
+    base.ageSeconds = original;
+  }
   if (base.ageSeconds > SPARK_SIGNAL_STALE_AFTER_SECONDS) {
     base.status = 'stale';
     return base;
   }
   const mask = Array.isArray(block.mask36) && block.mask36.length === 36 ? block.mask36 : null;
+  if (block.mask36 != null && (!mask || !mask.every(v => typeof v === 'boolean')
+      || !mask.some(Boolean))) return base;
   base.mask36 = mask ? mask.map((v) => v === true) : Array(36).fill(true);
   base.vector36 = vector.map((value, i) => (mask && mask[i] !== true ? 0 : value));
   if (base.norm === null) {
@@ -143,6 +152,7 @@ export function sparkSignalReceiptLine(evaluation) {
   const tick = Number.isInteger(e.tick) ? String(e.tick) : 'unavailable';
   if (e.applied === true && e.status === 'fresh') {
     return 'spark_signal: applied true, slots 18-53 fed from the published Onyxx block'
+      + ' · present ' + (e.mask36 || []).filter(Boolean).length + '/36'
       + ' · norm ' + fmt(e.norm, 3)
       + ' · saturation ' + fmt(e.saturationFraction, 3)
       + ' · tick ' + tick
