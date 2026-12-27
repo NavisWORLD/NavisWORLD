@@ -145,6 +145,13 @@ try:
         # like the routes above; the real pin, manifest and HER54
         # receipt are still verified from their own sources in this
         # script and the parity steps.
+        # During staged rollout the existing spark feed is available but
+        # old writer has not yet advertised a cond62 pointer. The browser
+        # must keep its honest carrier without requesting a missing file.
+        page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json*",
+                   lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                       "schema":"zeref-spark-latest/v1", "beast_id":"bb-deada969",
+                       "target":"rigetti.sim.qvm", "simulated":True, "tick":1, "hash":"a"*64})))
         page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json*",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"tick": 1, "last_tick_at": "2026-12-17T00:00:00Z", "recent": []})))
         page.route("https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json*",

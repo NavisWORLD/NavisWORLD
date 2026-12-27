@@ -418,8 +418,8 @@ async function stageLocalState({checkpointPin:pin,stepCount,fastState}){
  return saved;
 }
 import {assembleConditionVector} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/conditioning.mjs';
-import {evaluateSparkSignal} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/spark-signal.mjs';
-import {evaluateStepSignal} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/step-signal.mjs?v=step2';
+import {evaluateSparkSignal, resolveSparkTransport} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/spark-signal.mjs?v=direct1';
+import {evaluateStepSignal} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/step-signal.mjs?v=step2d';
 import {buildLightContextPack} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/light-context.mjs?v=fold1';
 self.onmessage=async({data:d})=>{
  try{
@@ -432,8 +432,12 @@ self.onmessage=async({data:d})=>{
   if(current.onnx.sha256!==manifest.onnx.sha256)throw Error('Pin changed. Start a fresh run.');
   const source=await cycle().catch(()=>null);
   const opts={manifest,nowMs:Date.now(),publishedAtMs:source?.at??null};
-  const spark=evaluateSparkSignal(source?.m.spark_signal??source?.c.spark_signal??null,opts);
-  const step=evaluateStepSignal(source?.m.step_signal??source?.c.step_signal??null,opts);
+  const direct=await resolveSparkTransport(source?.m.spark_signal??source?.c.spark_signal??null,opts.publishedAtMs,url=>json(url,2500),opts.nowMs);
+  const spark=evaluateSparkSignal(direct.block,{...opts,publishedAtMs:direct.publishedAtMs});
+  const stepBlock=source?.m.step_signal??source?.c.step_signal??null;
+  let step=evaluateStepSignal(stepBlock,opts);
+  if(!step.runnerLive){const receipt=await json('https://navisworld.github.io/NavisWORLD/live/zeref_pin_weights.json',2500).catch(()=>null);
+   step=evaluateStepSignal(stepBlock,{...opts,nowMs:Date.now(),her54Receipt:receipt});}
   const live=source&&opts.nowMs-source.at<300000?source.c:null;
   const incoming=live?.her54?.output_condition54;
   const x=d.state.slice(), labels=['SIMULATED'], notes=[];
@@ -826,9 +830,13 @@ function go(name){
    await remote('Signals · cond62',async()=>{const m=await pinPromise,q=m.conditioning,n=q.cond_in_column_norms||{};const her54Norm=(Number.isFinite(n.slots_0_11)&&Number.isFinite(n.slots_12_17))?Math.hypot(n.slots_0_11,n.slots_12_17).toFixed(6):'unavailable';return [{'Pin':m.provenance.training_steps,'HER54 0-17 norm':her54Norm,'HER54 per-turn presence':'See actual Talk receipt; norm alone is not presence','Spark 18-53 norm':q.cond_in_column_norms?.slots_18_53?.toFixed(6),'Step 54-61 norm':q.cond_in_column_norms?.slots_54_61?.toFixed(6),'Spark live':String(q.spark_slots_18_53_live),'Step live':String(q.step_slots_54_61_live),'Tick updates':q.tick_synapse?.updates},m.conditioning]});
    if(v!==version||document.hidden)return;
    await remote('Onyxx freshness',async()=>{const {c:cy,m,at}=await cycle(),nowMs=Date.now(),manifest=await pinPromise;
-    const [{evaluateSparkSignal},{evaluateStepSignal}]=await Promise.all([import('./zeref-brain/spark-signal.mjs?v=step1'),import('./zeref-brain/step-signal.mjs?v=step2')]);
-    const spark=evaluateSparkSignal(m.spark_signal||cy.spark_signal,{nowMs,publishedAtMs:at,manifest});
-    const step=evaluateStepSignal(m.step_signal||cy.step_signal,{nowMs,publishedAtMs:at,manifest});
+    const [{evaluateSparkSignal,resolveSparkTransport},{evaluateStepSignal}]=await Promise.all([import('./zeref-brain/spark-signal.mjs?v=direct1'),import('./zeref-brain/step-signal.mjs?v=step2d')]);
+    const direct=await resolveSparkTransport(m.spark_signal||cy.spark_signal,at,url=>json(url,2500),nowMs);
+    const spark=evaluateSparkSignal(direct.block,{nowMs,publishedAtMs:direct.publishedAtMs,manifest});
+    const stepBlock=m.step_signal||cy.step_signal;
+    let step=evaluateStepSignal(stepBlock,{nowMs,publishedAtMs:at,manifest});
+    if(!step.runnerLive){const receipt=await json(site+'live/zeref_pin_weights.json',2500).catch(()=>null);
+     step=evaluateStepSignal(stepBlock,{nowMs:Date.now(),publishedAtMs:at,manifest,her54Receipt:receipt});}
     return [{'Spark 18-53':spark.status==='stale'?'STALE · exact zero':spark.status.toUpperCase()+' · '+spark.vector36.filter(Boolean).length+'/36 nonzero','Spark labels':'SIMULATED / RECORDED-derived','Step 54-61':step.status.toUpperCase()+' · '+step.mask8.filter(Boolean).length+'/8 present','Step labels':'DERIVED / RECORDED-derived','Spark age':spark.ageSeconds===null?'Unavailable':Math.round(spark.ageSeconds)+' s','Recorded':new Date(at).toLocaleString(),'Tick':cy.tick,'Hebbian weight Δ':cy.appetite?.hebbian?.weight_delta_norm},{spark,step}];
    });
   })();

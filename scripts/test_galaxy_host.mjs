@@ -56,7 +56,7 @@ assert.match(live,/planModelPreflight/);
 assert.match(live,/collectDeviceInputs/);
 const preflight=read('model-preflight.mjs');assert.match(preflight,/nav.connection\?\.saveData/);assert.match(preflight,/batteryLevel<=\.15/);
 assert.match(live,/host-use/);assert.match(live,/host-stop/);
-assert.match(live,/evaluateSparkSignal\(m.spark_signal/);assert.match(live,/evaluateStepSignal\(m.step_signal/);
+assert.match(live,/resolveSparkTransport\(m.spark_signal/);assert.match(live,/evaluateSparkSignal\(direct.block/);assert.match(live,/const stepBlock=m.step_signal/);assert.match(live,/evaluateStepSignal\(stepBlock/);
 assert.match(models,/deleteHelperModelCache\(m.id\)/);
 assert.match(models,/window.confirm/);
 console.log('Galaxy host contracts: PASS (10 unique routes, bounded read-only shelf, exact helper cache deletion, opt-in/stop guards, shared signal and context wires)');

@@ -51,7 +51,7 @@ assert.equal(bad.source,'branch');
 const repair = pairReader();
 const stamp = new Date(now-9000).toISOString();
 const runner=async url=>url==='live/zeref_pin_weights.json'
-  ? {schema:'onyxx-her54-receipt/v1', spark_live_step:123456789,spark_live_step_at:stamp}
+  ? {schema:'onyxx-her54-receipt/v1', phase2:{status:'PASS'}, spark_live_step:123456789,spark_live_step_at:stamp,generated_at_utc:stamp}
   : fail();
 assert.equal((await repair(...old,runner,now)).receipt.spark_live_step_at,stamp);
 console.log('Onyxx pair PASS: original clocks, immutable recovery, single flight, no rollback, runner fallback');

@@ -67,6 +67,7 @@ export function evaluateSparkSignal(block, { publishedAtMs = null, nowMs = Date.
     label: SPARK_SIGNAL_LABEL,
     blockNorms: { state: null, derivative: null, respark: null },
     columnsNote: sparkColumnsNote(manifest),
+    source: 'onyxx_cycle',
   };
   if (!block || typeof block !== 'object' || block.schema !== SPARK_SIGNAL_SCHEMA) return base;
   base.presence = typeof block.presence === 'string' ? block.presence : null;
@@ -121,6 +122,12 @@ export function evaluateSparkSignal(block, { publishedAtMs = null, nowMs = Date.
   }
   base.applied = true;
   base.status = 'fresh';
+  if (block.source === 'rigetti_producer_direct' && validDirectSpark(block, nowMs)) {
+    base.source = block.source;
+    base.sourceHead = block.source_head_sha256;
+    base.sourceTick = block.source_tick_sha256;
+    base.sourceTail = block.source_tail_sha256;
+  }
   return base;
 }
 
@@ -151,7 +158,7 @@ export function sparkSignalReceiptLine(evaluation) {
   const age = finite(e.ageSeconds) ? Math.round(e.ageSeconds) + 's' : 'unavailable';
   const tick = Number.isInteger(e.tick) ? String(e.tick) : 'unavailable';
   if (e.applied === true && e.status === 'fresh') {
-    return 'spark_signal: applied true, slots 18-53 fed from the published Onyxx block'
+    return 'spark_signal: applied true, slots 18-53 fed from ' + (e.source === 'rigetti_producer_direct' ? 'direct Rigetti producer · tick hash ' + e.sourceTick : 'the published Onyxx block')
       + ' · present ' + (e.mask36 || []).filter(Boolean).length + '/36'
       + ' · norm ' + fmt(e.norm, 3)
       + ' · saturation ' + fmt(e.saturationFraction, 3)
@@ -172,3 +179,56 @@ export function sparkSignalReceiptLine(evaluation) {
     + ' · state/derivative SIMULATED (rigetti.sim.qvm, not QPU), respark RECORDED-derived'
     + ' · ' + (e.columnsNote || SPARK_SIGNAL_COLUMNS_NOTE);
 }
+
+
+// Small independent pointer, written in the same data-branch commit as
+// the Rigetti tick. No extra model, timer, or unbounded JSONL in browser.
+export const DIRECT_SPARK_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json';
+const hash64 = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
+function validDirectSpark(b, nowMs) {
+  return b?.schema === SPARK_SIGNAL_SCHEMA && b.source === 'rigetti_producer_direct'
+    && b.transform === 'spark-signal-homeostatic-v1'
+    && b.presence === 'PRESENT' && b.applied === true
+    && b.label === SPARK_SIGNAL_LABEL
+    && Number.isSafeInteger(b.tick) && b.tick > 0
+    && Number.isSafeInteger(b.source_head_tick) && b.source_head_tick >= b.tick
+    && hash64(b.source_tick_sha256) && hash64(b.source_head_sha256) && hash64(b.source_tail_sha256)
+    && (b.source_head_tick !== b.tick || b.source_head_sha256 === b.source_tick_sha256)
+    && Number.isSafeInteger(b.source_tail_rows) && b.source_tail_rows >= 50 && b.source_tail_rows <= 600
+    && finite(b.tick_at_epoch) && finite(b.generated_at_epoch)
+    && b.tick_at_epoch <= b.generated_at_epoch && b.generated_at_epoch <= nowMs/1000
+    && nowMs/1000 - b.tick_at_epoch <= SPARK_SIGNAL_STALE_AFTER_SECONDS
+    && Array.isArray(b.mask36) && b.mask36.length === 36 && b.mask36.every(x=>typeof x==='boolean')
+    && b.mask36.some(Boolean) && Array.isArray(b.vector36) && b.vector36.length === 36
+    && b.vector36.every((x,i)=>finite(x)&&Math.abs(x)<=1&&(b.mask36[i]||x===0));
+}
+export function directSparkReader() {
+  let cached = null, lastRead = -Infinity, flight = null;
+  return async (carrier, publishedAtMs, read, nowMs = Date.now()) => {
+    const original = {block:carrier, publishedAtMs};
+    const carrierAge = finite(carrier?.tick_at_epoch) ? nowMs/1000-carrier.tick_at_epoch : Infinity;
+    // Fresh carrier is sufficient; do not increase first-paint traffic.
+    if (carrier?.applied === true && carrier.presence === 'PRESENT' && carrierAge >= 0 && carrierAge < 300)
+      return original;
+    if (!flight && (nowMs < lastRead || nowMs-lastRead >= 30000)) {
+      lastRead = nowMs;
+      flight = Promise.resolve().then(()=>read(DIRECT_SPARK_URL)).then(latest=>{
+        // Older producers have no embedded pointer. Existing latest.json
+        // is always present: do not probe an unpublished optional file.
+        const b = latest?.cond62_spark;
+        if (latest?.schema !== 'zeref-spark-latest/v1' || latest.beast_id !== 'bb-deada969'
+            || latest.simulated !== true || latest.target !== 'rigetti.sim.qvm'
+            || latest.tick !== b?.source_head_tick || latest.hash !== b?.source_head_sha256)
+          return;
+        if (validDirectSpark(b, nowMs) && (!cached || b.tick_at_epoch > cached.tick_at_epoch))
+          cached = b;
+      }).catch(()=>{}).finally(()=>{flight=null;});
+    }
+    if (flight) await flight;
+    if (!validDirectSpark(cached, nowMs)) return original;
+    if (carrier?.applied === true && finite(carrier.tick_at_epoch) && cached.tick_at_epoch < carrier.tick_at_epoch)
+      return original;
+    return {block:cached,publishedAtMs:cached.generated_at_epoch*1000};
+  };
+}
+export const resolveSparkTransport = directSparkReader();

@@ -197,15 +197,15 @@ assert.deepEqual(invalidVector.vector8, transformed.vector8);
 
 // HER54 receipt runner step: fresh stamp only, round stays absent.
 const her54Fresh = evaluateStepSignal(null, { nowMs, manifest: manifest62,
-  her54Receipt: { spark_live_step: 123456789,
-    generated_at: new Date(nowMs - 120000).toISOString() } });
+  her54Receipt: {schema:"onyxx-her54-receipt/v1",phase2:{status:"PASS"},spark_live_step:123456789,
+    spark_live_step_at:new Date(nowMs-120000).toISOString(),generated_at_utc:new Date(nowMs-120000).toISOString()} });
 assert.equal(her54Fresh.mask8[2], true);
 assert.ok(Math.abs(her54Fresh.vector8[2] - transformed.vector8[2]) < 1e-12);
 assert.equal(her54Fresh.slots[2].source, 'HER54 receipt spark_live_step');
 assert.deepEqual(her54Fresh.vector8.slice(5, 7), [0, 0], 'round slots stay absent');
 const her54Stale = evaluateStepSignal(null, { nowMs, manifest: manifest62,
-  her54Receipt: { spark_live_step: 123456789,
-    generated_at: new Date(nowMs - 600000).toISOString() } });
+  her54Receipt: {schema:"onyxx-her54-receipt/v1",phase2:{status:"PASS"},spark_live_step:123456789,
+    spark_live_step_at:new Date(nowMs-600000).toISOString(),generated_at_utc:new Date(nowMs-600000).toISOString()} });
 assert.equal(her54Stale.mask8[2], false, 'stale HER54 receipt runner step refused');
 assert.equal(her54Stale.vector8[2], 0);
 
@@ -354,7 +354,7 @@ console.log('Step signal test passed: 54 rollback and 62 acceptance, mismatch re
 await import('./test_turn_grounding.mjs');
 
 await import('./test_onyxx_pair.mjs');
-const independent = {schema:'onyxx-her54-receipt/v1',spark_live_step:123500000,
+const independent = {schema:'onyxx-her54-receipt/v1',phase2:{status:'PASS'},spark_live_step:123500000,
   spark_live_step_at:new Date(nowMs - 10000).toISOString(),
   generated_at_utc:new Date(nowMs).toISOString()};
 for (const elapsed of [60,600]) {
@@ -381,3 +381,6 @@ const nextRunner = {...independent, spark_live_step_at:new Date(nowMs - 5000).to
 const futureRunner = {...independent, spark_live_step_at:new Date(nowMs + 5000).toISOString()};
 assert.equal(newestRunnerReceipt([independent,nextRunner,futureRunner], nowMs), nextRunner);
 assert.equal(newestRunnerReceipt([null, futureRunner], nowMs), null);
+
+assert.equal(newestRunnerReceipt([{...independent,phase2:{status:'FAIL'}}],nowMs),null);
+assert.equal(newestRunnerReceipt([{...independent,generated_at_utc:new Date(nowMs-11000).toISOString()}],nowMs),null);
