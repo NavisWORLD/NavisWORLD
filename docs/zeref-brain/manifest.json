@@ -2,10 +2,10 @@
  "schema": "zeref-browser-brain-v1",
  "provenance": {
   "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-  "training_steps": 57584,
-  "checkpoint_sha256": "3c5425e0b7aab4a3ca7eb9e5a4ea8517fa45422791c05ca4ebb877a3e408c60e",
-  "release_tag": "zeref-006-cycle-123-3c5425e0b7aa",
-  "release_asset_sha256": "2887efab4416cee0858ffd5ff30b3af0b5cf559bab668e2fd25dea48b6eb9bc8",
+  "training_steps": 57904,
+  "checkpoint_sha256": "c16918aef9bbf935d7f262e6875a31ee346c8e8ff8c84224334e8543e18e45a0",
+  "release_tag": "zeref-006-cycle-124-c16918aef9bb",
+  "release_asset_sha256": "c5e80b84e172fc07a1cb48a1011a44143488b2de5129b511a798533976b7a9da",
   "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
   "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
   "torch": "2.6.0+cpu",
@@ -13,29 +13,29 @@
   "onnx": "1.24.0",
   "onnxslim": "0.1.101",
   "python": "3.11.18",
-  "exported_at": "2026-12-27T18:29:19+0000"
+  "exported_at": "2026-12-27T21:18:03+0000"
  },
  "onnx": {
   "file": "zeref-step.onnx",
   "bytes": 100849402,
-  "sha256": "8b9fc2fbc9f33c9bc35c9fc2c05bb7e41359e1ef13517f10399930f5a8fbdd98",
+  "sha256": "1baa6b6a1dd1d205de7694968d2939060d361f900a6f3023d303f0055e4c0dee",
   "dtype": "float32",
   "opset": 17,
   "chunks": [
    {
     "file": "zeref-step.onnx.part00",
     "bytes": 47185920,
-    "sha256": "ce29857207540ea4d6f2bf88de372ada2505812b782922c0fddaea06bcc89b92"
+    "sha256": "661b42f8ea97dfb7c6f69bca34665df3812b13ba27f12b70204b67b0c08e6676"
    },
    {
     "file": "zeref-step.onnx.part01",
     "bytes": 47185920,
-    "sha256": "5474c872aaf7a723fa8b24870c0e75c60b6280dfd9cdb9121aef94dd58d828f6"
+    "sha256": "4d618fb121a5894dcd9a8067c004dafa9bcd797675d549b7d1241a84dde4c406"
    },
    {
     "file": "zeref-step.onnx.part02",
     "bytes": 6477562,
-    "sha256": "59bf773d1fae85a4d56afbabd869048f44991db1ae6b1eb23c35dd3a385785c1"
+    "sha256": "5d3df8425da45beb9a947745e3b7077e34d9d03539bcc91188e7adaa8103d92f"
    }
   ]
  },
@@ -71,54 +71,54 @@
   "cond_width": 62,
   "cond_extra_dim": 8,
   "cond_in_column_norms": {
-   "slots_0_11": 0.24343304336071014,
-   "slots_12_17": 0.05322394520044327,
-   "slots_18_53": 0.04676685482263565,
-   "slots_54_61": 0.028685323894023895
+   "slots_0_11": 0.24452820420265198,
+   "slots_12_17": 0.05390223488211632,
+   "slots_18_53": 0.04847097396850586,
+   "slots_54_61": 0.0282004252076149
   },
   "cond_gain_abs_sums": {
-   "slots_0_11": 4.0958170890808105,
-   "slots_12_17": 0.553329586982727,
-   "slots_18_53": 0.09166393429040909
+   "slots_0_11": 4.096652030944824,
+   "slots_12_17": 0.5498830676078796,
+   "slots_18_53": 0.09461085498332977
   },
   "spark_slots_18_53_live": true,
   "step_slots_54_61_live": true,
   "step_signal_trained": true,
   "tick_synapse": {
-   "absent_updates": 152,
+   "absent_updates": 163,
    "applied_threshold": 1e-09,
-   "applied_updates": 142,
-   "attempted_updates": 294,
+   "applied_updates": 141,
+   "attempted_updates": 304,
    "block_norm_caps": [
     0.25,
     0.15
    ],
    "decay": 0.001,
    "delta_norm_cap": 0.002,
-   "dropped_rows": 2352,
+   "dropped_rows": 2402,
    "enabled": true,
    "eta": 0.0002,
-   "kappa_mean_total": 143.53996212780476,
+   "kappa_mean_total": 155.33953439444304,
    "kept_checkpoint": {
-    "applied_optimizer_steps": 294,
+    "applied_optimizer_steps": 304,
     "displacement_semantics": "actual_kept_weights_minus_round_start_includes_optimizer_and_ema",
     "kind": "raw",
     "schema": "zeref-tick-synapse-checkpoint/v1",
-    "spark_block_norm": 0.04676681859562929,
-    "spark_total_displacement_from_round_start": 0.04108063901355052,
-    "step_block_norm": 0.028685325178647154,
-    "step_total_displacement_from_round_start": 0.014637813421402334,
+    "spark_block_norm": 0.04847103127365364,
+    "spark_total_displacement_from_round_start": 0.04291273974706996,
+    "step_block_norm": 0.028200426705452555,
+    "step_total_displacement_from_round_start": 0.012856736350046869,
     "tick_history_semantics": "actual_raw_updates_through_kept_step_not_isolated_ema_contribution",
-    "weights_sha256": "1e159e3afa7506a0c58d6a117b5e45c9c8eba3c7037ce41ad71e55bf8c83d36b"
+    "weights_sha256": "f5b8f5ecf620fb72adcfdea732185d33b62d0e0c5c9f6c0fc3d0cef4239382a8"
    },
    "kept_checkpoint_restore": {
     "displacement_semantics": "actual_kept_weights_minus_round_start_includes_optimizer_and_ema",
-    "expected_weights_sha256": "1e159e3afa7506a0c58d6a117b5e45c9c8eba3c7037ce41ad71e55bf8c83d36b",
+    "expected_weights_sha256": "f5b8f5ecf620fb72adcfdea732185d33b62d0e0c5c9f6c0fc3d0cef4239382a8",
     "hash_verified": true,
     "schema": "zeref-tick-synapse-checkpoint/v1",
-    "spark_block_norm": 0.04676681859562929,
-    "step_block_norm": 0.028685325178647154,
-    "weights_sha256": "1e159e3afa7506a0c58d6a117b5e45c9c8eba3c7037ce41ad71e55bf8c83d36b"
+    "spark_block_norm": 0.04847103127365364,
+    "step_block_norm": 0.028200426705452555,
+    "weights_sha256": "f5b8f5ecf620fb72adcfdea732185d33b62d0e0c5c9f6c0fc3d0cef4239382a8"
    },
    "label": "Hebbian per-row covariance plus eligibility trace delta, spark SIMULATED plus respark RECORDED-derived pre, step DERIVED and RECORDED-derived pre, post is hidden at cond_in injection centered unit-normalized",
    "last_receipt": {
@@ -138,11 +138,11 @@
     "delta_norm_cap": 0.002,
     "dropped_rows": 8,
     "eta": 0.0002,
-    "kappa_mean": 0.47906243801116943,
+    "kappa_mean": 0.37582963705062866,
     "label": "ABSENT",
-    "post_norm": 0.528464138507843,
-    "pre_norm": 0.6346697807312012,
-    "read_path_drive_norm": 0.009744972921907902,
+    "post_norm": 0.46378952264785767,
+    "pre_norm": 1.0227841138839722,
+    "read_path_drive_norm": 0.016450442373752594,
     "round_displacement_semantics": "signed_sum_of_actual_tick_deltas_from_round_start_excluding_optimizer",
     "round_net_cap": 0.02,
     "round_path_cap": 0.02,
@@ -152,74 +152,74 @@
     "schema": "zeref-tick-synapse/v1",
     "spark_age_seconds": null,
     "spark_baseline_exceeds_block_cap": false,
-    "spark_block_norm_after": 0.04676685482263565,
-    "spark_block_norm_before": 0.04676685482263565,
+    "spark_block_norm_after": 0.04847097396850586,
+    "spark_block_norm_before": 0.04847097396850586,
     "spark_columns_18_53_delta_norm": 0.0,
-    "spark_columns_18_53_intended_delta_norm": 0.00016735491226427257,
+    "spark_columns_18_53_intended_delta_norm": 0.00014222192112356424,
     "spark_effective_block_norm_cap": 0.25,
     "spark_intended_applied_cosine": null,
     "spark_intended_applied_dot": 0.0,
     "spark_label": "SIMULATED state/derivative, RECORDED-derived respark",
-    "spark_round_displacement_after": 0.0069148403557269,
-    "spark_round_displacement_before": 0.0069148403557269,
+    "spark_round_displacement_after": 0.006368585122755048,
+    "spark_round_displacement_before": 0.006368585122755048,
     "spark_round_displacement_complete": true,
-    "spark_round_path_after": 0.019999999930672585,
-    "spark_round_path_before": 0.019999999930672585,
+    "spark_round_path_after": 0.01999999979865288,
+    "spark_round_path_before": 0.01999999979865288,
     "step_baseline_exceeds_block_cap": false,
-    "step_block_norm_after": 0.028685323894023895,
-    "step_block_norm_before": 0.028685323894023895,
+    "step_block_norm_after": 0.0282004252076149,
+    "step_block_norm_before": 0.0282004252076149,
     "step_columns_54_61_delta_norm": 0.0,
-    "step_columns_54_61_intended_delta_norm": 0.00019504758529365063,
+    "step_columns_54_61_intended_delta_norm": 0.00015648300177417696,
     "step_effective_block_norm_cap": 0.15,
     "step_intended_applied_cosine": null,
     "step_intended_applied_dot": 0.0,
     "step_label": "DERIVED pin/cycle/round/lessons, RECORDED-derived runner",
-    "step_round_displacement_after": 0.005156072382372242,
-    "step_round_displacement_before": 0.005156072382372242,
+    "step_round_displacement_after": 0.0029735707546032666,
+    "step_round_displacement_before": 0.0029735707546032666,
     "step_round_displacement_complete": true,
-    "step_round_path_after": 0.019999999877967828,
-    "step_round_path_before": 0.019999999877967828,
-    "tick_id": "applied-294",
+    "step_round_path_after": 0.019999999825153315,
+    "step_round_path_before": 0.019999999825153315,
+    "tick_id": "applied-304",
     "trace_norm_after": 0.5,
-    "trace_norm_before": 0.5,
+    "trace_norm_before": 0.4999999403953552,
     "zero_reason": "spark_below_applied_threshold;step_below_applied_threshold"
    },
-   "last_tick_id": "applied-294",
+   "last_tick_id": "applied-304",
    "last_zero_reason": "spark_below_applied_threshold;step_below_applied_threshold",
    "round_net_cap": 0.02,
    "round_start_weights": {
     "displacement_semantics": "actual_kept_weights_minus_round_start_includes_optimizer_and_ema",
     "schema": "zeref-tick-synapse-checkpoint/v1",
-    "spark_block_norm": 0.04676797354362608,
-    "step_block_norm": 0.02796544343511377,
-    "weights_sha256": "bb7ad5c6a2bff144787556d8a08e2e1c7e81b40765fef9d4735aa6175c1497f4"
-   },
-   "spark_columns_18_53_delta_norm_max": 0.00038217925185045766,
-   "spark_columns_18_53_delta_norm_total": 0.019999999930672585,
-   "spark_columns_18_53_intended_delta_norm_total": 0.04101605570031097,
-   "spark_last_intended_applied_cosine": null,
-   "spark_round_tick_displacement_norm": 0.0069148403557269,
-   "split_checkpoint_restore": {
-    "displacement_semantics": "actual_kept_weights_minus_round_start_includes_optimizer_and_ema",
-    "expected_weights_sha256": "1e159e3afa7506a0c58d6a117b5e45c9c8eba3c7037ce41ad71e55bf8c83d36b",
-    "hash_verified": true,
-    "schema": "zeref-tick-synapse-checkpoint/v1",
     "spark_block_norm": 0.04676681859562929,
     "step_block_norm": 0.028685325178647154,
     "weights_sha256": "1e159e3afa7506a0c58d6a117b5e45c9c8eba3c7037ce41ad71e55bf8c83d36b"
    },
-   "step_columns_54_61_delta_norm_max": 0.0002775205078460883,
-   "step_columns_54_61_delta_norm_total": 0.019999999877967828,
-   "step_columns_54_61_intended_delta_norm_total": 0.055929310896317475,
+   "spark_columns_18_53_delta_norm_max": 0.0003120753999741983,
+   "spark_columns_18_53_delta_norm_total": 0.01999999979865288,
+   "spark_columns_18_53_intended_delta_norm_total": 0.044583579096070025,
+   "spark_last_intended_applied_cosine": null,
+   "spark_round_tick_displacement_norm": 0.006368585122755048,
+   "split_checkpoint_restore": {
+    "displacement_semantics": "actual_kept_weights_minus_round_start_includes_optimizer_and_ema",
+    "expected_weights_sha256": "f5b8f5ecf620fb72adcfdea732185d33b62d0e0c5c9f6c0fc3d0cef4239382a8",
+    "hash_verified": true,
+    "schema": "zeref-tick-synapse-checkpoint/v1",
+    "spark_block_norm": 0.04847103127365364,
+    "step_block_norm": 0.028200426705452555,
+    "weights_sha256": "f5b8f5ecf620fb72adcfdea732185d33b62d0e0c5c9f6c0fc3d0cef4239382a8"
+   },
+   "step_columns_54_61_delta_norm_max": 0.00025709952024103244,
+   "step_columns_54_61_delta_norm_total": 0.019999999825153315,
+   "step_columns_54_61_intended_delta_norm_total": 0.05769174789020326,
    "step_last_intended_applied_cosine": null,
-   "step_round_tick_displacement_norm": 0.005156072382372242,
+   "step_round_tick_displacement_norm": 0.0029735707546032666,
    "terminal_round_accounting": {
-    "absent_updates": 152,
-    "applied_updates": 142,
-    "attempted_updates": 294
+    "absent_updates": 163,
+    "applied_updates": 141,
+    "attempted_updates": 304
    },
    "trace_norm_after": 0.5,
-   "updates": 142,
+   "updates": 141,
    "updates_semantics": "applied_delta_norm_strictly_above_threshold"
   },
   "step_slot_map": [
@@ -272,27 +272,27 @@
     "transform": "tanh(log10(max(lessons,1)/1000))"
    }
   ],
-  "trained_steps": 57584,
+  "trained_steps": 57904,
   "direct_optimizer_member": "cond_in.weight",
-  "direct_cycle_optimizer_updates": 294,
-  "direct_kept_training_steps_total": 7404,
+  "direct_cycle_optimizer_updates": 304,
+  "direct_kept_training_steps_total": 7708,
   "direct_optimizer_provenance": "passed",
-  "direct_weight_l2": 0.255151629447937,
-  "direct_weight_std": 0.0020252421963959932,
-  "direct_weight_spectral_norm": 0.15394416451454163,
+  "direct_weight_l2": 0.25660112500190735,
+  "direct_weight_std": 0.002036753576248884,
+  "direct_weight_spectral_norm": 0.15371252596378326,
   "weight_gate": "passed",
-  "nonzero_input_logit_max_abs_delta": 1.9190468788146973,
-  "onnx_vs_torch_nonzero_input_max_abs_diff": 1.1920928955078125e-05,
+  "nonzero_input_logit_max_abs_delta": 2.068760395050049,
+  "onnx_vs_torch_nonzero_input_max_abs_diff": 1.0013580322265625e-05,
   "step_receipts": [
    {
     "stage": "prefill_seq_gt_1",
     "c54_hash": "1d6660162a6bdfc5d5804bb8972852d0b5b402c5ef8211e1156c7f3ee4dd141f",
-    "max_logit_shift": 1.91904878616333
+    "max_logit_shift": 2.0687644481658936
    },
    {
     "stage": "decode_step_1",
     "c54_hash": "1d6660162a6bdfc5d5804bb8972852d0b5b402c5ef8211e1156c7f3ee4dd141f",
-    "max_logit_shift": 0.9004592895507812
+    "max_logit_shift": 0.8527288436889648
    }
   ],
   "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
@@ -328,9 +328,9 @@
   "S_lived": 1603,
   "S_taught_lessons": 6690,
   "S_taught_self_study": 2,
-  "R_pin": 57584,
-  "S_world_ticks": 523,
-  "world_chain_tail_sha256": "a50d40e5ebbc554c9de24190f1e83bc63e6a7e063aae458a971206de8bf5b4b8"
+  "R_pin": 57904,
+  "S_world_ticks": 545,
+  "world_chain_tail_sha256": "72ccb030a7087c0e2a02e8425f18f1c60b2164beac6063c49676364081542b9a"
  },
- "ledger_sha256": "ac3e554a1b92950fddb18428b7080b05b37d33d20ab92952e73080a4ffe71c43"
+ "ledger_sha256": "b00901150ef0626bdedd7427115f5dcb6fc55396b3f51a2f886300f8fa3b088e"
 }
