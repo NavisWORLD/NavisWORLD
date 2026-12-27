@@ -17,6 +17,36 @@ with sync_playwright() as playwright:
     page.fill("#draft", "recover this")
     page.reload()
     page.wait_for_function("document.getElementById('draft').value === 'recover this'")
+    # Consent must precede even the worker constructor. No network or mic.
+    page.evaluate("""() => {
+        window.starts=0;
+        window.Worker=class {
+            constructor(){window.starts++}
+            postMessage(){}
+            terminate(){window.stopped=true}
+        };
+    }""")
+    page.click("#send")
+    page.wait_for_selector("#consent[open]")
+    assert page.evaluate("!hosting && starts===0")
+    page.click("#decline")
+    assert page.input_value("#draft") == "recover this"
+    page.click("#call")
+    page.wait_for_selector("#consent[open]")
+    assert page.evaluate("!recognizer && !calling && starts===0")
+    page.keyboard.press("Escape")
+    page.press("#draft", "Enter")
+    page.click("#agree")
+    assert page.evaluate("hosting && starts===1 && busy")
+    page.click("#hosting")
+    assert page.evaluate("!hosting && !worker && stopped && !busy")
+    page.click("#hosting")
+    page.click("#agree")
+    page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+    assert page.evaluate("!hosting && starts===1")
+    page.reload()
+    page.wait_for_function("document.getElementById('send').disabled === false")
+    assert page.evaluate("!hosting && !worker")
     page.evaluate("tabs.forEach(go)")
     assert page.locator("body *").count() < 250
     page.evaluate("""async () => {

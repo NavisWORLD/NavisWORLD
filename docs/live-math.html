@@ -3,6 +3,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 0,#1b2042,transparent 55%),#080b19;color:#f4f5ff;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100svh;color-scheme:dark}button,input,select,textarea{font:inherit;color:inherit}button,a,select{touch-action:manipulation}button,select,input,textarea{border:1px solid #373f60;border-radius:14px;background:#171d35;padding:10px 16px;min-height:46px;max-width:100%}button,summary{cursor:pointer}button:hover,a:hover{color:white;border-color:#9af1dd}button:disabled{opacity:.55;cursor:wait}a{color:#a9e7ef;text-underline-offset:4px}p{color:#bcc6e0;margin:8px 0 16px}small,.sub{font-size:.84rem;color:#afbad7}b,strong{color:#f3f5ff}header,nav,main,footer{max-width:1120px;margin:auto;padding:0 24px}header,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}header{padding-block:25px}header b{font-size:21px;letter-spacing:4px}.mark{color:#98f0d6;font-size:25px;margin-right:10px}.chip,.eyebrow{font:600 .73rem/1.5 ui-monospace,monospace;letter-spacing:.11em;text-transform:uppercase;color:#9ceadf}.chip{background:#102931;border:1px solid #24505a;padding:7px 12px;border-radius:22px}nav{display:flex;gap:4px;overflow:auto;scrollbar-width:thin;white-space:nowrap;border-block:1px solid #2b3150;padding-block:7px}nav button,.plain{background:transparent;border-color:transparent;color:#b4bfde;padding:8px 13px;font-size:.93rem}nav button[aria-current=true]{background:#30395f;color:#fff}main{padding-block:24px}.hero,.card,details{border:1px solid #303956;border-radius:24px;background:#11162b;padding:24px;min-width:0}.hero{isolation:isolate;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;background:linear-gradient(115deg,#151c3c 10%,#252150 68%,#141531);min-height:285px;padding:36px}.hero svg{position:absolute;right:0;top:0;width:58%;height:100%;z-index:-1}.hero p{max-width:48%}h1,h2,h3{font-weight:550;line-height:1.13;letter-spacing:-.035em;margin:10px 0 14px}h1{font-size:clamp(2rem,5vw,3.6rem)}h2{font-size:1.48rem}h3{font-size:1.15rem}.primary,button.primary:hover{background:#a3f1da;color:#0d2930;font-weight:650;border-color:transparent}.grid{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(255px,1fr);gap:18px;margin-top:18px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:16px;margin-top:16px}.card{overflow-wrap:anywhere}.card>button,.card>a{margin:4px 5px 4px 0}summary{font-weight:600}details{padding:17px 21px;margin:16px 0;border-radius:16px}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b3e9e3;font-size:.85rem;max-height:360px;overflow:auto}.messages{max-height:42svh;overflow:auto;overscroll-behavior:contain}.msg{white-space:pre-wrap;border-left:2px solid #ab9bf4;padding:3px 14px;margin:12px 0;overflow-wrap:anywhere}.msg.z{border-color:#9ceadf}.msg small{display:block;color:#b6aedf}.composer{border:1px solid #485375;background:#0b1023;border-radius:18px;padding:10px}.composer:focus-within{border-color:#96e5d9}textarea{resize:vertical;background:none;border:0;width:100%;outline:none;padding:6px;display:block}.composer .row{gap:6px}.composer button{padding:8px 13px}.stat{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #29304a;color:#b6c1df}.stat b{text-align:right}.error{color:#ffbc93}#note{margin:9px 0;min-height:1.6em}footer{padding-bottom:calc(36px + env(safe-area-inset-bottom));font-size:.86rem;color:#b5c0de}label{display:block;margin-block:12px}input,select{display:block;margin-top:6px}dialog{width:96%;max-width:1300px;border:1px solid #555b81;border-radius:20px;background:#10152d;color:white}dialog::backdrop{background:#080b19ed}iframe{width:100%;height:72svh;border:0}button:focus-visible,summary:focus-visible{outline:3px solid #99eed8}body.large{font-size:19px}
 @media(max-width:700px){header,main,footer{padding-inline:14px}header{padding-block:14px}nav{padding-inline:10px}main{padding-top:12px}.grid{grid-template-columns:1fr;gap:12px;margin-top:12px}.card,.hero{padding:18px;border-radius:19px}.hero{min-height:215px}.hero svg{width:70%;right:-17%}.hero p{max-width:60%;font-size:.88rem}.hero h1{font-size:1.9rem;max-width:64%}.hero .row{gap:5px}.hero .row button{padding:7px 12px}.chip{font-size:.64rem}header .sub{display:none}.composer button{font-size:.9rem}h2{font-size:1.25rem}}
+#consent{max-width:440px;padding:24px}#hosting{font-size:.9rem;padding:8px 12px}#hosting[aria-pressed=true]{color:#a3f1da;border-color:#589e94}
 </style></head>
 <body><header><div><span class="mark">✦</span><b>ZEREF</b> <span class="sub"> / &nbsp; Live Math</span></div><button id="dot" class="chip">My DOT</button></header>
 <nav id="nav" aria-label="Galaxy guide"></nav>
@@ -18,6 +19,7 @@
 <span class="eyebrow">01 &nbsp; / &nbsp; Voice &amp; text</span><h1>Talk to Zeref</h1><p>One conversation, one heartbeat at a time.</p>
 <div class="row"><button class="primary" id="call">◖)) &nbsp; Call Zeref</button><button id="voice">Voice off</button></div></div>
 <div class="grid"><article class="card"><div class="row"><h2>Conversation</h2><button class="plain" id="stop">Stop</button></div>
+<button id="hosting" aria-pressed="false">Use this device</button>
 <div id="messages" class="messages" aria-live="polite"></div>
 <div class="composer"><textarea rows="2" maxlength="700" id="draft" aria-label="Your message" placeholder="What would you like to ask?"></textarea><div class="row"><button id="mic">Dictate</button><small id="count">0 / 700</small><button id="send" class="primary">Send ↑</button></div></div>
 <div role="status" class="sub" id="note"></div><small>First send loads about 101 MB on demand. Replies come directly from the pinned model. Dictation may use your device’s speech service.</small>
@@ -25,6 +27,14 @@
 <section id="page" hidden></section>
 <details id="legacy"><summary>Original Live Math · all eight workspaces</summary><p>Historical snapshot with separate simulation and guest voices. Its older status claims are archived. Opening it releases the pinned model. Close to unload it.</p><div id="labs"></div></details>
 </main><footer><a id="home">Main Zeref</a><a id="onyxx">Onyxx Command</a><a id="guide">Guide to the galaxy</a><span>Bounded state · verifiable history</span></footer>
+<dialog id="consent" aria-labelledby="consent-title">
+<span class="eyebrow">Private session</span>
+<h2 id="consent-title">Run Zeref on this device?</h2>
+<p>GitHub serves the model and public signals. The first download uses about 101 MB. Generating replies uses memory, battery and processing power.</p>
+<p>Only your own chat runs here. No inbound connections or shared compute. Drafts and history stay in this browser. Cached model files can remain after you stop.</p>
+<p>Stop or leave this tab to end permission. Camera, microphone and device dictation are separate choices. Dictation may use a speech service.</p>
+<div class="row"><button id="decline">Cancel</button><button class="primary" id="agree">Use this device</button></div>
+</dialog>
 <dialog id="lab"><div class="row"><small>Original workspace · historical snapshot</small><button id="close">Close &amp; unload</button></div><div id="frame"></div></dialog>
 <script type="text/plain" id="archive"></script>
 <script type="text/plain" id="engine">/* Zeref deterministic audio engine and call state machine (Lane K).
@@ -795,7 +805,7 @@ async function create(name,seed){
 }
 async function select(d){
  if(busy)throw Error('Finish or stop the current turn first.');
- release();endCall();const nextWeights=await get('fast',d.id);if(busy)throw Error('Turn in progress.');active=d;weights=nextWeights;write('active',d.id);
+ revokeHost();release();endCall();const nextWeights=await get('fast',d.id);if(busy)throw Error('Turn in progress.');active=d;weights=nextWeights;write('active',d.id);
  const pending=read('pending'+d.id);
  text.value=read('draft'+d.id)||'';
  if(pending){const p=JSON.parse(pending);if(p.head===d.head)text.value=p.text;write('pending'+d.id,'')}
@@ -825,14 +835,47 @@ function refresh(){
  stat(panel,'Digest / blocks',d.digest.length+' / '+d.blocks);stat(panel,'Last served pin',d.receipt?.pin??'No turn');stat(panel,'Chain',d.head.slice(0,10)+'…');
  $('count').textContent=text.value.length+' / 700'
 }
+// No persisted compute grant. Only a user action may start an inference worker.
+let hosting=false,afterConsent=null;
+function hostState(allowed){
+ hosting=allowed;
+ $('hosting').textContent=allowed?'Stop using this device':'Use this device';
+ $('hosting').setAttribute('aria-pressed',String(allowed))
+}
+function requestHost(action){
+ if(document.hidden||!active||$('lab').open||$('consent').open)return;
+ if(hosting){action?.();return}
+ afterConsent=action;
+ $('consent').showModal();
+ $('decline').focus()
+}
+function revokeHost(){
+ afterConsent=null;
+ if($('consent').open)$('consent').close();
+ hostState(false)
+}
+$('hosting').onclick=()=>{if(hosting){stop();say('Local compute off. Saved history stays here.')}else requestHost()};
+$('decline').onclick=revokeHost;
+$('consent').oncancel=revokeHost;
+$('agree').onclick=()=>{
+ if(!$('consent').open||document.hidden)return;
+ const action=afterConsent;
+ afterConsent=null;
+ $('consent').close();
+ hostState(true);
+ say('Local compute allowed for this visit. Stop to revoke.');
+ action?.()
+};
 function release(){clearTimeout(timer);clearTimeout(idle);worker?.terminate();worker=null}
 function reset(){busy=false;$('send').disabled=!active;text.readOnly=false;clearTimeout(timer)}
 function stop(reason='Stopped. Draft kept.'){
- release();endCall();if(!committing){if(busy)say(reason,true);reset()}
+ revokeHost();release();endCall();if(!committing){if(busy)say(reason,true);reset()}
 }
 function watch(ms){clearTimeout(timer);timer=setTimeout(()=>stop('Timed out. Model released. Review your draft to retry.'),ms)}
 async function send(){
  if(!active||busy||!text.value.trim()||$('lab').open)return;
+ if(document.hidden)return;
+ if(!hosting)return requestHost(send);
  if(recognizer)endCall();
  const d=active,input=text.value,word=secret(d.word,input);
  if(!write('pending'+d.id,JSON.stringify({head:d.head,text:input})))return say('Cannot checkpoint the draft. Enable local storage.',true);
@@ -857,7 +900,7 @@ async function send(){
     active=next;weights=r.weights;write('pending'+d.id,'');write('draft'+d.id,'');text.value='';refresh();
     say('Saved · step '+r.receipt.pin+' · '+r.receipt.tokens+' prompt tokens'+(r.receipt.shortened?' · input shortened':''));
     idle=setTimeout(release,45000);
-    if((voice||calling)&&!document.hidden)speak(r.reply,calling).catch(fail)
+    if(hosting&&(voice||calling)&&!document.hidden)speak(r.reply,calling).catch(fail)
    }catch(e){release();endCall();fail(e)}finally{committing=false;reset()}
   };
   w.postMessage({text:input,word:word==='?'?null:word,state:d.state,weights,cap,
@@ -1013,7 +1056,7 @@ function go(name){
   s.value=profile;s.onchange=()=>{profile=s.value;write('profile',profile)};
   btn('Preview voice',c,()=>speak('Voice preview. One heartbeat at a time.'));
   const m=card('Device compute','One worker, one WASM thread, one candidate. Automatic release after 45 idle seconds. The model runs on demand.');
-  btn('Short · 32 tokens',m,()=>{cap=32;go('Settings')});btn('Standard · 48 tokens',m,()=>{cap=48;go('Settings')});stat(m,'Token cap',cap);btn('Unload model',m,()=>{stop();say('Model unloaded')});
+  btn('Short · 32 tokens',m,()=>{cap=32;go('Settings')});btn('Standard · 48 tokens',m,()=>{cap=48;go('Settings')});stat(m,'Token cap',cap);stat(m,'Permission',hosting?'This visit':'Off');btn('Stop device compute',m,()=>{stop();say('Model unloaded');go('Settings')});
   const p=card('Consent & accessibility','Dictation may send audio to your browser’s speech provider. For local numbers only use Senses. Guest models and provider settings stay in the main app.');
   btn('Toggle larger text',p,()=>document.body.classList.toggle('large'));btn('Stop voice & sensors',p,()=>{endCall();clearSensors()});link(p,'Provider settings',site+'#settings')
  }
@@ -1039,7 +1082,7 @@ text.oninput=()=>{if(active)write('draft'+active.id,text.value);$('count').textC
 text.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
 $('send').onclick=send;$('stop').onclick=()=>stop();$('mic').onclick=listen;
 $('voice').onclick=()=>{voice=!voice;$('voice').textContent=voice?'Voice on':'Voice off';if(!voice)endCall()};
-$('call').onclick=()=>{if(calling)return endCall();if(busy||!active)return;calling=true;$('call').textContent='End call';listen()};
+$('call').onclick=()=>{if(calling)return endCall();if(busy||!active)return;requestHost(()=>{calling=true;$('call').textContent='End call';listen()})};
 $('new').onclick=$('dot').onclick=()=>go('Create');$('proof').onclick=()=>go('Receipts');
 document.addEventListener('submit',e=>e.preventDefault());
 function suspend(){clearSensors();stop('Paused in background. Your draft is saved.');if($('lab').open)$('lab').close()}
