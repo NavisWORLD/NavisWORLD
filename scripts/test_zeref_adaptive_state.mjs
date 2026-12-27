@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { generate } from '../docs/zeref-brain/core.mjs';
-import { restoreHebbianFastState, saveHebbianFastState } from '../docs/zeref-brain/adaptive-state.mjs';
+import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from '../docs/zeref-brain/adaptive-state.mjs';
 
 // Minimal asynchronous IndexedDB test double with structured-clone semantics.
 const dbs = new Map();
@@ -134,3 +134,20 @@ const tampered = lines.slice(1).map((event) => ({ ...event }));
 tampered[0].content = 'tampered';
 assert.equal((await memory.verifyMemoryLedger(tampered)).valid, false);
 process.stdout.write('ZEREF INDEXEDDB HEBBIAN AND GIT MEMORY TESTS PASSED\n');
+
+
+// An equal norm is not a zero update: measure the actual matrix delta,
+// and accept persistence only after reading the same committed bytes.
+const from = new Float32Array([0.5, 0, 0, 0]);
+const to = new Float32Array([0, 0.5, 0, 0]);
+const growth = measureFastTurn(from, to);
+assert.equal(growth.weight_norm_before, growth.weight_norm_after);
+assert.equal(growth.applied_delta_norm, Math.sqrt(0.5));
+assert.equal(growth.intended_delta_norm, null);
+assert.throws(() => measureFastTurn(from, new Float32Array([2,0,0,0])), /cap violated/);
+const verifiedTurn = await saveVerifiedHebbianTurn({sessionKey: 'verified-test', checkpointPin: 56624, stepCount: 1, before: from, after: to});
+assert.equal(verifiedTurn.readback_verified, true);
+assert.equal(verifiedTurn.growth.applied_delta_norm, Math.sqrt(0.5));
+assert.equal((await restoreHebbianFastState({sessionKey: 'verified-test'})).sha256, verifiedTurn.sha256);
+assert.equal((await restoreHebbianFastState({sessionKey: 'other-test'})).status, 'EMPTY');
+console.log('FAST TURN DELTA AND READBACK VERIFIED');
