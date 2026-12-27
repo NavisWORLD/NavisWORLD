@@ -70,7 +70,8 @@
     presence: ['talking-presence.mjs?v=fold1'],
     models: ['onyxx-models.mjs?v=fold1'],
     settings: ['onyxx-providers.mjs?v=talkfix1', 'onyxx-device-compute.mjs?v=talkfix1'],
-    math: ['onyxx-sender.mjs?v=talkfix1'],
+    math: ['onyxx-sender.mjs?v=talkfix1', 'onyxx-ledger.js?v=sections1'],
+    ledger: ['onyxx-ledger.js?v=sections1'],
     zeref: ['moonwraith/lazy-panel.mjs?v=talkfix1', 'zeref-brain/git-sync-ui.mjs?v=talkfix1']
   };
   var loaded = {};
@@ -80,7 +81,7 @@
     groups[name].forEach(function (src) { import('./' + src).catch(function () { /* tab stays usable */ }); });
   }
   window.__zerefLoadGroup = loadGroup;
-  var tabGroups = { 'tab-models': 'models', 'tab-settings': 'settings', 'tab-math': 'math', 'tab-zeref': 'zeref' };
+  var tabGroups = { 'tab-models': 'models', 'tab-settings': 'settings', 'tab-math': 'math', 'tab-zeref': 'zeref', 'tab-info': 'ledger' };
   Object.keys(tabGroups).forEach(function (id) {
     var t = document.getElementById(id);
     if (t) t.addEventListener('click', function () { loadGroup(tabGroups[id]); }, { once: true });
@@ -93,11 +94,14 @@
     if (window.__zerefModelResident || window.__zerefPeakBusy) return;
     loadGroup('presence');
   });
+  // Bit by bit, even on desktop: idle loads presence only, the layer
+  // beside the composer. Models, settings, math, ledger, and her 3D
+  // body each load on the tap that opens their section, never all at
+  // once beside Talk. That everything-at-once idle load was the
+  // bottleneck Cory named.
   if (!light && !safe) {
-    var loadHeavy = function () {
-      Object.keys(groups).forEach(loadGroup);
-    };
-    if ('requestIdleCallback' in window) requestIdleCallback(loadHeavy, { timeout: 4000 });
-    else setTimeout(loadHeavy, 2500);
+    var loadPresence = function () { loadGroup('presence'); };
+    if ('requestIdleCallback' in window) requestIdleCallback(loadPresence, { timeout: 4000 });
+    else setTimeout(loadPresence, 2500);
   }
 })();
