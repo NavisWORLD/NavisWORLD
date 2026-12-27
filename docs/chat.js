@@ -415,11 +415,8 @@
       { publishedAtMs: stepSignalLast ? stepSignalLast.publishedAtMs : null,
         nowMs, manifest,
         liveCard: (() => { try { return window.__zerefLiveCard || null; } catch { return null; } })(),
-        her54Receipt: (() => { try { return [runnerReceipt, lastHer54Receipt, window.__zerefLiveReceipt]
-          .filter(r => r?.schema === 'onyxx-her54-receipt/v1'
-            && Number.isSafeInteger(r.spark_live_step) && r.spark_live_step > 0
-            && Date.parse(r.spark_live_step_at) <= nowMs)
-          .sort((a,b) => Date.parse(b.spark_live_step_at) - Date.parse(a.spark_live_step_at))[0] || null; } catch { return null; } })() });
+        her54Receipt: (() => { try { return modules.step.newestRunnerReceipt(
+          [runnerReceipt, lastHer54Receipt, window.__zerefLiveReceipt], nowMs); } catch { return null; } })() });
     return { module: modules.spark, stepModule: modules.step,
       conditioningModule: modules.conditioning, evaluation, stepEvaluation,
       pair: sparkSignalLast?.pair };

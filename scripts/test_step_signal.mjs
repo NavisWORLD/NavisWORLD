@@ -375,3 +375,9 @@ for (const age of [481,-1,null]) {
   assert.deepEqual(r.vector8.slice(2,5),[0,0,0]);
 }
 for(const js of [chat,consoleJs]) assert.ok(js.includes('reader.freshestPair('));
+
+const {newestRunnerReceipt} = await import('../docs/zeref-brain/step-signal.mjs');
+const nextRunner = {...independent, spark_live_step_at:new Date(nowMs - 5000).toISOString()};
+const futureRunner = {...independent, spark_live_step_at:new Date(nowMs + 5000).toISOString()};
+assert.equal(newestRunnerReceipt([independent,nextRunner,futureRunner], nowMs), nextRunner);
+assert.equal(newestRunnerReceipt([null, futureRunner], nowMs), null);

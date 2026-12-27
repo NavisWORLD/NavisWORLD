@@ -419,3 +419,12 @@ export function stepSignalReceiptLine(evaluation) {
     + ' · ' + e.columnsNote
     + ' · frozen per turn';
 }
+
+// Runner evidence stays separate from the World Spark display.
+export function newestRunnerReceipt(candidates, nowMs) {
+  return candidates
+    .filter(r => r?.schema === 'onyxx-her54-receipt/v1'
+      && Number.isSafeInteger(r.spark_live_step) && r.spark_live_step > 0
+      && Date.parse(r.spark_live_step_at) <= nowMs)
+    .sort((a,b) => Date.parse(b.spark_live_step_at) - Date.parse(a.spark_live_step_at))[0] || null;
+}
