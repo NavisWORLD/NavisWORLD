@@ -254,6 +254,23 @@ export function evaluateStepSignal(block, {
     }
   }
 
+  // A fresh publish stamp does not make an old recorded runner fresh.
+  // New producers carry runner_age_seconds separately, at publish time.
+  // Legacy blocks without that optional field retain their age contract.
+  if (blockStatus === 'fresh' && Object.hasOwn(block, 'runner_age_seconds')) {
+    const runnerAge = finite(block.runner_age_seconds) && block.runner_age_seconds >= 0
+      ? block.runner_age_seconds + ageSeconds : null;
+    for (let i = 2; i <= 4; i++) {
+      if (!mask8[i]) continue;
+      slotAges[i] = runnerAge;
+      if (runnerAge === null || runnerAge > STEP_SIGNAL_STALE_AFTER_SECONDS) {
+        vector8[i] = 0;
+        mask8[i] = false;
+        slotStatus[i] = 'stale';
+      }
+    }
+  }
+
   if (blockStatus !== 'fresh') {
     // Runner and round slots stay exact zero. Slow counters are
     // computed from the manifest or live card, labelled with age.
@@ -353,6 +370,18 @@ export function applyStepSignalToCondition62(condition62, evaluation) {
     && evaluation.mask8.length === 8 ? evaluation.mask8 : null;
   for (let i = 0; i < 8; i++) out[54 + i] = mask && mask[i] !== true ? 0 : vector[i];
   return out;
+}
+
+// Bounded pre-turn refresh policy; not a background interval. Refresh when
+// either signal is unavailable/partial or nearing the existing age limit.
+// A failed request is rate-limited too. Fresh data is never re-dated.
+export function shouldRefreshTurnSignals(spark, step, lastAttemptMs, nowMs) {
+  if (!finite(nowMs)) return false;
+  if (finite(lastAttemptMs) && nowMs >= lastAttemptMs && nowMs - lastAttemptMs < 30000) return false;
+  return spark?.status !== 'fresh' || step?.status !== 'fresh'
+    || !finite(spark.ageSeconds) || spark.ageSeconds >= 300
+    || !finite(step.ageSeconds) || step.ageSeconds >= 300
+    || step.slots?.some(slot => slot.masked && finite(slot.ageSeconds) && slot.ageSeconds >= 300) === true;
 }
 
 const fmtAge = (seconds) => (finite(seconds) ? Math.round(seconds) + 's' : 'age unavailable');

@@ -688,7 +688,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
 }
 import {assembleConditionVector} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/conditioning.mjs';
 import {evaluateSparkSignal} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/spark-signal.mjs';
-import {evaluateStepSignal} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/step-signal.mjs';
+import {evaluateStepSignal} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/step-signal.mjs?v=step2';
 self.onmessage=async({data:d})=>{
  try{
   if(!brain){

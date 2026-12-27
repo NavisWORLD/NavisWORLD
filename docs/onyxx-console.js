@@ -390,108 +390,50 @@
     put('growth-status', (trajectories.length ? 'COMPARABLE REVISITS FOUND' : 'BASELINE / EARLY DATA') + (latestTs ? ' · latest attempt ' + age(latestTs) : ' · attempt timestamp unavailable') + (growthStale ? ' · STALE' : ''));
     put('growth-note', 'Revisit coverage is lexical overlap with the first source excerpt. The source is supplied again during each lesson, so this is not blind retention. Teacher review is a small-model judgment, not independent fact verification. Novelty, unusual wording and imperfect expression are preserved as observations, not treated as failures by themselves.');
   }
-  // Spark signal counters from the meta spark_signal block (the same
-  // block Talk feeds into condition slots 18-53 while fresh). Pure
-  // display of published counters; nothing is recomputed into a claim.
-  function renderSparkSignal(latest, meta, browserManifest) {
-    const block = (meta && meta.spark_signal) || (latest && latest.spark_signal) || null;
-    if (!block || typeof block !== 'object' || block.schema !== 'beastbox-spark-signal/v1') {
-      put('spark-signal-applied', 'Unavailable');
-      put('spark-signal-detail', 'No spark_signal block in the Onyxx meta feed. Talk feeds exact zeros in slots 18-53; nothing is guessed.');
-      put('spark-signal-age-tag', 'spark_signal absent');
-      ['spark-signal-norm','spark-signal-blocks','spark-signal-saturation','spark-signal-tick','spark-signal-age','spark-signal-labels']
-        .forEach(id => put(id, 'Unavailable'));
-      return;
-    }
-    const blocks = block.blocks && typeof block.blocks === 'object' ? block.blocks : {};
-    const blockNorm = name => number(blocks[name] && blocks[name].norm, 3);
-    const publishedMs = Date.parse((meta && meta.generated_at_utc) || '');
-    const tickAge = typeof block.tick_age_seconds === 'number' && Number.isFinite(block.tick_age_seconds)
-      ? block.tick_age_seconds : null;
-    const ageSeconds = tickAge !== null && Number.isFinite(publishedMs)
-      ? tickAge + Math.max(0, (Date.now() - publishedMs) / 1000) : null;
-    const stale = ageSeconds !== null && ageSeconds > 480;
-    put('spark-signal-applied', (block.applied === true ? 'applied true' : 'applied false')
-      + ' / ' + (block.presence || 'presence unavailable') + (stale ? ' / STALE' : ''));
-    put('spark-signal-detail', 'Slots ' + (block.slots || '18-53') + ' of condition54. '
-      + (stale
-        ? 'STALE: older than 480s (producer 180s plus 300s poll slack), so Talk feeds exact zeros until a fresh block lands.'
-        : 'Fresh inside 480s (producer 180s plus 300s poll slack), so Talk feeds vector36 into slots 18-53.')
-      + ' ' + columnsNote(browserManifest, '18-53', 'spark_slots_18_53_live', 'slots_18_53'));
-    put('spark-signal-norm', number(block.norm, 3));
-    put('spark-signal-blocks', blockNorm('state') + ' / ' + blockNorm('derivative') + ' / ' + blockNorm('respark'));
-    put('spark-signal-saturation', number(block.saturation_fraction, 3));
-    put('spark-signal-tick', Number.isInteger(block.tick) ? block.tick : 'Unavailable');
-    put('spark-signal-age', ageSeconds !== null ? Math.round(ageSeconds) + 's' + (stale ? ' STALE' : '') : 'Unavailable');
-    put('spark-signal-labels', 'state/derivative SIMULATED (rigetti.sim.qvm, not QPU), respark RECORDED-derived');
-    put('spark-signal-age-tag', 'spark_signal tick ' + (Number.isInteger(block.tick) ? block.tick : 'unavailable')
-      + (ageSeconds !== null ? ', age ' + Math.round(ageSeconds) + 's' + (stale ? ', STALE' : '') : ', age unavailable'));
-  }
-  // Step signal counters from the meta step_signal block (the block
-  // Talk feeds into condition62 slots 54-61). Slot names and labels
-  // are canonical: 54 pin DERIVED, 55 cycle DERIVED, 56-58 runner
-  // RECORDED-derived, 59-60 round DERIVED, 61 lessons DERIVED.
-  // Runner and round slots are fresh-gated at 480 seconds; absent or
-  // stale, Talk computes pin, cycle, and lessons from the served
-  // manifest labelled DERIVED and feeds exact zeros in 56-60.
-  function renderStepSignal(latest, meta, browserManifest) {
-    const block = (meta && meta.step_signal) || (latest && latest.step_signal) || null;
-    const conditioning = browserManifest && browserManifest.conditioning
-      ? browserManifest.conditioning : null;
-    const geometry = conditioning && conditioning.input
-      ? conditioning.input + ' ' + conditioning.dimensions + 'D ' + (conditioning.path || '')
-      : 'conditioning unavailable from manifest';
+  // The dashboard uses the same consumer evaluators as Talk. A source
+  // stamp alone cannot establish freshness or a valid signal mask.
+  let signalModules = null;
+  async function renderSignals(latest, meta, browserManifest, consistent) {
+    if (!signalModules) signalModules = Promise.all([
+      import('./zeref-brain/spark-signal.mjs?v=step1'),
+      import('./zeref-brain/step-signal.mjs?v=step2'),
+    ]).catch(error => { signalModules = null; throw error; });
+    const [sparkModule, stepModule] = await signalModules;
+    const options = { publishedAtMs: Date.parse(meta.generated_at_utc || ''),
+      nowMs: Date.now(), manifest: browserManifest };
+    const sparkBlock = consistent ? (meta.spark_signal || latest.spark_signal) : null;
+    const stepBlock = consistent ? (meta.step_signal || latest.step_signal) : null;
+    const spark = sparkModule.evaluateSparkSignal(sparkBlock, options);
+    const step = stepModule.evaluateStepSignal(stepBlock, options);
+    const stamp = value => Number.isFinite(value) ? Math.round(value) + 's' : 'age unavailable';
+    const sparkNorm = Math.hypot(...spark.vector36);
+    put('spark-signal-applied', 'applied ' + spark.applied + ' / ' + spark.status.toUpperCase());
+    put('spark-signal-detail', sparkModule.sparkSignalReceiptLine(spark) + ' ' + columnsNote(browserManifest, '18-53', 'spark_slots_18_53_live', 'slots_18_53'));
+    put('spark-signal-norm', number(sparkNorm, 3));
+    put('spark-signal-blocks', [0,12,24].map(i => number(Math.hypot(...spark.vector36.slice(i,i+12)), 3)).join(' / '));
+    put('spark-signal-saturation', number(spark.saturationFraction, 3));
+    put('spark-signal-tick', spark.tick);
+    put('spark-signal-age', stamp(spark.ageSeconds));
+    put('spark-signal-labels', spark.label);
+    put('spark-signal-age-tag', 'spark_signal ' + spark.status + ' · ' + stamp(spark.ageSeconds));
+    const conditioning = browserManifest?.conditioning;
+    const geometry = conditioning?.input ? conditioning.input + ' ' + conditioning.dimensions + 'D ' + (conditioning.path || '') : 'conditioning unavailable from manifest';
     put('step-signal-columns', columnsNote(browserManifest, '54-61',
       'step_slots_54_61_live', 'slots_54_61') + ' Served geometry: ' + geometry
       + '. Conditioning vector frozen per turn, not per-token dynamic.');
-    if (!block || typeof block !== 'object' || block.schema !== 'beastbox-step-signal/v1') {
-      put('step-signal-applied', 'Unavailable');
-      put('step-signal-detail', 'No step_signal block in the Onyxx meta feed. On a condition62 pin Talk computes pin, cycle, and lessons slots from the served manifest labelled DERIVED with age, and feeds exact zeros in runner and round slots 56-60 labelled ABSENT. Runner t is never faked from a display counter.');
-      put('step-signal-age-tag', 'step_signal absent');
-      ['step-signal-vector','step-signal-counters','step-signal-age','step-signal-labels']
-        .forEach(id => put(id, 'Unavailable'));
-      return;
-    }
-    const publishedMs = Date.parse((meta && meta.generated_at_utc) || '');
-    const generatedMs = Date.parse(block.generated_at || block.generated_at_utc || '');
-    const declaredAge = typeof block.age_seconds === 'number' && Number.isFinite(block.age_seconds)
-      ? block.age_seconds : null;
-    const stampMs = Number.isFinite(publishedMs) ? publishedMs
-      : (Number.isFinite(generatedMs) ? generatedMs : null);
-    const ageSeconds = stampMs !== null
-      ? (declaredAge || 0) + Math.max(0, (Date.now() - stampMs) / 1000)
-      : declaredAge;
-    const stale = ageSeconds === null || ageSeconds > 480;
-    const vector = Array.isArray(block.vector8) && block.vector8.length === 8
-      && block.vector8.every(value => typeof value === 'number' && Number.isFinite(value)
-        && Math.abs(value) <= 1) ? block.vector8 : null;
-    const mask = Array.isArray(block.mask8) && block.mask8.length === 8 ? block.mask8 : null;
-    const counters = block.counters && typeof block.counters === 'object' ? block.counters : {};
-    const counterText = key => Number.isFinite(counters[key])
-      ? counters[key].toLocaleString() : 'unavailable';
-    put('step-signal-applied', (block.applied === false ? 'applied false' : 'applied')
-      + ' / ' + (block.presence || 'presence unavailable') + (stale ? ' / STALE' : ' / fresh'));
-    put('step-signal-detail', 'Slots 54-61 of condition62. '
-      + (stale
-        ? 'STALE or age unavailable: older than 480s, so Talk feeds exact zeros in runner and round slots 56-60 and computes pin, cycle, and lessons from the served manifest labelled DERIVED.'
-        : 'Fresh inside 480s, so Talk feeds the masked vector8 into slots 54-61, frozen for the turn.'));
-    put('step-signal-vector', vector
-      ? vector.map((value, i) => (54 + i) + ':' + value.toFixed(3)
-        + (mask && mask[i] !== true ? ' (masked zero)' : '')).join(' ')
-      : 'Unavailable (vector8 missing or out of [-1,1])');
-    put('step-signal-counters', 'pin ' + counterText('pin_step')
-      + ' · cycle ' + counterText('cycle')
-      + ' · runner t ' + counterText('runner_t')
-      + ' · lessons ' + counterText('lessons')
+    put('step-signal-applied', 'applied ' + step.applied + ' / ' + step.status.toUpperCase());
+    put('step-signal-detail', stepModule.stepSignalReceiptLine(step));
+    put('step-signal-vector', step.slots.map(slot => slot.slot + ':' + slot.value.toFixed(3)
+      + (slot.masked ? '' : ' (' + slot.status + ', exact zero)')).join(' '));
+    const counterText = key => Number.isFinite(step.counters[key]) ? step.counters[key].toLocaleString() : 'unavailable';
+    put('step-signal-counters', 'pin ' + counterText('pin_step') + ' · cycle ' + counterText('cycle')
+      + ' · runner t ' + counterText('runner_t') + ' · lessons ' + counterText('lessons')
       + ' · applied in round ' + counterText('applied_in_round'));
-    put('step-signal-age', ageSeconds !== null
-      ? Math.round(ageSeconds) + 's' + (stale ? ' STALE' : '') : 'Unavailable');
-    put('step-signal-labels',
-      '54 pin DERIVED · 55 cycle DERIVED · 56-58 runner RECORDED-derived · 59-60 round DERIVED · 61 lessons DERIVED');
-    put('step-signal-age-tag', 'step_signal '
-      + (ageSeconds !== null ? 'age ' + Math.round(ageSeconds) + 's' + (stale ? ', STALE' : ', fresh') : 'age unavailable'));
+    put('step-signal-age', stamp(step.ageSeconds));
+    put('step-signal-labels', '54 pin DERIVED · 55 cycle DERIVED · 56-58 runner RECORDED-derived · 59-60 round DERIVED · 61 lessons DERIVED');
+    put('step-signal-age-tag', 'step_signal ' + step.status + ' · ' + stamp(step.ageSeconds));
   }
-  function render(latest, meta, appetite, studyText, growth, browserManifest) {
+  async function render(latest, meta, appetite, studyText, growth, browserManifest) {
     const haveLatest = !!(latest && latest.schema === 'zeref-onyxx-layer-cycle/v1');
     const haveMeta = !!(meta && meta.schema === 'zeref-onyxx-live-meta/v1');
     latest = haveLatest ? latest : {};
@@ -525,8 +467,18 @@
     put('condition', Array.isArray(values) && values.length === 54 ? number(Math.max(...values.map(value => Math.abs(value))), 6) : 'Unavailable');
     put('physics-mode', latest.her54 && latest.her54.execution_mode || 'Unavailable');
     put('hardware-mode', latest.her54 && latest.her54.simulated === true ? 'Classical numerical simulation · no physical jobs' : 'Check execution provenance');
-    renderSparkSignal(latest, meta, browserManifest);
-    renderStepSignal(latest, meta, browserManifest);
+    const info = latest.world_spark?.info;
+    const signalConsistent = consistent && Number.isInteger(info?.steps)
+      && meta.world_spark?.steps === info.steps && Number.isFinite(info.p)
+      && Number.isFinite(meta.world_spark.gain_p)
+      && Math.abs(info.p - meta.world_spark.gain_p) <= 1e-9;
+    try { await renderSignals(latest, meta, browserManifest, signalConsistent); }
+    catch {
+      for (const id of ['spark-signal-applied','spark-signal-detail','spark-signal-norm','spark-signal-blocks',
+        'spark-signal-saturation','spark-signal-tick','spark-signal-age','spark-signal-labels','spark-signal-age-tag',
+        'step-signal-applied','step-signal-detail','step-signal-vector','step-signal-counters','step-signal-age',
+        'step-signal-labels','step-signal-columns','step-signal-age-tag']) put(id, 'Unavailable');
+    }
     renderLearning(appetite, parseRows(studyText), latest);
     renderGrowth(growth);
     renderSensors(latest, meta);
@@ -1021,7 +973,7 @@ async function renderRegistry() {
       const val = (i, fallback) => settled[i].status === 'fulfilled' ? settled[i].value : fallback;
       const latest = val(0, null), meta = val(1, null);
       if (!latest && !meta) throw new Error('Onyxx latest and metadata sources both unavailable');
-      render(latest, meta, val(2, {}), val(3, ''), val(4, null), val(6, null));
+      await render(latest, meta, val(2, {}), val(3, ''), val(4, null), val(6, null));
       renderLedgerManifest(val(5, null), meta);
       const partial = settled.filter(item => item.status === 'rejected').length;
       if (partial) put('updated', 'Last checked: ' + new Date().toLocaleTimeString() + ' · ' + partial + ' secondary source(s) unavailable, shown as empty rather than guessed.');
