@@ -544,3 +544,9 @@ html.ios-light body{background:#0b0820}
 .call-screen>*{flex-shrink:0}
 .call-actions{position:sticky;bottom:0;z-index:2;background:#0b1020;padding:8px 0 calc(8px + env(safe-area-inset-bottom));width:100%}
 @media(max-width:600px){.call-screen{gap:8px;padding-top:calc(env(safe-area-inset-top) + 12px)}.call-avatar{width:104px;height:104px}.call-screen h2{margin:3px 0}.call-screen p{margin:4px 0}}
+
+/* Lane S revamp: plain demo path, cosmic life math, bounded paint. */
+.demo-path{border:1px solid rgba(154,241,221,.35);border-radius:18px;padding:12px 14px;margin:10px 0;background:radial-gradient(ellipse at 85% 0,rgba(132,124,255,.28),transparent 60%),rgba(16,20,44,.72);line-height:2}
+.demo-path a,.demo-path button{display:inline-block;border:1px solid rgba(154,241,221,.5);border-radius:999px;padding:4px 12px;color:#dffcf2;background:rgba(10,16,36,.65);text-decoration:none;font:inherit;cursor:pointer;min-height:36px}
+.demo-path a:hover,.demo-path button:hover{border-color:#9af1dd;color:#fff}
+.create-continuant{border:1px solid rgba(132,124,255,.4);border-radius:18px;padding:14px;margin:10px 0;background:radial-gradient(ellipse at 15% 0,rgba(154,241,221,.18),transparent 55%),rgba(16,20,44,.6)}
