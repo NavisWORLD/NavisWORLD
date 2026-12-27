@@ -2,47 +2,38 @@
  "schema": "navisworld-zeref-spark-motion-seed/v1",
  "source": "zeref/live.json",
  "label": "moves chosen from Zeref's recorded state · SIMULATED motion",
- "fetched_at": "2026-12-27T11:27:32Z",
+ "fetched_at": "2026-12-27T11:57:49Z",
  "heartbeat": {
-  "state": "CONNECTED",
-  "label": "SIMULATED per-second tick, deterministic",
-  "recorded_tick": 2394,
-  "xp_live": 29572.306,
-  "signals": {
-   "energy": 99.05,
-   "signal": 51.65,
-   "memory": 99.46,
-   "resonance": 96.34
-  },
-  "batch_age_seconds": 1283.0,
-  "record_age_seconds": 1283.0,
-  "head_age_seconds": 62.35644602775574,
-  "lag_ticks": 0
+  "state": "DOWN",
+  "label": "SIMULATED per-second tick unavailable or identity mismatch",
+  "recorded_tick": null,
+  "xp_live": null,
+  "signals": null
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 2394,
+  "tick": 2395,
   "stage_name": "Crescent Sovereign",
   "mood": "content",
-  "place": "Rift Gate",
-  "place_tick": 2394,
-  "last_tick_at": "2026-12-27T11:05:07.686Z",
+  "place": "Lattice Arch",
+  "place_tick": 2395,
+  "last_tick_at": "2026-12-27T11:32:53.113Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 89540, 54.2s old",
-  "tick": 89540,
-  "source_updated_at": "2026-12-27T11:26:39Z"
+  "label": "Rigetti SIMULATED tick 89570, 72.0s old",
+  "tick": 89570,
+  "source_updated_at": "2026-12-27T11:56:39Z"
  },
  "brain": {
-  "label": "PINNED (GitHub Actions published checkpoint)",
+  "label": null,
   "live_step": null,
   "live_sha_prefix": null,
-  "pin_step": 56624,
-  "pin_sha_prefix": "430222b06b82",
-  "pin_release": "zeref-006-cycle-120-430222b06b82"
+  "pin_step": null,
+  "pin_sha_prefix": null,
+  "pin_release": null
  },
  "last_said": {
   "at": "2026-12-19T05:20:07.820151Z",
