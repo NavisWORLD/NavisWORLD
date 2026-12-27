@@ -154,11 +154,17 @@ try:
         page.route("https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json*",
                    lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"measurement": {}, "phase2": {}})))
         page.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="networkidle", timeout=60000)
+        # Bit by bit: the Onyxx ledger loads on the Math tap, never at
+        # Talk first paint. Take the real user path, then read it.
+        page.click("#tab-math")
+        page.wait_for_function("() => document.getElementById('ledger-sensors').textContent.includes('simulated from heartbeat')", timeout=60000)
         sensorium_line = page.locator("#ledger-sensors").inner_text()
         if "simulated from heartbeat" not in sensorium_line or "flow_rate 0.558" not in sensorium_line:
             raise AssertionError("Onyxx page did not display the simulated heartbeat sensorium values: " + sensorium_line)
         cycle_fixture["onyxx_sensors"] = {"sight": {"brightness": 0.75}, "sound": None}
         page.reload(wait_until="networkidle", timeout=60000)
+        page.click("#tab-math")
+        page.wait_for_function("() => document.getElementById('ledger-sensors').textContent.includes('hybrid')", timeout=60000)
         hybrid_line = page.locator("#ledger-sensors").inner_text()
         if "hybrid" not in hybrid_line or "flow_rate" not in hybrid_line:
             raise AssertionError("Onyxx page did not distinguish measured and simulated channels: " + hybrid_line)
