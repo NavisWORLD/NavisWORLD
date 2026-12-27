@@ -105,7 +105,7 @@ const [modelsJs, policyJs, workerJs] = await Promise.all([
 ]);
 for (const id of ['status-cards','rigetti-line','models-cancel'])
   assert.ok(index.includes('id="' + id + '"'), 'missing whole page element: ' + id);
-for (const id of ['status','growth','spark-timer','shelf','brain','brain-line','brain-go','tab-talk','tab-zeref','tab-math','tab-models','tab-settings','panel-talk','panel-zeref','panel-math','panel-models','panel-settings','models-grid','models-progress','models-bar','models-status'])
+for (const id of ['status','growth','spark-timer','shelf','brain','brain-line','brain-go','tab-talk','tab-zeref','tab-math','tab-create','tab-settings','panel-talk','panel-zeref','panel-math','panel-models','panel-settings','models-grid','models-progress','models-bar','models-status'])
   assert.ok(index.includes('id="' + id + '"'), 'kept element missing: ' + id);
 assert.match(index, /Heartbeat and diary/);
 assert.match(index, /Her pinned brain/);
