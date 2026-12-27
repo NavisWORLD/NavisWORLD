@@ -1,22 +1,33 @@
 // Device model policy: estimates choose a mode, but measured preflight
-// must admit the selected variant before any model weights load.
+// must admit the selected variant before any model weights load. Peak
+// math is canonical in model-preflight.mjs and imported here, so the
+// shelf card words and the admission decision always agree.
+import { estimatePeakMBForWeights,deviceBudget } from './model-preflight.mjs?v=galaxy3';
 export function createDeviceModelProfile(input = {}) {
   const isIOS = input.isIOS === true;
   const lowMemory = input.lowMemory === true;
   const smallScreen = input.smallScreen === true;
   const hasWebGPU = input.hasWebGPU === true;
   const deviceMemory = Number.isFinite(input.deviceMemory) ? input.deviceMemory : null;
+  const hostConsent = input.hostConsent === true;
   const constrained = isIOS || lowMemory || smallScreen;
   let conservativeModelMB = 4096;
   if (isIOS) conservativeModelMB = 300;
   else if (lowMemory) conservativeModelMB = 400;
   else if (smallScreen) conservativeModelMB = 450;
   else if (deviceMemory !== null) conservativeModelMB = Math.max(512, Math.min(4096, Math.floor(deviceMemory * 256)));
+  // Comfort guide and hard budget are different numbers with different
+  // words. Fits means peak at or under the comfort guide.
+  // Tight means peak above comfort but inside budget. Above budget is
+  // refused with a plain receipt and a smaller-model downshift. The
+  // larger budget exists only behind explicit device-help consent.
+  const budgetMB = deviceBudget({isIOS,smallScreen:smallScreen||lowMemory,deviceMemory,hostConsent});
   return Object.freeze({
-    isIOS, lowMemory, smallScreen, hasWebGPU, deviceMemory, constrained,
+    isIOS, lowMemory, smallScreen, hasWebGPU, deviceMemory, constrained, hostConsent,
     maxModelMB: conservativeModelMB,
     conservativeModelMB,
     comfortableResidentMB: conservativeModelMB,
+    budgetMB,
   });
 }
 
@@ -26,18 +37,35 @@ export function estimateModelMB(model) {
   return Infinity;
 }
 
-// Peak, not average: page base plus worker library plus session build
-// plus dequantized buffers and KV. The old size*1.35+64 undercounted the
-// worst moment and called a 563 MB screenshot peak comfortable.
+// Peak, not average, and the same formula admission uses: file buffer
+// plus session weights (two copies under lean one-resident sequencing)
+// plus KV, tokenizer, runtime, page and headroom. The old card formula
+// size*1.8+110 said 438 MB while admission counted three copies and
+// refused the same model; that contradiction is the bug being fixed.
 export const PAGE_BASE_MB = 70;
-export function estimatePeakMB(model) {
+export function estimatePeakMB(model, profile = null) {
   const size = estimateModelMB(model);
   if (!Number.isFinite(size)) return Infinity;
-  return Math.ceil(size * 1.8 + 110);
+  const mobile = !profile || profile.isIOS === true || profile.smallScreen === true || profile.constrained === true;
+  return estimatePeakMBForWeights(size, { mobile,architecture:model?.architecture });
+}
+// Exact fit words from peak versus comfort guide versus budget.
+// Comfortable only when peak is at or under comfort, with the headroom
+// already inside the peak estimate. Never comfortable above comfort.
+export function fitLabel(model, profile = null) {
+  const peakMB = estimatePeakMB(model, profile);
+  const comfortMB = profile && Number.isFinite(profile.comfortableResidentMB) ? profile.comfortableResidentMB : 4096;
+  const budgetMB = peakBudgetMB(profile);
+  if (!Number.isFinite(peakMB)) return Object.freeze({ fit: 'unknown', peakMB, comfortMB, budgetMB,
+    text: 'Size is measured from the published files before any download. Comfort guide ' + comfortMB + ' MB, budget ' + budgetMB + ' MB.' });
+  const numbers = 'Peak memory about ' + peakMB.toLocaleString('en-US') + ' MB. Comfort guide ' + comfortMB.toLocaleString('en-US') + ' MB, budget ' + budgetMB.toLocaleString('en-US') + ' MB' + (profile && profile.hostConsent ? ' with device help on' : '') + '.';
+  if (peakMB <= Math.min(comfortMB,budgetMB)) return Object.freeze({ fit: 'fits', peakMB, comfortMB, budgetMB, text: 'Fits by RAM estimate. ' + numbers });
+  if (peakMB <= budgetMB) return Object.freeze({ fit: 'tight', peakMB, comfortMB, budgetMB, text: 'Tight: above the comfort guide, inside budget. One model at a time, pinned brain freed first. ' + numbers });
+  return Object.freeze({ fit: 'too-big', peakMB, comfortMB, budgetMB, text: 'Too big for this budget. Pick a smaller helper' + (profile && profile.isIOS && !profile.hostConsent ? ', or turn on Use this device to help Zeref think in Settings for the larger device-help budget' : '') + '. ' + numbers });
 }
 export function peakPlanMB(model, profile = null) {
   const budgetMB = peakBudgetMB(profile);
-  const peakMB = estimatePeakMB(model);
+  const peakMB = estimatePeakMB(model, profile);
   return Object.freeze({
     schema: 'zeref-peak-plan/v1', budgetMB, peakMB,
     pageBaseMB: PAGE_BASE_MB, modelsResident: 1,
@@ -59,15 +87,19 @@ export function modelMode(model, profile = null) {
 }
 
 export function modelModeLabel(mode) {
-  if (mode === 'resident') return 'Resident candidate; measured admission required.';
-  if (mode === 'slow') return 'Slow candidate; measured admission required.';
-  return 'Streaming candidate; measured admission required.';
+  // Mode is a context and chunking class, never a fit claim. Fit words
+  // come from fitLabel, peak versus comfort versus budget.
+  if (mode === 'resident') return 'Resident mode: one model at a time, context folded.';
+  if (mode === 'slow') return 'Slow streaming mode: smallest published variant only, long first download, slow replies.';
+  return 'Streaming mode: smallest published variant first, longer first download, slower replies.';
 }
 
 // Conservative shelf estimate, not a substitute for measured preflight.
 export function modelBlockReason(model, profile = null) {
-  return estimatePeakMB(model) > peakBudgetMB(profile)
-    ? 'Estimated peak is above budget; inspect measured variants before trying a smaller one.' : '';
+  const fit = fitLabel(model, profile);
+  if (fit.fit === 'unknown') return 'Size unknown until the published files are measured; only a measured variant inside budget may load.';
+  return fit.fit === 'too-big'
+    ? 'Estimated peak ' + fit.peakMB + ' MB is above budget ' + fit.budgetMB + ' MB. The smallest measured variant is checked at load; a smaller helper is the downshift.' : '';
 }
 
 export function modelLoadWarning(model, profile) {
@@ -116,12 +148,20 @@ export function modelLoadAttempts(model, profile, availableDtypes = null, measur
     attempts.sort((a, b) => (measuredBytes[a.dtype] || Infinity) - (measuredBytes[b.dtype] || Infinity));
   }
   if (profile && profile.isIOS) {
-    const filtered = attempts.filter((a) => !['fp32','q8','int8','uint8','bnb4','auto'].includes(a.dtype));
-    const lean = filtered;
-    // Default iOS path fits the budget with ONE smallest-measured attempt.
-    // Retry storms rebuild sessions at the peak; extra attempts exist only
-    // behind the tap-twice warning for over-budget models.
-    return lean.slice(0, 1);
+    // iPhone path: at most two attempts, best WebGPU variant first when
+    // this Safari exposes WebGPU (A17 Pro class), then best WASM variant
+    // as the downshift. The worker is terminated and teardown awaited
+    // between attempts, so no retry storm rebuilds at the peak. fp32,
+    // fp16 and 8-bit variants never load on iPhone; their dequantized
+    // buffers are the peak this path exists to avoid. WASM prefers the
+    // plain q4 family over q4f16, which is a WebGPU-first format.
+    const filtered = attempts.filter((a) => !['fp32','fp16','q8','int8','uint8','bnb4','auto'].includes(a.dtype));
+    const bytesOf = (a) => (measuredBytes && measuredBytes[a.dtype]) || Infinity;
+    const gpu = filtered.filter((a) => a.device === 'webgpu')
+      .sort((a, b) => bytesOf(a) - bytesOf(b))[0];
+    const wasm = filtered.filter((a) => a.device === 'wasm')
+      .sort((a, b) => (/f16/.test(a.dtype) - /f16/.test(b.dtype)) || (bytesOf(a) - bytesOf(b)))[0];
+    return [gpu, wasm].filter(Boolean);
   }
   return attempts;
 }
@@ -134,6 +174,7 @@ export function measuredVariantCandidates(profile,variants={}){
  const candidates=[];
  for(const [dtype,v] of Object.entries(variants)){
   if(!supported.has(dtype)||v?.complete!==true||!Number.isFinite(v.bytes)||v.bytes<=0)continue;
+  if(profile?.isIOS&&v.bytes>75*1048576&&['fp32','fp16','q8','int8','uint8','bnb4'].includes(dtype))continue;
   if(profile?.hasWebGPU)candidates.push({dtype,device:'webgpu',bytes:v.bytes});
   if(!gpuOnly.has(dtype))candidates.push({dtype,device:'wasm',bytes:v.bytes});
  }
@@ -291,22 +332,23 @@ export function memoryGovernorPlan(model, profile = null) {
     chunkCount: Number.isFinite(sizeMB) ? Math.max(1, Math.ceil(sizeMB * 1e6 / chunkBytes)) : null,
     residentTokens: caps.residentTokens, replyTokens: caps.replyTokens,
     decompressPagesResident: 1, modelsResident: 1,
-    peakMB: estimatePeakMB(model), peakPlan: peakPlanMB(model, profile),
+    peakMB: estimatePeakMB(model, profile), peakPlan: peakPlanMB(model, profile),
     checkpointPhases: Object.freeze(['planned', 'downloading', 'verifying', 'starting', 'ready']),
     dropped: 0, lifetimeCeiling: null,
   });
 }
 
 export function peakBudgetMB(profile = null) {
+  if (profile && Number.isFinite(profile.budgetMB)) return profile.budgetMB;
   const comfort = profile && Number.isFinite(profile.comfortableResidentMB) ? profile.comfortableResidentMB : 4096;
   return Math.floor(comfort * 1.5);
 }
 export function needsPeakWarning(model, profile = null) {
-  return estimatePeakMB(model) > peakBudgetMB(profile) || modelMode(model, profile) === 'slow';
+  return estimatePeakMB(model, profile) > peakBudgetMB(profile) || modelMode(model, profile) === 'slow';
 }
 export function defaultResidentModel(models, profile = null) {
   const resident = (models || []).filter((m) => modelMode(m, profile) === 'resident' && !needsPeakWarning(m, profile));
-  resident.sort((a, b) => ((b.kind === 'chat') - (a.kind === 'chat')) || estimatePeakMB(a) - estimatePeakMB(b));
+  resident.sort((a, b) => ((b.kind === 'chat') - (a.kind === 'chat')) || estimatePeakMB(a, profile) - estimatePeakMB(b, profile));
   return resident[0] || null;
 }
 export function* decompressFoldedPages(lines, mode = 'resident') {

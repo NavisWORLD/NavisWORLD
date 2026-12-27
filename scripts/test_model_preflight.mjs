@@ -7,9 +7,24 @@ assert.equal(pinned.allowed,true);assert.equal(pinned.status,'tight');assert.equ
 assert.equal(pinned.deviceMemory,null);assert.equal(pinned.thermal,'unavailable; stop if warm');
 assert.ok(pinned.parts.kvMB>0&&pinned.parts.domReceiptsMB>0&&pinned.parts.runtimeMB>0);
 const huge=planModelPreflight({...phone,kind:'helper',modelBytes:786*MIB});
-assert.equal(huge.allowed,false);assert.match(huge.reason,/RAM peak/);
+assert.equal(huge.allowed,false);assert.match(huge.reason,/above this device budget/);
 const tiny=planModelPreflight({...phone,kind:'helper',modelBytes:45*MIB});
 assert.equal(tiny.allowed,true);
+// Smallest chat helper end to end at admission: SmolLM2 135M q4f16
+// measured about 115 MiB loads tight inside the default iPhone budget;
+// the q4 WASM variant needs device-help consent; 360M q4f16 loads tight
+// only with consent. Comfortable is never claimed above 300 MB peak.
+const smol135=planModelPreflight({...phone,kind:'helper',modelBytes:115*MIB});
+assert.equal(smol135.allowed,true);assert.equal(smol135.status,'tight');assert.equal(smol135.peakMB,434);
+const smol135q4=planModelPreflight({...phone,kind:'helper',modelBytes:170*MIB});
+assert.equal(smol135q4.allowed,false);assert.match(smol135q4.reason,/Use this device to help Zeref think in Settings/);
+assert.equal(planModelPreflight({...phone,kind:'helper',modelBytes:170*MIB,hostConsent:true}).allowed,true);
+const smol360=planModelPreflight({...phone,kind:'helper',modelBytes:251*MIB});
+assert.equal(smol360.allowed,false);
+const smol360c=planModelPreflight({...phone,kind:'helper',modelBytes:251*MIB,hostConsent:true});
+assert.equal(smol360c.allowed,true);assert.equal(smol360c.status,'tight');assert.equal(smol360c.budgetMB,900);
+const py14=planModelPreflight({...phone,kind:'helper',modelBytes:23*MIB});
+assert.equal(py14.status,'fits');
 for(const v of [
  {...phone,quota:210*MIB}, {...phone,quota:null}, {...phone,saveData:true},
  {...phone,batteryLevel:.15,charging:false}, {...phone,modelBytes:0},
@@ -82,3 +97,17 @@ const smallConfig={num_hidden_layers:6,num_attention_heads:4,num_key_value_heads
 assert.equal(helperKVEstimate(smallConfig,512),16);
 const narrow=planModelPreflight({...phone,kind:'helper',architecture:smallConfig,modelBytes:33015605});assert.equal(narrow.allowed,true);
 assert.equal(helperKVEstimate({},512),null);
+// Unload order and plain receipt contracts in the shelf loader.
+{
+  const unloadAt = modelJs.indexOf('await window.__zerefUnloadBrain()');
+  const leaseAt = modelJs.indexOf("await window.__zerefAcquireModelLease('guest')");
+  const probeAt = modelJs.indexOf('const probe = await probeModel(entry, worker)');
+  const loadAt = modelJs.indexOf('const result = await tryLoad');
+  assert.ok(unloadAt > 0 && unloadAt < leaseAt && leaseAt < probeAt && probeAt < loadAt, 'pinned unload awaited, lease, probe, then load');
+  assert.match(modelJs, /Not loaded\. Plain receipt:/);
+  assert.match(modelJs, /Smaller helper to check/);
+  assert.match(modelJs, /hostConsentOn\(\)/);
+  assert.ok(!modelJs.includes('HAS_WEBGPU && !IS_IOS'), 'WebGPU not disabled on iPhone');
+  assert.ok(!modelJs.includes('fits this device comfortably'), 'no false comfort claim in shelf');
+}
+console.log('Smallest helper admission, consent budget, unload order, plain receipt contracts passed.');
