@@ -1194,6 +1194,8 @@ async function renderRegistry() {
     voicePanel.addEventListener('pointerdown', loadVoice, { once: true });
     voicePanel.addEventListener('focusin', loadVoice, { once: true });
   }
+  const overviewTab = document.querySelector('.tab[data-tab="overview"]');
+  if (overviewTab) overviewTab.click();
   scheduleRefresh();
   refresh();
 })();
