@@ -12,7 +12,7 @@ const sections = ['Guide','Talk','Create','Senses','Growth','Eternity','Planetar
 // Section navigation: nine plain sections on both pages.
 for (const name of sections) {
   assert.match(index, new RegExp('data-section="' + name.toLowerCase() + '"[^>]*>' + name + '<'), 'index section ' + name);
-  assert.match(onyxx, new RegExp('>' + name + '<'), 'onyxx section ' + name);
+  assert.match(onyxx, new RegExp('>' + name + '( a beast)?<'), 'onyxx section ' + name);
 }
 assert.match(index, /class="section-bar"/); assert.match(onyxx, /class="section-bar"/);
 assert.match(chat, /__zerefOpenSection/);
@@ -72,7 +72,7 @@ assert.match(index, /<details class="receipts-index" id="receipts-index">/);
 assert.doesNotMatch(index, /<details class="receipts-index"[^>]* open/);
 assert.match(index, /Shadow status only/); assert.match(index, /No live P2P runs here/);
 assert.match(onyxx, /SHADOW/); assert.match(onyxx, /no live P2P/);
-assert.match(index, /Create your own continuant/); assert.match(index, /never a merged mind/);
+assert.match(index, /Start a beast/); assert.match(onyxx, /Start a beast/); assert.match(index, /never a merged mind/);
 assert.match(index, /TEACHER_NOT_BEAST_VOICE/);
 
 // DOM node budget, bounded resident first paint.
