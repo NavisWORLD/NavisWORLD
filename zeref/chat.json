@@ -1,13 +1,13 @@
 {
  "schema": "navisworld-zeref-chat/v1",
- "fetched_at": "2026-12-27T14:32:20Z",
+ "fetched_at": "2026-12-27T15:28:06Z",
  "status": {
-  "tick": null,
-  "heartbeat_label": "SIMULATED per-second tick unavailable or identity mismatch",
-  "mood": null,
+  "tick": 2400,
+  "heartbeat_label": "SIMULATED per-second tick, deterministic",
+  "mood": "content",
   "brain_step": 56944,
   "pin_step": 56944,
-  "period": 7.0
+  "period": 3.59
  },
  "exchanges": [
   {
@@ -53,7 +53,7 @@
  ],
  "error": null,
  "newest_exchange_at": "2026-12-19T05:20:07.820151Z",
- "history_age_days": 8.38,
+ "history_age_days": 8.42,
  "history_stale": true,
  "note": "Public talk-to-zeref issue content only; Zeref's replies verbatim from the door's reply comments."
 }
