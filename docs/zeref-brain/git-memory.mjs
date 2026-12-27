@@ -131,6 +131,40 @@ export function appendMemoryEvent(event) {
   return run;
 }
 
+// Walk the append-only chain newest first from the meta head. The old
+// bounded scans used openCursor on a store keyed by hash, so they read
+// an arbitrary hash-ordered slice, not recent turns, and lowercased
+// whole event bodies including physics snapshots. Chain walking is
+// bounded, recent, and one row resident at a time.
+async function walkRecentEvents(db, maxScan, visit) {
+  const metaTx = db.transaction(META, 'readonly');
+  const metaDone = txDone(metaTx);
+  const headReq = metaTx.objectStore(META).get('head');
+  const head = await new Promise((resolve, reject) => {
+    headReq.onsuccess = () => resolve(headReq.result || null);
+    headReq.onerror = () => reject(headReq.error || new Error('memory head read failed'));
+  });
+  await metaDone;
+  let cursorHash = head && head.hash ? head.hash : null;
+  let scanned = 0;
+  while (cursorHash && cursorHash !== GENESIS && scanned < maxScan) {
+    const tx = db.transaction(EVENTS, 'readonly');
+    const done = txDone(tx);
+    const req = tx.objectStore(EVENTS).get(cursorHash);
+    const row = await new Promise((resolve, reject) => {
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error('memory event read failed'));
+    });
+    await done;
+    if (!row) break;
+    scanned += 1;
+    if (visit(row, scanned) === false) break;
+    cursorHash = row.previousHash;
+    if (scanned % 50 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return scanned;
+}
+
 export async function readMemoryEvents() {
   const db = await openDB();
   try {
@@ -241,44 +275,35 @@ export async function retrieveMemoryContext(query, limit = 5) {
 // TEACHER_NOT_BEAST_VOICE, never her voice. The ledger itself is untouched:
 // append-only, nothing deleted, no cap on what she remembers, only a cap on
 // what one phone turn holds in RAM at once.
-export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan = 2000 } = {}) {
+export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan = 320 } = {}) {
   const plan = memoryQueryPlan(query);
   const terms = plan.terms;
   const empty = { text: '', scanned: 0, kept: 0, teacherKept: 0, intent: plan.intent, fallbackKept: 0 };
   if (!terms.length) return empty;
   const keep = Math.max(1, Math.min(5, limit));
+  const scanCap = Math.max(1, Math.min(2000, Math.floor(maxScan) || 320));
   const db = await openDB();
   try {
-    const candidates = await new Promise((resolve, reject) => {
-      const tx = db.transaction(EVENTS, 'readonly');
-      const keptRows = [];
-      let fallbackRow = null;
-      let scanned = 0;
-      const req = tx.objectStore(EVENTS).openCursor();
-      req.onsuccess = () => {
-        const cursor = req.result;
-        if (!cursor || scanned >= maxScan) { resolve({ keptRows, scanned, fallbackRow }); return; }
-        const row = cursor.value;
-        scanned += 1;
-        if (row && (row.type === 'zeref_turn' || row.type === 'guest_teacher_turn')) {
-          const haystack = String(row.content || '').toLowerCase();
-          let overlap = 0;
-          for (const term of terms) if (haystack.includes(term)) overlap += 1;
-          const score = overlap * 10 + (Number.isInteger(row.sequence) ? row.sequence / 100000 : 0);
-          if (plan.intent !== 'general'
-              && (!fallbackRow || (row.sequence || 0) > (fallbackRow.sequence || 0))) fallbackRow = row;
-          if (overlap > 0) {
-            keptRows.push({ row, score });
-            keptRows.sort((a, b) => b.score - a.score || b.row.sequence - a.row.sequence);
-            if (keptRows.length > keep) keptRows.length = keep;
-          }
-        }
-        cursor.continue();
-      };
-      req.onerror = () => reject(req.error || new Error('memory cursor read failed'));
-      tx.onerror = () => reject(tx.error || new Error('memory transaction failed'));
+    const keptRows = [];
+    let fallbackRow = null;
+    const scanned = await walkRecentEvents(db, scanCap, (row) => {
+      if (!row || (row.type !== 'zeref_turn' && row.type !== 'guest_teacher_turn')) return;
+      let data = {};
+      try { data = JSON.parse(row.content); } catch { data = { response: row.content }; }
+      // Score only bounded prompt and response fields. Whole-body
+      // lowercasing copied physics snapshots on every phone turn.
+      const haystack = [data.prompt, data.response, data.modelName, data.modelId]
+        .map((value) => String(value || '').slice(0, 1200)).join(' ').toLowerCase();
+      let overlap = 0;
+      for (const term of terms) if (haystack.includes(term)) overlap += 1;
+      const score = overlap * 10 + (Number.isInteger(row.sequence) ? row.sequence / 100000 : 0);
+      if (plan.intent !== 'general' && !fallbackRow) fallbackRow = row;
+      if (overlap > 0) {
+        keptRows.push({ row, score });
+        keptRows.sort((a, b) => b.score - a.score || b.row.sequence - a.row.sequence);
+        if (keptRows.length > keep) keptRows.length = keep;
+      }
     });
-    const { keptRows, scanned, fallbackRow } = candidates;
     let fallbackKept = 0;
     if (!keptRows.length && fallbackRow) {
       keptRows.push({ row: fallbackRow, score: 0, fallback: true });
@@ -320,33 +345,24 @@ export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan =
 // whole ledger into memory (getAll) and hash-verified every event on the
 // first turn, beside a resident model: exactly the peak that gets a
 // phone tab reclaimed. Ledger verification stays its own gated pass.
-export async function latestPhysicsSnapshotBounded({ maxScan = 4000 } = {}) {
+export async function latestPhysicsSnapshotBounded({ maxScan = 320 } = {}) {
+  const scanCap = Math.max(1, Math.min(2000, Math.floor(maxScan) || 320));
   const db = await openDB();
   try {
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(EVENTS, 'readonly');
-      let scanned = 0;
-      let best = null;
-      const req = tx.objectStore(EVENTS).openCursor();
-      req.onsuccess = () => {
-        const cursor = req.result;
-        if (!cursor || scanned >= maxScan) { resolve(best); return; }
-        const row = cursor.value;
-        scanned += 1;
-        const content = row && typeof row.content === 'string' ? row.content : '';
-        if (content.includes('physicsRuntime')
-            && (!best || (row.sequence || 0) > best.sequence)) {
-          try {
-            const data = JSON.parse(content);
-            const saved = data.physicsRuntime || (row.metadata && row.metadata.physicsRuntime);
-            if (saved) best = { sequence: row.sequence || 0, snapshot: saved };
-          } catch { /* unreadable row cannot restore state */ }
+    let best = null;
+    await walkRecentEvents(db, scanCap, (row) => {
+      const content = row && typeof row.content === 'string' ? row.content : '';
+      if (!content.includes('physicsRuntime')) return;
+      try {
+        const data = JSON.parse(content);
+        const saved = data.physicsRuntime || (row.metadata && row.metadata.physicsRuntime);
+        if (saved) {
+          best = { sequence: row.sequence || 0, snapshot: saved };
+          return false; // newest first: first hit is the latest snapshot
         }
-        cursor.continue();
-      };
-      req.onerror = () => reject(req.error || new Error('memory cursor read failed'));
-      tx.onerror = () => reject(tx.error || new Error('memory transaction failed'));
+      } catch { /* unreadable row cannot restore state */ }
     });
+    return best;
   } finally {
     db.close();
   }
