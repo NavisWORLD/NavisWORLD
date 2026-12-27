@@ -204,7 +204,7 @@ for (const [name, src] of [['brain', brain], ['chat', chat], ['models', models],
     const sandbox = {
       console, Date, JSON, Math,
       sessionStorage: { getItem: (k) => sessionStore.get(k) || null, setItem: (k, v) => sessionStore.set(k, v) },
-      localStorage: { getItem: (k) => localStore.get(k) || null, setItem: (k, v) => localStore.set(k, v) },
+      localStorage: { getItem: (k) => localStore.get(k) || null, setItem: (k, v) => localStore.set(k, v), removeItem: (k) => localStore.delete(k) },
       location: { search, pathname: '/NavisWORLD/' },
       navigator: { userAgent: 'iPhone', platform: 'iPhone', maxTouchPoints: 5 },
       document: {
