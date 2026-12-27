@@ -349,11 +349,16 @@
   if (LIGHT) {
     var started = false;
     var startLedger = function () { if (started) return; if (window.__zerefPeakBusy || window.__zerefModelResident) { setTimeout(startLedger, 60000); return; } started = true; poll(); };
-    ['tab-info', 'tab-math'].forEach(function (id) {
+    ['tab-info', 'tab-math', 'tab-settings'].forEach(function (id) {
       var t = document.getElementById(id);
       if (t) t.addEventListener('click', startLedger, { once: true });
     });
-    setTimeout(startLedger, 30000);
+    // This file now loads on the tap that opens its section, so if
+    // that section is already open, read now instead of waiting.
+    var openPanel = ['panel-info', 'panel-math', 'panel-settings'].some(function (id) {
+      var n = document.getElementById(id); return n && !n.hidden;
+    });
+    if (openPanel) startLedger(); else setTimeout(startLedger, 30000);
   } else poll();
   if (!window.__zerefSafeMode) setInterval(function () { if (!document.hidden && !(LIGHT && (window.__zerefPeakBusy || window.__zerefModelResident))) poll(); }, POLL_MS);
   window.addEventListener('online', function () { if (!LIGHT) poll(); });
