@@ -47,8 +47,10 @@ self.onmessage = async (e) => {
         try {
           const files = await ModelRegistry.get_pipeline_files('text-generation', msg.modelId, { dtype });
           const metadata = await Promise.all(files.map((file) => ModelRegistry.get_file_metadata(msg.modelId, file)));
-          const bytes = metadata.reduce((sum, item) => sum + (Number.isFinite(item && item.size) ? item.size : 0), 0);
-          variants[dtype] = { files, bytes };
+          const sizes = metadata.map(item => item && item.size);
+          const complete = sizes.length > 0 && sizes.every(n => Number.isFinite(n) && n > 0);
+          const bytes = complete ? sizes.reduce((sum,n)=>sum+n,0) : 0;
+          variants[dtype] = { files, bytes, complete, largestFileBytes: complete ? Math.max(...sizes) : null, fileSizes: complete ? files.map((path,i)=>({path,bytes:sizes[i]})) : [] };
         } catch (err) {
           variants[dtype] = { files: [], bytes: 0, error: err && err.message ? err.message : 'metadata unavailable' };
         }
@@ -68,6 +70,7 @@ self.onmessage = async (e) => {
       // reason instead of letting the library fail the load.
       const VALID_DTYPES = ['auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'q2', 'q1', 'bnb4', 'q4f16', 'q2f16', 'q1f16'];
       if (VALID_DTYPES.indexOf(msg.dtype) === -1) throw new Error('unsupported dtype ' + msg.dtype + '; use one of ' + VALID_DTYPES.join(', '));
+      if (!msg.preflight || msg.preflight.schema !== 'zeref-model-preflight/v1' || msg.preflight.allowed !== true || !Number.isFinite(msg.preflight.modelBytes) || !Number.isFinite(msg.preflight.peakMB) || !Number.isFinite(msg.preflight.budgetMB) || msg.preflight.peakMB > msg.preflight.budgetMB) throw new Error('Model preflight refused');
       const { pipeline, env } = await loadLib();
       env.allowLocalModels = false;
       env.useBrowserCache = true;

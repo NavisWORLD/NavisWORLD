@@ -9,18 +9,17 @@ const small = { params: 135e6, sizeMB: 182 };
 assert.equal(estimateModelMB(small), 182);
 assert.equal(modelBlockReason(small, iphone), '');
 const smol360 = { name: 'SmolLM2 360M', params: 360e6, sizeMB: 369 };
-// No hard size block: 369 MB and 786 MB on a 300 MB comfort guide load in
-// streaming mode, with a plain warning and a governor peak estimate.
-assert.equal(modelBlockReason(smol360, iphone), '');
+// Oversized estimates warn before inspection; the measured preflight admits only fitting variants.
+assert.match(modelBlockReason(smol360, iphone), /above budget/);
 assert.equal(modelMode(smol360, iphone), 'streaming');
 assert.equal(modelMode({ params: 500e6, sizeMB: 786 }, iphone), 'streaming');
 assert.equal(modelMode({ sizeMB: 3043 }, iphone), 'slow');
 assert.equal(modelMode(small, iphone), 'resident');
 assert.ok(estimatePeakMB(smol360) > 369);
-assert.match(modelLoadWarning(smol360, iphone), /Not blocked: Streaming mode/);
-assert.match(modelLoadWarning({ params: 500e6, sizeMB: 786 }, iphone), /comfort guide of 300 MB/);
-assert.equal(modelBlockReason({ sizeMB: 99999 }, iphone), '');
-assert.equal(modelBlockReason({}, iphone), '');
+assert.match(modelLoadWarning(smol360, iphone), /above budget/);
+assert.match(modelLoadWarning({ params: 500e6, sizeMB: 786 }, iphone), /above budget/);
+assert.match(modelBlockReason({ sizeMB: 99999 }, iphone), /above budget/);
+assert.match(modelBlockReason({}, iphone), /above budget/);
 // Shelf order: SmolLM2 class first, then resident, chat, smaller.
 const ordered = modelShelfOrder([
   { name: 'Qwen2.5 0.5B', kind: 'base', sizeMB: 786 },
@@ -80,8 +79,8 @@ assert.deepEqual(modelLoadAttempts({}, desktop).slice(0, 2), [
   { dtype: 'q1', device: 'webgpu' },
 ]);
 
-assert.deepEqual(modelLoadAttempts(small, iphone, ['q8']), [{ dtype: 'q8', device: 'wasm' }]);
-assert.deepEqual(modelLoadAttempts(small, iphone, ['fp32']), [{ dtype: 'fp32', device: 'wasm' }]);
+assert.deepEqual(modelLoadAttempts(small, iphone, ['q8']), []);
+assert.deepEqual(modelLoadAttempts(small, iphone, ['fp32']), []);
 assert.deepEqual(modelLoadAttempts(small, mobileGpu, ['q2f16', 'q1', 'fp32']), [{ dtype: 'q2f16', device: 'webgpu' }]);
 assert.deepEqual(modelLoadAttempts(small, desktop, ['q4f16', 'q8']), [
   { dtype: 'q4f16', device: 'webgpu' },
@@ -144,7 +143,7 @@ assert.equal([...decompressFoldedPages(many, 'slow')].every((x) => x.dropped ===
   assert.ok(foldedBuried.lines.join('\n').includes('moonflower'), 'teacher digest carries secret');
   assert.ok(foldedBuried.lines.join('\n').includes('Cory is my person'), 'teacher digest carries identity');
 }
-console.log('Onyxx model policy: no hard size block, resident/streaming/slow modes, governor peak, SmolLM2-first order, smallest-first streaming attempts, fp32 last resort passed. Git memory sync: append-only prefix and fork checks passed.');
+console.log('Onyxx model policy: measured preflight refusal, resident/streaming/slow modes, governor peak, SmolLM2-first order, smallest-first streaming attempts, fp32 last resort passed. Git memory sync: append-only prefix and fork checks passed.');
 
 // Math teacher shape ported behind glass: complete candidate room,
 // sampled decoding, hard wall clock, never the old 180 second hang.

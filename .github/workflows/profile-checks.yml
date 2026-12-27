@@ -64,7 +64,9 @@ jobs:
       - name: Step signal into condition62 slots 54-61 tests
         run: node scripts/test_step_signal.mjs
       - name: Onyxx model loading policy tests
-        run: node scripts/test_onyxx_model_policy.mjs
+        run: |
+          node scripts/test_onyxx_model_policy.mjs
+          node scripts/test_model_preflight.mjs
       - name: Device compute opt-in tests
         run: node scripts/test_onyxx_device_compute.mjs
       - name: Talking presence and fold receipt tests

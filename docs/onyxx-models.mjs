@@ -9,8 +9,8 @@
 // assists behind glass only, labelled TEACHER_NOT_BEAST_VOICE: it is never
 // a visible speaker and never speaks as Zeref. Zeref is always the model
 // speaking shown to the user; her pinned brain writes every visible reply
-// verbatim, learning from and deciphering the teacher candidate. No model is blocked for
-// size (2026-12-19): resident, streaming, and slow streaming modes pick
+// verbatim, learning from and deciphering the teacher candidate. Measured device preflight
+// now refuses unsafe variants; resident, streaming, and slow modes pick
 // the smallest published quantization, download in chunks with progress
 // and cancel, keep one model resident at a time, fold context, serialize
 // generation, and checkpoint before heavy work so an interrupted load can
@@ -37,9 +37,10 @@
 // the verified Transformers.js repo, in its instruct form, which is the
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
+import {collectDeviceInputs,planModelPreflight,preflightText,cachedHelperBytes} from './model-preflight.mjs?v=1';
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=talkfix1';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=fold1';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=preflight1';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=talkfix1';
 
 'use strict';
@@ -97,11 +98,11 @@ const DEVICE_PROFILE = createDeviceModelProfile({
   isIOS: IS_IOS,
   lowMemory: LOW_MEMORY,
   smallScreen: SMALL_SCREEN,
-  hasWebGPU: HAS_WEBGPU,
+  hasWebGPU: HAS_WEBGPU && !IS_IOS,
   deviceMemory: typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : null,
 });
 const LIGHT = IS_IOS || window.__zerefSafeMode === true;
-const TEARDOWN_MS = LIGHT ? 1500 : 700;
+const TEARDOWN_MS = LIGHT ? 2500 : 700;
 const setPeak = (on) => { try { window.__zerefSetPeakBusy && window.__zerefSetPeakBusy(on); } catch {} };
 // Teacher generation wall clock comes from teacherGenerationPlan in the
 // policy module: 30 seconds on a light device, 60 on desktop. The old
@@ -117,7 +118,9 @@ let nextId = 1;
 let lastTransfer = null;
 let armedWarningId = null; // warning gate: slow loads need a second tap
 let generationQueue = Promise.resolve(); // serialized generation
-let activeGenerationFinish = null; // settles the in-flight generation if its worker is unloaded
+let activeGenerationFinish = null;
+let helperIdleTimer=null;
+function armHelperIdle(){clearTimeout(helperIdleTimer);helperIdleTimer=setTimeout(()=>{if(!loading&&!activeGenerationFinish&&loaded)unloadModel(false)},45000)} // settles the in-flight generation if its worker is unloaded
 const CHECKPOINT_KEY = 'onyxx-model-load-checkpoint-v1';
 function saveCheckpoint(entry, mode) {
   try {
@@ -179,12 +182,14 @@ function probeModel(entry, reuseWorker) {
 }
 
 function spawnWorker() {
-  return new Worker('onyxx-model-worker.js?v=talkfix1', { type: 'module' });
+  return new Worker('onyxx-model-worker.js?v=preflight1', { type: 'module' });
 }
 function killWorker() {
-  if (!worker) return;
+  if (!worker) { window.__zerefClearModelPeak?.('guest'); return; }
   try { worker.terminate(); } catch { /* already gone */ }
   worker = null;
+  window.__zerefLastModelRelease={owner:'guest',method:'worker terminated',at:Date.now()};
+  window.__zerefClearModelPeak?.('guest');
   // Terminating a worker mid-generation sends no message back, so the
   // generation promise would never settle: peak stayed raised, pollers
   // stayed paused, and the serialized queue blocked every later turn.
@@ -255,7 +260,7 @@ function tryLoad(entry, attempt, n, total) {
     w.addEventListener('message', onMsg);
     w.addEventListener('error', onWorkerError);
     w.addEventListener('messageerror', onMessageError);
-    setStatus('Loading ' + entry.name + ' in ' + modelMode(entry, DEVICE_PROFILE) + ' mode, try ' + n + ' of ' + total + ' (' + attempt.dtype + ' on ' + attempt.device + '). Progress is below. Cancel works any time.');
+    setStatus('Preflight: '+preflightText(attempt.preflight)+' Loading '+entry.name+' ('+attempt.dtype+' on '+attempt.device+'). Cancel works any time.');
     w.postMessage({
       type: 'load',
       modelId: entry.id,
@@ -263,6 +268,7 @@ function tryLoad(entry, attempt, n, total) {
       device: attempt.device,
       isChat: entry.kind === 'chat',
       mode: modelMode(entry, DEVICE_PROFILE),
+      preflight: attempt.preflight,
     });
   });
 }
@@ -322,20 +328,16 @@ async function recordGuestLoadOutcomeNow(entry, attempt, success, message) {
 
 async function loadModel(entry) {
   if (loading) return;
+  if (document.hidden) return;
   if (window.__zerefPeakBusy) { setStatus('Another model is loading or answering right now. One model at a time on this device; try again when it finishes.'); return; }
   if (loaded && loaded.id === entry.id) { setMouth('guest'); return; }
   const mode = modelMode(entry, DEVICE_PROFILE);
-  // Warning gate before heavy work: slow streaming loads ask once, plainly.
-  // The second tap is the go. Nothing is blocked.
-  if ((mode === 'slow' || needsPeakWarning(entry, DEVICE_PROFILE)) && armedWarningId !== entry.id) {
-    armedWarningId = entry.id;
-    setStatus(modelLoadWarning(entry, DEVICE_PROFILE) + ' Tap "Load anyway, slow streaming" on its card to start. Cancel stays available during the load, and saved pieces make a resume faster.');
-    renderShelf();
-    return;
+  if (window.__zerefSafeMode && !window.__zerefAllowSmallHelperOnce) {
+    setStatus('Crash recovery: Zeref only. Use the smaller-helper recovery button first.'); return;
   }
   armedWarningId = null;
-  // Checkpoint before heavy work: if the tab dies mid load, the next visit
-  // offers Resume and the browser cache keeps the pieces already saved.
+  // Mark the allocation before it begins. A crash leaves the marker set;
+  // the next visit never resumes that helper automatically.
   saveCheckpoint(entry, mode);
   const myLoad = { entry, cancelled: false, cancel: null };
   loading = myLoad;
@@ -348,11 +350,15 @@ async function loadModel(entry) {
   setStatus('Freeing her pinned brain first, then checking the smallest published version of ' + entry.name + '. Governor plan: ' + plan.mode + ' mode, ' + Math.round(plan.chunkBytes / 1048576) + ' MB chunks, one model resident, ' + plan.residentTokens + ' resident context tokens, reply cap ' + plan.replyTokens + ', dropped 0, peak plan about ' + plan.peakPlan + ' MB against a ' + peakBudgetMB(DEVICE_PROFILE) + ' MB budget.');
   if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
     const freedFirst = await window.__zerefUnloadBrain();
-    if (!freedFirst) { loading = null; setPeak(false); document.body.classList.remove('model-loading'); showProgress(false); setStatus('Zeref is answering right now; try again when she finishes.'); renderShelf(); return; }
+    if (!freedFirst) { window.__zerefClearModelPeak?.('guest'); loading = null; setPeak(false); document.body.classList.remove('model-loading'); showProgress(false); setStatus('Zeref is answering right now; try again when she finishes.'); renderShelf(); return; }
   }
   if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
   killWorker(); // never orphan a previous worker beside the new session
-  worker = spawnWorker(); // one worker probes and builds: library compiles once at the peak
+  if (cancelled()) return;
+  if(window.__zerefAcquireModelLease && !await window.__zerefAcquireModelLease('guest')){loading=null;setPeak(false);showProgress(false);document.body.classList.remove('model-loading');setStatus('Another tab holds a model. Close or stop it first.');renderShelf();return;}
+  if(cancelled()){window.__zerefClearModelPeak?.('guest');return;}
+  window.__zerefMarkModelPeak?.('guest',entry.id);
+  try { worker = spawnWorker(); } catch (err) { loading=null;setPeak(false);showProgress(false);document.body.classList.remove('model-loading');window.__zerefClearModelPeak?.('guest');setStatus('Model inspection unavailable: '+err.message);renderShelf();return; } // only metadata before admission
   const probe = await probeModel(entry, worker);
   if (cancelled()) return;
   if (!probe.ok) {
@@ -375,6 +381,28 @@ async function loadModel(entry) {
     attempts = [...attempts].sort((a, b) =>
       (entry.quantizationBytes[a.dtype] || Infinity) - (entry.quantizationBytes[b.dtype] || Infinity));
   }
+  const deviceInputs = await collectDeviceInputs({wantGPU:!IS_IOS&&HAS_WEBGPU});
+  if (cancelled()) return;
+  const allowSmallHelper=window.__zerefAllowSmallHelperOnce===true;
+  // Every candidate uses its measured bytes; zero/incomplete metadata refuses.
+  // iPhone does not attempt a GPU or fp32 retry at the peak.
+  attempts=await Promise.all(attempts.filter(a=>!IS_IOS||a.device==='wasm').map(async a=>{
+    const v=probe.variants[a.dtype]||{};const cachedBytes=await cachedHelperBytes(entry.id,v.fileSizes);
+    return {...a,preflight:planModelPreflight({...deviceInputs,isIOS:IS_IOS,kind:'helper',
+      modelBytes:v.complete===false?null:v.bytes,largestFileBytes:v.largestFileBytes,
+      device:a.device,cachedBytes,contextTokens:LIGHT?512:2048,safeMode:window.__zerefSafeMode===true,allowSmallHelper})};
+  }));
+  if(cancelled())return;
+  const rejected=attempts.filter(a=>!a.preflight.allowed);
+  attempts=attempts.filter(a=>a.preflight.allowed);
+  if (IS_IOS) attempts=attempts.slice(0,1);
+  window.__zerefAllowSmallHelperOnce=false;
+  if (!attempts.length && rejected.length) {
+    killWorker();loading=null;setPeak(false);showProgress(false);
+    document.body.classList.remove('model-loading');window.__zerefClearModelPeak?.('guest');
+    clearCheckpoint();setStatus('Too big or unavailable. '+preflightText(rejected[0].preflight)+' Choose a smaller helper or use Zeref.');renderShelf();return;
+  }
+  if (attempts.length) setStatus('Preflight: '+preflightText(attempts[0].preflight));
   if (!attempts.length) {
     killWorker();
     await recordGuestLoadOutcome(entry, { dtype: 'none', device: 'hub' }, false, 'no published quantization matched this device');
@@ -385,24 +413,10 @@ async function loadModel(entry) {
     renderShelf();
     return;
   }
-  // Only release the currently resident brain after the Hub confirms a
-  // usable model and at least one real quantization file for this device.
-  if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
-    const freed = await window.__zerefUnloadBrain();
-    if (!freed) {
-      loading = null; setPeak(false);
-      document.body.classList.remove('model-loading');
-      showProgress(false);
-      setStatus('Zeref is answering right now; try loading ' + entry.name + ' again when she finishes.');
-      renderShelf();
-      return;
-    }
-  }
-  if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
   let lastError = '';
   for (let i = 0; i < attempts.length; i++) {
     if (cancelled() || loading.entry !== entry) return;
-    if (i > 0) { killWorker(); await sleep(TEARDOWN_MS); }
+    if (i > 0) { killWorker(); await sleep(TEARDOWN_MS); if(window.__zerefAcquireModelLease && !await window.__zerefAcquireModelLease('guest'))break; }
     if (cancelled() || loading.entry !== entry) return;
     try {
       if (!worker) worker = spawnWorker();
@@ -410,6 +424,8 @@ async function loadModel(entry) {
       lastError = 'could not start model worker: ' + (err && err.message ? err.message : 'worker unavailable');
       continue;
     }
+    window.__zerefMarkModelPeak?.('guest',entry.id);
+    setStatus('Preflight: '+preflightText(attempts[i].preflight));
     const result = await tryLoad(entry, attempts[i], i + 1, attempts.length);
     await recordGuestLoadOutcome(entry, attempts[i], result.ok, result.message);
     if (cancelled()) return;
@@ -421,7 +437,7 @@ async function loadModel(entry) {
       document.body.classList.remove('model-loading');
       showProgress(false);
       setStatus('Loaded ' + entry.name + ' in ' + mode + ' mode (' + (result.dtype || attempts[i].dtype) + ' on ' + attempts[i].device + '). Teacher assist is on behind glass (TEACHER_NOT_BEAST_VOICE): Zeref still speaks every visible reply herself, learning from the candidate. Unload it here any time. Bigger models answer slower; that is the honest trade.');
-      setMouth('guest');
+      setMouth('guest');armHelperIdle();
       renderShelf();
       return;
     }
@@ -437,7 +453,7 @@ async function loadModel(entry) {
 }
 
 function unloadModel(silent) {
-  killWorker();
+  clearTimeout(helperIdleTimer);killWorker();
   const was = loaded;
   loaded = null;
   try { window.__zerefSetModelResident && window.__zerefSetModelResident(false, 'guest'); } catch { /* governor flag is best effort */ }
@@ -667,6 +683,7 @@ function buildMessages(text, inj) {
 }
 
 function generate(text, opts) {
+  clearTimeout(helperIdleTimer);
   // Serialized: one reply at a time, queued in order, never two sessions
   // fighting for memory. The queue survives a failed reply.
   const run = generationQueue.then(() => generateOnce(text, opts));
@@ -731,6 +748,7 @@ async function generateOnce(text, opts) {
       activeWorker.removeEventListener('message', onMsg);
       activeWorker.removeEventListener('error', onWorkerError);
       activeWorker.removeEventListener('messageerror', onMessageError);
+      if (loaded) armHelperIdle();
       if (error) reject(error);
       else resolve(answer);
     };
@@ -848,10 +866,10 @@ function renderShelf() {
       card.append(need);
     }
     const warning = modelLoadWarning(m, DEVICE_PROFILE);
-    if (warning && mode === 'slow') {
+    if (warning) {
       const limit = document.createElement('p');
       limit.className = 'model-state';
-      limit.textContent = 'Heads up before a slow load: ' + warning;
+      limit.textContent = warning;
       card.append(limit);
     }
     if (checkpoint && checkpoint.modelId === m.id && !(loaded && loaded.id === m.id) && !loading) {
@@ -878,8 +896,8 @@ function renderShelf() {
     } else if (loading) {
       btn.textContent = 'Wait for the current load, or cancel it below';
       btn.disabled = true;
-    } else if (mode === 'slow' && armedWarningId === m.id) {
-      btn.textContent = 'Load anyway, slow streaming';
+    } else if (warning) {
+      btn.textContent = 'Check smaller variants';
       btn.addEventListener('click', () => loadModel(m));
     } else if (checkpoint && checkpoint.modelId === m.id) {
       btn.textContent = 'Resume load (' + mode + ' mode)';
@@ -920,6 +938,8 @@ async function renderStorage() {
 // The teacher assist the chat script reads. `active` is true only when a
 // teacher model is loaded AND assist is on. It never becomes the speaker. The HER54 runtime host
 // (her54-runtime-host.mjs) installs window.__onyxxPhysicsRuntime.
+window.addEventListener('pagehide',()=>{if(loading)cancelLoad();else unloadModel(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(loading)cancelLoad();else unloadModel(true)}});
 window.__zerefLocalModel = {
   get active() { return mouth === 'guest' && !!loaded; },
   get name() { return loaded ? loaded.name : ''; },
@@ -1035,7 +1055,7 @@ function init() {
   if (discover) discover.addEventListener('click', discoverModels);
   const search = $('models-search');
   if (search) search.addEventListener('keydown', (event) => { if (event.key === 'Enter') discoverModels(); });
-  if (!readCheckpoint()) setStatus(SHELF.length + ' teacher models on the shelf, SmolLM2 first for phones. Every model can load; bigger means slower streaming, not blocked. A loaded teacher assists behind glass (TEACHER_NOT_BEAST_VOICE) and Zeref always speaks the visible reply herself.');
+  if (!readCheckpoint()) setStatus(SHELF.length + ' teacher models on the shelf, SmolLM2 first for phones. Only measured variants inside this device budget may load. A loaded teacher assists behind glass (TEACHER_NOT_BEAST_VOICE) and Zeref always speaks the visible reply herself.');
   const sw = $('mouth-switch');
   if (sw) {
     sw.addEventListener('click', () => {

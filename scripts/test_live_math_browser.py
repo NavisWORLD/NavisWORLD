@@ -1,14 +1,29 @@
 """Run the real page in Chromium with networking disabled."""
 from pathlib import Path
+import json, threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
 
+root=Path("docs").resolve()
+server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(root)))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+manifest=json.loads((root/"zeref-brain/manifest.json").read_text())
+p=manifest["provenance"]
+pin={"training_steps":p["training_steps"],"checkpoint_sha256":p["checkpoint_sha256"],"promotion":{"release_tag":p["release_tag"],"release_asset_sha256":p["release_asset_sha256"]}}
+def fixture(route):
+    u=route.request.url
+    if "zeref-brain/manifest.json" in u: route.fulfill(json=manifest,headers={"access-control-allow-origin":"*"})
+    elif "rawrphos-public-pin.json" in u: route.fulfill(json=pin,headers={"access-control-allow-origin":"*"})
+    else: route.abort()
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
     page = browser.new_page(viewport={"width": 390, "height": 844})
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
-    page.route("https://**/*", lambda route: route.abort())
-    url = Path("docs/live-math.html").resolve().as_uri()
+    page.route("https://**/*",fixture)
+    page.add_init_script("Object.defineProperty(navigator, 'storage', {value:{estimate:async()=>({quota:2*1024**3,usage:0})}})")
+    url = f"http://127.0.0.1:{server.server_port}/live-math.html"
     page.goto(url)
     page.wait_for_function("document.getElementById('send').disabled === false")
     assert page.locator("nav button").count() == 9
@@ -37,7 +52,7 @@ with sync_playwright() as playwright:
     page.keyboard.press("Escape")
     page.press("#draft", "Enter")
     page.click("#agree")
-    assert page.evaluate("hosting && starts===1 && busy")
+    page.wait_for_function("hosting && starts===1 && busy")
     page.click("#hosting")
     assert page.evaluate("!hosting && !worker && stopped && !busy")
     page.click("#hosting")
@@ -60,3 +75,6 @@ with sync_playwright() as playwright:
     assert page.evaluate("get('turns',[active.id,1]).then(t=>t.reply)") == "fixture"
     assert not errors, errors
     browser.close()
+
+server.shutdown()
+server.server_close()

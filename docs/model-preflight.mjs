@@ -1,0 +1,89 @@
+// Browser model admission. Quota is origin quota, deviceMemory is coarse,
+// and neither Safari nor WebGPU exposes free RAM/thermal pressure. Unknown
+// inputs remain unknown; the conservative cap is a policy, not measured RAM.
+export const MIB = 1048576;
+const valid = x => typeof x === 'number' && Number.isFinite(x) && x >= 0;
+export function deviceBudget({isIOS=false,smallScreen=false,deviceMemory=null,jsHeapLimit=null,jsHeapUsed=null}={}) {
+  const mobile = isIOS || smallScreen;
+  let budget = isIOS ? 450 : mobile ? 550 : 1600;
+  if(valid(deviceMemory) && deviceMemory>0) budget=Math.min(mobile?budget:4096,Math.floor(deviceMemory*1024*.25));
+  if(valid(jsHeapLimit)&&valid(jsHeapUsed)&&jsHeapLimit>jsHeapUsed)
+    budget=Math.min(budget,Math.floor((jsHeapLimit-jsHeapUsed)/MIB));
+  return Math.max(0,budget);
+}
+export function planModelPreflight(input={}) {
+  const kind=input.kind==='pinned'?'pinned':'helper';
+  const bytes=valid(input.modelBytes)&&input.modelBytes>0?input.modelBytes:null;
+  const cached=valid(input.cachedBytes)&&bytes!==null?Math.min(input.cachedBytes,bytes):0;
+  const missing=bytes===null?null:bytes-cached;
+  const storageAvailable=valid(input.quota)&&valid(input.usage)&&input.quota>=input.usage?input.quota-input.usage:null;
+  const mobile=input.isIOS===true||input.smallScreen===true;
+  const budgetMB=deviceBudget(input);
+  // Bound the maximum build phase, not just the quantized file size.
+  // Pinned ONNX uses chunk+blob+WASM; helpers may dequantize/cache buffers.
+  const weightsMB=bytes===null?null:Math.ceil(bytes/MIB);
+  const contextTokens=kind==='pinned'?Math.min(512,Math.max(1,input.contextTokens||448)):Math.min(mobile?512:2048,Math.max(1,input.contextTokens||512));
+  const kvMB=kind==='pinned'
+    ? Math.ceil((2*46*4*64*(contextTokens+64)*4+54*(contextTokens+64)*4)/MIB)
+    : mobile?64:128;
+  const parts={weightsMB,buildCopiesMB:weightsMB===null?null:Math.ceil(weightsMB*(kind==='pinned'?1.5:2)),
+    kvMB,tokenizerMB:12,runtimeMB:56,domReceiptsMB:40,headroomMB:32};
+  const peakMB=weightsMB===null?null:Object.values(parts).reduce((a,b)=>a+b,0);
+  const reserve=missing===null?null:missing>0?Math.ceil(missing*1.25)+64*MIB:0;
+  const why=[];
+  if(bytes===null)why.push('Model size is not verified');
+  if(peakMB!==null&&peakMB>budgetMB)why.push('Estimated RAM peak exceeds this device budget');
+  if(reserve>0&&(storageAvailable===null||storageAvailable<reserve))why.push(storageAvailable===null?'Storage quota unavailable for a new download':'Not enough reported storage for download and verification');
+  if(input.saveData===true&&missing>0)why.push('Data saver is on');
+  if(valid(input.batteryLevel)&&input.batteryLevel<=.15&&input.charging===false)why.push('Battery is low; plug in first');
+  if(input.device==='webgpu'){
+    if(!valid(input.gpuMaxBuffer)||!valid(input.gpuMaxStorageBinding)||!valid(input.largestFileBytes))why.push('WebGPU buffer limits or model file size unavailable');
+    else if(input.largestFileBytes>Math.min(input.gpuMaxBuffer,input.gpuMaxStorageBinding))why.push('Model file exceeds conservative WebGPU buffer limit');
+  }
+  if(kind==='helper'&&input.safeMode===true&&input.allowSmallHelper!==true)why.push('Crash recovery: Zeref only until you choose a smaller helper');
+  if(kind==='helper'&&input.safeMode===true&&bytes!==null&&bytes>75*MIB)why.push('Crash recovery permits only a very small helper');
+  return Object.freeze({schema:'zeref-model-preflight/v1',allowed:why.length===0,status:why.length?'too big / unavailable':peakMB>budgetMB*.8?'tight':'fits',
+    reason:why.join('; '),kind,modelBytes:bytes,cachedBytes:cached,downloadBytes:missing,storageAvailable,reserveBytes:reserve,
+    budgetMB,peakMB,parts,contextTokens,threads:1,hardwareConcurrency:valid(input.hardwareConcurrency)?input.hardwareConcurrency:null,
+    deviceMemory:valid(input.deviceMemory)?input.deviceMemory:null,wasmMemory:'estimated, not measured',thermal:'unavailable; stop if warm',
+    gpuMaxBuffer:valid(input.gpuMaxBuffer)?input.gpuMaxBuffer:null,gpuMaxStorageBinding:valid(input.gpuMaxStorageBinding)?input.gpuMaxStorageBinding:null});
+}
+export async function collectDeviceInputs({nav=globalThis.navigator,perf=globalThis.performance,wantGPU=false}={}){
+  nav=nav||{};
+  const isIOS=/iP(hone|ad|od)/.test(nav.userAgent||'')||(nav.platform==='MacIntel'&&(nav.maxTouchPoints||0)>1);
+  const d={isIOS,smallScreen:typeof innerWidth==='number'&&innerWidth<768,deviceMemory:nav.deviceMemory,
+    hardwareConcurrency:nav.hardwareConcurrency,saveData:nav.connection?.saveData===true,
+    jsHeapLimit:perf?.memory?.jsHeapSizeLimit,jsHeapUsed:perf?.memory?.usedJSHeapSize};
+  const bounded=(p)=>Promise.race([Promise.resolve(p),new Promise(r=>setTimeout(()=>r(null),1500))]);
+  try{const e=await bounded(nav.storage?.estimate?.());if(e){d.quota=e.quota;d.usage=e.usage}}catch{}
+  try{const b=await bounded(nav.getBattery?.());if(b){d.batteryLevel=b.level;d.charging=b.charging}}catch{}
+  if(wantGPU)try{const a=await bounded(nav.gpu?.requestAdapter?.());if(a){d.gpuMaxBuffer=a.limits.maxBufferSize;d.gpuMaxStorageBinding=a.limits.maxStorageBufferBindingSize}}catch{}
+  return d;
+}
+// Only use header-verified cache sizes. No full model read before admission.
+export async function cachedPinnedBytes(man, base, storage=globalThis.caches){
+  if(!storage||!man?.onnx?.sha256)return 0;
+  try{
+    if(!(await storage.keys()).includes('zeref-brain-v1'))return 0;
+    const c=await storage.open('zeref-brain-v1'),key=new URL('zeref-step.onnx?sha256='+man.onnx.sha256,base).href;
+    const hit=await c.match(key);
+    return hit&&Number(hit.headers.get('x-zeref-bytes'))===man.onnx.bytes?man.onnx.bytes:0;
+  }catch{return 0}
+}
+export async function cachedHelperBytes(modelId,files,storage=globalThis.caches){
+  if(!storage||!/^([\w.-]+)\/([\w.-]+)$/.test(modelId)||!Array.isArray(files))return 0;
+  try{
+    if(!(await storage.keys()).includes('transformers-cache'))return 0;
+    const c=await storage.open('transformers-cache');let bytes=0;
+    for(const file of files){
+      if(!valid(file?.bytes)||typeof file.path!=='string')continue;
+      const url='https://huggingface.co/'+modelId+'/resolve/main/'+file.path.split('/').map(encodeURIComponent).join('/');
+      const hit=await c.match(url);
+      if(hit&&Number(hit.headers.get('content-length'))===file.bytes)bytes+=file.bytes;
+    }
+    return bytes;
+  }catch{return 0}
+}
+export function preflightText(r){
+  return r.status+' · RAM estimate '+(r.peakMB??'unknown')+'/'+r.budgetMB+' MiB · download '+(r.downloadBytes===null?'unknown':Math.ceil(r.downloadBytes/MIB)+' MiB')+' · storage '+(r.storageAvailable===null?'unknown':Math.floor(r.storageAvailable/MIB)+' MiB free in origin quota')+(r.reason?' · '+r.reason:'')+'.';
+}
