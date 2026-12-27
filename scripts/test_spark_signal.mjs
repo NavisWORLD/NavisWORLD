@@ -231,7 +231,8 @@ const direct = {...block, source:'rigetti_producer_direct', transform:'spark-sig
 const carrier = {...block,tick_at_epoch:directNow/1000-481};
 let fetchCount=0;
 const choose=directSparkReader();
-const reader=async url=>{assert.equal(url,DIRECT_SPARK_URL);fetchCount++;return direct};
+const wrapper=b=>({schema:"zeref-spark-latest/v1",beast_id:"bb-deada969",simulated:true,target:"rigetti.sim.qvm",tick:direct.source_head_tick,hash:direct.source_head_sha256,cond62_spark:b});
+const reader=async url=>{assert.equal(url,DIRECT_SPARK_URL);fetchCount++;return wrapper(direct)};
 const [a,b]=await Promise.all([choose(carrier,directNow-1000,reader,directNow),choose(carrier,directNow-1000,reader,directNow)]);
 assert.equal(fetchCount,1);
 assert.equal(a.block,b.block);
@@ -247,6 +248,9 @@ assert.equal(expired.block,carrier);
 assert.deepEqual(evaluateSparkSignal(expired.block,{publishedAtMs:expired.publishedAtMs,nowMs:directNow+481000}).vector36,Array(36).fill(0));
 for(const bad of [{...direct,source_tick_sha256:'z'},{...direct,source_head_sha256:'c'.repeat(64)},
   {...direct,generated_at_epoch:directNow/1000+1},{...direct,label:'MEASURED'}]){
-  assert.equal((await directSparkReader()(carrier,directNow-1000,async()=>bad,directNow)).block,carrier);
+  assert.equal((await directSparkReader()(carrier,directNow-1000,async()=>wrapper(bad),directNow)).block,carrier);
 }
 console.log('Direct spark transport: one bounded fetch, original age, source hash and stale fail-closed PASS');
+
+assert.equal((await directSparkReader()(carrier,directNow-1000,async()=>wrapper(undefined),directNow)).block,carrier);
+assert.equal((await directSparkReader()(carrier,directNow-1000,async()=>({...wrapper(direct),hash:"b".repeat(64)}),directNow)).block,carrier);

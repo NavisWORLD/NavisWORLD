@@ -183,7 +183,7 @@ export function sparkSignalReceiptLine(evaluation) {
 
 // Small independent pointer, written in the same data-branch commit as
 // the Rigetti tick. No extra model, timer, or unbounded JSONL in browser.
-export const DIRECT_SPARK_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/cond62-spark.json';
+export const DIRECT_SPARK_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json';
 const hash64 = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
 function validDirectSpark(b, nowMs) {
   return b?.schema === SPARK_SIGNAL_SCHEMA && b.source === 'rigetti_producer_direct'
@@ -212,7 +212,14 @@ export function directSparkReader() {
       return original;
     if (!flight && (nowMs < lastRead || nowMs-lastRead >= 30000)) {
       lastRead = nowMs;
-      flight = Promise.resolve().then(()=>read(DIRECT_SPARK_URL)).then(b=>{
+      flight = Promise.resolve().then(()=>read(DIRECT_SPARK_URL)).then(latest=>{
+        // Older producers have no embedded pointer. Existing latest.json
+        // is always present: do not probe an unpublished optional file.
+        const b = latest?.cond62_spark;
+        if (latest?.schema !== 'zeref-spark-latest/v1' || latest.beast_id !== 'bb-deada969'
+            || latest.simulated !== true || latest.target !== 'rigetti.sim.qvm'
+            || latest.tick !== b?.source_head_tick || latest.hash !== b?.source_head_sha256)
+          return;
         if (validDirectSpark(b, nowMs) && (!cached || b.tick_at_epoch > cached.tick_at_epoch))
           cached = b;
       }).catch(()=>{}).finally(()=>{flight=null;});
