@@ -41,7 +41,10 @@ for (const token of ["'Guide','Talk','Create','Senses','Growth','Eternity','Plan
   'Dictionary', 'Door checks', 'Recollection', 'Hebbian weight', 'Landed lessons',
   'Training candidate', 'Onyxx freshness', 'STALE', 'Planetary · shadow only',
   'Tim / Farnsworth', 'No live P2P', '22/24', 'Voice', 'Light and signals', 'Senses',
-  'Device', 'Privacy and text', 'Advanced', 'Larger text']) {
+  'Device', 'Privacy and text', 'Advanced', 'Larger text', 'Infinite, bounded',
+  'Unbounded total, bounded resident', 'dropped 0', 'Models', 'Zeref pinned · speaker',
+  'Zeref growing', 'Teacher behind glass · TEACHER_NOT_BEAST_VOICE', 'Guest model · isolated',
+  'never her voice', 'modelpick']) {
   assert.ok(live.includes(token), 'parity token ' + token);
 }
 // Settings plain, archive tucked collapsed, no nerd wall labels.
