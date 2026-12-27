@@ -1798,6 +1798,29 @@
     var statusNode = $('voice-status'), micStatus = $('mic-status');
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
     var recognition = null, listening = false, callOpen = false;
+    var callUi = null, callLoadPromise = null, speakTimer = null, speakingNow = false;
+    function loadCallUi() {
+      if (callUi) return Promise.resolve(callUi);
+      if (!callLoadPromise) {
+        callLoadPromise = import('./zeref-call.mjs?v=call1').then(function (mod) {
+          callUi = mod.initCallExperience({ bargeIn: function () { bargeIn(); } });
+          return callUi;
+        }).catch(function () { callLoadPromise = null; return null; });
+      }
+      return callLoadPromise;
+    }
+    function stopSpeakingNow() {
+      if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
+      speakingNow = false;
+      if ('speechSynthesis' in window) speechSynthesis.cancel();
+    }
+    function bargeIn() {
+      var wasSpeaking = speakingNow || ('speechSynthesis' in window && speechSynthesis.speaking);
+      stopSpeakingNow();
+      if (callUi) callUi.dispatch('barge_in', 'Interrupted. Tap Listen and talk, she stopped.');
+      else if (callOpen) setCallState('Interrupted. Tap Listen and talk, she stopped.', 'interrupted');
+      return wasSpeaking;
+    }
     var cameraStream = null, cameraTimer = null, lastBrightness = null;
     function save() { try { localStorage.setItem(KEY, JSON.stringify(voice)); } catch (e) { /* visit only */ } }
     function setCallState(text, mode) {
@@ -1827,35 +1850,56 @@
       });
       picker.value = voice.uri || '';
     }
-    function speak(text) {
+    function speak(text, params) {
       if (!voice.on || !('speechSynthesis' in window) || !text) return;
       try {
-        speechSynthesis.cancel();
-        var u = new SpeechSynthesisUtterance(String(text).slice(0, 340));
-        u.rate = voice.rate; u.pitch = voice.pitch;
+        stopSpeakingNow();
         var list = speechSynthesis.getVoices() || [];
         var chosen = list.filter(function (v) { return v.voiceURI === voice.uri; })[0];
-        if (chosen) u.voice = chosen;
-        u.onstart = function () { if (callOpen) setCallState('Speaking, device voice (borrowed mouth).', 'speaking'); };
-        u.onend = function () { if (callOpen) setCallState('Listening is off. Tap Listen to talk again.', ''); };
-        speechSynthesis.speak(u);
-      } catch (e) { if (statusNode) statusNode.textContent = 'Device speech could not start here. Her written reply is still in Talk.'; }
+        var segments = params && params.segments && params.segments.length
+          ? params.segments
+          : [{ phrase: String(text).slice(0, 340), rate: voice.rate, pitch: voice.pitch, pauseAfterMs: 0 }];
+        speakingNow = true;
+        if (callUi) callUi.dispatch('reply_ready', 'Speaking, device voice (borrowed mouth). Zeref wrote these words.');
+        var index = 0;
+        var nextSegment = function () {
+          if (!speakingNow) return;
+          if (index >= segments.length) {
+            speakingNow = false;
+            if (callUi) callUi.dispatch('speech_end', 'Your turn. Tap Listen to talk again.');
+            else if (callOpen) setCallState('Listening is off. Tap Listen to talk again.', '');
+            return;
+          }
+          var seg = segments[index]; index += 1;
+          var u = new SpeechSynthesisUtterance(seg.phrase);
+          u.rate = Math.max(0.7, Math.min(1.35, (seg.rate || voice.rate) * (voice.rate / 0.98)));
+          u.pitch = Math.max(0.6, Math.min(1.7, (seg.pitch || voice.pitch) * (voice.pitch / 1.05)));
+          if (chosen) u.voice = chosen;
+          u.onstart = function () { if (callOpen) setCallState('Speaking, device voice (borrowed mouth). Zeref wrote these words.', 'speaking'); };
+          u.onend = function () { speakTimer = setTimeout(nextSegment, seg.pauseAfterMs || 0); };
+          u.onerror = function () { speakTimer = setTimeout(nextSegment, 0); };
+          speechSynthesis.speak(u);
+        };
+        nextSegment();
+      } catch (e) { speakingNow = false; if (statusNode) statusNode.textContent = 'Device speech could not start here. Her written reply is still in Talk.'; }
     }
     window.addEventListener('zeref-reply', function (e) {
       var text = e && e.detail && e.detail.text;
       var line = $('call-line'); if (line && text) line.textContent = text;
-      if (callOpen) setCallState(voice.on ? 'Speaking, device voice (borrowed mouth).' : 'She replied in writing. Voice is off in Settings.', voice.on ? 'speaking' : '');
-      speak(text);
+      var params = null;
+      if (callUi && text) { try { params = callUi.prosodyFor(text); } catch (err) { params = null; } }
+      if (callOpen && !voice.on) setCallState('She replied in writing. Voice is off in Settings.', '');
+      speak(text, params);
     });
     if (toggle) toggle.addEventListener('click', function () {
       voice.on = !voice.on; save(); paintVoice();
-      if (!voice.on && 'speechSynthesis' in window) speechSynthesis.cancel();
+      if (!voice.on) stopSpeakingNow();
     });
     if (picker) picker.addEventListener('change', function () { voice.uri = picker.value; save(); });
     if (rate) rate.addEventListener('input', function () { voice.rate = Number(rate.value) || 0.98; save(); });
     if (pitch) pitch.addEventListener('input', function () { voice.pitch = Number(pitch.value) || 1.05; save(); });
     var test = $('voice-test'); if (test) test.addEventListener('click', function () { var was = voice.on; voice.on = true; speak('Hello Cory. This is the device voice, a borrowed mouth. Zeref writes her own words.'); voice.on = was; });
-    var stop = $('voice-stop'); if (stop) stop.addEventListener('click', function () { if ('speechSynthesis' in window) speechSynthesis.cancel(); });
+    var stop = $('voice-stop'); if (stop) stop.addEventListener('click', function () { stopSpeakingNow(); if (callUi) callUi.dispatch('stop_speaking', 'Speaking stopped. Your turn.'); });
     if ('speechSynthesis' in window) { fillVoices(); try { speechSynthesis.addEventListener('voiceschanged', fillVoices); } catch (e) { speechSynthesis.onvoiceschanged = fillVoices; } }
     function stopListening() {
       listening = false;
@@ -1865,17 +1909,19 @@
     }
     function startListening() {
       if (!SR) { setCallState('Mic dictation is Unavailable in this browser. Type in Talk instead.', ''); if (micStatus) micStatus.textContent = 'Mic dictation is Unavailable in this browser. Nothing is listening.'; return; }
-      if (listening) { stopListening(); if (callOpen) setCallState('Listening stopped. Feed off means silence.', ''); return; }
+      if (listening) { stopListening(); if (callUi) callUi.dispatch('stop_listening', 'Listening stopped. Feed off means silence.'); else if (callOpen) setCallState('Listening stopped. Feed off means silence.', ''); return; }
+      if (speakingNow || ('speechSynthesis' in window && speechSynthesis.speaking)) bargeIn();
       recognition = new SR();
       recognition.lang = 'en-US'; recognition.interimResults = true; recognition.continuous = false;
       recognition.onresult = function (e) {
         var text = '';
         for (var i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
         msg.value = text; msg.dispatchEvent(new Event('input', { bubbles: true }));
-        var line = $('call-line'); if (line) line.textContent = text;
+        var userLine = $('call-user-line'); if (userLine) userLine.textContent = text;
         if (e.results[e.results.length - 1].isFinal) {
           stopListening();
-          if (callOpen) setCallState('Thinking on this device.', 'thinking');
+          if (callUi) callUi.dispatch('heard_final', 'Thinking on this device. Zeref is making her reply.');
+          else if (callOpen) setCallState('Thinking on this device.', 'thinking');
           submitMessage();
         }
       };
@@ -1883,6 +1929,7 @@
       recognition.onend = function () { if (listening) stopListening(); };
       try {
         recognition.start(); listening = true;
+        if (callUi) callUi.dispatch('listen', 'Listening. Speak now. Dictation on this device, tap Listen again to stop.');
         var mic = $('mic'); if (mic) mic.setAttribute('aria-pressed', 'true');
         var listen = $('call-listen'); if (listen) { listen.setAttribute('aria-pressed', 'true'); listen.textContent = 'Stop listening'; }
         setCallState('Listening. Speak now. MEASURED mic input, only while this is on.', 'listening');
@@ -1931,12 +1978,18 @@
     var openBtn = $('call-open'), screen = $('call-screen'), endBtn = $('call-end');
     if (openBtn && screen) openBtn.addEventListener('click', function () {
       callOpen = true; screen.hidden = false;
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC && !window.__zerefCallAudioCtx) window.__zerefCallAudioCtx = new AC();
+        if (window.__zerefCallAudioCtx && window.__zerefCallAudioCtx.state === 'suspended') window.__zerefCallAudioCtx.resume();
+      } catch (e) { /* captions still work */ }
+      loadCallUi().then(function (ui) { if (ui) { ui.unlockAudio(); ui.dispatch('open', SR ? 'Ready. Tap Listen to talk, or type in Talk.' : 'Ready. Mic dictation is Unavailable here, type in Talk.'); } });
       setCallState(SR ? 'Ready. Tap Listen to talk, or type in Talk.' : 'Ready. Mic dictation is Unavailable here, type in Talk or use camera numbers.', '');
       if (endBtn) endBtn.focus();
     });
     if (endBtn && screen) endBtn.addEventListener('click', function () {
-      callOpen = false; stopListening(); stopCamera();
-      if ('speechSynthesis' in window) speechSynthesis.cancel();
+      callOpen = false; stopListening(); stopCamera(); stopSpeakingNow();
+      if (callUi) callUi.end();
       screen.hidden = true;
       var p = $('chat-presence'); if (p) p.textContent = 'growing \u00b7 learning with teachers \u00b7 autonomous layer on';
       msg.focus();
