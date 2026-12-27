@@ -799,7 +799,7 @@ async function select(d){
  const pending=read('pending'+d.id);
  text.value=read('draft'+d.id)||'';
  if(pending){const p=JSON.parse(pending);if(p.head===d.head)text.value=p.text;write('pending'+d.id,'')}
- say(text.value?'Draft restored. Review and tap Send.':'Ready to type · model unloaded');refresh();go('Talk')
+ say(text.value?'Draft restored. Review and tap Send.':'Ready to type · model unloaded');reset();refresh();go('Talk')
 }
 function fold(d,turn){
  const resident=[...d.resident,turn],digest=[...d.digest];let blocks=d.blocks;
