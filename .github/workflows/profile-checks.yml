@@ -31,6 +31,8 @@ jobs:
         run: node scripts/test_sections_lazy.mjs
       - name: UI cleanup and live-math parity contract
         run: node scripts/test_ui_cleanup_parity.mjs
+      - name: Revamp settings demo and preflight contract
+        run: node scripts/test_revamp_contract.mjs
       - name: Zeref fluid call and deterministic audio engine contract
         run: node scripts/test_zeref_call_engine.mjs
       - name: Live Math memory, voice and mobile shell contracts
