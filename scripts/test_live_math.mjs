@@ -28,7 +28,8 @@ assert.ok(scripts[2].includes('/brain.mjs?v=lean2'));
 assert.ok(scripts[2].includes('adaptiveStore:{restore:restoreLocalState,save:stageLocalState}'));
 assert.ok(scripts[2].includes('result.adaptiveState.staged'));
 assert.ok(brain.includes('sessionKey = custom?opts.sessionKey:'));
-assert.ok(brain.includes('persisted: !custom, staged: !!custom'));
+assert.ok(brain.includes('persisted: !custom && saved.readback_verified === true'))
+assert.ok(brain.includes('staged: !!custom'));
 assert.ok(scripts[2].includes('conditionStepSignal:step'));
 assert.ok(!app.includes('location.reload'));
 const engine=await import('data:text/javascript;base64,'+Buffer.from(scripts[1]).toString('base64'));
