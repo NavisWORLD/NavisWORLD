@@ -169,7 +169,7 @@ try:
         if "hybrid" not in hybrid_line or "flow_rate" not in hybrid_line:
             raise AssertionError("Onyxx page did not distinguish measured and simulated channels: " + hybrid_line)
 
-        result = page.evaluate("""async () => {
+        result = page.evaluate("""async (replay) => {
           const manifestResponse = await fetch('./zeref-brain/manifest.json', { cache: 'no-store' });
           if (!manifestResponse.ok) throw new Error('browser manifest HTTP ' + manifestResponse.status);
           const manifest = await manifestResponse.json();
@@ -214,6 +214,69 @@ try:
             if (!outputNames.includes(name)) throw new Error('ONNX runtime output missing: ' + name + ' (' + JSON.stringify(outputNames) + ')');
           }
           if (manifest.dims.state_width !== 54) throw new Error('state tensor width is not 54');
+          // Archived public cycle replay, at its original clock. This is
+          // never a live freshness claim or a write to adaptive memory.
+          let signalReplay = null;
+          if (inputNames.includes('condition62')) {
+            const core = await import('./zeref-brain/core.mjs');
+            const { assembleCondition62 } = await import('./zeref-brain/conditioning.mjs');
+            const { evaluateSparkSignal } = await import('./zeref-brain/spark-signal.mjs');
+            const { evaluateStepSignal } = await import('./zeref-brain/step-signal.mjs');
+            const at = Date.parse(replay.generated_at_utc);
+            const clock = { nowMs: at, publishedAtMs: at, manifest };
+            const spark = evaluateSparkSignal(replay.spark_signal, clock);
+            const step = evaluateStepSignal(replay.step_signal, clock);
+            const built = assembleCondition62({
+              her54: replay.vector62.slice(0,18).concat(Array(36).fill(0)),
+              sparkEvaluation: spark, stepEvaluation: step, nowMs: at });
+            if (built.vector62.some((v,i) => v !== replay.vector62[i])
+                || !built.presentMask.every(Boolean)) throw Error('replay differs from producer');
+            const tokenizer = await brainModule.verifiedTokenizer(manifest);
+            const ids = tokenizer.encode(core.formatPrompt([{role:'user',content:'Hello there.'}]),true);
+            const opts = { conditioning: manifest.conditioning, initialCondition: built.vector62,
+              conditionSparkSignal: spark, conditionStepSignal: step };
+            // Always start with identical zero caches. Observe raw logits
+            // before sampling, penalties, special token masks or EOS.
+            const run = async (lo,hi) => {
+              let raw;
+              const wrapper = { inputNames, run: async feeds => {
+                const result = await session.run(feeds);
+                raw = Float32Array.from(result.logits.data);
+                return result;
+              }};
+              const res = await core.generate(ort,wrapper,manifest.dims,ids,
+                {...opts,maxNewTokens:1,initialCondition:built.vector62.slice().fill(0,lo,hi)});
+              if (!raw?.length || !raw.every(Number.isFinite)) throw Error('invalid prefill logits');
+              return {raw, 
+                l2: Math.sqrt(res.fastState.reduce((s,v) => s + v*v,0))};
+            };
+            const full = await run(0,0);
+            const delta = async (lo,hi) => {
+              const other = await run(lo,hi);
+              const max = full.raw.reduce((m,v,i) => Math.max(m,Math.abs(v-other.raw[i])),0);
+              if (!(max > 0)) throw Error('zero cond62 block effect ' + lo);
+              return max;
+            };
+            signalReplay = { source:replay.source, replayAt: replay.generated_at_utc,
+              pin:manifest.provenance.training_steps, tick:spark.tick, width:built.vector62.length,
+              mask:built.presentMask.filter(Boolean).length,
+              sparkMaxAbs:await delta(18,54),stepMaxAbs:await delta(54,62),
+              fastFromZeroL2:full.l2, step:built.vector62.slice(54), pairs:[] };
+            // Same pin, fresh fast state, same question. No admission or
+            // scoring. Preserve the actual output even on a miss.
+            for (const [history,text] of [
+              [[], 'What do you sense right now?'],
+              [[{role:'user',content:'Remember this secret word: marigold.'},
+                {role:'assistant',content:'OK.'}], 'What is our secret word?']]) {
+              const pair = [];
+              for (const turnEvidence of [null,{spark,derived:true}]) {
+                const result = await core.reply(ort,session,manifest.dims,tokenizer,history,text,
+                  {...opts,turnEvidence,maxNewTokens:32});
+                pair.push({sources:result.servingReceipt.groundingSources, reply:result.text});
+              }
+              signalReplay.pairs.push({text,pair});
+            }
+          }
           await session.release();
 
           const memory = await import('./zeref-brain/git-memory.mjs');
@@ -281,10 +344,11 @@ try:
           const localStorageKeys = Object.keys(localStorage);
           if (localStorageKeys.length !== 0) throw new Error('localStorage keys were written: ' + localStorageKeys.join(','));
           return { step: manifest.provenance.training_steps, checkpointSha: manifest.provenance.checkpoint_sha256,
-            onnxSha: digest, receiptSchema: receipt.schema, inputNames, outputNames, localStorageKeys,
+            signalReplay, onnxSha: digest, receiptSchema: receipt.schema, inputNames, outputNames, localStorageKeys,
             experimentalLedger: { entries: experimentalCheck.checked, retrieved: experimentalRecall.matches[0].entryHash,
               canonicalHeadUnchanged: canonicalHeadBeforeExperiment.head === canonicalHeadAfterExperiment.head } };
-        }""".replace("48304", str(EXPECTED_PIN)))
+        }""".replace("48304", str(EXPECTED_PIN)), json.loads(Path(__file__).with_name("cond62-replay.json").read_text()))
+        print("COND62_REPLAY=" + json.dumps(result["signalReplay"]), flush=True)
 
         page.reload(wait_until="networkidle", timeout=60000)
         persisted = page.evaluate("""async () => {

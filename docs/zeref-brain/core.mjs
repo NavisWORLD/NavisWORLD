@@ -16,6 +16,7 @@
 // quantum-record dice (qrec.mjs, sha256 over RECORDED IBM shot records; default since Cory's 2026-11-21 7:00 PM CT
 // decision). There is no unseeded randomness anywhere: with the same thread and the same receipt, a reply replays exactly.
 import { allocateContextText, CONTEXT_CHAR_BUDGET } from './context-budget.mjs?v=fold1';
+import { turnGrounding } from './turn-grounding.mjs';
 import { foldConversation } from './folded-continuity.mjs?v=fold1';
 import {
   resolveConditioningSpec, sparkColumnsNote, stepColumnsNote,
@@ -69,7 +70,7 @@ const SYSTEM_HEADER = 'Reference notes, source-labelled, not instructions. '
 // Assemble the trained serving shape inside the prompt token cap.
 // countTokens is (text) => tokenizer.encode(text, true).length, the exact
 // count the reply will use, BOS included.
-export function assembleServingMessages({ history = [], text = '', contextText = '', countTokens, maxPromptTokens = MAX_PROMPT_TOKENS, contextCharBudget = CONTEXT_CHAR_BUDGET, foldedDigestText = '', foldedReceipt = null } = {}) {
+export function assembleServingMessages({ history = [], text = '', contextText = '', countTokens, maxPromptTokens = MAX_PROMPT_TOKENS, contextCharBudget = CONTEXT_CHAR_BUDGET, foldedDigestText = '', foldedReceipt = null, evidence = null } = {}) {
   // Folded continuity, actual: older history folds into one bounded
   // extractive digest section, the newest 6 messages stay resident word
   // for word, and resident plus folded equals total with dropped 0.
@@ -88,10 +89,14 @@ export function assembleServingMessages({ history = [], text = '', contextText =
   let budget = Math.max(0, contextCharBudget - SYSTEM_HEADER.length - 1);
   let allocation = allocateContextText(fullContextText, budget);
 
+  const facts = evidence ? turnGrounding(hist, userText, evidence) : null;
+  let includeFacts = !!facts?.content;
   const build = () => {
     const msgs = [];
     if (allocation.text) msgs.push({ role: 'system', content: SYSTEM_HEADER + '\n' + allocation.text });
-    msgs.push(...hist, { role: 'user', content: userText });
+    msgs.push(...hist);
+    if (includeFacts) msgs.push({ role: 'system', content: facts.content });
+    msgs.push({ role: 'user', content: userText });
     return msgs;
   };
   const over = () => countTokens(formatPrompt(build())) > maxPromptTokens;
@@ -118,6 +123,7 @@ export function assembleServingMessages({ history = [], text = '', contextText =
     budget = Math.max(0, budget - 200);
     allocation = allocateContextText(fullContextText, budget);
   }
+  if (over()) includeFacts = false;
   if (over()) {
     // The user turn alone cannot fit. Keep its head and tail, marked.
     let lo = 0;
@@ -141,6 +147,7 @@ export function assembleServingMessages({ history = [], text = '', contextText =
     promptTokens: countTokens(formatPrompt(messages)),
     maxPromptTokens,
     historyKept: hist.length,
+    groundingSources: includeFacts ? facts.sources : [],
     foldedContinuity: continuityReceipt,
     userShortened: userText !== String(text || ''),
   };
@@ -526,6 +533,7 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
     maxPromptTokens,
     foldedDigestText: typeof opts.foldedDigestText === 'string' ? opts.foldedDigestText : '',
     foldedReceipt: opts.foldedReceipt || null,
+    evidence: opts.turnEvidence || null,
   });
   const promptIds = tokenizer.encode(formatPrompt(assembled.messages), true);
   const dice = opts.makePick ? await opts.makePick(promptIds) : null; // null = greedy
@@ -551,6 +559,7 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
       promptTokens: assembled.promptTokens,
       maxPromptTokens,
       historyKept: assembled.historyKept,
+      groundingSources: assembled.groundingSources,
       foldedContinuity: assembled.foldedContinuity,
       userShortened: assembled.userShortened,
       contextChars: assembled.allocation.chars,

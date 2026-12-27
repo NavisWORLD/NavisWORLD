@@ -395,8 +395,8 @@
   let signalModules = null;
   async function renderSignals(latest, meta, browserManifest, consistent) {
     if (!signalModules) signalModules = Promise.all([
-      import('./zeref-brain/spark-signal.mjs?v=step1'),
-      import('./zeref-brain/step-signal.mjs?v=step2'),
+      import('./zeref-brain/spark-signal.mjs?v=step1b'),
+      import('./zeref-brain/step-signal.mjs?v=step2b'),
     ]).catch(error => { signalModules = null; throw error; });
     const [sparkModule, stepModule] = await signalModules;
     const options = { publishedAtMs: Date.parse(meta.generated_at_utc || ''),
@@ -405,10 +405,13 @@
     const stepBlock = consistent ? (meta.step_signal || latest.step_signal) : null;
     const spark = sparkModule.evaluateSparkSignal(sparkBlock, options);
     const step = stepModule.evaluateStepSignal(stepBlock, options);
+    const signalCoverage = ' · cond62 width 62 · spark '
+      + spark.mask36.filter(Boolean).length + '/36 · step ' + step.mask8.filter(Boolean).length
+      + '/8 · input preview, no generation';
     const stamp = value => Number.isFinite(value) ? Math.round(value) + 's' : 'age unavailable';
     const sparkNorm = Math.hypot(...spark.vector36);
     put('spark-signal-applied', 'applied ' + spark.applied + ' / ' + spark.status.toUpperCase());
-    put('spark-signal-detail', sparkModule.sparkSignalReceiptLine(spark) + ' ' + columnsNote(browserManifest, '18-53', 'spark_slots_18_53_live', 'slots_18_53'));
+    put('spark-signal-detail', sparkModule.sparkSignalReceiptLine(spark) + signalCoverage + ' ' + columnsNote(browserManifest, '18-53', 'spark_slots_18_53_live', 'slots_18_53'));
     put('spark-signal-norm', number(sparkNorm, 3));
     put('spark-signal-blocks', [0,12,24].map(i => number(Math.hypot(...spark.vector36.slice(i,i+12)), 3)).join(' / '));
     put('spark-signal-saturation', number(spark.saturationFraction, 3));
