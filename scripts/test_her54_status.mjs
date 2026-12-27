@@ -47,7 +47,7 @@ assert.ok(manifest.conditioning.cond_in_column_norms.slots_12_17 > 0);
 const her54 = Array.from({ length: 54 }, (_, i) => (i - 27) / 54);
 const out = assembleConditionVector({ dimensions: 62, her54 });
 assert.equal(out.length, 62);
-assert.deepEqual(out.slice(0, 18), her54.slice(0, 18));
+assert.deepEqual(out.slice(0, 18), her54.slice(0, 18).map((v) => Math.fround(v)));
 assert.ok(out.slice(18).every((v) => v === 0));
 
 // Surface parity: Create light area, main Create area, Onyxx

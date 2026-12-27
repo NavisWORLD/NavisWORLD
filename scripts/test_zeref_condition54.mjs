@@ -149,4 +149,50 @@ assert.ok(modelAdapterSource.includes("return physicsRuntime.feedbackToken(token
 assert.ok(chatSource.includes("experimental.appendExperimentalTurn"));
 assert.ok(chatSource.includes("experimental.retrieveExperimentalTurns"));
 
+// Shared cond62 builder golden parity with beastbox/cond62.py
+// (tests/test_cond62.py in The-beast-box-). Same inputs, injected
+// now, bit-identical float32 vector and present mask.
+{
+  const { buildCond62 } = await import('../docs/zeref-brain/cond62.mjs');
+  const { assembleCondition62 } = await import('../docs/zeref-brain/conditioning.mjs');
+  const dyn12 = [0.1, -0.2, 0.0, 0.3, -0.4, 0.5, -0.6, 0.7, -0.8, 0.9, -1.0, 0.25];
+  const body = [0.0, 0.11, -0.22, 0.33, -0.44, 0.55];
+  const spark = Array.from({ length: 36 }, (_, i) => ((i % 7) - 3) / 10);
+  const step = [0.1, 0.2, 0.3, 0.0, -0.5, 0.0, 0.5, -0.1];
+  const built = buildCond62({
+    scope: 'browser', nowMs: 1000000000,
+    dyn12: { values: dyn12, age_s: 10, source: 'browser:test', label: 'DERIVED' },
+    her54Body: { values: body, age_s: 10, source: 'browser:test', label: 'DERIVED' },
+    spark: { vector36: spark, mask36: Array(36).fill(true), applied: true,
+      presence: 'PRESENT', tick: 42, tick_at_epoch: 999990, source: 'test' },
+    step: { vector8: step, mask8: Array(8).fill(true),
+      slot_presence: Array(8).fill('PRESENT'), runner_age_seconds: 100,
+      age_seconds: 10, source: 'test' },
+  });
+  assert.equal(built.vector62.length, 62);
+  assert.deepEqual(built.presentMask, Array(62).fill(true));
+  assert.deepEqual(built.vector62.slice(0, 18),
+    [...dyn12, ...body].map((v) => Math.fround(v)));
+  assert.equal(built.vector62[12], 0, 'present zero body slot stays present');
+  assert.equal(built.presentMask[12], true);
+  assert.equal(built.receipt.blocks.step.slot_ages_seconds[2], 110);
+  assert.equal(built.receipt.blocks.respark.label, 'RECORDED-derived');
+  const stale = buildCond62({
+    scope: 'browser', nowMs: 1000000000,
+    her54Body: { values: body, age_s: 901, source: 'browser:test' },
+  });
+  assert.deepEqual(stale.vector62.slice(12, 18), Array(6).fill(0));
+  assert.deepEqual(stale.presentMask.slice(12, 18), Array(6).fill(false));
+  assert.deepEqual(stale.slotPresence.slice(12, 18), Array(6).fill('STALE'));
+  assert.throws(() => buildCond62({
+    scope: 'guest', nowMs: 0,
+    dyn12: { values: dyn12, age_s: 0, source: 'owner:onyxx_cns_dyn12' },
+  }), /guest cond62/);
+  const assembled = assembleCondition62({
+    her54: [...dyn12, ...body, ...Array(36).fill(0)], nowMs: 1000 });
+  assert.deepEqual(assembled.vector62.slice(0, 18),
+    [...dyn12, ...body].map((v) => Math.fround(v)));
+  assert.equal(assembled.receipt.blocks.her54_body.presence, 'PRESENT');
+}
+
 console.log('Zeref browser condition54 tensor test passed: HER54 DERIVED masked to slots 0-17 without spark, frozen per turn, state hashes, logit shifts, trained-weight gate, isolated retrieval, bounds, disposal');
