@@ -10,7 +10,11 @@ const LATEST_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/
 const LIVE_URL = "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json";
 const META_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-meta.json";
 const POLL_MS = 30000;
-const FRESH_MS = 10 * 60 * 1000;
+// Live cycle fresh bound matches the Onyxx meta cadence contract
+// (stale_after_s 900) and the Onyxx console. The old 10 minute
+// bound labelled the same cycle STALE here while Onyxx still
+// called it fresh. See zeref-brain/her54-status.mjs.
+const FRESH_MS = 15 * 60 * 1000;
 let lastReceipt = null;
 let lastLiveMeta = null;
 
