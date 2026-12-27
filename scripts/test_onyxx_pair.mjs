@@ -55,3 +55,66 @@ const runner=async url=>url==='live/zeref_pin_weights.json'
   : fail();
 assert.equal((await repair(...old,runner,now)).receipt.spark_live_step_at,stamp);
 console.log('Onyxx pair PASS: original clocks, immutable recovery, single flight, no rollback, runner fallback');
+
+const {readIndependentRunnerReceipt,evaluateStepSignal} = await import('../docs/zeref-brain/step-signal.mjs');
+const {createHash,webcrypto} = await import('node:crypto');
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+const checkpoint = {schema:'zeref-runner-checkpoint/v2',source:'forever-checkpoint',
+  label:'RECORDED-derived',clock_source:'checkpoint_payload',pin_scope:'pin-independent-runner',
+  state_sha256:'a'.repeat(64),checkpoint_sha256:'b'.repeat(64),parent_state_sha256:null,
+  live_step:123456789,step_at:stamp,generated_at_utc:stamp};
+function contents(row) {
+  const raw=Buffer.from(JSON.stringify(row));
+  return {type:'file',encoding:'base64',path:'zeref/runner-step.json',size:raw.length,
+    content:raw.toString('base64'),sha:createHash('sha1').update(Buffer.from('blob '+raw.length+'\0')).update(raw).digest('hex')};
+}
+const urls=[];
+let file=contents(checkpoint);
+const exact = async url => {
+  urls.push(url);
+  if(url.includes('matching-refs'))return [{ref:'refs/heads/zeref-runner-heartbeat',object:{type:'commit',sha}}];
+  assert.ok(url.endsWith('?ref='+sha));return file;
+};
+const verified = await readIndependentRunnerReceipt(exact,now);
+assert.equal(verified.live_step,checkpoint.live_step);
+assert.equal(verified.transport.source_commit,sha);
+assert.equal(verified.transport.source_blob_sha,file.sha);
+assert.equal(urls.length,2);
+assert.equal(verified.phase2,undefined);
+const staleBlock = {schema:'beastbox-step-signal/v1',presence:'PRESENT',applied:true,
+  counters:{pin_step:57264,cycle:122,runner_t:123400000,lessons:6485,applied_in_round:1},
+  vector8:Array(8).fill(0.3),mask8:Array(8).fill(true),runner_age_seconds:481};
+const recovered = evaluateStepSignal(staleBlock,{nowMs:now,publishedAtMs:now,her54Receipt:verified});
+assert.deepEqual(recovered.mask8,Array(8).fill(true));
+assert.equal(recovered.slots[2].ageSeconds,9);
+assert.equal(recovered.slots[2].source,'verified independent runner checkpoint');
+const lost=evaluateStepSignal(staleBlock,{nowMs:now+481000,publishedAtMs:now,her54Receipt:verified});
+assert.deepEqual(lost.mask8.slice(2,5),[false,false,false]);
+assert.deepEqual(lost.vector8.slice(2,5),[0,0,0]);
+file={...file,sha:'0'.repeat(40)};
+assert.equal(await readIndependentRunnerReceipt(exact,now),null);
+file=contents({...checkpoint,pin_scope:'foreign-pin'});
+assert.equal(await readIndependentRunnerReceipt(exact,now),null);
+file=contents({...checkpoint,step_at:new Date(now-481000).toISOString()});
+assert.equal(await readIndependentRunnerReceipt(exact,now),null);
+assert.equal(await readIndependentRunnerReceipt(async()=>[],now),null);
+console.log('Independent runner v2 PASS: immutable bytes, fresh recovery, stale exact zeros, wrong hash/scope refused');
+
+const priorSha='2'.repeat(40);
+const legacy={schema:'zeref-runner-checkpoint/v1',source:'forever-checkpoint',label:'RECORDED-derived',
+  state_sha256:'c'.repeat(64),live_step:123456789,step_at:stamp,generated_at_utc:stamp};
+const priorLegacy={...legacy,state_sha256:'d'.repeat(64),live_step:123400000,
+  step_at:new Date(now-181000).toISOString(),generated_at_utc:new Date(now-180000).toISOString()};
+const legacyRead=async url=>{
+  if(url.includes('matching-refs')) return [{ref:'refs/heads/zeref-runner-heartbeat',object:{type:'commit',sha}}];
+  if(url.includes('/git/commits/')) return {sha,parents:[{sha:priorSha}]};
+  return contents(url.endsWith('?ref='+priorSha)?priorLegacy:legacy);
+};
+const bounded=await readIndependentRunnerReceipt(legacyRead,now);
+assert.equal(bounded.schema,'zeref-runner-checkpoint-observed/v1');
+assert.equal(bounded.step_at,priorLegacy.generated_at_utc);
+assert.equal(bounded.transport.parent_commit,priorSha);
+assert.equal(evaluateStepSignal(staleBlock,{nowMs:now,publishedAtMs:now,her54Receipt:bounded}).slots[2].ageSeconds,180);
+legacy.live_step=priorLegacy.live_step;
+assert.equal(await readIndependentRunnerReceipt(legacyRead,now),null);
+console.log('Legacy transition PASS: two immutable observations required, conservative age, no repeated-step refresh');

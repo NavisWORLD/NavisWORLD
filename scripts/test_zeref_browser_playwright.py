@@ -136,6 +136,9 @@ try:
         # The deliberately old branch fixture also exercises head lookup.
         page.route("https://api.github.com/repos/NavisWORLD/The-beast-box-/git/ref/heads/zeref-onyxx-layer*",
                    lambda route: route.fulfill(status=200, content_type="application/json", body="{}"))
+        # Independent runner data branch is optional before owner-box activation.
+        page.route("https://api.github.com/repos/NavisWORLD/The-beast-box-/git/matching-refs/heads/zeref-runner-heartbeat*",
+                   lambda route: route.fulfill(status=200, content_type="application/json", body="[]"))
         # The page also reads these live raw URLs on load (chat status /
         # learning chips, ledger receipt). Left unrouted, a transient
         # raw.githubusercontent.com 503 ("Backend.max_conn reached")

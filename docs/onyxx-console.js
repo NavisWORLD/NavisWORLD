@@ -396,7 +396,7 @@
   async function renderSignals(latest, meta, browserManifest, consistent) {
     if (!signalModules) signalModules = Promise.all([
       import('./zeref-brain/spark-signal.mjs?v=direct1'),
-      import('./zeref-brain/step-signal.mjs?v=step2e-pin'),
+      import('./zeref-brain/step-signal.mjs?v=step3-clock'),
     ]).catch(error => { signalModules = null; throw error; });
     const [sparkModule, stepModule] = await signalModules;
     const options = { publishedAtMs: Date.parse(meta.generated_at_utc || ''),
@@ -985,7 +985,7 @@ async function renderRegistry() {
       const wanted = currentSection;
       const settled = await Promise.allSettled([json(SOURCES.latest), json(SOURCES.meta), browserManifestCached()]);
       const val = (i, fallback) => settled[i].status === 'fulfilled' ? settled[i].value : fallback;
-      const reader = await import('./zeref-brain/onyxx-pair.mjs?v=2');
+      const reader = await import('./zeref-brain/onyxx-pair.mjs?v=3');
       signalPair = await reader.freshestPair(val(0, null), val(1, null), json);
       const latest = signalPair.latest, meta = signalPair.meta;
       if (!latest && !meta) throw new Error('Onyxx latest and metadata sources both unavailable');
