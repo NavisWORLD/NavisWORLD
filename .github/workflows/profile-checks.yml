@@ -31,6 +31,10 @@ jobs:
         run: node scripts/test_sections_lazy.mjs
       - name: Zeref fluid call and deterministic audio engine contract
         run: node scripts/test_zeref_call_engine.mjs
+      - name: Live Math memory, voice and mobile shell contracts
+        run: |
+          node scripts/test_live_math.mjs
+          python scripts/test_live_math_browser.py
       - name: Talk receipt cleanup contract
         run: node scripts/test_talk_receipt_cleanup.mjs
       - name: Verify workshop artwork is reproducible
