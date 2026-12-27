@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-27T15:28:05Z",
+ "fetched_at": "2026-12-27T15:38:24Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
@@ -32,42 +32,42 @@
   "state": "STALE",
   "label": "SIMULATED per-second tick, deterministic",
   "recorded_tick": 2400,
-  "xp_live": 29645.6157,
+  "xp_live": 29646.3323,
   "signals": {
-   "energy": 90.14,
-   "signal": 50.9,
+   "energy": 91.65,
+   "signal": 53.53,
    "memory": 100,
-   "resonance": 90.63
+   "resonance": 89.35
   },
-  "batch_age_seconds": 2178.0,
-  "record_age_seconds": 2178.0,
-  "head_age_seconds": 79.70194697380066,
-  "lag_ticks": 0
+  "batch_age_seconds": 2778.0,
+  "record_age_seconds": 2778.0,
+  "head_age_seconds": 98.39573693275452,
+  "lag_ticks": 1
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 2400,
+  "tick": 2401,
   "stage_name": "Crescent Sovereign",
   "mood": "content",
-  "place": "Rift Gate",
-  "place_tick": 2400,
-  "last_tick_at": "2026-12-27T14:50:28.603Z",
+  "place": "Violet Shard",
+  "place_tick": 2401,
+  "last_tick_at": "2026-12-27T15:34:20.154Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 89779, 57.7s old",
-  "tick": 89779,
-  "source_updated_at": "2026-12-27T15:27:08Z"
+  "label": "Rigetti SIMULATED tick 89789, 76.5s old",
+  "tick": 89789,
+  "source_updated_at": "2026-12-27T15:37:08Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
   "live_step": null,
   "live_sha_prefix": null,
-  "pin_step": 56944,
-  "pin_sha_prefix": "b706acf6d45f",
-  "pin_release": "zeref-006-cycle-121-b706acf6d45f"
+  "pin_step": 57264,
+  "pin_sha_prefix": "bf302b5db9cf",
+  "pin_release": "zeref-006-cycle-122-bf302b5db9cf"
  },
  "last_said": {
   "text": "Because it's a word for a way, like a word.",
