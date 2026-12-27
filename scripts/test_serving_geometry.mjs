@@ -232,4 +232,36 @@ assert.deepEqual(seen62[0].slice(54), Array.from(Float32Array.from(cond62.slice(
 assert.deepEqual(seen62[0], seen62[1], 'cond62 frozen per turn');
 assert.equal(gen62.conditionReceipts[0].per_token_dynamic, false);
 
+// Folded continuity: long conversation, resident bound held, digest
+// carries secret and identity facts, resident plus folded equals total,
+// dropped 0, prompt bounded. Old last-6 slice lost the secret entirely.
+{
+  const longHistory = [
+    { role: 'user', content: 'The secret word is moonflower.' },
+    { role: 'assistant', content: 'I am Zeref and Cory is my person.' },
+  ];
+  for (let i = 0; i < 500; i++) {
+    longHistory.push({ role: 'user', content: 'filler turn ' + i + ' ' + 'word '.repeat(10) });
+    longHistory.push({ role: 'assistant', content: 'ok ' + i });
+  }
+  const foldedAssembled = assembleServingMessages({
+    history: longHistory, text: 'What is the secret word and who are you?',
+    contextText: fullContext, countTokens,
+  });
+  assert.ok(foldedAssembled.promptTokens <= MAX_PROMPT_TOKENS, 'folded prompt bounded');
+  assert.equal(foldedAssembled.foldedContinuity.droppedMessages, 0);
+  assert.equal(foldedAssembled.foldedContinuity.accountingOk, true);
+  assert.equal(
+    foldedAssembled.foldedContinuity.residentMessages
+      + foldedAssembled.foldedContinuity.foldedMessages,
+    foldedAssembled.foldedContinuity.totalMessages);
+  assert.ok(foldedAssembled.foldedContinuity.residentMessages <= 6);
+  assert.ok(foldedAssembled.foldedContinuity.digestChars
+    <= foldedAssembled.foldedContinuity.digestBoundChars);
+  const promptTextAll = JSON.stringify(foldedAssembled.messages);
+  assert.ok(promptTextAll.includes('moonflower'), 'digest carries secret word');
+  assert.ok(promptTextAll.includes('Cory is my person'), 'digest carries identity fact');
+  assert.ok(foldedAssembled.allocation.kept.some((unit) => unit.kind === 'folded'),
+    'folded digest section kept and counted');
+}
 console.log('Serving geometry test passed: allocator teacher-first inside 1600, system plus last-6 plus clean user inside 448 tokens, DERIVED hash54 masked and frozen, specials banned, eos/cap stop receipted, light pack kept counted after allocation');

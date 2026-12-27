@@ -5,7 +5,7 @@
 import * as ort from './ort/ort.wasm.min.mjs';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply, resolveConditioningSpec } from './core.mjs?v=step1';
+import { reply, resolveConditioningSpec } from './core.mjs?v=fold1';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState } from './adaptive-state.mjs';
 
@@ -143,7 +143,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   let session;
   // Leanest session build on a phone: WASM only, graph optimizer off,
   // sequential execution, one thread. Same shape the guest worker uses.
-  const sessionOptions = { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled', executionMode: 'sequential', intraOpNumThreads: 1, interOpNumThreads: 1 };
+  const sessionOptions = { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled', executionMode: 'sequential', intraOpNumThreads: 1, interOpNumThreads: 1, enableCpuMemArena: false, enableMemPattern: false }; // no retained arena growth across turns on a phone
   if (sessionUrl) {
     buf = null; // free the JS copy before the WASM heap copy peaks
     try {

@@ -14,7 +14,7 @@
 // onyxx-device-compute.mjs, foldContextLines from onyxx-model-policy.mjs,
 // ZerefTokenizer from zeref-brain/tokenizer.mjs, and the Token Infinity
 // archive head from zeref-brain/token-infinity.mjs.
-import { foldContextLines } from './onyxx-model-policy.mjs?v=talkfix1';
+import { foldContextLines } from './onyxx-model-policy.mjs?v=fold1';
 
 export function parseGenerationState(text) {
   const value = String(text || '').trim();
@@ -450,7 +450,12 @@ if (typeof document !== 'undefined') {
     // window after a reply or a voice tap, so a phone is not kept busy.
     function watchSpeaking() {
       if (!('speechSynthesis' in window)) return;
-      speakingDeadline = Date.now() + 90000;
+      const voiceToggleNode = $('voice-toggle');
+      const voiceOn = voiceToggleNode && voiceToggleNode.getAttribute('aria-pressed') === 'true';
+      const callScreenNode = $('call-screen');
+      const callOpenNode = callScreenNode && !callScreenNode.hidden;
+      if (!voiceOn && !callOpenNode && !speechSynthesis.speaking && !speechSynthesis.pending) return;
+      speakingDeadline = Date.now() + 15000;
       if (speakingTimer) return;
       speakingTimer = setInterval(() => {
         const speaking = speechSynthesis.speaking === true || speechSynthesis.pending === true;

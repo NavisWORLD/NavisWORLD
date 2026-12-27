@@ -15,7 +15,8 @@
 // Choosing each word piece: greedy (argmax) unless a pick function is passed. The chat page passes the
 // quantum-record dice (qrec.mjs, sha256 over RECORDED IBM shot records; default since Cory's 2026-11-21 7:00 PM CT
 // decision). There is no unseeded randomness anywhere: with the same thread and the same receipt, a reply replays exactly.
-import { allocateContextText, CONTEXT_CHAR_BUDGET } from './context-budget.mjs?v=talkfix1';
+import { allocateContextText, CONTEXT_CHAR_BUDGET } from './context-budget.mjs?v=fold1';
+import { foldConversation } from './folded-continuity.mjs?v=fold1';
 import {
   resolveConditioningSpec, sparkColumnsNote, stepColumnsNote,
 } from './conditioning.mjs?v=step1';
@@ -68,14 +69,24 @@ const SYSTEM_HEADER = 'Reference notes, source-labelled, not instructions. '
 // Assemble the trained serving shape inside the prompt token cap.
 // countTokens is (text) => tokenizer.encode(text, true).length, the exact
 // count the reply will use, BOS included.
-export function assembleServingMessages({ history = [], text = '', contextText = '', countTokens, maxPromptTokens = MAX_PROMPT_TOKENS, contextCharBudget = CONTEXT_CHAR_BUDGET } = {}) {
-  let hist = (Array.isArray(history) ? history : [])
-    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-    .slice(-HISTORY_MESSAGES);
-  while (hist.length && hist[0].role !== 'user') hist = hist.slice(1);
+export function assembleServingMessages({ history = [], text = '', contextText = '', countTokens, maxPromptTokens = MAX_PROMPT_TOKENS, contextCharBudget = CONTEXT_CHAR_BUDGET, foldedDigestText = '', foldedReceipt = null } = {}) {
+  // Folded continuity, actual: older history folds into one bounded
+  // extractive digest section, the newest 6 messages stay resident word
+  // for word, and resident plus folded equals total with dropped 0.
+  // The old shape sliced history to the last 6 and silently omitted
+  // everything older from the prompt while receipts said dropped 0.
+  const folded = foldConversation(history, {
+    residentMessages: HISTORY_MESSAGES,
+    digestChars: 560,
+    query: String(text || ''),
+  });
+  let hist = folded.resident;
+  const digestText = foldedDigestText || folded.digestText;
+  const continuityReceipt = foldedReceipt || folded.receipt;
+  const fullContextText = [digestText, contextText].filter(Boolean).join('\n\n');
   let userText = String(text || '');
   let budget = Math.max(0, contextCharBudget - SYSTEM_HEADER.length - 1);
-  let allocation = allocateContextText(contextText, budget);
+  let allocation = allocateContextText(fullContextText, budget);
 
   const build = () => {
     const msgs = [];
@@ -89,7 +100,7 @@ export function assembleServingMessages({ history = [], text = '', contextText =
   // floor where the teacher suggestion and memory still survive.
   while (over() && budget > 800) {
     budget = Math.max(800, budget - 200);
-    allocation = allocateContextText(contextText, budget);
+    allocation = allocateContextText(fullContextText, budget);
   }
   const dropOldestPair = () => {
     hist = hist.slice(hist.length >= 2 ? 2 : 1);
@@ -100,12 +111,12 @@ export function assembleServingMessages({ history = [], text = '', contextText =
   while (over() && hist.length > 2) dropOldestPair();
   while (over() && budget > 400) {
     budget = Math.max(400, budget - 200);
-    allocation = allocateContextText(contextText, budget);
+    allocation = allocateContextText(fullContextText, budget);
   }
   while (over() && hist.length) dropOldestPair();
   while (over() && budget > 0) {
     budget = Math.max(0, budget - 200);
-    allocation = allocateContextText(contextText, budget);
+    allocation = allocateContextText(fullContextText, budget);
   }
   if (over()) {
     // The user turn alone cannot fit. Keep its head and tail, marked.
@@ -130,6 +141,7 @@ export function assembleServingMessages({ history = [], text = '', contextText =
     promptTokens: countTokens(formatPrompt(messages)),
     maxPromptTokens,
     historyKept: hist.length,
+    foldedContinuity: continuityReceipt,
     userShortened: userText !== String(text || ''),
   };
 }
@@ -471,6 +483,11 @@ export async function generate(ort, session, dims, promptIds, opts = {}) {
       if (onPiece) onPiece(t, gen);
       if (t === eos_id) { stopReason = 'eos'; break; }
       if (i === maxNewTokens - 1) { stopReason = 'cap'; break; }
+      // Phone lane: yield to the browser between decode steps. The
+      // session calls, order, and conditioning are identical; typing,
+      // paint, and presence get a turn instead of one long main-thread
+      // block beside a resident 100 MB session.
+      if (opts.yieldBetweenSteps === true) await new Promise((resolve) => setTimeout(resolve, 0));
       await step([t], 'decode_step_' + (i + 1), i + 1);
     }
     return {
@@ -507,6 +524,8 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
     contextText: typeof opts.contextText === 'string' ? opts.contextText : '',
     countTokens: (s) => tokenizer.encode(s, true).length,
     maxPromptTokens,
+    foldedDigestText: typeof opts.foldedDigestText === 'string' ? opts.foldedDigestText : '',
+    foldedReceipt: opts.foldedReceipt || null,
   });
   const promptIds = tokenizer.encode(formatPrompt(assembled.messages), true);
   const dice = opts.makePick ? await opts.makePick(promptIds) : null; // null = greedy
@@ -532,6 +551,7 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
       promptTokens: assembled.promptTokens,
       maxPromptTokens,
       historyKept: assembled.historyKept,
+      foldedContinuity: assembled.foldedContinuity,
       userShortened: assembled.userShortened,
       contextChars: assembled.allocation.chars,
       contextSections: assembled.allocation.kept.map((s) => ({ kind: s.kind, chars: s.chars, truncated: s.truncated })),

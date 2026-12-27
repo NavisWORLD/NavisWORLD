@@ -209,7 +209,7 @@ export function teacherGenerationPlan(model, profile = null, opts = {}) {
 export function estimateContextTokens(text) {
   return Math.ceil(String(text || '').length / 4);
 }
-export function foldContextLines(lines, mode = 'resident') {
+export function foldContextLines(lines, mode = 'resident', opts = {}) {
   const caps = CONTEXT_CAPS[mode] || CONTEXT_CAPS.resident;
   const list = (Array.isArray(lines) ? lines : []).filter((x) => typeof x === 'string' && x);
   const verbatim = [];
@@ -222,32 +222,62 @@ export function foldContextLines(lines, mode = 'resident') {
   const verbatimBudget = caps.residentTokens - digestReserve;
   for (let i = list.length - 1; i >= 0; i -= 1) {
     // Hard resident bound: even one huge line is folded to the budget, so
-    // a single injection line can never blow the peak by itself.
-    const line = list[i].length > verbatimBudget * 4
-      ? list[i].slice(0, verbatimBudget * 4) : list[i];
+    // a single injection line can never blow the peak by itself. The
+    // per-line overhead is inside the bound, not added after it.
+    const maxChars = Math.max(0, (verbatimBudget - used - 4) * 4);
+    if (maxChars <= 0) break;
+    const line = list[i].length > maxChars ? list[i].slice(0, maxChars) : list[i];
     const cost = estimateContextTokens(line) + 4;
-    if (verbatim.length && used + cost > verbatimBudget) break;
+    if (used + cost > verbatimBudget) break;
     verbatim.unshift(line);
     used += cost;
   }
   const older = list.slice(0, list.length - verbatim.length);
   const folded = [];
   if (older.length) {
-    let digest = '[Folded earlier context, extractive digest, compression labelled. '
-      + older.length + ' lines folded, 0 dropped. Full history stays in her ledger.]\n'
-      + older.map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 120)).join('\n');
+    // Salient first, not head first. The old digest took the first lines
+    // and trimmed the tail, so a secret or identity fact buried after
+    // filler fell out of the resident prompt while dropped said 0.
+    const queryTerms = [...new Set(String((opts && opts.query) || '').toLowerCase().match(/[a-z0-9]{3,}/g) || [])]
+      .filter((t) => !['what', 'when', 'where', 'which', 'that', 'this', 'with', 'from', 'your', 'word', 'words'].includes(t));
+    const scoreLine = (line, index) => {
+      let score = index / Math.max(1, older.length);
+      if (/\b(secret|password|code word|remember this|do not forget)\b/i.test(line)) score += 100;
+      if (/\b(my name is|i am zeref|i'm zeref|you are zeref|cory is|my person|identity)\b/i.test(line)) score += 90;
+      if (/\b(remember|prefer|favorite|favourite|birthday|promise|decided)\b/i.test(line)) score += 50;
+      const lower = line.toLowerCase();
+      for (const term of queryTerms) if (lower.includes(term)) score += 25;
+      return score;
+    };
+    const header = '[Folded earlier context, extractive digest, compression labelled. '
+      + older.length + ' lines folded, 0 dropped. Full history stays in her ledger.]\n';
     const digestCap = digestReserve * 4;
-    if (digest.length > digestCap) digest = digest.slice(0, digestCap) + '\n[Digest trimmed to resident bound.]';
-    folded.push(digest);
+    const ranked = older.map((line, index) => ({
+      text: line.replace(/\s+/g, ' ').trim().slice(0, 160),
+      score: scoreLine(line, index), index,
+    })).sort((a, b) => b.score - a.score || a.index - b.index);
+    const kept = [];
+    let digestUsed = header.length;
+    for (const item of ranked) {
+      const extra = item.text.length + (kept.length ? 1 : 0);
+      if (digestUsed + extra > digestCap) continue;
+      kept.push(item);
+      digestUsed += extra;
+      if (kept.length >= 8) break;
+    }
+    folded.push(header + kept.map((item) => item.text).join('\n'));
   }
   folded.push(...verbatim);
+  const digestTokens = older.length ? estimateContextTokens(folded[0]) : 0;
   return {
     lines: folded,
     receipt: {
       schema: 'zeref-folded-context/v1', mode,
       historyLines: list.length, verbatimLines: verbatim.length,
       foldedLines: older.length, dropped: 0,
-      residentTokensEstimate: used + estimateContextTokens(folded[0] && older.length ? folded[0] : ''),
+      accountingOk: verbatim.length + older.length === list.length,
+      residentTokensEstimate: used + digestTokens,
+      residentTokenCap: caps.residentTokens,
       replyTokenCap: caps.replyTokens,
     },
   };

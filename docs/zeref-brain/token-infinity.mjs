@@ -2,6 +2,7 @@
  // Immutable, content-addressed turn pages live in IndexedDB. This is storage,
  // not a neural tokenizer, embedding table, or model-weight update.
 'use strict';
+import { foldConversation, foldedCandidatesFromMessages, mergeFoldedCandidates } from './folded-continuity.mjs?v=fold1';
 
 const DB_NAME = 'zeref_session_context_v1';
 const DB_VERSION = 4;
@@ -14,6 +15,7 @@ export const MAX_PAGE_TOKENS = 2048;
 const SCHEMA = 'zeref-token-infinity-page/v1';
 const ROOT_SCHEMA = 'zeref-token-infinity-root/v1';
 let appendQueue = Promise.resolve();
+let foldedCache = null; // one bounded digest, keyed by head node and query
 
 function stableJson(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
@@ -166,6 +168,20 @@ async function appendOne(input) {
       };
       try {
         await done;
+        if (foldedCache && foldedCache.headNodeId === previousDigest) {
+          const updated = foldConversation([...foldedCache.resident, ...messages], {
+            residentMessages: 6, digestChars: 560, query: foldedCache.query,
+            totalMessages: messageCount,
+            foldedMessagesBefore: foldedCache.foldedMessages,
+            priorCandidates: foldedCache.candidates,
+          });
+          foldedCache = {
+            headNodeId: page.id, resident: updated.resident,
+            candidates: updated.candidates,
+            foldedMessages: updated.receipt.foldedMessages,
+            query: foldedCache.query,
+          };
+        }
         return {
           rootHash: root.rootHash, pageDigest: page.digest, pageCount: root.pageCount,
           messageCount: root.messageCount, turnCount: root.turnCount,
@@ -263,35 +279,113 @@ export async function readPage(id) {
   } finally { db.close(); }
 }
 
-export async function readRecentMessages({ countTokens, maxTokens = 1984, sessionKey = IDENTITY } = {}) {
+export async function readRecentMessages({ countTokens, maxTokens = 1984, sessionKey = IDENTITY, residentMessages = 6, digestChars = 560, query = '' } = {}) {
   if (typeof countTokens !== 'function') throw new TypeError('bounded prompt read requires the verified tokenizer');
   const key = identityKey(sessionKey);
   const db = await openDB();
   try {
     const head = await readHead(db, key);
-    if (!head || !head.headNodeId) return { messages: [], stats: { rootHash: head && head.rootHash || null, pageCount: 0, messageCount: 0, turnCount: 0, materializedPages: 0, materializedMessages: 0, omittedFromPrompt: 0, droppedMessages: 0 } };
+    if (!head || !head.headNodeId) return { messages: [], digestText: '', stats: { rootHash: head && head.rootHash || null, pageCount: 0, messageCount: 0, turnCount: 0, materializedPages: 0, materializedMessages: 0, omittedFromPrompt: 0, droppedMessages: 0, foldedContinuity: foldConversation([], {}).receipt } };
+    // Cheap root verification every read. Full page-by-page verification
+    // is a separate gated pass; on a phone it used to run beside a
+    // resident brain on the first hello and grow with the whole archive.
+    const rootTx = db.transaction(ROOTS, 'readonly');
+    const rootDone = transactionDone(rootTx);
+    const root = await requestValue(rootTx.objectStore(ROOTS).get(head.rootHash), 'root record read');
+    await rootDone;
+    const rootCheck = rootBody(key, head.epoch, head.headNodeId, head.pageCount, head.messageCount, head.turnCount);
+    if (!root || root.rootHash !== head.rootHash || await sha256(rootCheck) !== head.rootHash) {
+      throw new Error('Token Infinity root hash mismatch');
+    }
+    if (foldedCache && foldedCache.headNodeId === head.headNodeId && foldedCache.query === query) {
+      const cached = foldConversation(foldedCache.resident, {
+        residentMessages, digestChars, query,
+        totalMessages: head.messageCount,
+        foldedMessagesBefore: foldedCache.foldedMessages,
+        priorCandidates: foldedCache.candidates,
+      });
+      return {
+        messages: cached.resident,
+        digestText: cached.digestText,
+        stats: {
+          rootHash: head.rootHash, pageCount: head.pageCount, messageCount: head.messageCount,
+          turnCount: head.turnCount, materializedPages: Math.ceil(cached.resident.length / 2),
+          materializedMessages: cached.resident.length,
+          omittedFromPrompt: cached.receipt.foldedMessages, droppedMessages: 0,
+          promptTokens: countTokens(promptText(cached.resident)),
+          maxPromptTokens: Math.min(MAX_PAGE_TOKENS, Math.max(1, Math.floor(maxTokens))),
+          foldedContinuity: cached.receipt, foldedCacheHit: true,
+        },
+      };
+    }
     const budget = Math.min(MAX_PAGE_TOKENS, Math.max(1, Math.floor(maxTokens)));
+    const residentCap = Math.max(0, Math.floor(residentMessages) || 0);
     let cursor = head.headNodeId;
+    let expectedSequence = head.pageCount;
     let messages = [];
     let materializedPages = 0;
+    let foldedMessages = 0;
+    let foldedPages = 0;
+    let candidates = [];
+    let folding = false;
     while (cursor && cursor !== GENESIS) {
       const page = await readNode(db, cursor);
       if (!page) throw new Error('transcript page chain is incomplete');
-      const { id, digest, ...body } = page;
-      if (id !== digest || await sha256(body) !== digest) throw new Error('transcript page digest mismatch');
+      if (page.id !== cursor || page.digest !== cursor || page.sequence !== expectedSequence
+          || !Array.isArray(page.messages)) {
+        throw new Error('transcript page chain sequence mismatch');
+      }
+      expectedSequence--;
       const candidate = [...page.messages, ...messages];
-      if (countTokens(promptText(candidate)) > budget) break;
-      messages = candidate;
-      materializedPages++;
+      if (!folding && candidate.length <= residentCap
+          && countTokens(promptText(candidate)) <= budget) {
+        // Resident pages are hash verified. They are the verbatim window.
+        const { id, digest, ...body } = page;
+        if (await sha256(body) !== digest) throw new Error('transcript page digest mismatch');
+        messages = candidate;
+        materializedPages++;
+      } else {
+        // Folded pages: chain and sequence checked, salient snippets
+        // extracted, one page resident at a time, yield periodically.
+        // No whole-archive materialization and no per-page hash pass
+        // beside a resident model; full verification stays gated.
+        folding = true;
+        foldedPages++;
+        foldedMessages += page.messages.length;
+        candidates.push(...foldedCandidatesFromMessages(page.messages, {
+          query, orderOffset: page.sequence * 2,
+        }));
+        if (candidates.length > 24) {
+          candidates = mergeFoldedCandidates(candidates, Math.max(0, digestChars - 200)).candidates;
+        }
+        if (foldedPages % 50 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+      }
       cursor = page.previousDigest;
     }
+    if (expectedSequence !== 0 || messages.length + foldedMessages !== head.messageCount) {
+      throw new Error('transcript folded accounting mismatch');
+    }
+    const folded = foldConversation(messages, {
+      residentMessages, digestChars, query,
+      totalMessages: head.messageCount,
+      foldedMessagesBefore: foldedMessages,
+      priorCandidates: candidates,
+    });
+    foldedCache = {
+      headNodeId: head.headNodeId, resident: folded.resident,
+      candidates: folded.candidates, foldedMessages, query,
+    };
     return {
-      messages,
+      messages: folded.resident,
+      digestText: folded.digestText,
       stats: {
         rootHash: head.rootHash, pageCount: head.pageCount, messageCount: head.messageCount,
-        turnCount: head.turnCount, materializedPages, materializedMessages: messages.length,
-        omittedFromPrompt: Math.max(0, head.messageCount - messages.length), droppedMessages: 0,
-        promptTokens: countTokens(promptText(messages)), maxPromptTokens: budget,
+        turnCount: head.turnCount, materializedPages, materializedMessages: folded.resident.length,
+        omittedFromPrompt: foldedMessages, droppedMessages: 0,
+        promptTokens: countTokens(promptText(folded.resident)), maxPromptTokens: budget,
+        foldedContinuity: folded.receipt, foldedPages,
+        residentPagesHashVerified: materializedPages,
+        foldedPagesHashVerified: 0,
       },
     };
   } finally { db.close(); }
@@ -367,6 +461,7 @@ export async function verifyTranscript({ sessionKey = IDENTITY } = {}) {
 }
 
 export async function resetTranscript({ sessionKey = IDENTITY } = {}) {
+  foldedCache = null;
   const key = identityKey(sessionKey);
   const db = await openDB();
   try {
