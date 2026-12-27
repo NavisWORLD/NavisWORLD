@@ -68,7 +68,7 @@
       <button type="button" class="chat-icon" id="call-open" aria-label="Call Zeref">Call</button>
     </div>
     <div class="demo-path" aria-label="First visit, under a minute"><b>First visit?</b> Under a minute, no account. Nothing loads until you tap. <a href="#create" data-demo-step="create">1 Create your beast</a> <a href="#panel-talk" data-demo-step="talk">2 Talk to Zeref</a> <button type="button" data-demo-step="call">3 Call her</button> <a href="#senses" data-demo-step="senses">4 Senses, only if you say yes</a> Growth numbers say fresh or stale, never guessed. Settings live in Settings.</div>
-    <div class="talking-presence" id="talking-presence" data-presence="ready" role="status" aria-live="polite" aria-label="Zeref presence, from real events on this device">
+    <div class="talking-presence" data-policy-anchor id="talking-presence" data-presence="ready" role="status" aria-live="polite" aria-label="Zeref presence, from real events on this device">
       <span class="presence-dot" aria-hidden="true"></span>
       <span class="presence-words"><b id="talking-presence-text">Here, on this device.</b><span id="talking-presence-detail">Wake her, then say something. She speaks the reply herself.</span></span>
     </div>
@@ -334,7 +334,7 @@
 
   <section class="panel" id="panel-growth" role="tabpanel" aria-labelledby="tab-growth" hidden>
     <h2>Growth</h2>
-    <div class="grow-strip" id="grow-strip" aria-label="How Zeref is growing">
+    <div class="grow-strip" id="grow-strip" data-policy-anchor aria-label="How Zeref is growing">
       <p class="grow-line" id="grow-line">She learns, trains, and the gate decides. Wake is her mouth on this device.</p>
       <div class="grow-counters">
         <span class="grow-counter"><b id="grow-corpus">Corpus: reading...</b><small>landed training rows</small></span>
@@ -647,6 +647,6 @@
   </footer>
 </div>
 <script src="boot-guard.js?v=devicewire1"></script>
-<script src="chat.js?v=devicewire1d" defer></script>
+<script src="chat.js?v=devicewire1e" defer></script>
 </body>
 </html>

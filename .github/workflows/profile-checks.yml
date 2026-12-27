@@ -142,3 +142,7 @@ jobs:
         run: python scripts/test_token_infinity_transcript.py
       - name: Verify Zeref browser brain, canonical continuity and receipts
         run: python scripts/test_zeref_browser_playwright.py
+      - name: Mobile archive and pinned model reload with pressure recovery
+        run: |
+          node scripts/test_growth_memory.mjs
+          python scripts/test_mobile_residency.py

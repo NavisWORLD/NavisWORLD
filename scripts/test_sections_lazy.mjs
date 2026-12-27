@@ -36,10 +36,10 @@ for (const href of ['onyxx-console.html','onyxx-her54.html','thoughts.html','uni
 
 // Lazy loading: heavy modules are not in the initial graph.
 const indexScripts = [...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
-assert.deepEqual(indexScripts, ['boot-guard.js?v=devicewire1','chat.js?v=devicewire1d'], 'index initial scripts Talk only');
+assert.deepEqual(indexScripts, ['boot-guard.js?v=devicewire1','chat.js?v=devicewire1e'], 'index initial scripts Talk only');
 assert.doesNotMatch(index, /<script[^>]+(onyxx-ledger|onyxx-models|onyxx-voice|moonwraith|ort|onnx)/i);
 const onyxxScripts = [...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
-assert.deepEqual(onyxxScripts, ['onyxx-console.js?v=galaxy3d'], 'onyxx initial scripts core only');
+assert.deepEqual(onyxxScripts, ['onyxx-console.js?v=galaxy3e'], 'onyxx initial scripts core only');
 assert.match(onyxx, /data-lazy-voice="onyxx-voice\.mjs/);
 assert.match(consoleJs, /import\('\.\/onyxx-voice\.mjs\?v=sections1'\)/);
 assert.match(consoleJs, /pointerdown', loadVoice/);

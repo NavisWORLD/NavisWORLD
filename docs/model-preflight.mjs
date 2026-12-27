@@ -50,10 +50,14 @@ export function planModelPreflight(input={}) {
     ? Math.ceil((2*46*4*64*(contextTokens+64)*4+54*(contextTokens+64)*4)/MIB)
     : (helperKVEstimate(input.architecture,contextTokens,mobile?48:96)??(mobile?64:128));
   const parts={weightsMB,buildCopiesMB:weightsMB,
-    kvMB,tokenizerMB:12,runtimeMB:56,domReceiptsMB:40,headroomMB:32};
+    kvMB,tokenizerMB:12,runtimeMB:56,domReceiptsMB:40,headroomMB:32,
+    // Previous and next ORT KV outputs overlap until session.run returns.
+    nextKvMB:kind==='pinned'?kvMB:0, activationsMB:kind==='pinned'?16:0};
   const peakMB=weightsMB===null?null:Object.values(parts).reduce((a,b)=>a+b,0);
   const reserve=missing===null?null:missing>0?Math.ceil(missing*1.25)+64*MIB:0;
   const why=[];
+  if(input.device==='wasm' && input.wasmAvailable===false)why.push('WASM unavailable');
+  if(input.hardwareConcurrency===0)why.push('No worker CPU available');
   if(bytes===null)why.push('Model size is not verified');
   const comfortMB=valid(input.comfortMB)&&input.comfortMB>0?Math.floor(input.comfortMB):input.isIOS?300:mobile?450:4096;
   if(peakMB!==null&&peakMB>budgetMB)why.push('Estimated peak '+peakMB+' MB is above this device budget '+budgetMB+' MB. Pick a smaller helper'+(mobile&&input.hostConsent!==true?', or turn on Use this device to help Zeref think in Settings for the larger device-help budget':'')+'. Zeref alone always works');
@@ -68,7 +72,9 @@ export function planModelPreflight(input={}) {
   if(kind==='helper'&&input.safeMode===true&&bytes!==null&&bytes>75*MIB)why.push('Crash recovery permits only a very small helper');
   return Object.freeze({schema:'zeref-model-preflight/v1',allowed:why.length===0,status:why.length?'too big / unavailable':peakMB<=Math.min(comfortMB,budgetMB)?'fits':'tight',comfortMB,hostConsent:input.hostConsent===true,
     reason:why.join('; '),kind,modelBytes:bytes,cachedBytes:cached,downloadBytes:missing,storageAvailable,reserveBytes:reserve,
-    budgetMB,peakMB,parts,contextTokens,threads:1,hardwareConcurrency:valid(input.hardwareConcurrency)?input.hardwareConcurrency:null,kvBasis:kind==='pinned'?'pinned manifest geometry':helperKVEstimate(input.architecture,contextTokens,mobile?48:96)!==null?'published configuration, float32 estimate':'conservative reserve; architecture unavailable',
+    budgetMB,peakMB,parts,contextTokens,
+    peakBasis:'MiB estimate, not resident RAM. Build copy also covers hashing. Helper dequantization and activations are runtime dependent.',
+    dequantizationMB:kind==='pinned'?0:null,actualResidentMB:null,threads:1,hardwareConcurrency:valid(input.hardwareConcurrency)?input.hardwareConcurrency:null,kvBasis:kind==='pinned'?'pinned manifest geometry':helperKVEstimate(input.architecture,contextTokens,mobile?48:96)!==null?'published configuration, float32 estimate':'conservative reserve; architecture unavailable',
     deviceMemory:valid(input.deviceMemory)?input.deviceMemory:null,wasmMemory:'estimated, not measured',thermal:'unavailable; stop if warm',
     gpuMaxBuffer:valid(input.gpuMaxBuffer)?input.gpuMaxBuffer:null,gpuMaxStorageBinding:valid(input.gpuMaxStorageBinding)?input.gpuMaxStorageBinding:null});
 }
@@ -90,6 +96,7 @@ export async function collectDeviceInputs({nav=globalThis.navigator,perf=globalT
   try{const e=await bounded(nav.storage?.estimate?.());if(e){d.quota=e.quota;d.usage=e.usage}}catch{}
   try{const b=await bounded(nav.getBattery?.());if(b){d.batteryLevel=b.level;d.charging=b.charging}}catch{}
   if(wantGPU)try{const a=await bounded(nav.gpu?.requestAdapter?.());if(a){d.gpuMaxBuffer=a.limits.maxBufferSize;d.gpuMaxStorageBinding=a.limits.maxStorageBufferBindingSize}}catch{}
+  d.wasmAvailable=typeof WebAssembly==='object' && typeof WebAssembly.instantiate==='function';
   return d;
 }
 // Only use header-verified cache sizes. No full model read before admission.

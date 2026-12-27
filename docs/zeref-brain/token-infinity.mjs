@@ -4,6 +4,8 @@
 'use strict';
 import { foldConversation, foldedCandidatesFromMessages, mergeFoldedCandidates } from './folded-continuity.mjs?v=fold1';
 
+import { advanceIndex } from './turn-index.mjs';
+
 const DB_NAME = 'zeref_session_context_v1';
 const DB_VERSION = 4;
 const IDENTITY = 'bb-deada969';
@@ -151,6 +153,7 @@ async function appendOne(input) {
       const messageCount = (previous ? previous.messageCount : 0) + messages.length;
       const turnCount = (previous ? previous.turnCount : 0) + 1;
       const root = await makeRoot(sessionKey, epoch, page.id, sequence, messageCount, turnCount);
+      const turnIndex = await advanceIndex(previous, root, messages, id => readNode(db, id), sha256);
       const tx = db.transaction([NODES, ROOTS, HEADS], 'readwrite');
       const done = transactionDone(tx);
       const headRequest = tx.objectStore(HEADS).get(sessionKey);
@@ -164,7 +167,7 @@ async function appendOne(input) {
         }
         tx.objectStore(NODES).add(page);
         tx.objectStore(ROOTS).add(root);
-        tx.objectStore(HEADS).put({ ...root, sessionKey });
+        tx.objectStore(HEADS).put({ ...root, sessionKey, turnIndex });
       };
       try {
         await done;
@@ -279,7 +282,7 @@ export async function readPage(id) {
   } finally { db.close(); }
 }
 
-export async function readRecentMessages({ countTokens, maxTokens = 1984, sessionKey = IDENTITY, residentMessages = 6, digestChars = 560, query = '' } = {}) {
+export async function readRecentMessages({ countTokens, maxTokens = 1984, sessionKey = IDENTITY, residentMessages = 6, digestChars = 560, query = '', bounded = false } = {}) {
   if (typeof countTokens !== 'function') throw new TypeError('bounded prompt read requires the verified tokenizer');
   const key = identityKey(sessionKey);
   const db = await openDB();
@@ -297,7 +300,11 @@ export async function readRecentMessages({ countTokens, maxTokens = 1984, sessio
     if (!root || root.rootHash !== head.rootHash || await sha256(rootCheck) !== head.rootHash) {
       throw new Error('Token Infinity root hash mismatch');
     }
-    if (foldedCache && foldedCache.headNodeId === head.headNodeId && foldedCache.query === query) {
+    const index = bounded ? head.turnIndex : null;
+    if (index && (index.body.rootHash !== head.rootHash || index.digest !== await sha256(index.body))) {
+      throw new Error('Transcript index does not match this head');
+    }
+    if (!bounded && foldedCache && foldedCache.headNodeId === head.headNodeId && foldedCache.query === query) {
       const cached = foldConversation(foldedCache.resident, {
         residentMessages, digestChars, query,
         totalMessages: head.messageCount,
@@ -328,7 +335,18 @@ export async function readRecentMessages({ countTokens, maxTokens = 1984, sessio
     let foldedPages = 0;
     let candidates = [];
     let folding = false;
+    let indexedPages = 0;
+    let unindexedPages = 0;
     while (cursor && cursor !== GENESIS) {
+      if (bounded && (folding || messages.length >= residentCap || materializedPages >= 6)) {
+        unindexedPages = Math.min(expectedSequence, index?.body.remaining ?? expectedSequence);
+        indexedPages = expectedSequence - unindexedPages;
+        foldedPages += expectedSequence;
+        foldedMessages = head.messageCount - messages.length;
+        candidates.push(...(index?.body.evidence.candidates || []).filter(c => c.order < (expectedSequence + 1) * 2));
+        expectedSequence = 0;
+        break;
+      }
       const page = await readNode(db, cursor);
       if (!page) throw new Error('transcript page chain is incomplete');
       if (page.id !== cursor || page.digest !== cursor || page.sequence !== expectedSequence
@@ -377,6 +395,8 @@ export async function readRecentMessages({ countTokens, maxTokens = 1984, sessio
     };
     return {
       messages: folded.resident,
+      declaration: index ? { complete:index.body.remaining === 0, conflict:index.body.evidence.conflict,
+        word:index.body.evidence.word } : null,
       digestText: folded.digestText,
       stats: {
         rootHash: head.rootHash, pageCount: head.pageCount, messageCount: head.messageCount,
@@ -384,7 +404,7 @@ export async function readRecentMessages({ countTokens, maxTokens = 1984, sessio
         omittedFromPrompt: foldedMessages, droppedMessages: 0,
         promptTokens: countTokens(promptText(folded.resident)), maxPromptTokens: budget,
         foldedContinuity: folded.receipt, foldedPages,
-        residentPagesHashVerified: materializedPages,
+        residentPagesHashVerified: materializedPages, indexedPages, unindexedPages,
         foldedPagesHashVerified: 0,
       },
     };
