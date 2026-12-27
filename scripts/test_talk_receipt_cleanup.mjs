@@ -18,7 +18,7 @@ assert.ok(chat.includes('CNS heartbeat persisted'), 'heartbeat receipt preserved
 assert.ok(chat.includes('retrieved context: '), 'context receipt preserved');
 assert.ok(!chat.includes("note('That is her whole reply"), 'whole-reply red wall removed from chat flow');
 assert.ok(css.includes('.receipt-details>summary'), 'summary styled tap target');
-assert.ok(index.includes('chat.js?v=sections2'), 'chat.js cache bust');
+assert.ok(index.includes('chat.js?v=galaxy1'), 'chat.js cache bust');
 assert.ok(chat.includes('stepSignalReceiptLine(stepEvaluation)'), 'step receipt line inside collapsed body');
 assert.ok(chat.includes('frozen per turn (prefill and every decode step, not per-token dynamic)'), 'frozen contract receipted');
 assert.ok(index.includes('chat.css?v=sections1'), 'chat.css cache bust');

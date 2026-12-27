@@ -37,6 +37,7 @@
 // the verified Transformers.js repo, in its instruct form, which is the
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
+import { deleteHelperModelCache } from './onyxx-model-cache.mjs?v=1';
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=talkfix1';
 import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=fold1';
@@ -889,6 +890,25 @@ function renderShelf() {
       btn.addEventListener('click', () => loadModel(m));
     }
     card.append(btn);
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'link';
+    remove.textContent = 'Delete saved files';
+    remove.disabled = !!loading || (loaded && loaded.id === m.id);
+    remove.addEventListener('click', async () => {
+      if (loading || (loaded && loaded.id === m.id) || window.__zerefPeakBusy) {
+        setStatus('Unload the helper and finish the current turn first.'); return;
+      }
+      if (!window.confirm('Delete saved download files for ' + m.name + '? Her memory and pinned model stay untouched.')) return;
+      remove.disabled = true;
+      try {
+        const r = await deleteHelperModelCache(m.id);
+        if (readCheckpoint()?.modelId === m.id && r.remaining === 0) clearCheckpoint();
+        setStatus(r.deleted + ' matching helper files deleted, ' + r.remaining + ' remaining. Other caches and memory unchanged.');
+        await renderStorage();
+      } catch (error) { setStatus('Could not delete saved helper files: ' + error.message); }
+      finally { renderShelf(); }
+    });
+    card.append(remove);
     grid.append(card);
   });
 }

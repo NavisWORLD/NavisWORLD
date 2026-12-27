@@ -68,11 +68,13 @@
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
     presence: ['talking-presence.mjs?v=fold1'],
-    models: ['onyxx-models.mjs?v=fold1'],
-    settings: ['onyxx-providers.mjs?v=talkfix1', 'onyxx-device-compute.mjs?v=talkfix1'],
+    models: ['onyxx-models.mjs?v=galaxy1'],
+    settings: ['onyxx-device-compute.mjs?v=talkfix1'],
+    providers: ['onyxx-providers.mjs?v=talkfix1'],
+    memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],
     math: ['onyxx-sender.mjs?v=talkfix1', 'onyxx-ledger.js?v=sections1'],
     ledger: ['onyxx-ledger.js?v=sections1'],
-    zeref: ['moonwraith/lazy-panel.mjs?v=talkfix1', 'zeref-brain/git-sync-ui.mjs?v=talkfix1']
+    zeref: ['moonwraith/lazy-panel.mjs?v=talkfix1']
   };
   var loaded = {};
   function loadGroup(name) {
@@ -85,6 +87,10 @@
   Object.keys(tabGroups).forEach(function (id) {
     var t = document.getElementById(id);
     if (t) t.addEventListener('click', function () { loadGroup(tabGroups[id]); }, { once: true });
+  });
+  [['advanced-providers','providers'],['advanced-memory','memory']].forEach(function (pair) {
+    var detail = document.getElementById(pair[0]);
+    if (detail) detail.addEventListener('toggle', function () { if (detail.open) loadGroup(pair[1]); });
   });
   var msg = document.getElementById('msg');
   if (msg && !safe) msg.addEventListener('focus', function () {

@@ -1685,7 +1685,8 @@
     document.querySelectorAll('[data-goto-tab]').forEach(function (a) {
       a.addEventListener('click', function (e) {
         e.preventDefault();
-        activate('tab-' + a.getAttribute('data-goto-tab'), false);
+        var button = $('tab-' + a.getAttribute('data-goto-tab'));
+        if (button) button.click();
       });
     });
     var start = 'tab-talk';
@@ -1709,11 +1710,11 @@
   // #planetary, #receipts) resolve beside every old hash.
   (function sections() {
     var aliases = {
-      guide: ['info', 'info'], talk: ['talk', 'panel-talk'],
+      guide: ['info', 'info'], talk: ['talk', 'panel-talk'], call: ['talk', 'panel-talk'],
       create: ['settings', 'create-continuant'], senses: ['zeref', 'senses'],
       growth: ['info', 'status-cards'], eternity: ['math', 'math'],
       planetary: ['planetary', 'panel-planetary'], receipts: ['math', 'receipts-index'],
-      settings: ['settings', 'settings']
+      settings: ['settings', 'settings'], models: ['models', 'panel-models']
     };
     var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-section]'));
     function open(name, scroll) {
@@ -1724,8 +1725,10 @@
         else b.removeAttribute('aria-current');
       });
       var note = $('section-note');
-      if (note) note.textContent = name.charAt(0).toUpperCase() + name.slice(1) + ' section. It loaded on your tap, bit by bit. Talk and every old page are still here.';
+      if (note) note.textContent = name.charAt(0).toUpperCase() + name.slice(1) + ' · Open a section when you need it.';
       try { history.replaceState(null, '', '#' + name); } catch (e) { /* hash is a courtesy */ }
+      if (name === 'create') import('./galaxy-beasts.mjs?v=1').then(m => m.renderBeastShelf($('main-beast-shelf'))).catch(() => {});
+      if (name === 'call' && scroll) { $('call-open').click(); return true; }
       if (scroll) {
         var target = $(route[1]);
         if (target) setTimeout(function () { target.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60);
@@ -2057,7 +2060,7 @@
       callOpen = false; stopListening(); stopCamera(); stopSpeakingNow();
       if (callUi) callUi.end();
       screen.hidden = true;
-      var p = $('chat-presence'); if (p) p.textContent = 'growing \u00b7 learning with teachers \u00b7 autonomous layer on';
+      var p = $('chat-presence'); if (p) p.textContent = 'Growing · her own words';
       msg.focus();
     });
     paintVoice();
