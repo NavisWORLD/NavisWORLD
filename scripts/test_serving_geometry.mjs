@@ -11,6 +11,7 @@ import {
   MAX_PROMPT_TOKENS, PAD_ID, BOS_ID, UNK_ID,
 } from '../docs/zeref-brain/core.mjs';
 import { buildLightContextPack, invalidateLightContext, LIGHT_CONTEXT_BUDGET } from '../docs/zeref-brain/light-context.mjs';
+import { foldConversation } from '../docs/zeref-brain/folded-continuity.mjs';
 
 // --- Allocator: teacher suggestion first, nothing counted unless kept ---
 const packLike = [
@@ -264,4 +265,43 @@ assert.equal(gen62.conditionReceipts[0].per_token_dynamic, false);
   assert.ok(foldedAssembled.allocation.kept.some((unit) => unit.kind === 'folded'),
     'folded digest section kept and counted');
 }
+// Head plus tail truncation: answers live at section tails. A long
+// declaration secret, a memory answer, and a teacher answered text
+// must survive snippet and allocator floors inside the same caps.
+{
+  const declaration = 'Remember this long garden story ' + 'filler '.repeat(45)
+    + 'the secret word is tailflower.';
+  const folded = foldConversation([
+    { role: 'user', content: declaration },
+    { role: 'assistant', content: 'I will remember.' },
+    ...Array.from({ length: 8 }, (_, i) => [
+      { role: 'user', content: 'filler question ' + i },
+      { role: 'assistant', content: 'filler answer ' + i },
+    ]).flat(),
+  ], { residentMessages: 6, digestChars: 520, query: 'secret word' });
+  assert.ok(folded.digestText.includes('tailflower'),
+    'folded snippet keeps declaration tail secret');
+  assert.ok(folded.digestText.length <= 520, 'folded digest stays bounded');
+
+  const memory = 'Zeref experience #9 (recorded prior turn): prompt "'
+    + 'question '.repeat(35) + '"; Zeref answer "the answer is memorytail".';
+  const teacher = '[TEACHER_NOT_BEAST_VOICE | landed teacher lesson | topic: lantern] '
+    + 'Teacher was asked "' + 'question '.repeat(25)
+    + '" Teacher answered "a lantern is teachertail light".';
+  const suggestion = 'TEACHER_NOT_BEAST_VOICE. Teacher suggestion: '
+    + 'suggestion '.repeat(80);
+  const floored = allocateSections([
+    { kind: 'teacherSuggestion', text: suggestion },
+    { kind: 'teacher', text: teacher },
+    { kind: 'memory', text: memory },
+    { kind: 'memory', text: memory.replace('#9', '#10') },
+    { kind: 'memory', text: memory.replace('#9', '#11') },
+  ], 800);
+  assert.ok(floored.chars <= 800, 'floored allocation stays bounded');
+  assert.ok(floored.text.includes('teachertail'),
+    'teacher answered tail survives teacher floor');
+  assert.ok(floored.text.includes('memorytail'),
+    'memory answer tail survives fair-shared memory floor');
+}
+
 console.log('Serving geometry test passed: allocator teacher-first inside 1600, system plus last-6 plus clean user inside 448 tokens, DERIVED hash54 masked and frozen, specials banned, eos/cap stop receipted, light pack kept counted after allocation');
