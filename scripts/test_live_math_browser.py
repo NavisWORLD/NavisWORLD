@@ -37,7 +37,7 @@ with sync_playwright() as playwright:
     page.keyboard.press("Escape")
     page.press("#draft", "Enter")
     page.click("#agree")
-    assert page.evaluate("hosting && starts===1 && busy")
+    page.wait_for_function("hosting && starts===1 && busy")
     page.click("#hosting")
     assert page.evaluate("!hosting && !worker && stopped && !busy")
     page.click("#hosting")
