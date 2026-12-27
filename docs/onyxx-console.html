@@ -10,7 +10,7 @@
 <title>Onyxx Command · BEAST BOX</title>
 <meta name="description" content="Verified Onyxx, HER54, Appetite, learning ledger and teacher-routing status for BEAST BOX.">
 <link rel="stylesheet" href="onyxx-console.css?v=sections1">
-<link rel="stylesheet" href="galaxy-shell.css?v=3">
+<link rel="stylesheet" href="galaxy-shell.css?v=4">
 </head>
 <body class="galaxy-onyxx">
 <canvas id="starfield" aria-hidden="true"></canvas>
@@ -92,8 +92,8 @@
       <article class="metric-card"><small>PHYSICS MODE</small><strong id="physics-mode">--</strong><p id="hardware-mode">Hardware status unavailable</p></article>
     </section>
 
-    <section class="section-head" data-section="overview math"><div><p class="eyebrow">SPARK SIGNAL / CONDITION SLOTS 18-53</p><h2>Spark signal counters</h2><details class="more-detail"><summary>More detail</summary><p class="plain">The published spark_signal block from the Onyxx meta feed: spark state and derivative are SIMULATED (Rigetti rigetti.sim.qvm, not QPU), respark is RECORDED-derived. Talk feeds vector36 into condition slots 18-53 only while the block is fresh; stale or absent feeds exact zeros. Whether columns 18-53 are trained live is read from the served manifest live flag and column norm on the card below, never asserted here.</p></details></div><span class="source-tag" id="spark-signal-age-tag">Waiting for spark_signal block</span></section>
-    <section class="metric-grid" data-section="overview math">
+    <section class="section-head" data-section="math receipts"><div><p class="eyebrow">SPARK SIGNAL / CONDITION SLOTS 18-53</p><h2>Spark signal counters</h2><details class="more-detail"><summary>More detail</summary><p class="plain">The published spark_signal block from the Onyxx meta feed: spark state and derivative are SIMULATED (Rigetti rigetti.sim.qvm, not QPU), respark is RECORDED-derived. Talk feeds vector36 into condition slots 18-53 only while the block is fresh; stale or absent feeds exact zeros. Whether columns 18-53 are trained live is read from the served manifest live flag and column norm on the card below, never asserted here.</p></details></div><span class="source-tag" id="spark-signal-age-tag">Waiting for spark_signal block</span></section>
+    <section class="metric-grid" data-section="math receipts">
       <article class="metric-card feature"><small>SPARK_SIGNAL APPLIED / PRESENCE</small><strong id="spark-signal-applied">--</strong><details class="more-detail"><summary>Signal receipt</summary><p id="spark-signal-detail">Waiting for the spark_signal block in onyxx-meta.json.</p></details></article>
       <article class="metric-card"><small>SPARK_SIGNAL NORM</small><strong id="spark-signal-norm">--</strong><p>Published vector36 norm</p></article>
       <article class="metric-card"><small>BLOCK NORMS state / derivative / respark</small><strong id="spark-signal-blocks">--</strong><p>Slots 18-29 / 30-41 / 42-53</p></article>
@@ -103,8 +103,8 @@
       <article class="metric-card feature"><small>LABELS</small><strong id="spark-signal-labels">--</strong><p>State and derivative SIMULATED, respark RECORDED-derived. No live quantum link.</p></article>
     </section>
 
-    <section class="section-head" data-section="overview math"><div><p class="eyebrow">STEP SIGNAL / CONDITION62 SLOTS 54-61</p><h2>Step signal counters</h2><details class="more-detail"><summary>More detail</summary><p class="plain">The published step_signal block from the Onyxx meta feed: pin, cycle, round, and lessons slots are DERIVED, runner slots are RECORDED-derived. Talk feeds the masked vector8 into condition62 slots 54-61 only while the block is fresh inside 480 seconds; absent or stale, pin, cycle, and lessons are computed from the served manifest labelled DERIVED with age and runner and round slots feed exact zeros. Old condition54 pins have no step slots and still load. The conditioning vector is frozen per turn, not per-token dynamic.</p></details></div><span class="source-tag" id="step-signal-age-tag">Waiting for step_signal block</span></section>
-    <section class="metric-grid" data-section="overview math">
+    <section class="section-head" data-section="math receipts"><div><p class="eyebrow">STEP SIGNAL / CONDITION62 SLOTS 54-61</p><h2>Step signal counters</h2><details class="more-detail"><summary>More detail</summary><p class="plain">The published step_signal block from the Onyxx meta feed: pin, cycle, round, and lessons slots are DERIVED, runner slots are RECORDED-derived. Talk feeds the masked vector8 into condition62 slots 54-61 only while the block is fresh inside 480 seconds; absent or stale, pin, cycle, and lessons are computed from the served manifest labelled DERIVED with age and runner and round slots feed exact zeros. Old condition54 pins have no step slots and still load. The conditioning vector is frozen per turn, not per-token dynamic.</p></details></div><span class="source-tag" id="step-signal-age-tag">Waiting for step_signal block</span></section>
+    <section class="metric-grid" data-section="math receipts">
       <article class="metric-card feature"><small>STEP_SIGNAL APPLIED / PRESENCE</small><strong id="step-signal-applied">--</strong><details class="more-detail"><summary>Signal receipt</summary><p id="step-signal-detail">Waiting for the step_signal block in onyxx-meta.json.</p></details></article>
       <article class="metric-card feature"><small>VECTOR8 SLOTS 54-61</small><strong id="step-signal-vector">--</strong><p>Published vector8 with mask8 applied; masked slots feed exact zero</p></article>
       <article class="metric-card feature"><small>COUNTERS</small><strong id="step-signal-counters">--</strong><p>pin_step, cycle, runner_t, lessons, applied_in_round as published</p></article>
