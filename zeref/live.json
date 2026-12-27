@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-27T14:28:37Z",
+ "fetched_at": "2026-12-27T14:32:18Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
@@ -8,16 +8,21 @@
   },
   "pin": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-   "error": null
+   "error": null,
+   "transport": "raw",
+   "raw_error": null
   },
   "spark_onyxx": {
-   "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json",
-   "error": null
+   "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl",
+   "error": "HTTP 503"
   },
   "live_tick": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/latest.json",
    "head_url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/head.json",
-   "error": null
+   "error": null,
+   "transport": "github_contents_verified_pair",
+   "source_commit": "0c1f5627e4355324a789bc8686558cd96c38424e",
+   "raw_error": "HTTP 503"
   },
   "last_said": {
    "error": null
@@ -36,7 +41,7 @@
   },
   "batch_age_seconds": 980.0,
   "record_age_seconds": 980.0,
-  "head_age_seconds": 111.26444697380066,
+  "head_age_seconds": 333.4699749946594,
   "lag_ticks": 0
  },
  "diary": {
@@ -50,11 +55,11 @@
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
-  "state": "live",
-  "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 89720, 29.3s old",
-  "tick": 89720,
-  "source_updated_at": "2026-12-27T14:28:08Z"
+  "state": null,
+  "source": null,
+  "label": null,
+  "tick": null,
+  "source_updated_at": null
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
