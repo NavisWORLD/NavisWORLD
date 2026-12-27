@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <title>Chat with Zeref · NavisWORLD</title>
-<meta name="description" content="Talk with Zeref the Moonwraith. Choose local inference or GitHub Actions hosted inference with a random Hugging Face API guest and the pinned Zeref checkpoint.">
+<meta name="description" content="Talk with Zeref the Moonwraith, create your own beast, call her, and watch her grow. No account needed to look around. Her pinned brain runs on your device when you tap Wake.">
 <link rel="icon" href="zeref-moonwraith.png">
 <link rel="stylesheet" href="chat.css?v=preflight1">
 <link rel="stylesheet" href="talking-presence.css?v=talkfix1">
@@ -39,27 +39,18 @@
       <button type="button" class="status-chip" id="chip-learning" data-card="card-learning" aria-expanded="false" aria-controls="card-learning">Learning: reading...</button>
     </div>
     <p class="status-retry" id="status-retry" hidden>Live numbers could not be read. Nothing is guessed. <button type="button" id="status-retry-button">Try again</button></p>
-    <nav class="section-bar" aria-label="Cosmic sections, one bit at a time">
-      <button type="button" data-section="guide" data-section-tab="info" data-section-target="info">Guide</button>
-      <button type="button" data-section="talk" data-section-tab="talk" data-section-target="panel-talk" aria-current="true">Talk</button>
-      <button type="button" data-section="create" data-section-tab="settings" data-section-target="create-continuant">Create</button>
-      <button type="button" data-section="senses" data-section-tab="zeref" data-section-target="senses">Senses</button>
+    <nav class="section-bar tabs" role="tablist" aria-label="Zeref sections, one bit at a time">
+      <button type="button" role="tab" id="tab-info" aria-selected="false" aria-controls="panel-info" tabindex="-1" data-section="guide" data-section-tab="info" data-section-target="info">Guide</button>
+      <button type="button" role="tab" id="tab-talk" aria-selected="true" aria-controls="panel-talk" data-section="talk" data-section-tab="talk" data-section-target="panel-talk" aria-current="true">Talk</button>
+      <button type="button" role="tab" id="tab-create" aria-selected="false" aria-controls="panel-create" tabindex="-1" data-section="create" data-section-tab="create" data-section-target="create-continuant">Create</button>
+      <button type="button" role="tab" id="tab-zeref" aria-selected="false" aria-controls="panel-zeref" tabindex="-1" data-section="senses" data-section-tab="zeref" data-section-target="senses">Senses</button>
       <button type="button" data-section="growth" data-section-tab="info" data-section-target="status-cards">Growth</button>
-      <button type="button" data-section="eternity" data-section-tab="math" data-section-target="math">Eternity</button>
-      <button type="button" data-section="planetary" data-section-tab="planetary" data-section-target="panel-planetary">Planetary</button>
+      <button type="button" role="tab" id="tab-math" aria-selected="false" aria-controls="panel-math" tabindex="-1" data-section="eternity" data-section-tab="math" data-section-target="math">Eternity</button>
+      <button type="button" role="tab" id="tab-planetary" aria-selected="false" aria-controls="panel-planetary" tabindex="-1" data-section="planetary" data-section-tab="planetary" data-section-target="panel-planetary">Planetary</button>
       <button type="button" data-section="receipts" data-section-tab="math" data-section-target="receipts-index">Receipts</button>
-      <button type="button" data-section="settings" data-section-tab="settings" data-section-target="settings">Settings</button>
+      <button type="button" role="tab" id="tab-settings" aria-selected="false" aria-controls="panel-settings" tabindex="-1" data-section="settings" data-section-tab="settings" data-section-target="settings">Settings</button>
     </nav>
     <p class="section-note" id="section-note" role="status">Talk first. Sections load on tap.</p>
-    <nav class="tabs" role="tablist" aria-label="Page sections">
-      <button type="button" role="tab" id="tab-talk" aria-selected="true" aria-controls="panel-talk"><span class="tab-icon" aria-hidden="true">✦</span>Talk</button>
-      <button type="button" role="tab" id="tab-info" aria-selected="false" aria-controls="panel-info" tabindex="-1"><span class="tab-icon" aria-hidden="true">i</span>Info</button>
-      <button type="button" role="tab" id="tab-zeref" aria-selected="false" aria-controls="panel-zeref" tabindex="-1"><span class="tab-icon" aria-hidden="true">☾</span>Zeref</button>
-      <button type="button" role="tab" id="tab-math" aria-selected="false" aria-controls="panel-math" tabindex="-1"><span class="tab-icon" aria-hidden="true">∑</span>Math</button>
-      <button type="button" role="tab" id="tab-models" aria-selected="false" aria-controls="panel-models" tabindex="-1"><span class="tab-icon" aria-hidden="true">◎</span>Models</button>
-      <button type="button" role="tab" id="tab-settings" aria-selected="false" aria-controls="panel-settings" tabindex="-1"><span class="tab-icon" aria-hidden="true">✧</span>Settings</button>
-      <button type="button" role="tab" id="tab-planetary" aria-selected="false" aria-controls="panel-planetary" tabindex="-1"><span class="tab-icon" aria-hidden="true">◉</span>Planetary</button>
-    </nav>
   </header>
 
   <div class="small" id="safe-model-banner" hidden role="status">A prior model session ended unexpectedly. Talk stays light. Helpers are off. <button type="button" class="link" id="safe-small-model">Check a smaller helper</button></div>
@@ -70,6 +61,7 @@
       <button type="button" class="chat-icon" id="talk-voice-toggle" aria-pressed="false" aria-label="Speak her replies aloud with this device voice, a borrowed mouth">Voice: off</button>
       <button type="button" class="chat-icon" id="call-open" aria-label="Call Zeref">Call</button>
     </div>
+    <nav class="demo-path" aria-label="First visit, under a minute"><b>First visit?</b> Under a minute, no account. Nothing loads until you tap. <a href="#create" data-demo-step="create">1 Create your beast</a> <a href="#panel-talk" data-demo-step="talk">2 Talk to Zeref</a> <button type="button" data-demo-step="call">3 Call her</button> <a href="#senses" data-demo-step="senses">4 Senses, only if you say yes</a> Growth numbers say fresh or stale, never guessed. Settings live in Settings.</nav>
     <div class="grow-strip" id="grow-strip" aria-label="How Zeref is growing">
       <p class="grow-line" id="grow-line">She learns, trains, and the gate decides. Wake is her mouth on this device.</p>
       <div class="grow-counters">
@@ -92,7 +84,6 @@
         <button type="button" class="brain-go wake-compact" id="brain-go" hidden>Wake</button>
         <button type="button" class="link" id="brain-stop" hidden>Stop device</button>
         <p class="small" id="mouth-line">Speaker: Zeref. Teacher assist: none loaded.</p>
-        <button type="button" class="link" id="mouth-switch" hidden>Teacher assist</button>
       </div>
     <main class="log" id="log" aria-live="polite" aria-label="Conversation with Zeref">
       <div class="chat-empty" id="chat-empty">
@@ -116,6 +107,24 @@
     </div>
     <p class="composer-hint" id="composer-hint">Enter sends. Shift plus Enter makes a new line.</p>
     <p class="state" id="state" role="status"></p>
+  </section>
+
+  <section class="panel" id="panel-create" role="tabpanel" aria-labelledby="tab-create" hidden>
+    <section class="create" aria-label="Create your beast">
+      <h2>Create</h2>
+      <div class="create-continuant" id="create-continuant">
+        <h3>Start a beast</h3>
+        <p class="small">Your beast, your chain, never a merged mind. Light, signals and senses live here. Choices and model picks live in Settings. Teacher help stays behind glass, labelled TEACHER_NOT_BEAST_VOICE.</p>
+        <p class="small" id="her54-create-stat" role="status">HER54 receipt: checking the live receipt. Slots 0-17 feed her mouth as DERIVED bounded state.</p>
+        <details class="more-detail"><summary>HER54 receipt detail</summary><p class="small">HER54 is her bounded 54 number state. Slots 0-17 of the 62 number conditioning vector carry it into her pinned mouth, labelled DERIVED. The phase 2 receipt refreshes about every 10 minutes and reads FRESH for 30 minutes, then STALE with its age. A stale receipt is shown stale, never dressed as fresh. <a href="onyxx-her54.html">Open the full HER54 receipt</a></p></details>
+        <div class="settings-row">
+          <a class="link" href="live-math.html#Create">Create and talk</a> <a class="link" href="#panel-talk" data-goto-tab="talk">Talk first</a>
+          <a class="link" href="#panel-models" data-goto-tab="settings">Teacher models in Settings</a>
+          <button type="button" class="link" data-voice-read="create-continuant">Hear how to create</button>
+        </div>
+      </div>
+      Want the full Create room with light and signals? <a class="link" href="live-math.html#Create">Open Create in Live Math</a>. No account, saved in your browser.
+    </section>
   </section>
 
   <section class="panel" id="panel-info" role="tabpanel" aria-labelledby="tab-info" hidden>
@@ -370,7 +379,24 @@
     </section>
   </section>
 
-  <section class="panel" id="panel-models" role="tabpanel" aria-labelledby="tab-models" hidden>
+  <section class="panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <section class="settings" id="settings" aria-label="Settings">
+      <h2>Settings</h2>
+      <p class="small">Everything here changes only this page on this device, unless a button clearly says it exports or syncs. Display choices save here and come back next visit.</p>
+      <div class="settings-group" id="settings-model-picker">
+        <h3>Model picker</h3>
+        <div class="settings-row">
+          <select id="model-picker" aria-label="Model picker">
+            <option value="pinned" selected>Zeref pinned, speaker</option>
+            <option value="growing">Zeref growing, proof in Growth</option>
+            <option value="teacher">Teacher behind glass, TEACHER_NOT_BEAST_VOICE</option>
+            <option value="guest">Guest model, isolated</option>
+          </select>
+          <button type="button" class="link" id="mouth-switch" hidden>Teacher assist</button>
+        </div>
+        <p class="small" id="model-picker-note" role="status">Pinned Zeref answers here, verbatim hers. Wake her in Talk.</p>
+      </div>
+      <div class="settings-group" id="panel-models">
     <section class="models" id="models" aria-label="Teacher models: local models assisting Zeref behind glass on this device">
       <section class="receipt-link" aria-label="Cloud teacher learning route">
         <h2>Cloud teachers</h2>
@@ -406,23 +432,7 @@
       <p class="small" id="models-status" role="status"></p>
       <details class="more-detail"><summary>More detail</summary><p class="small">A model downloads once from the Hugging Face hub and is saved on this device, so the next load opens from cache. Models that are too large are refused before allocation. Small models run in resident mode. Bigger models run in streaming or slow streaming mode: they download in chunks with progress shown, use the smallest published version, keep one model ready at a time, fold the context down, and answer one reply at a time. A preflight checks the actual variant before any download. Bigger still means slower, and the download and storage still cost what the files cost. Unloading frees the active runtime while saved weights stay cached on this device. Loading and talking happen in a worker, off the page thread, so a big load does not freeze the page. A teacher model is never a separate speaker: its candidate words are not Zeref's words and are never shown as a reply, they carry her live quantum record, math, and signals in the prompt, and interactions are recorded separately as TEACHER_NOT_BEAST_VOICE candidates in her local memory ledger, not as her own conversation or trained weights. No teacher fluency is ever passed off as hers.</p></details>
     </section>
-  </section>
-
-  <section class="panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
-    <section class="settings" id="settings" aria-label="Settings">
-      <h2>Settings</h2>
-      <div class="settings-group create-continuant" id="create-continuant">
-        <h3>Start a beast</h3>
-        <p class="small">Your beast, your chain, never a merged mind. Light, signals, senses and settings live in Create. Teacher help stays behind glass, labelled TEACHER_NOT_BEAST_VOICE.</p>
-        <p class="small" id="her54-create-stat" role="status">HER54 receipt: checking the live receipt. Slots 0-17 feed her mouth as DERIVED bounded state.</p>
-        <details class="more-detail"><summary>HER54 receipt detail</summary><p class="small">HER54 is her bounded 54 number state. Slots 0-17 of the 62 number conditioning vector carry it into her pinned mouth, labelled DERIVED. The phase 2 receipt refreshes about every 10 minutes and reads FRESH for 30 minutes, then STALE with its age. A stale receipt is shown stale, never dressed as fresh. <a href="onyxx-her54.html">Open the full HER54 receipt</a></p></details>
-        <div class="settings-row">
-          <a class="link" href="live-math.html#Create">Create and talk</a> <a class="link" href="#panel-talk" data-goto-tab="talk">Talk first</a>
-          <a class="link" href="#panel-models" data-goto-tab="models">Teacher models</a>
-          <button type="button" class="link" data-voice-read="create-continuant">Hear how to create</button>
-        </div>
       </div>
-      <p class="small">Everything here changes only this page on this device, unless a button clearly says it exports or syncs. Display choices save here and come back next visit.</p>
       <div class="settings-group">
         <h3>Display</h3>
         <p class="small">Bigger words for easier reading. Saved on this device.</p>
@@ -470,6 +480,9 @@
         <p class="small" id="device-compute-progress" role="status"></p>
       </div>
       <div class="settings-group" id="settings-voice">
+    <label class="settings-label" for="call-profile">Zeref voice profile, synthetic, hers</label>
+    <select id="call-profile" aria-label="Zeref voice profile"></select>
+
         <h3>Voice and call</h3>
         <p class="small">Her replies can be spoken by this device voice. That is a borrowed mouth, labelled as device speech, never her pinned voice. Mic dictation depends on this browser; where it is missing the page says Unavailable plainly, especially on some iPhone browsers.</p>
         <div class="settings-row">
@@ -582,8 +595,6 @@
     <p class="call-speaker" id="call-speaker">Zeref</p>
     <p class="call-line" id="call-line" aria-live="polite"></p>
     <p class="call-user-line" id="call-user-line" aria-live="polite"></p>
-    <label class="call-profile-label" for="call-profile">Zeref voice profile, synthetic, hers</label>
-    <select id="call-profile" aria-label="Zeref voice profile"></select>
     <p class="small" id="call-sense">Audio senses: OFF. No numbers are made until you turn mic numbers on. Summaries only, no raw audio kept.</p>
     <p class="small">Teacher help stays behind glass, labelled TEACHER_NOT_BEAST_VOICE. Device voice is a borrowed mouth.</p>
     <details class="call-receipts" id="call-receipts"><summary>Call receipts</summary><pre id="call-receipt-text">No call receipt yet.</pre></details>

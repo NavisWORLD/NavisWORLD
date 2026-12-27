@@ -26,7 +26,7 @@ for (const [name, text] of [['index', index], ['onyxx', onyxx], ['live', live], 
 // Beast naming, create area reflects the light area.
 for (const text of [index, onyxx, live]) assert.match(text, /Start a beast|Create a beast/);
 for (const token of ['Your beasts', 'Create and talk', "card('Light'", 'Phos', '12D senses',
-  'Signals · cond62', 'Spark 18-53 norm', 'Step 54-61 norm', 'HER54', 'Senses and settings',
+  'Signals · cond62', 'Spark 18-53 norm', 'Step 54-61 norm', 'HER54', 'Voice and model picks live in Settings',
   'Sample light', 'Sample sound', 'no raw kept', 'Voice seed', 'MEASURED', 'DERIVED', 'SIMULATED']) {
   assert.ok(live.includes(token), 'create light token ' + token);
 }

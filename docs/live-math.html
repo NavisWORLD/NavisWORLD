@@ -18,7 +18,7 @@
 <ellipse rx="239" ry="86" opacity=".3"/><ellipse rx="170" ry="42" opacity=".8"/><ellipse rx="186" ry="48" opacity=".45"/><circle r="88" fill="url(#orb)"/><path d="M-170 0a170 42 0 0 0 340 0" stroke-width="3"/><path d="M-186 0a186 48 0 0 0 372 0" opacity=".65"/><circle cx="-165" cy="32" r="7" fill="#a6f0eb"/><circle cx="206" cy="-43" r="4" fill="#fce0ff"/></g>
 <path fill="#fff" d="M159 48l3 12 12 3-12 3-3 12-3-12-12-3 12-3zm271 135 2 9 9 2-9 2-2 9-2-9-9-2 9-2z"/></svg>
 <span class="eyebrow">01 &nbsp; / &nbsp; Voice &amp; text</span><h1>Talk to Zeref</h1><p>One conversation, one heartbeat at a time.</p>
-<div class="row"><button class="primary" id="call">◖)) &nbsp; Call Zeref</button><button id="voice">Voice off</button></div></div>
+<div class="row"><button class="primary" id="call">◖)) &nbsp; Call Zeref</button><button id="voice">Voice off</button></div><p class="sub">First visit, under a minute, no account: create your beast, talk, call, senses only if you say yes. Nothing loads until you tap. Settings live in Settings.</p><div class="row"><button data-demo="Create">1 Create</button><button data-demo="Talk">2 Talk</button><button data-demo="Call">3 Call</button><button data-demo="Senses">4 Senses</button></div></div>
 <div class="grid"><article class="card"><div class="row"><h2>Conversation</h2><button class="plain" id="stop">Stop</button></div>
 <button id="hosting" aria-pressed="false">Use this device</button>
 <div id="messages" class="messages" aria-live="polite"></div>
@@ -1035,8 +1035,9 @@ function go(name){
  const d=active;
  if(name==='Guide'){
   btn('Open Talk',card('01  /  Talk','Type, or call. Her words are her own. Your draft stays if a turn stalls.'),()=>go('Talk'),'primary');
-  btn('Start a beast',card('02  /  Create','Your beast: light, signals, senses, settings, and its own chain. Same pinned mouth.'),()=>go('Create'));
+  btn('Start a beast',card('02  /  Create','Your beast: light, signals, senses, and its own chain. Same pinned mouth. Choices live in Settings.'),()=>go('Create'));
   btn('Follow the chain',card('03  /  Verify','Growth shows the loops. Receipts shows what this device saved.'),()=>go('Receipts'));
+  card('First visit demo','Under a minute: Create your beast, Talk, Call, then Senses only if you say yes. No account. Growth shows fresh or stale, never guessed. Safe mode link on Main if a tab ever crashes.');
   link(card('Onyxx','Signals, diary, teachers, receipts.'),'Open command',site+'onyxx-console.html')
  }else if(name==='Create'){
   const c=card('Start a beast','Saved in this browser. Its own chain, never a merged mind.');
@@ -1064,13 +1065,10 @@ function go(name){
    const ev=mod.evaluateHer54Receipt(receipt,Date.now());
    her54Value.textContent=ev.label.replace(/^HER54 /,'')+' · slots 0-17 DERIVED';
   }catch{ if(her54Value.isConnected)her54Value.textContent='receipt unavailable · slots 0-17 DERIVED local state'; }})();
-  const sense=card('Senses and settings','Opt in only. Numbers only, no raw kept.');
+  const sense=card('Senses','Opt in only. Numbers only, no raw kept. Voice and model picks live in Settings.');
   btn('Sample light',sense,()=>sample('light'));btn('Sample sound',sense,()=>sample('sound'));
   el('p','Sensors off',sense).id='reading';
   btn('Stop sensors',sense,()=>{clearSensors();$('reading').textContent='Off'});
-  const sel=el('select','',sense);sel.setAttribute('aria-label','Voice profile');
-  for(const v of ['origin','spark','moon','cub'])el('option','Zeref '+v,sel).value='zeref-'+v;
-  sel.value=profile;sel.onchange=()=>{profile=sel.value;write('profile',profile)};
   stat(sense,'Voice seed',d.seed);stat(sense,'Labels','MEASURED fresh · DERIVED · SIMULATED');
   (async()=>{const v=version;
    await remote('Signals · cond62',async()=>{const m=await parity(),q=m.conditioning,n=q.cond_in_column_norms||{};const her54Norm=(Number.isFinite(n.slots_0_11)&&Number.isFinite(n.slots_12_17))?Math.hypot(n.slots_0_11,n.slots_12_17).toFixed(6):'unavailable';return [{'Pin':m.provenance.training_steps,'HER54 0-17 norm':her54Norm,'HER54 live':her54Norm!=='unavailable'&&Number(her54Norm)>0?'true (from norms, DERIVED)':'unavailable','Spark 18-53 norm':q.cond_in_column_norms?.slots_18_53?.toFixed(6),'Step 54-61 norm':q.cond_in_column_norms?.slots_54_61?.toFixed(6),'Spark live':String(q.spark_slots_18_53_live),'Step live':String(q.step_slots_54_61_live),'Tick updates':q.tick_synapse?.updates},m.conditioning]});
@@ -1123,6 +1121,8 @@ function go(name){
   el('p','Sensors off',se).id='reading';btn('Stop sensors',se,()=>{clearSensors();$('reading').textContent='Off'});
   const m=card('Device','Model on demand. Releases after 45 idle seconds.');
   stat(m,'Permission',hosting?'This visit':'Off');
+  const pf=el('p','Device check: reading this device, nothing loads.',m);
+  import('./device-preflight.mjs').then(mod=>{pf.textContent=mod.preflightLine(mod.preflightDevice({modelMB:101}))}).catch(()=>{pf.textContent='Device check unavailable. Nothing loads until you tap.'});
   btn('Stop device',m,()=>{stop();say('Model unloaded');go('Settings')});
   const adv=el('details','',m);el('summary','Advanced',adv);
   btn('Short replies',adv,()=>{cap=32;go('Settings')});btn('Standard replies',adv,()=>{cap=48;go('Settings')});stat(adv,'Reply length',cap+' tokens');
@@ -1161,6 +1161,7 @@ $('send').onclick=send;$('stop').onclick=()=>stop();$('mic').onclick=listen;
 $('voice').onclick=()=>{voice=!voice;$('voice').textContent=voice?'Voice on':'Voice off';if(!voice)endCall()};
 $('call').onclick=()=>{if(calling)return endCall();if(busy||!active)return;requestHost(()=>{calling=true;$('call').textContent='End call';listen()})};
 $('new').onclick=$('beast').onclick=()=>go('Create');$('proof').onclick=()=>go('Receipts');
+for(const b of document.querySelectorAll('[data-demo]'))b.onclick=()=>{const v=b.dataset.demo;if(v==='Call')$('call').click();else go(v)};
 document.addEventListener('submit',e=>e.preventDefault());
 function suspend(){clearSensors();stop('Paused in background. Your draft is saved.');if($('lab').open)$('lab').close()}
 addEventListener('pagehide',suspend);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});

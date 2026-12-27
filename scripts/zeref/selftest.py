@@ -305,7 +305,7 @@ check("SIMULATED" in html and "RECORDED" in html and "PINNED" in html, "honesty 
 check("Content-Security-Policy" in html and "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net;" in html and "connect-src 'self' blob: https: http://localhost:* http://127.0.0.1:*;" in html and "beastboxcosmos" not in html and "img-src 'self' blob: data:" in html and "worker-src 'self' blob:" in html, "CSP script-src stays strict; connect-src allows https plus localhost so user-chosen modular providers (Ollama local/cloud, OpenAI-compatible, custom) can connect, keys only to chosen provider")
 # Fresh UI: six tabs, one panel showing; the message box, brain card,
 # creature, math card, shelf and settings each live in exactly one panel.
-check('role="tablist"' in html and all(x in html for x in ("tab-talk", "tab-info", "tab-zeref", "tab-math", "tab-models", "tab-settings", "panel-talk", "panel-info", "panel-zeref", "panel-math", "panel-models", "panel-settings")), "six tabs, six panels: Talk, Info, Zeref, Math, Models, Settings")
+check('role="tablist"' in html and all(x in html for x in ("tab-talk", "tab-info", "tab-zeref", "tab-math", "tab-create", "tab-settings", "panel-talk", "panel-info", "panel-zeref", "panel-math", "panel-create", "panel-models", "panel-settings")), "one nav row, unique labels; model shelf nested in Settings, old panel-models route kept")
 check(all(x in html for x in ('id="status-chips"', 'id="chip-diary"', 'id="chip-pin"', 'id="chip-spark"', 'id="chip-mood"', 'id="chip-learning"',
       'id="card-diary"', 'id="card-pinned"', 'id="card-spark"', 'id="card-shelf"', 'id="card-learning"',
       'id="toggle-card-diary"', 'id="toggle-card-pinned"', 'id="toggle-card-spark"', 'id="toggle-card-learning"',
@@ -335,7 +335,7 @@ check(all(x in html for x in ('class="chat-head"', 'id="call-open"', 'id="mic"',
 check(html.index('id="msg"') > html.index('id="panel-talk"') and html.index('id="msg"') < html.index('id="panel-zeref"'), "message box lives in the Talk tab")
 check(html.index('id="moonwraith"') > html.index('id="panel-zeref"') and html.index('id="moonwraith"') < html.index('id="panel-math"'), "creature stage lives in the Zeref tab")
 check(html.index('id="math"') > html.index('id="panel-math"') and html.index('id="math"') < html.index('id="panel-models"'), "math card lives in the Math tab")
-check('id="models-grid"' in html and html.index('id="models-grid"') > html.index('id="panel-models"') and html.index('id="models-grid"') < html.index('id="panel-settings"'), "model shelf lives in the Models tab")
+check('id="models-grid"' in html and html.index('id="models-grid"') > html.index('id="panel-settings"') and html.index('id="models-grid"') > html.index('id="panel-models"'), "model shelf lives in Settings, settings only in settings")
 check(html.index('id="settings"') > html.index('id="panel-settings"'), "settings live in the Settings tab")
 # Her math in Settings shows the same live numbers as the Math tab.
 ledger_js = (docs / "onyxx-ledger.js").read_text(encoding="utf-8")
