@@ -40,6 +40,7 @@
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=talkfix1';
 import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=fold1';
+import { gatherDeviceFacts, planModelLoad, evictStaleModelCaches, evictReceiptText, teacherPeakMB, PHONE_PEAK_BUDGET_MB } from './model-preflight.mjs?v=loadfix2';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=talkfix1';
 
 'use strict';
@@ -207,6 +208,8 @@ function showProgress(on) {
 }
 function cancelLoad() {
   if (!loading) return;
+  if (window.__zerefLoadGuard) window.__zerefLoadGuard.clearAttempt();
+  try { window.__zerefSetModelResident && window.__zerefSetModelResident(false, 'guest'); } catch { /* governor flag is best effort */ }
   const entry = loading.entry;
   loading.cancelled = true;
   if (typeof loading.cancel === 'function') loading.cancel();
@@ -324,6 +327,39 @@ async function loadModel(entry) {
   if (loading) return;
   if (window.__zerefPeakBusy) { setStatus('Another model is loading or answering right now. One model at a time on this device; try again when it finishes.'); return; }
   if (loaded && loaded.id === entry.id) { setMouth('guest'); return; }
+  // Preflight before anything unloads or downloads (2026-12-26 iPhone
+  // crash root fix): free space, memory peak, safe mode, and repeated
+  // failures are checked first. A teacher that would cross this phone
+  // budget is refused with a smaller choice named, instead of starting
+  // and getting the tab killed. Nothing current is unloaded on a
+  // refusal, so Talk keeps working exactly as it was.
+  {
+    const facts = await gatherDeviceFacts();
+    const sizeMB = estMB(entry);
+    const fitting = SHELF.filter((m) => m.id !== entry.id && Number.isFinite(estMB(m))
+      && teacherPeakMB(estMB(m)) <= PHONE_PEAK_BUDGET_MB)
+      .sort((a, b) => estMB(a) - estMB(b))[0];
+    const guardState = window.__zerefLoadGuard ? window.__zerefLoadGuard.state() : { failures: 0 };
+    const plan = planModelLoad({
+      kind: 'teacher', name: entry.name,
+      modelBytes: Number.isFinite(sizeMB) ? sizeMB * 1048576 : 0,
+      peakMB: teacherPeakMB(sizeMB),
+      budgetMB: LIGHT ? PHONE_PEAK_BUDGET_MB : 4096,
+      constrained: LIGHT, safeMode: window.__zerefSafeMode === true,
+      failures: guardState.failures,
+      storage: facts.storage, alreadyCachedBytes: 0,
+      deviceMemoryGB: facts.deviceMemoryGB,
+      hardwareConcurrency: facts.hardwareConcurrency,
+      webgpu: facts.webgpu,
+      smallerName: fitting ? fitting.name + ' (about ' + estMB(fitting) + ' MB)' : null,
+    });
+    if (plan.decision === 'refuse') {
+      setStatus(plan.status);
+      renderShelf();
+      return;
+    }
+    entry.preflightStatus = plan.status;
+  }
   const mode = modelMode(entry, DEVICE_PROFILE);
   // Warning gate before heavy work: slow streaming loads ask once, plainly.
   // The second tap is the go. Nothing is blocked.
@@ -345,17 +381,39 @@ async function loadModel(entry) {
   renderShelf();
   showProgress(true);
   const plan = memoryGovernorPlan(entry, DEVICE_PROFILE);
-  setStatus('Freeing her pinned brain first, then checking the smallest published version of ' + entry.name + '. Governor plan: ' + plan.mode + ' mode, ' + Math.round(plan.chunkBytes / 1048576) + ' MB chunks, one model resident, ' + plan.residentTokens + ' resident context tokens, reply cap ' + plan.replyTokens + ', dropped 0, peak plan about ' + plan.peakPlan + ' MB against a ' + peakBudgetMB(DEVICE_PROFILE) + ' MB budget.');
+  setStatus('Checking this device first. ' + (entry.preflightStatus || '')
+    + ' Then freeing her pinned brain and checking the smallest published version of ' + entry.name
+    + '. One model resident, peak about ' + plan.peakPlan.peakMB + ' MB against a '
+    + peakBudgetMB(DEVICE_PROFILE) + ' MB budget. Cancel works any time.');
   if (typeof window !== 'undefined' && typeof window.__zerefUnloadBrain === 'function') {
     const freedFirst = await window.__zerefUnloadBrain();
     if (!freedFirst) { loading = null; setPeak(false); document.body.classList.remove('model-loading'); showProgress(false); setStatus('Zeref is answering right now; try again when she finishes.'); renderShelf(); return; }
   }
   if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
   killWorker(); // never orphan a previous worker beside the new session
+  {
+    // Stale saved copies go before the new download needs the space.
+    // The chosen teacher copy and the current brain copy are kept.
+    const receipt = await evictStaleModelCaches({ keepTeacherId: entry.id, teacherMode: 'others' });
+    const text = evictReceiptText(receipt);
+    if (text) setStatus(text + ' Loading ' + entry.name + ' next. One model at a time.');
+    if (cancelled()) return;
+  }
+  if (window.__zerefClaimResident && !window.__zerefClaimResident('guest')) {
+    loading = null; setPeak(false);
+    document.body.classList.remove('model-loading');
+    showProgress(false);
+    setStatus('Another model is still loaded on this device. Unload it first so only one model is ready at a time, then tap Load again.');
+    renderShelf();
+    return;
+  }
+  if (window.__zerefLoadGuard) window.__zerefLoadGuard.begin('teacher');
   worker = spawnWorker(); // one worker probes and builds: library compiles once at the peak
   const probe = await probeModel(entry, worker);
   if (cancelled()) return;
   if (!probe.ok) {
+    if (window.__zerefLoadGuard) window.__zerefLoadGuard.fail();
+    try { window.__zerefSetModelResident && window.__zerefSetModelResident(false, 'guest'); } catch { /* governor flag is best effort */ }
     killWorker(); // a timed-out probe worker must not stay resident beside Talk
     await recordGuestLoadOutcome(entry, { dtype: 'probe', device: 'hub' }, false, probe.message);
     loading = null; setPeak(false);
@@ -414,6 +472,7 @@ async function loadModel(entry) {
     await recordGuestLoadOutcome(entry, attempts[i], result.ok, result.message);
     if (cancelled()) return;
     if (result.ok) {
+      if (window.__zerefLoadGuard) window.__zerefLoadGuard.succeed();
       loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype || attempts[i].dtype, device: attempts[i].device, mode };
       try { window.__zerefSetModelResident && window.__zerefSetModelResident(true, 'guest'); } catch { /* governor flag is best effort */ }
       clearCheckpoint();
@@ -428,6 +487,8 @@ async function loadModel(entry) {
     lastError = result.message;
   }
   if (cancelled()) return;
+  if (window.__zerefLoadGuard) window.__zerefLoadGuard.fail();
+  try { window.__zerefSetModelResident && window.__zerefSetModelResident(false, 'guest'); } catch { /* governor flag is best effort */ }
   killWorker(); // last attempt may have timed out with a session still building
   loading = null; setPeak(false);
   document.body.classList.remove('model-loading');
@@ -908,7 +969,7 @@ async function renderStorage() {
     if (navigator.storage && navigator.storage.estimate) {
       const est = await navigator.storage.estimate();
       if (est && typeof est.usage === 'number' && typeof est.quota === 'number') {
-        text += ' · ' + Math.round(est.usage / 1048576) + ' MB used of ' + Math.round(est.quota / 1048576) + ' MB available to this origin';
+        text += ' · about ' + Math.round(Math.max(0, est.quota - est.usage) / 1048576) + ' MB free of ' + Math.round(est.quota / 1048576) + ' MB this browser allows this site (' + Math.round(est.usage / 1048576) + ' MB used by saved models and memory)';
       }
     }
     el.textContent = text + '.';
