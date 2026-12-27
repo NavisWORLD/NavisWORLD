@@ -33,6 +33,8 @@ jobs:
         run: |
           node scripts/test_ui_cleanup_parity.mjs
           node scripts/test_galaxy_host.mjs
+      - name: Revamp settings demo and preflight contract
+        run: node scripts/test_revamp_contract.mjs
       - name: Zeref fluid call and deterministic audio engine contract
         run: node scripts/test_zeref_call_engine.mjs
       - name: Live Math memory, voice and mobile shell contracts

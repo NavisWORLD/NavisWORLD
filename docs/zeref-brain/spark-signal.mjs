@@ -57,6 +57,7 @@ export function evaluateSparkSignal(block, { publishedAtMs = null, nowMs = Date.
     status: 'absent',
     presence: null,
     vector36: zeros36(),
+    mask36: Array(36).fill(false),
     norm: null,
     saturationFraction: null,
     tick: null,
@@ -104,6 +105,7 @@ export function evaluateSparkSignal(block, { publishedAtMs = null, nowMs = Date.
     return base;
   }
   const mask = Array.isArray(block.mask36) && block.mask36.length === 36 ? block.mask36 : null;
+  base.mask36 = mask ? mask.map((v) => v === true) : Array(36).fill(true);
   base.vector36 = vector.map((value, i) => (mask && mask[i] !== true ? 0 : value));
   if (base.norm === null) {
     base.norm = Math.sqrt(base.vector36.reduce((sum, value) => sum + value * value, 0));

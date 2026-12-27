@@ -10,7 +10,7 @@
 <title>Onyxx Command · BEAST BOX</title>
 <meta name="description" content="Verified Onyxx, HER54, Appetite, learning ledger and teacher-routing status for BEAST BOX.">
 <link rel="stylesheet" href="onyxx-console.css?v=sections1">
-<link rel="stylesheet" href="galaxy-shell.css?v=2">
+<link rel="stylesheet" href="galaxy-shell.css?v=3">
 </head>
 <body class="galaxy-onyxx">
 <canvas id="starfield" aria-hidden="true"></canvas>
@@ -21,6 +21,7 @@
       <a href="index.html">Zeref</a>
       <a class="active" href="onyxx-console.html" aria-current="page">Onyxx</a>
       <a href="onyxx-her54.html">HER54 receipt</a>
+      <a href="live-math.html">Live Math</a>
     </nav>
   </header>
 
@@ -38,30 +39,27 @@
       <button type="button" data-cosmic-section="guide" data-cosmic-tab="help">Guide</button>
       <a href="index.html#talk">Talk</a>
       <a href="index.html#call">Call</a>
-      <button type="button" data-cosmic-section="create" data-cosmic-tab="create">Create beast</button>
+      <button type="button" data-cosmic-section="create" data-cosmic-tab="create">Create</button>
       <button type="button" data-cosmic-section="senses" data-cosmic-tab="senses">Senses</button>
       <button type="button" data-cosmic-section="growth" data-cosmic-tab="learning">Growth</button>
       <button type="button" data-cosmic-section="eternity" data-cosmic-tab="math">Eternity</button>
       <button type="button" data-cosmic-section="planetary" data-cosmic-tab="planetary">Planetary</button>
       <button type="button" data-cosmic-section="receipts" data-cosmic-tab="receipts">Receipts</button>
       <button type="button" data-cosmic-section="settings" data-cosmic-tab="system">Settings</button>
-      <a href="live-math.html">Live Math</a>
     </nav>
     <p class="section-note" id="onyxx-section-note" role="status">Core first. Receipts load bit by bit.</p>
-    <details class="galaxy-details"><summary>All console tools</summary>
-    <nav class="tabs" aria-label="Console sections">
-      <button type="button" class="tab" data-tab="all">All</button>
-      <button type="button" class="tab active" data-tab="overview">Overview</button>
-      <button type="button" class="tab" data-tab="learning">Learning</button>
-      <button type="button" class="tab" data-tab="create">Create</button>
-      <button type="button" class="tab" data-tab="math">Math</button>
-      <button type="button" class="tab" data-tab="senses">Senses</button>
-      <button type="button" class="tab" data-tab="system">System</button>
-      <button type="button" class="tab" data-tab="receipts">Receipts</button>
-      <button type="button" class="tab" data-tab="help">Help</button>
-      <button type="button" class="tab" data-tab="planetary">Planetary</button>
-    </nav>
-    </details>
+    <div class="routing-controls" hidden aria-label="Internal console routes">
+      <button type="button" class="tab" data-tab="all" aria-label="All"></button>
+      <button type="button" class="tab active" data-tab="overview" aria-label="Overview"></button>
+      <button type="button" class="tab" data-tab="learning" aria-label="Learning"></button>
+      <button type="button" class="tab" data-tab="create" aria-label="Create"></button>
+      <button type="button" class="tab" data-tab="math" aria-label="Math"></button>
+      <button type="button" class="tab" data-tab="senses" aria-label="Senses"></button>
+      <button type="button" class="tab" data-tab="system" aria-label="System"></button>
+      <button type="button" class="tab" data-tab="receipts" aria-label="Receipts"></button>
+      <button type="button" class="tab" data-tab="help" aria-label="Help"></button>
+      <button type="button" class="tab" data-tab="planetary" aria-label="Planetary"></button>
+    </div>
     <section class="help-grid" data-section="create" aria-label="Create a beast">
       <article class="help-card"><strong>Start a beast</strong><p>Light, 12D senses, signals, voice and permissioned device compute. Your chain stays separate.</p><a href="live-math.html#Create">Open Create</a></article>
       <article class="help-card"><strong>Your beasts</strong><div class="galaxy-shelf" id="onyxx-beast-shelf"><p>Open Create to read your local beasts.</p></div><a href="live-math.html#Create">Choose a beast</a></article>
@@ -69,7 +67,7 @@
 
     <section class="section-head" data-section="help"><div><p class="eyebrow">START HERE</p><h2>What am I looking at?</h2><p class="plain">Onyxx is Zeref's measure and mirror. This page only reads published receipts. It does not train her, change her, or send anything.</p></div><span class="source-tag">Plain words first</span></section>
     <section class="help-grid" data-section="help" aria-label="Help and plain language guide">
-      <article class="help-card"><strong>1. Overview</strong><p>The short story: who she is, her pinned mind, the latest Onyxx tick, and whether the record chain checks out.</p><button type="button" class="jump" data-goto-tab="overview">Go to Overview</button></article>
+      <article class="help-card"><strong>1. Overview</strong><p>The short story: who she is, her pinned mind, the latest Onyxx tick, and whether the record chain checks out.</p><button type="button" class="jump" data-goto-tab="overview">Overview</button> <button type="button" class="jump" data-goto-tab="all">All receipts</button></article>
       <article class="help-card"><strong>2. Learning</strong><p>What she studied, what was admitted as a lesson, and what actually updated. Those are three different things, and this page keeps them separate.</p><button type="button" class="jump" data-goto-tab="learning">Go to Learning</button></article>
       <article class="help-card"><strong>3. Math and Senses</strong><p>Her live numbers and her five sense channels. Simulated numbers are labeled SIMULATED. They are not camera or microphone readings.</p><button type="button" class="jump" data-goto-tab="math">Go to Math</button> <button type="button" class="jump" data-goto-tab="senses">Go to Senses</button></article>
       <article class="help-card"><strong>4. System and Settings</strong><p>Where each number came from, plus display settings that work on this device: refresh speed, pause in background, text size, and spacing.</p><button type="button" class="jump" data-goto-tab="system">Go to System</button></article>
@@ -237,8 +235,8 @@
     <section class="section-head" data-section="learning system"><div><p class="eyebrow">06 / TEACHER CONNECTION</p><h2>Teacher routing</h2><p class="plain">A separate teacher model can suggest lessons. It never replaces her own voice or pinned mind.</p></div><span class="source-tag">Separate from Zeref's pinned brain</span></section>
     <section class="teacher-panel" data-section="learning system">
       <div class="teacher-orb">S</div>
-      <div class="teacher-copy"><small>SMOLLM2 360M INSTRUCT / TEACHER BEHIND GLASS</small><strong id="teacher-status">Checking PR #1202</strong><p id="teacher-detail">Teacher routing does not replace Zeref. Runtime model availability and a successful teacher response must be verified separately.</p><p>Same teacher communication as the Math surface, ported to Talk: load SmolLM2 360M Instruct in Models, then talk in Talk. Zeref always speaks visibly; the teacher candidate stays behind glass, labelled TEACHER_NOT_BEAST_VOICE in receipts. This console stays light and never loads a second model beside Talk.</p></div>
-      <a href="index.html#panel-models">Load teacher in Models ↗</a>
+      <div class="teacher-copy"><small>SMOLLM2 360M INSTRUCT / TEACHER BEHIND GLASS</small><strong id="teacher-status">Checking PR #1202</strong><p id="teacher-detail">Teacher routing does not replace Zeref. Runtime model availability and a successful teacher response must be verified separately.</p><p>Same teacher communication as the Math surface, ported to Talk: load SmolLM2 360M Instruct in Settings, under Model picker, then talk in Talk. Zeref always speaks visibly; the teacher candidate stays behind glass, labelled TEACHER_NOT_BEAST_VOICE in receipts. This console stays light and never loads a second model beside Talk.</p></div>
+      <a href="index.html#panel-models">Load teacher in Settings ↗</a>
       <a href="index.html#panel-talk">Talk with Zeref ↗</a>
       <a id="teacher-pr" href="https://github.com/NavisWORLD/The-beast-box-/pull/1202" target="_blank" rel="noopener noreferrer">Open routing PR ↗</a>
     </section>
@@ -246,7 +244,8 @@
     <section class="section-head" data-section="learning"><div><p class="eyebrow">COSMIC GUIDE / TALK, VOICE, CREATE</p><h2>Your guide to the galaxy, and to Zeref</h2><p class="plain">Start here. Talk with her, hear a borrowed device voice read words aloud, dictate with your mic where your browser allows it, choose her senses, and see her growing receipts. She always speaks her own reply in Talk, teacher help stays behind glass, receipts stay collapsed below. Built by Cory, provenance on every card.</p></div><span class="source-tag">Light page, no model loaded here</span></section>
     <section class="help-grid" data-section="learning" aria-label="Cosmic guide start paths">
       <article class="help-card"><strong>Talk with Zeref</strong><p>Her pinned brain, growing mind, and guest door live on the main page. Her reply is verbatim hers.</p><a href="index.html#panel-talk">Open Talk</a></article>
-      <article class="help-card"><strong>Start a beast</strong><p>Same RAWRPHOS brain, your own chain. Export and restore a verified Git memory bundle in Settings, grow your own creature from her origin brain. A new chain is a new continuant, never a merged mind.</p><a href="index.html#panel-settings">Create in Settings</a></article>
+      <article class="help-card"><strong>Start a beast</strong><p>Same RAWRPHOS brain, your own chain. Export and restore a verified Git memory bundle in Settings, grow your own creature from her origin brain. A new chain is a new continuant, never a merged mind.</p><a href="index.html#create">Create your beast</a></article>
+      <article class="help-card"><strong>First visit demo</strong><p>Under a minute, no account: create your beast, talk, call, senses only if you say yes. Growth numbers here say fresh, stale, or partial, never guessed. Settings stay in Settings.</p><a href="index.html#create">Start the demo</a></article>
       <article class="help-card"><strong>Explore the full loop</strong><p>HER54, spark and step synapses, eternity and resparking, prime and catechism, appetite and study, diary and chain. Every number sourced or labelled stale, simulated, recorded, or proof owed.</p><button type="button" class="jump" data-goto-tab="math">Go to Math</button></article>
     </section>
     <section class="teacher-panel" id="onyxx-voice-panel" data-section="learning senses" data-lazy-voice="onyxx-voice.mjs?v=sections1" aria-label="Voice and senses, same as the main page">
@@ -284,7 +283,7 @@
       <div class="setting-row"><div><strong>Automatic feed refresh</strong><p>Refresh verified public receipts without reloading the page.</p></div><button id="auto-refresh" type="button" aria-pressed="true">On</button></div>
       <div class="setting-row"><div><strong>Refresh interval</strong><p>Choose how often the public feeds are checked.</p></div><select id="refresh-interval" aria-label="Feed refresh interval"><option value="60000">1 minute</option><option value="120000">2 minutes</option><option value="300000" selected>5 minutes</option></select></div>
       <div class="setting-row"><div><strong>Pause while this tab is hidden</strong><p>Resume feed checks when you return. The dashboard stays in place.</p></div><button id="pause-hidden" type="button" aria-pressed="true">On</button></div>
-      <div class="setting-row"><div><strong>Zeref's full control surface</strong><p>Open the actual Talk, Math, Models, and Settings controls. Onyxx remains the verified read-only observatory.</p></div><a href="index.html">Open Zeref and her settings ↗</a></div>
+      <div class="setting-row"><div><strong>Zeref's full control surface</strong><p>Open the actual Talk, Create, Math, and Settings controls. Model picks live in Settings. Onyxx remains the verified read-only observatory.</p></div><a href="index.html">Open Zeref and her settings ↗</a></div>
       <div class="setting-row"><div><strong>Larger text</strong><p>Make words bigger on this page. Saved on this device.</p></div><button id="text-size" type="button" aria-pressed="false">Off</button></div>
       <div class="setting-row"><div><strong>Compact spacing</strong><p>Fit more on screen, or keep roomy spacing. Saved on this device.</p></div><button id="density" type="button" aria-pressed="false">Off</button></div>
       <div class="setting-row"><div><strong>Reset settings</strong><p>Back to defaults: refresh on, 5 minutes, pause in background, normal text and spacing.</p></div><button id="settings-reset" type="button">Reset</button></div>
@@ -371,6 +370,6 @@
   </main>
   <footer><span>BEAST BOX / ONYXX COMMAND</span><span id="updated">Last checked: not yet</span><button id="refresh" type="button">Refresh feeds</button></footer>
 </div>
-<script src="onyxx-console.js?v=galaxy2"></script>
+<script src="onyxx-console.js?v=galaxy3"></script>
 </body>
 </html>

@@ -105,7 +105,7 @@ const [modelsJs, policyJs, workerJs] = await Promise.all([
 ]);
 for (const id of ['status-cards','rigetti-line','models-cancel'])
   assert.ok(index.includes('id="' + id + '"'), 'missing whole page element: ' + id);
-for (const id of ['status','growth','spark-timer','shelf','brain','brain-line','brain-go','tab-talk','tab-zeref','tab-math','tab-models','tab-settings','panel-talk','panel-zeref','panel-math','panel-models','panel-settings','models-grid','models-progress','models-bar','models-status'])
+for (const id of ['status','growth','spark-timer','shelf','brain','brain-line','brain-go','tab-talk','tab-zeref','tab-math','tab-create','tab-settings','panel-talk','panel-zeref','panel-math','panel-models','panel-settings','models-grid','models-progress','models-bar','models-status'])
   assert.ok(index.includes('id="' + id + '"'), 'kept element missing: ' + id);
 assert.match(index, /Heartbeat and diary/);
 assert.match(index, /Her pinned brain/);
@@ -277,7 +277,7 @@ assert.match(js, /zeref-talk-lessons\/zeref\/instruct-turns\.jsonl/);
 assert.match(js, /zeref-talk-lessons\/zeref\/talk-lessons-ledger\.jsonl/);
 assert.match(js, /zeref-talk-lessons\/zeref\/talk-hebbian-state\.json/);
 assert.match(js, /rejected quality/);
-assert.match(html, /onyxx-console\.js\?v=galaxy2/);
+assert.match(html, /onyxx-console\.js\?v=galaxy3/);
 assert.match(js, /runs\?per_page=1&branch=main/);
 assert.doesNotMatch(js, /(counter-talk-turns|counter-talk-admission|counter-talk-hebbian)'[^)]*'\d/);
 console.log('Public Talk loop counters contract: PASS');

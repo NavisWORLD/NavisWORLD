@@ -55,7 +55,18 @@ self.onmessage = async (e) => {
           variants[dtype] = { files: [], bytes: 0, error: err && err.message ? err.message : 'metadata unavailable' };
         }
       }
-      self.postMessage({ type: 'probe-result', modelId: msg.modelId, dtypes: Array.isArray(dtypes) ? dtypes : [], variants });
+      let architecture=null;
+      try{
+        if(/^[\w.-]+\/[\w.-]+$/.test(msg.modelId)){
+          const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+          try{
+            const res=await fetch('https://huggingface.co/'+msg.modelId+'/resolve/main/config.json',{signal:controller.signal});
+            if(res.ok&&res.body){const reader=res.body.getReader();let total=0,data='';const decoder=new TextDecoder();for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>65536){await reader.cancel();throw Error('Config too large')}data+=decoder.decode(value,{stream:true})}
+             const c=JSON.parse(data+decoder.decode());architecture={num_hidden_layers:c.num_hidden_layers,n_layer:c.n_layer,num_attention_heads:c.num_attention_heads,n_head:c.n_head,num_key_value_heads:c.num_key_value_heads,hidden_size:c.hidden_size,n_embd:c.n_embd,head_dim:c.head_dim};}
+          }finally{clearTimeout(timer)}
+        }
+      }catch{}
+      self.postMessage({ type: 'probe-result', modelId: msg.modelId, dtypes: Array.isArray(dtypes) ? dtypes : [], variants,architecture });
     } catch (err) {
       self.postMessage({ type: 'probe-error', modelId: msg.modelId, message: err && err.message ? err.message : 'model capability probe failed' });
     }
@@ -63,6 +74,7 @@ self.onmessage = async (e) => {
   }
 
   if (msg.type === 'load') {
+    let stage='preflight';
     try {
       // Guard: Transformers.js 4.3.2 accepts only auto, fp32, fp16, q8,
       // int8, uint8, q4, bnb4, q4f16. A bad dtype used to reach the library
@@ -71,6 +83,7 @@ self.onmessage = async (e) => {
       const VALID_DTYPES = ['auto', 'fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'q2', 'q1', 'bnb4', 'q4f16', 'q2f16', 'q1f16'];
       if (VALID_DTYPES.indexOf(msg.dtype) === -1) throw new Error('unsupported dtype ' + msg.dtype + '; use one of ' + VALID_DTYPES.join(', '));
       if (!msg.preflight || msg.preflight.schema !== 'zeref-model-preflight/v1' || msg.preflight.allowed !== true || !Number.isFinite(msg.preflight.modelBytes) || !Number.isFinite(msg.preflight.peakMB) || !Number.isFinite(msg.preflight.budgetMB) || msg.preflight.peakMB > msg.preflight.budgetMB) throw new Error('Model preflight refused');
+      stage='runtime import';
       const { pipeline, env } = await loadLib();
       env.allowLocalModels = false;
       env.useBrowserCache = true;
@@ -95,13 +108,18 @@ self.onmessage = async (e) => {
         enableCpuMemArena: false,
         enableMemPattern: false,
       };
-      self.postMessage({ type: 'progress', status: 'starting', file: 'smallest published version, ' + (msg.mode || 'resident') + ' mode', progress: 0 });
+      stage='download/cache or runtime allocation';
+      self.postMessage({ type: 'progress', stage, status: 'starting', file: 'smallest published version, ' + (msg.mode || 'resident') + ' mode', progress: 0 });
       generator = await pipeline('text-generation', msg.modelId, {
         dtype: selectedDtype,
         device: msg.device,
         session_options: sessionOptions,
         progress_callback: (p) => {
-          self.postMessage({
+          if(p?.status==='ready')stage='runtime ready';
+          else if(p?.file&&/tokenizer|vocab|merges/i.test(p.file))stage='tokenizer';
+          else if(p?.status==='done')stage='parse / '+(msg.device==='webgpu'?'GPU allocation':'WASM allocation');
+          else if(p?.file)stage='download/cache';
+          self.postMessage({stage,
             type: 'progress',
             status: p && p.status,
             file: p && p.file,
@@ -111,6 +129,7 @@ self.onmessage = async (e) => {
           });
         },
       });
+      stage='tokenizer / template configuration';
       let chatTemplate = false;
       if (msg.isChat && generator.tokenizer
         && typeof generator.tokenizer.apply_chat_template === 'function') {
@@ -125,7 +144,7 @@ self.onmessage = async (e) => {
         }
       }
       loadedId = msg.modelId;
-      self.postMessage({ type: 'loaded', modelId: msg.modelId, chatTemplate, dtype: selectedDtype });
+      self.postMessage({ type: 'loaded', modelId: msg.modelId, chatTemplate, dtype: selectedDtype,stage:'loaded; first token not run' });
     } catch (err) {
       generator = null;
       loadedId = null;
@@ -134,6 +153,7 @@ self.onmessage = async (e) => {
         modelId: msg.modelId,
         dtype: msg.dtype,
         device: msg.device,
+        stage,
         errorName: err && err.name ? err.name : 'Error',
         stack: err && err.stack ? String(err.stack).slice(0, 2400) : '',
         message: err && err.message ? err.message : 'model load failed',
@@ -167,8 +187,8 @@ async function handleGenerate(msg) {
       });
       const text = extractText(out, msg.isChat ? null : msg.prompt);
       await new Promise((r) => setTimeout(r, 0)); // yield so KV/output buffers can release
-      self.postMessage({ type: 'done', id: msg.id, text });
+      self.postMessage({ type: 'done', id: msg.id, text,stage:text.trim()?'first token / generation passed':'empty generation' });
     } catch (err) {
-      self.postMessage({ type: 'error', id: msg.id, message: err && err.message ? err.message : 'generation failed' });
+      self.postMessage({ type: 'error', id: msg.id, stage:'first token / generation',message: err && err.message ? err.message : 'generation failed' });
     }
 }

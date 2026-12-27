@@ -33,7 +33,10 @@ try:
         page.goto(base + "index.html")
         page.wait_for_function("Boolean(window.__zerefOpenSection)")
         assert page.locator("#panel-talk").is_visible()
-        assert not page.locator("#status-chips").is_visible()
+        assert page.locator("#status-chips").is_visible()
+        assert page.locator("#status-chips button").count()==8
+        assert page.locator("nav.section-bar button").all_inner_texts()==["Guide","Talk","Call","Create","Senses","Growth","Eternity","Planetary","Receipts","Settings"]
+        assert page.locator("#tab-models").count() == 0
         assert not page.locator("#grow-strip").is_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.evaluate("window.__sameDocument=42")
@@ -46,6 +49,8 @@ try:
         assert page.evaluate("window.__sameDocument===42")
         page.click('[data-section="create"]')
         page.wait_for_selector("#main-beast-shelf a")
+        assert not page.locator("#panel-settings").is_visible()
+        assert page.locator("#create-continuant").is_visible()
         assert name in page.locator("#main-beast-shelf").inner_text()
         # Exact cache delete in real CacheStorage with disposable fixture keys.
         result = page.evaluate("""async ()=>{

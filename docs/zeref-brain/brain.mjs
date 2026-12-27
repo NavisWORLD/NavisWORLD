@@ -27,86 +27,95 @@ export async function readManifest(name = 'manifest.json') {
   return r.json();
 }
 
-async function cachedModel(man) {
+// Lean load path (2026-12-26 iPhone crash root fix). The old path held
+// three copies of the 96 MiB weights at the session-build moment: the
+// Blob parts, the whole-file copy the runtime fetched from the blob
+// URL, and the weights inside the runtime. The old comment claimed
+// the blob URL avoided the second copy; it did not, the runtime reads
+// a URL with fetch plus arrayBuffer, and the Blob stayed alive behind
+// the object URL until after the build. Estimated peak was about
+// 461 MB against the 450 MB phone budget and Safari killed the tab.
+// Now chunks stream into one preallocated buffer, the buffer is
+// handed straight to the runtime, and no object URL exists at all.
+// Peak holds two copies, about 365 MB by the same estimate.
+async function cachedBytes(man, onProgress) {
   if (!('caches' in self)) return null;
   try {
     const c = await caches.open(CACHE);
     const hit = await c.match(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
     if (!hit) return null;
-    // Governor: never materialize the whole brain in the JS heap just to
-    // re-hash it. The cache key is the manifest sha256 and every chunk was
-    // sha256 verified before assembly, so size plus key is the receipt.
-    const blob = await hit.blob();
-    if (blob.size === man.onnx.bytes) return blob;
+    // The cache key is the manifest sha256 and every chunk was sha256
+    // verified before the copy was saved, so size plus key is the
+    // receipt. Read the saved copy straight into one buffer.
+    const bytes = new Uint8Array(await hit.arrayBuffer());
+    if (bytes.byteLength === man.onnx.bytes) {
+      onProgress({ phase: 'verified from this device cache', loaded: man.onnx.bytes, total: man.onnx.bytes });
+      return bytes;
+    }
     await c.delete(hit.url || new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
   } catch { /* storage unavailable: download instead */ }
   return null;
 }
 
-async function storeModel(man, blob) {
+async function storeModel(man, bytes) {
   if (!('caches' in self)) return false;
   try {
     const c = await caches.open(CACHE);
     for (const req of await c.keys()) if (!req.url.endsWith(man.onnx.sha256)) await c.delete(req); // older pins
     await c.put(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href,
-      new Response(blob, { headers: { 'Content-Type': 'application/octet-stream', 'X-Zeref-Bytes': String(man.onnx.bytes) } }));
+      new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(bytes.byteLength), 'X-Zeref-Bytes': String(man.onnx.bytes) } }));
     return true;
   } catch { return false; }
 }
 
-// Crash fix (2026-12-04): a blob URL for the verified model already sitting in
-// Cache Storage. Building the ONNX session from this URL lets ONNX Runtime
-// read the bytes straight from the cache instead of from a second 96.7 MB
-// copy in the JS heap, so the big buffer can be freed BEFORE the session is
-// created. On a phone the old path held the JS copy and the WASM heap copy
-// at the same time, on top of the WASM compile spike, and iOS Safari killed
-// the tab for it. Returns null when the cache entry is missing.
-async function cachedModelUrl(man) {
-  if (!('caches' in self)) return null;
-  try {
-    const c = await caches.open(CACHE);
-    const hit = await c.match(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
-    if (!hit) return null;
-    return URL.createObjectURL(await hit.blob());
-  } catch { return null; }
-}
-
-// The verified ONNX bytes for a manifest (cache first when useCache, else download + sha256 checks).
-// Shared by loadBrain and the replay test page (parity.html), which passes useCache:false so a test
-// build never replaces the page's cached brain. onProgress({phase, loaded, total})
+// The verified ONNX bytes for a manifest (cache first when useCache,
+// else streamed download with per-chunk sha256 checks). One buffer
+// total: chunks stream into their slice of it, so resident memory
+// during download is the one buffer plus one small network piece.
+// Shared by loadBrain and the replay test page (parity.html), which
+// passes useCache:false so a test build never replaces the cached
+// brain. onProgress({phase, loaded, total}); signal cancels.
 export async function modelBytes(man, onProgress = () => {}, { useCache = true, signal = null } = {}) {
-  if(signal?.aborted)throw Error('Stopped before model download');
-  let blob = useCache ? await cachedModel(man) : null, from = 'cache';
-  if (blob) onProgress({ phase: 'verified from this device cache', loaded: man.onnx.bytes, total: man.onnx.bytes });
-  else {
-    from = 'download';
-    // Chunked streaming assembly: verify one chunk, keep it as a Blob
-    // part, release its JS buffer. Resident JS heap stays near one chunk
-    // instead of the whole brain, so iOS does not reclaim the tab.
-    const parts = [];
-    let off = 0;
-    for (const ch of man.onnx.chunks) {
-      if(signal?.aborted)throw Error('Stopped before next model chunk');
-      const r = await fetch(new URL(ch.file, BASE), { cache: 'no-cache', signal: signal||undefined });
-      if (!r.ok) throw new Error(ch.file + ' HTTP ' + r.status);
-      // One resident copy per chunk: hash the buffer, then hand that same
-      // buffer to the Blob and drop our reference. The old path held the
-      // Blob part and its arrayBuffer copy at once, doubling a 47 MB chunk
-      // at the peak.
-      let buf = new Uint8Array(await r.arrayBuffer());
-      if(signal?.aborted)throw Error('Stopped before model verification');
-      if (buf.byteLength !== ch.bytes) throw new Error(ch.file + ' size mismatch');
-      if ((await sha256Hex(buf)) !== ch.sha256) throw new Error(ch.file + ' failed its sha256 check');
-      parts.push(new Blob([buf], { type: 'application/octet-stream' })); off += buf.byteLength;
-      buf = null;
-      onProgress({ phase: 'downloading', loaded: off, total: man.onnx.bytes });
-      await new Promise((resolve) => setTimeout(resolve, 0)); // yield, let GC and paint run
-    }
-    if (off !== man.onnx.bytes) throw new Error('rebuilt brain size mismatch');
-    blob = new Blob(parts, { type: 'application/octet-stream' });
-    onProgress({ phase: 'checking sha256', loaded: off, total: man.onnx.bytes });
+  if (signal && signal.aborted) throw new Error('Stopped before model download');
+  if (useCache) {
+    const cached = await cachedBytes(man, onProgress);
+    if (cached) return { bytes: cached, buf: cached, blob: null, from: 'cache' };
   }
-  return { buf: blob, blob, from };
+  const bytes = new Uint8Array(man.onnx.bytes);
+  let off = 0;
+  for (const ch of man.onnx.chunks) {
+    if (signal && signal.aborted) throw new Error('Stopped before next model chunk');
+    const r = await fetch(new URL(ch.file, BASE), { cache: 'no-cache', signal: signal || undefined });
+    if (!r.ok) throw new Error(ch.file + ' HTTP ' + r.status);
+    let got = 0;
+    if (r.body && typeof r.body.getReader === 'function') {
+      const reader = r.body.getReader();
+      for (;;) {
+        if (signal && signal.aborted) { try { await reader.cancel(); } catch { /* already closed */ } throw new Error('Stopped before model verification'); }
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (got + value.byteLength > ch.bytes) throw new Error(ch.file + ' size mismatch');
+        bytes.set(value, off + got);
+        got += value.byteLength;
+        onProgress({ phase: 'downloading', loaded: off + got, total: man.onnx.bytes });
+      }
+    } else {
+      const buf = new Uint8Array(await r.arrayBuffer());
+      if (buf.byteLength !== ch.bytes) throw new Error(ch.file + ' size mismatch');
+      bytes.set(buf, off);
+      got = buf.byteLength;
+      onProgress({ phase: 'downloading', loaded: off + got, total: man.onnx.bytes });
+    }
+    if (got !== ch.bytes) throw new Error(ch.file + ' size mismatch');
+    if ((await sha256Hex(bytes.subarray(off, off + ch.bytes))) !== ch.sha256) {
+      throw new Error(ch.file + ' failed its sha256 check');
+    }
+    off += ch.bytes;
+    await new Promise((resolve) => setTimeout(resolve, 0)); // yield, let GC and paint run
+  }
+  if (off !== man.onnx.bytes) throw new Error('rebuilt brain size mismatch');
+  onProgress({ phase: 'checking sha256', loaded: off, total: man.onnx.bytes });
+  return { bytes, buf: bytes, blob: null, from: 'download' };
 }
 
 export async function verifiedTokenizer(man) {
@@ -120,8 +129,11 @@ export async function verifiedTokenizer(man) {
 // onProgress({phase, loaded, total})
 export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   const t0 = performance.now();
-  let { buf, from } = await modelBytes(man, onProgress,{signal:opts.signal});
-  if(opts.signal?.aborted)throw Error('Stopped before tokenizer');
+  const custom = opts.adaptiveStore || null;
+  if(custom && (typeof custom.restore !== 'function' || typeof custom.save !== 'function' || typeof opts.sessionKey !== 'string' || !opts.sessionKey.startsWith('beast-local-'))) throw new Error('Local beast requires explicit isolated adaptive storage');
+  const restoreState=custom?custom.restore:restoreHebbianFastState,saveState=custom?custom.save:saveHebbianFastState;
+  let { bytes, from } = await modelBytes(man, onProgress, { signal: opts.signal || null });
+  if (opts.signal && opts.signal.aborted) { bytes = null; throw new Error('Stopped before tokenizer'); }
   const tokenizer = await verifiedTokenizer(man);
   // The quantum-record dice (default reply mode). If the record can't be read or verified, the page says so
   // and replies stay greedy; nothing is invented in its place.
@@ -134,34 +146,33 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     try { record = await loadRecord(BASE); } catch (err) { recordError = err && err.message ? err.message : 'quantum record unavailable'; }
   }
   onProgress({ phase: 'starting his brain', loaded: man.onnx.bytes, total: man.onnx.bytes });
-  // Crash fix (2026-12-04): the verified bytes are already in Cache Storage
-  // (from === 'cache', or just stored above after a download), so build the
-  // session from the cache entry and drop the JS copy first. The old path
-  // handed the live 96.7 MB buffer to InferenceSession.create, so the JS heap
-  // copy, the WASM heap copy, and the WASM compile spike all peaked together
-  // and iOS Safari killed the tab. When the cache entry is unavailable for
-  // any reason, fall back to creating from the buffer we still hold.
-  if(opts.signal?.aborted)throw Error('Stopped before model allocation');
-  let sessionUrl = null;
-  const stored = from === 'download' ? await storeModel(man, buf) : true;
-  sessionUrl = URL.createObjectURL(buf);
-  let session;
-  // Leanest session build on a phone: WASM only, graph optimizer off,
-  // sequential execution, one thread. Same shape the guest worker uses.
-  const sessionOptions = { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled', executionMode: 'sequential', intraOpNumThreads: 1, interOpNumThreads: 1, enableCpuMemArena: false, enableMemPattern: false }; // no retained arena growth across turns on a phone
-  if (sessionUrl) {
-    buf = null; // free the JS copy before the WASM heap copy peaks
-    try {
-      session = await ort.InferenceSession.create(sessionUrl, sessionOptions);
-    } finally {
-      URL.revokeObjectURL(sessionUrl);
+  if (opts.signal && opts.signal.aborted) { bytes = null; throw new Error('Stopped before model allocation'); }
+  // Save the downloaded copy before the session build, then read it
+  // back as the one buffer handed to the runtime. If the build gets
+  // the tab killed, the saved copy is already here and the retry opens
+  // it lean instead of downloading again. When saving fails (quota),
+  // the buffer we hold is used directly and the receipt says so.
+  let stored = from === 'cache';
+  if (from === 'download') {
+    stored = await storeModel(man, bytes);
+    if (stored) {
+      bytes = null; // drop the download buffer before the read-back peak
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      bytes = await cachedBytes(man, () => {});
+      if (!bytes) throw new Error('saved brain copy could not be read back on this device');
     }
-  } else {
-    // Cache entry unavailable: create from the verified buffer we still hold.
-    session = await ort.InferenceSession.create(await buf.arrayBuffer(), sessionOptions);
-    buf = null;
   }
-  if(opts.signal?.aborted){await session.release();throw Error('Stopped and model released')}
+  // Leanest session build on a phone: WASM only, graph optimizer off,
+  // sequential execution, one thread. The buffer goes straight to the
+  // runtime: no blob, no object URL, no fetched third copy.
+  const sessionOptions = { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled', executionMode: 'sequential', intraOpNumThreads: 1, interOpNumThreads: 1, enableCpuMemArena: false, enableMemPattern: false }; // no retained arena growth across turns on a phone
+  let session;
+  try {
+    session = await ort.InferenceSession.create(bytes, sessionOptions);
+  } finally {
+    bytes = null; // the runtime holds its own weights now; drop ours
+  }
+  if (opts.signal && opts.signal.aborted) { try { await session.release(); } catch { /* already released */ } throw new Error('Stopped and model released'); }
   // Conditioning geometry, fail-closed both ways. Old pins declare
   // condition54 / 54 / cond54_direct and must still load (rollback).
   // New pins declare condition62 / 62 / cond62_direct. The graph must
@@ -175,7 +186,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   try {
     conditionSpec = resolveConditioningSpec(man);
   } catch (err) {
-    try { session.release(); } catch { /* failed capability check */ }
+    try { await session.release(); } catch { /* failed capability check */ }
     throw err;
   }
   const inputNames = Array.isArray(session.inputNames) ? session.inputNames : [];
@@ -202,19 +213,19 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     const graphHasSpec = conditionSpec.dimensions === 62 ? hasCondition62 : hasCondition54;
     const graphHasOther = conditionSpec.dimensions === 62 ? hasCondition54 : hasCondition62;
     if (!graphHasSpec || graphHasOther || !conditionWeightGate) {
-      try { session.release(); } catch { /* failed capability check */ }
+      try { await session.release(); } catch { /* failed capability check */ }
       throw new Error('manifest requires trained ' + conditionSpec.input
         + ' direct input (' + conditionSpec.dimensions + 'D, ' + conditionSpec.path
         + '), but the verified ONNX session does not provide it');
     }
   }
   if (!conditionSpec && (hasCondition54 || hasCondition62)) {
-    try { session.release(); } catch { /* failed capability check */ }
+    try { await session.release(); } catch { /* failed capability check */ }
     throw new Error('ONNX session has an undeclared condition input; refusing an ambiguous model contract');
   }
   const cached = stored;
-  const sessionKey = 'bb-deada969';
-  const restored = await restoreHebbianFastState({
+  const sessionKey = custom?opts.sessionKey:'bb-deada969';
+  const restored = await restoreState({
     sessionKey,
     expectedCheckpointPin: man.provenance.training_steps,
   });
@@ -260,7 +271,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
             && (opts.conditionDiagnostics ?? opts.condition54Diagnostics) === true });
       try {
         const nextStepCount = adaptiveStepCount + 1;
-        const saved = await saveHebbianFastState({
+        const saved = await saveState({
           sessionKey,
           checkpointPin: man.provenance.training_steps,
           stepCount: nextStepCount,
@@ -268,7 +279,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
         });
         adaptiveFastState = Float32Array.from(result.fastState);
         adaptiveStepCount = nextStepCount;
-        return { ...result, adaptiveState: { persisted: true, turn: nextStepCount, sha256: saved.sha256 } };
+        return { ...result, adaptiveState: { persisted: !custom, staged: !!custom, turn: nextStepCount, sha256: saved.sha256 } };
       } catch (err) {
         return { ...result, adaptiveState: { persisted: false,
           error: err && err.message ? err.message : 'adaptive state persistence failed' } };

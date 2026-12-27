@@ -102,7 +102,7 @@
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
     presence: ['talking-presence.mjs?v=fold1'],
-    models: ['onyxx-models.mjs?v=galaxy2'],
+    models: ['onyxx-models.mjs?v=galaxy3'],
     settings: ['onyxx-device-compute.mjs?v=talkfix1'],
     providers: ['onyxx-providers.mjs?v=talkfix1'],
     memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],
@@ -118,17 +118,17 @@
     groups[name].forEach(function (src) { import('./' + src).catch(function () { /* tab stays usable */ }); });
   }
   window.__zerefLoadGroup = loadGroup;
-  var tabGroups = { 'tab-models': 'models', 'tab-settings': 'settings', 'tab-math': 'math', 'tab-zeref': 'zeref', 'tab-info': 'ledger' };
+  var tabGroups = { 'tab-settings': 'settings', 'tab-math': 'math', 'tab-zeref': 'zeref', 'tab-info': 'ledger' };
   Object.keys(tabGroups).forEach(function (id) {
     var t = document.getElementById(id);
     if (t) t.addEventListener('click', function () { loadGroup(tabGroups[id]); }, { once: true });
   });
-  [['advanced-providers','providers'],['advanced-memory','memory']].forEach(function (pair) {
+  [['model-shelf-settings','models'],['advanced-providers','providers'],['advanced-memory','memory']].forEach(function (pair) {
     var detail = document.getElementById(pair[0]);
     if (detail) detail.addEventListener('toggle', function () { if (detail.open) loadGroup(pair[1]); });
   });
   var recover = document.getElementById('safe-small-model');
-  if(recover)recover.addEventListener('click',function(){window.__zerefAllowSmallHelperOnce=true;var t=document.getElementById('tab-models');if(t)t.click();loadGroup('models')});
+  if(recover)recover.addEventListener('click',function(){window.__zerefAllowSmallHelperOnce=true;var t=document.getElementById('tab-settings');if(t)t.click();var shelf=document.getElementById('model-shelf-settings');if(shelf)shelf.open=true;loadGroup('models')});
   var msg = document.getElementById('msg');
   if (msg && !safe) msg.addEventListener('focus', function () {
     // Presence is a layer beside the composer, never a peak beside a

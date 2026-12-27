@@ -31,9 +31,8 @@ try:
         # Bit by bit: the models layer and HER54 runtime load on the
         # Models tap, never all at once at idle. Take the real user
         # path before asking for the runtime.
-        if not page.locator("#tab-models").is_visible():
-            page.locator("details").filter(has=page.locator("#tab-models")).locator("summary").click()
-        page.click("#tab-models")
+        page.click('[data-section="settings"]')
+        page.click("#settings-models-link")
         page.wait_for_function("() => !!window.__onyxxPhysicsRuntime", timeout=60000)
         results = page.evaluate("""async (models) => {
           const {collectDeviceInputs,planModelPreflight}=await import('./model-preflight.mjs');

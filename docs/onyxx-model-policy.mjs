@@ -59,9 +59,9 @@ export function modelMode(model, profile = null) {
 }
 
 export function modelModeLabel(mode) {
-  if (mode === 'resident') return 'Resident mode: fits this device comfortably.';
-  if (mode === 'slow') return 'Slow streaming mode: much bigger than this device comfort guide. Only a measured variant which fits may load. Expect a long first download and slow replies.';
-  return 'Streaming mode: bigger than this device comfort guide. Only a measured variant which fits may load. Expect a longer first download and slower replies.';
+  if (mode === 'resident') return 'Resident candidate; measured admission required.';
+  if (mode === 'slow') return 'Slow candidate; measured admission required.';
+  return 'Streaming candidate; measured admission required.';
 }
 
 // Conservative shelf estimate, not a substitute for measured preflight.
@@ -126,12 +126,27 @@ export function modelLoadAttempts(model, profile, availableDtypes = null, measur
   return attempts;
 }
 
-// Shelf order: SmolLM2 class first for phones, then comfortable resident
+// Candidates only, not permission to allocate. A measured tiny q8 or fp32
+// graph may fit while an unmeasured q4 may not. Never fall through to auto.
+export function measuredVariantCandidates(profile,variants={}){
+ const gpuOnly=new Set(['fp16','q4f16','q2f16','q1f16']);
+ const supported=new Set(['fp32','fp16','q8','int8','uint8','q4','q2','q1','bnb4','q4f16','q2f16','q1f16']);
+ const candidates=[];
+ for(const [dtype,v] of Object.entries(variants)){
+  if(!supported.has(dtype)||v?.complete!==true||!Number.isFinite(v.bytes)||v.bytes<=0)continue;
+  if(profile?.hasWebGPU)candidates.push({dtype,device:'webgpu',bytes:v.bytes});
+  if(!gpuOnly.has(dtype))candidates.push({dtype,device:'wasm',bytes:v.bytes});
+ }
+ return candidates.sort((a,b)=>a.bytes-b.bytes||(a.device==='webgpu'?-1:1)-(b.device==='webgpu'?-1:1));
+}
+
+// Shelf order: SmolLM2 class first for desktop, smallest for a phone
 // models, chat voices before base voices, smaller first. Nothing hidden.
 export function modelShelfOrder(models, profile = null) {
   const modeRank = { resident: 0, streaming: 1, slow: 2 };
   const smolRank = (m) => (/smollm/i.test(String((m && m.name) || '') + ' ' + String((m && m.id) || '')) ? 0 : 1);
   return [...models].sort((a, b) => {
+    if(profile?.constrained){const diff=estimateModelMB(a)-estimateModelMB(b);if(Number.isFinite(diff)&&diff!==0)return diff;}
     const bySmol = smolRank(a) - smolRank(b);
     if (bySmol) return bySmol;
     const byMode = modeRank[modelMode(a, profile)] - modeRank[modelMode(b, profile)];

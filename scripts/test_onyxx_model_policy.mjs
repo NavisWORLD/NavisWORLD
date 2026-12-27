@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, modelMode, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, decompressFoldedPages, peakPlanMB, teacherGenerationPlan } from '../docs/onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, measuredVariantCandidates, modelModeLabel, modelMode, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, decompressFoldedPages, peakPlanMB, teacherGenerationPlan } from '../docs/onyxx-model-policy.mjs';
 import { compareLedgerRows } from '../docs/zeref-brain/git-sync.mjs';
 
 const iphone = createDeviceModelProfile({ isIOS: true, hasWebGPU: false, deviceMemory: 6 });
@@ -27,7 +27,7 @@ const ordered = modelShelfOrder([
   { name: 'SmolLM2 360M', kind: 'base', sizeMB: 369 },
   { name: 'SmolLM2 135M Instruct', kind: 'chat', sizeMB: 182 },
 ], iphone).map((m) => m.name);
-assert.deepEqual(ordered.slice(0, 2), ['SmolLM2 135M Instruct', 'SmolLM2 360M']);
+assert.deepEqual(ordered.slice(0, 2), ['Tiny base', 'SmolLM2 135M Instruct']);
 // Default iOS path: ONE smallest attempt, no retry storm at the peak.
 assert.deepEqual(modelLoadAttempts(small, iphone), [{ dtype: 'q4', device: 'wasm' }]);
 assert.deepEqual(modelLoadAttempts(small, iphone, ['q4', 'q2'], { q4: 90000000, q2: 50000000 }),
@@ -154,3 +154,8 @@ assert.equal(teacher360.greedy, false);
 assert.equal(teacher360.temperature, 0.7);
 assert.equal(teacher360.topP, 0.9);
 assert.equal(teacher360.promptMode, 'compact');
+
+assert.doesNotMatch(modelModeLabel('resident'),/fits.*comfortably/i);
+const variants={q4:{complete:true,bytes:90e6},q8:{complete:true,bytes:30e6},fp32:{complete:false,bytes:1},auto:{complete:true,bytes:1}};
+assert.deepEqual(measuredVariantCandidates(iphone,variants).map(x=>x.dtype),['q8','q4']);
+assert.deepEqual(measuredVariantCandidates(mobileGpu,variants).slice(0,2).map(x=>x.device),['webgpu','wasm']);

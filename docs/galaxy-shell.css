@@ -74,3 +74,9 @@ body.galaxy-main,body.galaxy-onyxx,body.galaxy-math{background:radial-gradient(e
 .galaxy-main .call-screen>*{flex-shrink:0}
 .galaxy-main .call-actions{position:sticky;bottom:0;z-index:2;background:#0b1020;padding:8px 0 calc(8px + env(safe-area-inset-bottom));width:100%}
 @media(max-width:600px){.galaxy-main .call-screen{gap:8px;padding-top:calc(env(safe-area-inset-top) + 12px)}.galaxy-main .call-avatar{width:104px;height:104px}.galaxy-main .call-screen h2{margin:3px 0}.galaxy-main .call-screen p{margin:4px 0}}
+
+/* One public nav; internal routing controls never appear as duplicate tabs. */
+.routing-controls[hidden]{display:none!important}
+.galaxy-main .status-chips{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;mask-image:none;margin:6px 0;padding:4px 0;gap:5px}
+.galaxy-main .status-chip{white-space:nowrap;flex:0 0 auto;font-size:12px;min-height:38px;padding:7px 12px;background:var(--galaxy-panel);color:var(--galaxy-muted);border-color:var(--galaxy-line)}
+.galaxy-main .hero-actions button.command-link,.galaxy-main .hero-actions button.hero-help{font:inherit;font-size:12px;min-height:40px;padding:6px 10px;cursor:pointer;border-radius:12px;border:1px solid var(--galaxy-line);background:transparent;color:var(--galaxy-mint)}

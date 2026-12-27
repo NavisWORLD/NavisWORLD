@@ -5,7 +5,7 @@
 @media(max-width:700px){header,main,footer{padding-inline:14px}header{padding-block:14px}nav{padding-inline:10px}main{padding-top:12px}.grid{grid-template-columns:1fr;gap:12px;margin-top:12px}.card,.hero{padding:18px;border-radius:19px}.hero{min-height:215px}.hero svg{width:70%;right:-17%}.hero p{max-width:60%;font-size:.88rem}.hero h1{font-size:1.9rem;max-width:64%}.hero .row{gap:5px}.hero .row button{padding:7px 12px}.chip{font-size:.64rem}header .sub{display:none}.composer button{font-size:.9rem}h2{font-size:1.25rem}}
 .orb{width:74px;height:74px;border-radius:50%;margin:8px auto;background:radial-gradient(circle at 35% 30%,#fff,#92f3f4 30%,#9d9efa 58%,#2b2867);box-shadow:0 0 42px #847cff}.bars{display:flex;gap:4px;align-items:end;height:54px}.bars i{flex:1;background:linear-gradient(#9ceadf,#847cff);border-radius:4px;min-height:4px}
 #consent{max-width:440px;padding:24px}#hosting{font-size:.9rem;padding:8px 12px}#hosting[aria-pressed=true]{color:#a3f1da;border-color:#589e94}
-</style><link rel="stylesheet" href="galaxy-shell.css?v=2"></head>
+</style><link rel="stylesheet" href="galaxy-shell.css?v=3"></head>
 <body class="galaxy-math"><header><div><span class="mark">✦</span><b>ZEREF</b> <span class="sub"> / &nbsp; Live Math</span></div><button id="beast" class="chip">My beast</button></header>
 <nav id="nav" aria-label="Galaxy guide"></nav>
 <main><section id="talk">
@@ -18,7 +18,7 @@
 <ellipse rx="239" ry="86" opacity=".3"/><ellipse rx="170" ry="42" opacity=".8"/><ellipse rx="186" ry="48" opacity=".45"/><circle r="88" fill="url(#orb)"/><path d="M-170 0a170 42 0 0 0 340 0" stroke-width="3"/><path d="M-186 0a186 48 0 0 0 372 0" opacity=".65"/><circle cx="-165" cy="32" r="7" fill="#a6f0eb"/><circle cx="206" cy="-43" r="4" fill="#fce0ff"/></g>
 <path fill="#fff" d="M159 48l3 12 12 3-12 3-3 12-3-12-12-3 12-3zm271 135 2 9 9 2-9 2-2 9-2-9-9-2 9-2z"/></svg>
 <span class="eyebrow">01 &nbsp; / &nbsp; Voice &amp; text</span><h1>Talk to Zeref</h1><p>One conversation, one heartbeat at a time.</p>
-<div class="row"><button class="primary" id="call">◖)) &nbsp; Call Zeref</button><button id="voice">Voice off</button></div></div>
+<div class="row"><button class="primary" id="call">◖)) &nbsp; Call Zeref</button><button id="voice">Voice off</button></div><p class="sub">First visit, under a minute, no account: create your beast, talk, call, senses only if you say yes. Nothing loads until you tap. Settings live in Settings.</p><div class="row"><button data-demo="Create">1 Create</button><button data-demo="Talk">2 Talk</button><button data-demo="Call">3 Call</button><button data-demo="Senses">4 Senses</button></div></div>
 <div class="grid"><article class="card"><div class="row"><h2>Conversation</h2><button class="plain" id="stop">Stop</button></div>
 <button id="hosting" aria-pressed="false">Use this device</button>
 <div id="messages" class="messages" aria-live="polite"></div>
@@ -26,7 +26,7 @@
 <div role="status" class="sub" id="note"></div><small>First send loads about 101 MB on demand. Replies come directly from the pinned model. Dictation may use your device’s speech service.</small>
 </article><aside class="card"><span class="eyebrow">Local continuity</span><h2 id="name"></h2><div id="stats"></div><button id="proof" class="plain">View receipts ↗</button><button id="new" class="plain">Create a beast +</button></aside></div></section>
 <section id="page" hidden></section>
-<details id="legacy"><summary>Archive</summary><p>Old workspaces. Opening releases the model. Close to unload.</p><div id="labs"></div></details>
+<details id="legacy" hidden><summary>Advanced archive</summary><p>Old workspaces. Opening releases the model. Close to unload.</p><div id="labs"></div></details>
 </main><footer><a id="home">Main Zeref</a><a id="onyxx">Onyxx Command</a><a id="guide">Guide to the galaxy</a><span>Bounded state · verifiable history</span></footer>
 <dialog id="consent" aria-labelledby="consent-title">
 <span class="eyebrow">Private session</span>
@@ -398,293 +398,24 @@ async function parity(){
  man.conditioning.weight_gate!=='passed')throw Error('Pin or training receipt mismatch. Waiting for Pages parity.');
  return man
 }
-// Loads Zeref's pinned brain into THIS browser and runs it here. No server, no other model.
-// Files come only from this site (same origin). Each chunk and the rebuilt ONNX file are checked
-// against the sha256 values in manifest.json before use; a mismatch stops everything (no fallback).
-// The verified file is kept in Cache Storage, keyed by its sha256, so the next visit skips the download.
-import * as ort from 'https://navisworld.github.io/NavisWORLD/zeref-brain/ort/ort.wasm.min.mjs';
-export { ort };
-import { ZerefTokenizer } from 'https://navisworld.github.io/NavisWORLD/zeref-brain/tokenizer.mjs';
-import { reply, resolveConditioningSpec } from 'https://navisworld.github.io/NavisWORLD/zeref-brain/core.mjs?v=fold1';
-import { loadRecord } from 'https://navisworld.github.io/NavisWORLD/zeref-brain/qrec.mjs';
-// Stage the fast state. The parent commits it with the reply and chain in one transaction.
-async function restoreHebbianFastState(){
- return previous?{...previous,status:'OK'}:{status:'EMPTY'}
+// Same lean, verified pinned loader as Main. Custom adaptive hooks stage
+// only this beast's state; the parent atomically commits the turn and chain.
+import {loadBrain} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/brain.mjs?v=lean2';
+async function sha256Hex(buf){
+ const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',buf));
+ return Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
 }
-async function saveHebbianFastState({checkpointPin:pin,stepCount,fastState}){
+async function restoreLocalState({expectedCheckpointPin}){
+ if(!previous||previous.pin!==expectedCheckpointPin||!previous.fastState||!Array.from(previous.fastState).every(Number.isFinite))return {status:'EMPTY'};
+ return {...previous,fastState:Float32Array.from(previous.fastState),status:'OK'};
+}
+async function stageLocalState({checkpointPin:pin,stepCount,fastState}){
  const w=Float32Array.from(fastState);
  if(!w.length||!w.every(Number.isFinite))throw Error('Invalid fast state');
  let sum=0;
  for(let i=0;i<w.length;i++)sum+=(w[i]-(previous?.fastState[i]??0))**2;
  saved={pin,stepCount,fastState:w,delta:Math.sqrt(sum),sha256:await sha256Hex(w.buffer)};
- return saved
-}
-const BASE = new URL('./', root);
-const CACHE = 'zeref-brain-v1';
-
-ort.env.wasm.wasmPaths = new URL('./ort/', root).href;
-ort.env.wasm.numThreads = 1; // GitHub Pages cannot send cross-origin isolation headers
-ort.env.wasm.proxy = false;
-
-async function sha256Hex(buf) {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
-  return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-export async function readManifest(name = 'manifest.json') {
-  const r = await fetch(new URL(name, BASE), { cache: 'no-cache' });
-  if (!r.ok) throw new Error('manifest HTTP ' + r.status);
-  return r.json();
-}
-
-async function cachedModel(man) {
-  if (!('caches' in self)) return null;
-  try {
-    const c = await caches.open(CACHE);
-    const hit = await c.match(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
-    if (!hit) return null;
-    // Governor: never materialize the whole brain in the JS heap just to
-    // re-hash it. The cache key is the manifest sha256 and every chunk was
-    // sha256 verified before assembly, so size plus key is the receipt.
-    const blob = await hit.blob();
-    if (blob.size === man.onnx.bytes) return blob;
-    await c.delete(hit.url || new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
-  } catch { /* storage unavailable: download instead */ }
-  return null;
-}
-
-async function storeModel(man, blob) {
-  if (!('caches' in self)) return false;
-  try {
-    const c = await caches.open(CACHE);
-    for (const req of await c.keys()) if (!req.url.endsWith(man.onnx.sha256)) await c.delete(req); // older pins
-    await c.put(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href,
-      new Response(blob, { headers: { 'Content-Type': 'application/octet-stream', 'X-Zeref-Bytes': String(man.onnx.bytes) } }));
-    return true;
-  } catch { return false; }
-}
-
-// Crash fix (2026-12-04): a blob URL for the verified model already sitting in
-// Cache Storage. Building the ONNX session from this URL lets ONNX Runtime
-// read the bytes straight from the cache instead of from a second 96.7 MB
-// copy in the JS heap, so the big buffer can be freed BEFORE the session is
-// created. On a phone the old path held the JS copy and the WASM heap copy
-// at the same time, on top of the WASM compile spike, and iOS Safari killed
-// the tab for it. Returns null when the cache entry is missing.
-async function cachedModelUrl(man) {
-  if (!('caches' in self)) return null;
-  try {
-    const c = await caches.open(CACHE);
-    const hit = await c.match(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
-    if (!hit) return null;
-    return URL.createObjectURL(await hit.blob());
-  } catch { return null; }
-}
-
-// The verified ONNX bytes for a manifest (cache first when useCache, else download + sha256 checks).
-// Shared by loadBrain and the replay test page (parity.html), which passes useCache:false so a test
-// build never replaces the page's cached brain. onProgress({phase, loaded, total})
-export async function modelBytes(man, onProgress = () => {}, { useCache = true } = {}) {
-  let blob = useCache ? await cachedModel(man) : null, from = 'cache';
-  if (blob) onProgress({ phase: 'verified from this device cache', loaded: man.onnx.bytes, total: man.onnx.bytes });
-  else {
-    from = 'download';
-    // Chunked streaming assembly: verify one chunk, keep it as a Blob
-    // part, release its JS buffer. Resident JS heap stays near one chunk
-    // instead of the whole brain, so iOS does not reclaim the tab.
-    const parts = [];
-    let off = 0;
-    for (const ch of man.onnx.chunks) {
-      const r = await fetch(new URL(ch.file, BASE), { cache: 'no-cache' });
-      if (!r.ok) throw new Error(ch.file + ' HTTP ' + r.status);
-      // One resident copy per chunk: hash the buffer, then hand that same
-      // buffer to the Blob and drop our reference. The old path held the
-      // Blob part and its arrayBuffer copy at once, doubling a 47 MB chunk
-      // at the peak.
-      let buf = new Uint8Array(await r.arrayBuffer());
-      if (buf.byteLength !== ch.bytes) throw new Error(ch.file + ' size mismatch');
-      if ((await sha256Hex(buf)) !== ch.sha256) throw new Error(ch.file + ' failed its sha256 check');
-      parts.push(new Blob([buf], { type: 'application/octet-stream' })); off += buf.byteLength;
-      buf = null;
-      onProgress({ phase: 'downloading', loaded: off, total: man.onnx.bytes });
-      await new Promise((resolve) => setTimeout(resolve, 0)); // yield, let GC and paint run
-    }
-    if (off !== man.onnx.bytes) throw new Error('rebuilt brain size mismatch');
-    blob = new Blob(parts, { type: 'application/octet-stream' });
-    onProgress({ phase: 'checking sha256', loaded: off, total: man.onnx.bytes });
-  }
-  return { buf: blob, blob, from };
-}
-
-export async function verifiedTokenizer(man) {
-  const tr = await fetch(new URL(man.tokenizer.file, BASE), { cache: 'no-cache' });
-  if (!tr.ok) throw new Error('tokenizer HTTP ' + tr.status);
-  const tbuf = new Uint8Array(await tr.arrayBuffer());
-  if ((await sha256Hex(tbuf)) !== man.tokenizer.sha256) throw new Error('tokenizer failed its sha256 check');
-  return new ZerefTokenizer(new TextDecoder().decode(tbuf));
-}
-
-// onProgress({phase, loaded, total})
-export async function loadBrain(man, onProgress = () => {}, opts = {}) {
-  const t0 = performance.now();
-  let { buf, from } = await modelBytes(man, onProgress);
-  const tokenizer = await verifiedTokenizer(man);
-  // The quantum-record dice (default reply mode). If the record can't be read or verified, the page says so
-  // and replies stay greedy; nothing is invented in its place.
-  let record = null, recordError = null;
-  if (opts.skipDiceTable) {
-    // Greedy phone wake: the 1.4 MB dice table and its hash pass stay off
-    // the tab beside her brain. Dice can be turned on before a wake.
-    recordError = 'dice table not loaded on this device to protect the tab; greedy replies';
-  } else {
-    try { record = await loadRecord(BASE); } catch (err) { recordError = err && err.message ? err.message : 'quantum record unavailable'; }
-  }
-  onProgress({ phase: 'starting his brain', loaded: man.onnx.bytes, total: man.onnx.bytes });
-  // Crash fix (2026-12-04): the verified bytes are already in Cache Storage
-  // (from === 'cache', or just stored above after a download), so build the
-  // session from the cache entry and drop the JS copy first. The old path
-  // handed the live 96.7 MB buffer to InferenceSession.create, so the JS heap
-  // copy, the WASM heap copy, and the WASM compile spike all peaked together
-  // and iOS Safari killed the tab. When the cache entry is unavailable for
-  // any reason, fall back to creating from the buffer we still hold.
-  let sessionUrl = null;
-  const stored = from === 'download' ? await storeModel(man, buf) : true;
-  sessionUrl = URL.createObjectURL(buf);
-  let session;
-  // Leanest session build on a phone: WASM only, graph optimizer off,
-  // sequential execution, one thread. Same shape the guest worker uses.
-  const sessionOptions = { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled', executionMode: 'sequential', intraOpNumThreads: 1, interOpNumThreads: 1, enableCpuMemArena: false, enableMemPattern: false }; // no retained arena growth across turns on a phone
-  if (sessionUrl) {
-    buf = null; // free the JS copy before the WASM heap copy peaks
-    try {
-      session = await ort.InferenceSession.create(sessionUrl, sessionOptions);
-    } finally {
-      URL.revokeObjectURL(sessionUrl);
-    }
-  } else {
-    // Cache entry unavailable: create from the verified buffer we still hold.
-    session = await ort.InferenceSession.create(await buf.arrayBuffer(), sessionOptions);
-    buf = null;
-  }
-  // Conditioning geometry, fail-closed both ways. Old pins declare
-  // condition54 / 54 / cond54_direct and must still load (rollback).
-  // New pins declare condition62 / 62 / cond62_direct. The graph must
-  // carry exactly the declared input: a 62 manifest served into a 54
-  // graph, a 54 manifest into a 62 graph, both inputs at once, or an
-  // undeclared condition input all refuse before she speaks. That
-  // sequencing is why this adapter lands before the first 62 pin
-  // export: the page must never refuse a brain it was not ready for,
-  // and must never silently feed the wrong width either.
-  let conditionSpec = null;
-  try {
-    conditionSpec = resolveConditioningSpec(man);
-  } catch (err) {
-    try { session.release(); } catch { /* failed capability check */ }
-    throw err;
-  }
-  const inputNames = Array.isArray(session.inputNames) ? session.inputNames : [];
-  const hasCondition54 = inputNames.includes('condition54');
-  const hasCondition62 = inputNames.includes('condition62');
-  const rawConditioning = man.conditioning || null;
-  const conditionWeightGate = !!conditionSpec
-    && rawConditioning.weight_gate === 'passed'
-    && Number.isInteger(rawConditioning.trained_steps) && rawConditioning.trained_steps > 0
-    && Number.isFinite(rawConditioning.direct_weight_l2) && rawConditioning.direct_weight_l2 > 0
-    && Number.isFinite(rawConditioning.direct_weight_std) && rawConditioning.direct_weight_std >= 1e-4
-    && rawConditioning.direct_weight_std <= 2.0
-    && Number.isFinite(rawConditioning.direct_weight_spectral_norm) && rawConditioning.direct_weight_spectral_norm > 0
-    && Number.isFinite(rawConditioning.nonzero_input_logit_max_abs_delta) && rawConditioning.nonzero_input_logit_max_abs_delta > 0;
-  // Serving geometry: HER54 DERIVED slots 0-17, spark_signal slots
-  // 18-53 only from a fresh spark-labelled evaluation, and on a 62
-  // pin step_signal slots 54-61 only from an evaluated step block
-  // (mask already applied). HER54 hash features 19-53 stay masked out
-  // in core.mjs. The vector is frozen for the whole turn, whatever
-  // the manifest's per_token_dynamic field says; a true value there
-  // is a stale export field, not the served contract. The old
-  // per-token dynamic feed was outside training support.
-  if (conditionSpec) {
-    const graphHasSpec = conditionSpec.dimensions === 62 ? hasCondition62 : hasCondition54;
-    const graphHasOther = conditionSpec.dimensions === 62 ? hasCondition54 : hasCondition62;
-    if (!graphHasSpec || graphHasOther || !conditionWeightGate) {
-      try { session.release(); } catch { /* failed capability check */ }
-      throw new Error('manifest requires trained ' + conditionSpec.input
-        + ' direct input (' + conditionSpec.dimensions + 'D, ' + conditionSpec.path
-        + '), but the verified ONNX session does not provide it');
-    }
-  }
-  if (!conditionSpec && (hasCondition54 || hasCondition62)) {
-    try { session.release(); } catch { /* failed capability check */ }
-    throw new Error('ONNX session has an undeclared condition input; refusing an ambiguous model contract');
-  }
-  const cached = stored;
-  const sessionKey = 'bb-deada969';
-  const restored = await restoreHebbianFastState({
-    sessionKey,
-    expectedCheckpointPin: man.provenance.training_steps,
-  });
-  let adaptiveFastState = restored.status === 'OK'
-    ? restored.fastState
-    : new Float32Array(man.dims.hebbian_dim * man.dims.hebbian_dim);
-  let adaptiveStepCount = restored.status === 'OK' ? restored.stepCount : 0;
-  return {
-    manifest: man, conditioning: conditionSpec, from, cached, seconds: (performance.now() - t0) / 1000,
-    sha256: man.onnx.sha256, record, recordError,
-    adaptiveState: {
-      restored: restored.status === 'OK',
-      status: restored.status,
-      turn: adaptiveStepCount,
-      sha256: restored.status === 'OK' ? restored.sha256 : null,
-    },
-    decodeTokenIds: (ids) => tokenizer.decode(ids),
-    countTokens: (text) => tokenizer.encode(String(text), true).length,
-    talk: async (history, text, opts = {}) => {
-      const condition = conditionSpec
-        ? (opts.condition ?? opts.condition54 ?? null) : null;
-      if (conditionSpec && (!Array.isArray(condition)
-          || condition.length !== conditionSpec.dimensions))
-        throw new Error('HER54 runtime did not provide the ' + conditionSpec.dimensions
-          + 'D condition vector required by this brain');
-      // No per-token provider is required: core reads the provider
-      // once at prefill when one is supplied, masks slots 18-53 to
-      // zero unless a fresh spark_signal evaluation was passed with
-      // the spark vector already placed there, masks slots 54-61 to
-      // zero unless a step_signal evaluation was passed, and freezes
-      // the vector for the turn, matching training support.
-      const result = await reply(ort, session, man.dims, tokenizer, history, text,
-        { ...opts, initialFastState: adaptiveFastState,
-          conditioning: conditionSpec,
-          initialCondition: condition,
-          conditionProvider: conditionSpec
-            ? (opts.conditionProvider ?? opts.condition54Provider ?? null) : null,
-          conditionSparkSignal: conditionSpec
-            ? (opts.conditionSparkSignal ?? opts.condition54SparkSignal ?? null) : null,
-          conditionStepSignal: conditionSpec && conditionSpec.dimensions === 62
-            ? (opts.conditionStepSignal ?? null) : null,
-          conditionDiagnostics: !!conditionSpec
-            && (opts.conditionDiagnostics ?? opts.condition54Diagnostics) === true });
-      try {
-        const nextStepCount = adaptiveStepCount + 1;
-        const saved = await saveHebbianFastState({
-          sessionKey,
-          checkpointPin: man.provenance.training_steps,
-          stepCount: nextStepCount,
-          fastState: result.fastState,
-        });
-        adaptiveFastState = Float32Array.from(result.fastState);
-        adaptiveStepCount = nextStepCount;
-        return { ...result, adaptiveState: { persisted: true, turn: nextStepCount, sha256: saved.sha256 } };
-      } catch (err) {
-        return { ...result, adaptiveState: { persisted: false,
-          error: err && err.message ? err.message : 'adaptive state persistence failed' } };
-      }
-    },
-    // Release the live session so another mouth can start on a freed
-    // budget. The fast state is already persisted after every talk turn,
-    // so a later load restores it from IndexedDB.
-    release() {
-      try { session.release(); } catch { /* session already released */ }
-    },
-  };
+ return saved;
 }
 import {assembleConditionVector} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/conditioning.mjs';
 import {evaluateSparkSignal} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/spark-signal.mjs';
@@ -695,7 +426,7 @@ self.onmessage=async({data:d})=>{
   if(!brain){
    manifest=await parity();
    previous=d.weights?.pin===manifest.provenance.training_steps?d.weights:null;
-   brain=await loadBrain(manifest,p=>postMessage({progress:p.phase+(p.total?' · '+Math.round(100*p.loaded/p.total)+'%':'')}),{skipDiceTable:true});
+   brain=await loadBrain(manifest,p=>postMessage({progress:p.phase+(p.total?' · '+Math.round(100*p.loaded/p.total)+'%':'')}),{skipDiceTable:true,sessionKey:'beast-local-'+d.beastId,adaptiveStore:{restore:restoreLocalState,save:stageLocalState}});
   }
   const current=await parity();
   if(current.onnx.sha256!==manifest.onnx.sha256)throw Error('Pin changed. Start a fresh run.');
@@ -729,7 +460,7 @@ self.onmessage=async({data:d})=>{
   postMessage({progress:'Generating one reply',generating:true});
   const result=await brain.talk(d.history,d.text,{condition,conditionSparkSignal:spark,conditionStepSignal:step,
    contextText:[notes.join('\n'),context.text].filter(Boolean).join('\n\n'),foldedDigestText:d.digest,maxNewTokens:d.cap,maxPromptTokens:320});
-  if(!result.text.trim()||!result.adaptiveState.persisted||!saved)throw Error('No complete turn. Draft retained.');
+  if(!result.text.trim()||!result.adaptiveState.staged||!saved)throw Error('No complete turn. Draft retained.');
   const sr=result.servingReceipt;
   postMessage({reply:result.text,x,labels,weights:saved,receipt:{pin:manifest.provenance.training_steps,checkpoint:manifest.provenance.checkpoint_sha256,
    width:result.conditioning?.dimensions,slots:sr.conditionLiveSlots,spark:spark.status,step:step.status,
@@ -778,7 +509,7 @@ async function parity(){
 
 'use strict';
 const $=id=>document.getElementById(id), site='https://navisworld.github.io/NavisWORLD/',repo='https://github.com/NavisWORLD/The-beast-box-';
-const tabs=['Guide','Talk','Call','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings','Live Math'];
+const tabs=['Guide','Talk','Call','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'];
 const el=(tag,text,parent,cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e};
 function btn(label,parent,fn,cls=''){const b=el('button',label,parent,cls);b.type='button';b.onclick=()=>Promise.resolve().then(fn).catch(fail);return b}
 const blobURL=s=>URL.createObjectURL(new Blob([s],{type:'text/javascript'}));
@@ -904,7 +635,7 @@ async function send(){
   if(preflightBusy)return;
   preflightBusy=true;say('Checking device memory and storage before model load…');
   try{
-   const p=await import('./model-preflight.mjs?v=1');
+   const p=await import('./model-preflight.mjs?v=galaxy3');
    const man=await parity(),device=await p.collectDeviceInputs();
    const cachedBytes=await p.cachedPinnedBytes(man,new URL('zeref-brain/',site));
    const plan=p.planModelPreflight({...device,kind:'pinned',device:'wasm',modelBytes:man.onnx.bytes,cachedBytes,contextTokens:320});
@@ -944,7 +675,7 @@ async function send(){
     if(hosting&&(voice||calling)&&!document.hidden)speak(r.reply,calling).catch(fail)
    }catch(e){release();endCall();fail(e)}finally{committing=false;reset()}
   };
-  w.postMessage({text:input,word:word==='?'?null:word,state:d.state,weights,cap,
+  w.postMessage({beastId:d.id,text:input,word:word==='?'?null:word,state:d.state,weights,cap,
    history:d.resident.flatMap(t=>[{role:'user',content:t.user},{role:'assistant',content:t.reply}]),
    digest:d.digest.map(t=>'Earlier user: '+t.user+' / Zeref: '+t.reply).join('\n'),samples})
  }catch(e){stop(e.message)}
@@ -1033,10 +764,11 @@ async function growth(){
 }
 function go(name){
  if(!active)return;
- if(!tabs.includes(name)||name==='Call')name='Talk';
+ if(name==='Live Math')name='Eternity';if(!tabs.includes(name)||name==='Call')name='Talk';
  if(['Senses','Create'].includes(view)&&(name!=='Talk'||streams.length))clearSensors();
  if(name!=='Talk')endCall();
  version++;view=name;
+ $('legacy').hidden=name!=='Settings';if(name!=='Settings')$('legacy').open=false;
  try{history.replaceState(null,'','#'+encodeURIComponent(name))}catch{}
  for(const b of $('nav').children)b.setAttribute('aria-current',String((b.dataset.view||b.textContent)===name));
  $('talk').hidden=name!=='Talk';page.hidden=name==='Talk';page.replaceChildren();
@@ -1045,8 +777,9 @@ function go(name){
  const d=active;
  if(name==='Guide'){
   btn('Open Talk',card('01  /  Talk','Type, or call. Her words are her own. Your draft stays if a turn stalls.'),()=>go('Talk'),'primary');
-  btn('Start a beast',card('02  /  Create','Your beast: light, signals, senses, settings, and its own chain. Same pinned mouth.'),()=>go('Create'));
+  btn('Start a beast',card('02  /  Create','Your beast: light, signals, senses, and its own chain. Same pinned mouth. Choices live in Settings.'),()=>go('Create'));
   btn('Follow the chain',card('03  /  Verify','Growth shows the loops. Receipts shows what this device saved.'),()=>go('Receipts'));
+  card('First visit demo','Under a minute: Create your beast, Talk, Call, then Senses only if you say yes. No account. Growth shows fresh or stale, never guessed. Safe mode link on Main if a tab ever crashes.');
   link(card('Onyxx','Signals, diary, teachers, receipts.'),'Open command',site+'onyxx-console.html')
  }else if(name==='Create'){
   const c=card('Start a beast','Saved in this browser. Its own chain, never a merged mind.');
@@ -1074,24 +807,15 @@ function go(name){
    const ev=mod.evaluateHer54Receipt(receipt,Date.now());
    her54Value.textContent=ev.label.replace(/^HER54 /,'')+' · slots 0-17 DERIVED';
   }catch{ if(her54Value.isConnected)her54Value.textContent='receipt unavailable · slots 0-17 DERIVED local state'; }})();
-  const sense=card('Senses and settings','Camera/light and microphone/sound are off until you choose. Numbers only, no raw kept.');
+  const sense=card('Senses','Camera/light and microphone/sound: opt in only. Numbers only, no raw kept. Voice and model picks live in Settings.');
   btn('Sample light',sense,()=>sample('light'));btn('Sample sound',sense,()=>sample('sound'));
   el('p','Sensors off',sense).id='reading';
   btn('Stop sensors',sense,()=>{clearSensors();$('reading').textContent='Off'});
-  const sel=el('select','',sense);sel.setAttribute('aria-label','Voice profile');
-  for(const v of ['origin','spark','moon','cub'])el('option','Zeref '+v,sel).value='zeref-'+v;
-  sel.value=profile;sel.onchange=()=>{profile=sel.value;write('profile',profile)};
   stat(sense,'Voice seed',d.seed);stat(sense,'Labels','MEASURED fresh · DERIVED · SIMULATED');
   const host=card('Device','Your permission is for this visit. One bounded resident model, no hidden compute. Idle release after 45 seconds.');
   el('p','',host).id='host-status';updateHostPanel();btn('Use this device',host,()=>requestHost(updateHostPanel),'primary').id='host-use';btn('Stop device',host,()=>{stop();updateHostPanel()}).id='host-stop';
-  stat(host,'CPU/GPU',navigator.gpu?'WebGPU available to compatible helpers; pinned WASM / CPU':'Pinned WASM / CPU; WebGPU not reported');
-  stat(host,'Worker threads','1 pinned thread');
-  stat(host,'Data and battery','Data saver blocks a cold download; low battery stops if reported. Stop if the device feels warm.');
   stat(host,'Resident memory','Bounded conversation window, model download about 101 MB');
-  const models=card('Models','Zeref is the default speaker here. Downloadable helpers run behind glass in the existing Main model shelf. Only one model runs at a time.');
-  link(models,'Choose, download or delete a helper',site+'#models');
-  details(models,'Model boundaries',()=>['TEACHER_NOT_BEAST_VOICE','Guest isolated, never pin, never owner-chain write','Size and license shown in Main shelf before download']);
-  card('Privacy','No raw audio or images kept by default. Device senses and local beast history remain here unless you choose a labelled route.');
+  card('Privacy','No raw audio or images kept by default. Your beast has its own chain. A helper can never become Zeref.');
   btn('Open Settings',card('Settings','Voice, models, storage, privacy and text size stay in Settings.'),()=>go('Settings'));
   (async()=>{const v=version,pinPromise=parity();
    await remote('Signals · cond62',async()=>{const m=await pinPromise,q=m.conditioning,n=q.cond_in_column_norms||{};const her54Norm=(Number.isFinite(n.slots_0_11)&&Number.isFinite(n.slots_12_17))?Math.hypot(n.slots_0_11,n.slots_12_17).toFixed(6):'unavailable';return [{'Pin':m.provenance.training_steps,'HER54 0-17 norm':her54Norm,'HER54 per-turn presence':'See actual Talk receipt; norm alone is not presence','Spark 18-53 norm':q.cond_in_column_norms?.slots_18_53?.toFixed(6),'Step 54-61 norm':q.cond_in_column_norms?.slots_54_61?.toFixed(6),'Spark live':String(q.spark_slots_18_53_live),'Step live':String(q.step_slots_54_61_live),'Tick updates':q.tick_synapse?.updates},m.conditioning]});
@@ -1115,12 +839,13 @@ function go(name){
   link(card('Behavior · proof owed','Sealed six-check door and recollection runs still required.'),'Catechism ledger',repo+'/blob/main/evidence/zeref-catechism/ledger.jsonl');growth()
  }else if(name==='Eternity'||name==='Live Math'){
   card('Infinite, bounded','Unbounded total, bounded resident. Folded continuity, dropped 0. Chain, lessons and dictionary grow without infinite DOM or memory.');
+  card('Psi · 12 × 42','Research view; prime and gate receipts stay separate from the browser turn. No infinite DOM or resident memory.');
   card('One bounded state','N(t+1) = sin(P N(t) + b(t)). Here P is the identity, with spectral radius 1. A turn drives the 54 values, and sine keeps each within ±1.');
   card('62 signals','0–11 · dynamics. 12–17 · body. 18–53 · simulated spark, change and respark. 54–61 · step and tick. Unavailable signal slots stay zero.');
   card('Capped bonds','ΔW = η (pre × post − λ W). Training caps updates per step and per round. The local Δ measures the change in browser fast weights.');
   card('Heartbeat identity','SHA-256 links head, state, senses, reply, labels. This beast has its own chain.');
   card('The gate','Preserve → Learn → Measure → Reject. A candidate must preserve earlier skills and pass the unchanged checks before promotion.');
-  if(name==='Live Math'){link(card('Full 12D research','Explore the existing universe, heartbeat and HER54 pages.'),'Universe model',site+'universe-model.html');link(card('Spark and body','View the numerical runtime receipt.'),'HER54 receipt',site+'onyxx-her54.html')}
+  if(name==='Eternity'){link(card('Full 12D research','Explore the existing universe, heartbeat and HER54 pages.'),'Universe model',site+'universe-model.html');link(card('Spark and body','View the numerical runtime receipt.'),'HER54 receipt',site+'onyxx-her54.html')}
   remote('Prime spectral',async()=>{const p=await json(raw+'main/evidence/zeref-prime-spectral/receipt.json');return [{'Source':p.label,'Mouth wired':String(p.mouth_wired),'Gate conditioned':String(p.gate_conditioned)},p]})
  }else if(name==='Planetary'){
   const c=card('Planetary · shadow only','Idea credit: Tim / Farnsworth. Shadow tested beside her real loop. No live P2P, no merged minds. Scaffold 22/24 on, 0/24 off, historical. Cory decides any live add.');
@@ -1153,7 +878,10 @@ function go(name){
   el('p','Sensors off',se).id='reading';btn('Stop sensors',se,()=>{clearSensors();$('reading').textContent='Off'});
   const m=card('Device','Model on demand. Releases after 45 idle seconds.');
   stat(m,'Permission',hosting?'This visit':'Off');
+  const pf=el('p','Device check: reading this device, nothing loads.',m);
+  import('./device-preflight.mjs').then(mod=>{pf.textContent=mod.preflightLine(mod.preflightDevice({modelMB:101}))}).catch(()=>{pf.textContent='Device check unavailable. Nothing loads until you tap.'});
   btn('Stop device',m,()=>{stop();say('Model unloaded');go('Settings')});
+  const budget=el('p','Check before loading',m);btn('Check device',m,async()=>{try{const p=await import('./model-preflight.mjs?v=galaxy3'),man=await parity(),device=await p.collectDeviceInputs(),cachedBytes=await p.cachedPinnedBytes(man,new URL('zeref-brain/',site));budget.textContent=p.preflightText(p.planModelPreflight({...device,kind:'pinned',device:'wasm',modelBytes:man.onnx.bytes,cachedBytes,contextTokens:320}))}catch(e){budget.textContent='Unavailable: '+e.message}});
   const adv=el('details','',m);el('summary','Advanced',adv);
   btn('Short replies',adv,()=>{cap=32;go('Settings')});btn('Standard replies',adv,()=>{cap=48;go('Settings')});stat(adv,'Reply length',cap+' tokens');
   const mo=card('Models','Zeref is the speaker here. Helpers stay behind glass.');
@@ -1163,9 +891,10 @@ function go(name){
   const note=el('p','',mo);
   const showPick=()=>{note.textContent={pinned:'Pinned Zeref answers here, verbatim hers.',growing:'Growing Zeref runs in Main. This page stays pinned.',teacher:'Teacher help runs in Main and Onyxx, behind glass, never her voice.',guest:'Guest models stay isolated in Main, never her chain.'}[pick.value]};
   pick.onchange=()=>{write('modelpick',pick.value);showPick()};showPick();
-  link(mo,'Open Main models',site+'#models');link(mo,'Teacher routing',site+'onyxx-console.html');
-  const p=card('Privacy and text','Dictation may use a speech service. Senses stays local.');
-  btn('Larger text',p,()=>document.body.classList.toggle('large'));btn('Stop voice and sensors',p,()=>{endCall();clearSensors()});link(p,'Main settings',site+'#settings')
+  link(mo,'Choose, download or delete a helper',site+'#models');link(mo,'Teacher routing',site+'onyxx-console.html');
+  const storage=card('Storage','Browser quota is approximate, not physical free disk.');const meter=el('p','Checking browser storage…',storage);(async()=>{try{const e=await navigator.storage?.estimate?.();meter.textContent=Number.isFinite(e?.quota)&&Number.isFinite(e?.usage)?Math.round(e.usage/1048576)+' MiB used / '+Math.round(e.quota/1048576)+' MiB quota':'Unavailable'}catch{meter.textContent='Unavailable'}})();link(storage,'Manage helper downloads',site+'#models');
+  const p=card('Privacy','Dictation may use a speech service. Senses stays local.');btn('Stop voice and sensors',p,()=>{endCall();clearSensors()});link(p,'Main settings',site+'#settings');
+  btn('Larger text',card('Text size','Change how large the words appear.'),()=>document.body.classList.toggle('large'))
  }
 }
 async function openLab(v,file){
@@ -1191,6 +920,7 @@ $('send').onclick=send;$('stop').onclick=()=>stop();$('mic').onclick=listen;
 $('voice').onclick=()=>{voice=!voice;$('voice').textContent=voice?'Voice on':'Voice off';if(!voice)endCall()};
 $('call').onclick=()=>{if(calling)return endCall();if(busy||!active)return;requestHost(()=>{calling=true;$('call').textContent='End call';listen()})};
 $('new').onclick=$('beast').onclick=()=>go('Create');$('proof').onclick=()=>go('Receipts');
+for(const b of document.querySelectorAll('[data-demo]'))b.onclick=()=>{const v=b.dataset.demo;if(v==='Call')$('call').click();else go(v)};
 document.addEventListener('submit',e=>e.preventDefault());
 function suspend(){clearSensors();stop('Paused in background. Your draft is saved.');if($('lab').open)$('lab').close()}
 addEventListener('pagehide',suspend);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
@@ -1199,9 +929,9 @@ $('send').disabled=true;
  db=await connect();profile=read('profile')||profile;
  const initialRoute=decodeURIComponent(location.hash.slice(1)).toLowerCase();
  const id=read('active'),d=id&&await get('beasts',id);
- for(const t of tabs){const b=btn(t==='Create'?'Create beast':t,$('nav'),()=>go(t));b.dataset.view=t;if(t==='Call')b.onclick=()=>{go('Talk');$('call').click()}}
+ for(const t of tabs){const b=btn(t,$('nav'),()=>go(t));b.dataset.view=t;if(t==='Call')b.onclick=()=>{go('Talk');$('call').click()}}
  await select(d||await create('Origin','Zeref'));
- go(tabs.find(t=>t.toLowerCase()===initialRoute)||'Talk')
+ go(initialRoute==='live math'?'Eternity':tabs.find(t=>t.toLowerCase()===initialRoute)||'Talk')
 })().catch(e=>say('Local memory unavailable. Open in a full browser with storage enabled. '+e.message,true))
 
 </script></body></html>

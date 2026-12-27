@@ -11,6 +11,15 @@ export function deviceBudget({isIOS=false,smallScreen=false,deviceMemory=null,js
     budget=Math.min(budget,Math.floor((jsHeapLimit-jsHeapUsed)/MIB));
   return Math.max(0,budget);
 }
+// Exact KV formula from a published, validated model config (float32 upper
+// estimate). Unknown architecture uses the prior conservative reserve.
+export function helperKVEstimate(config,contextTokens,replyTokens=48){
+ const c=config||{},layers=c.num_hidden_layers??c.n_layer,heads=c.num_attention_heads??c.n_head;
+ const kvHeads=c.num_key_value_heads??heads,hidden=c.hidden_size??c.n_embd;
+ const dim=c.head_dim??(Number.isFinite(hidden)&&Number.isFinite(heads)?hidden/heads:null);
+ if(![layers,heads,kvHeads,dim].every(v=>Number.isInteger(v)&&v>0&&v<=4096)||kvHeads>heads)return null;
+ return Math.max(16,Math.ceil(2*layers*kvHeads*dim*(contextTokens+replyTokens)*4/MIB));
+}
 export function planModelPreflight(input={}) {
   const kind=input.kind==='pinned'?'pinned':'helper';
   const bytes=valid(input.modelBytes)&&input.modelBytes>0?input.modelBytes:null;
@@ -20,12 +29,14 @@ export function planModelPreflight(input={}) {
   const mobile=input.isIOS===true||input.smallScreen===true;
   const budgetMB=deviceBudget(input);
   // Bound the maximum build phase, not just the quantized file size.
-  // Pinned ONNX uses chunk+blob+WASM; helpers may dequantize/cache buffers.
+  // Pinned ONNX lean load holds one buffer plus the WASM weights;
+  // the 1.5 factor keeps a safety margin over that. Helpers may
+  // dequantize and cache buffers, so they plan two extra copies.
   const weightsMB=bytes===null?null:Math.ceil(bytes/MIB);
   const contextTokens=kind==='pinned'?Math.min(512,Math.max(1,input.contextTokens||448)):Math.min(mobile?512:2048,Math.max(1,input.contextTokens||512));
   const kvMB=kind==='pinned'
     ? Math.ceil((2*46*4*64*(contextTokens+64)*4+54*(contextTokens+64)*4)/MIB)
-    : mobile?64:128;
+    : (helperKVEstimate(input.architecture,contextTokens,mobile?48:96)??(mobile?64:128));
   const parts={weightsMB,buildCopiesMB:weightsMB===null?null:Math.ceil(weightsMB*(kind==='pinned'?1.5:2)),
     kvMB,tokenizerMB:12,runtimeMB:56,domReceiptsMB:40,headroomMB:32};
   const peakMB=weightsMB===null?null:Object.values(parts).reduce((a,b)=>a+b,0);
@@ -44,7 +55,7 @@ export function planModelPreflight(input={}) {
   if(kind==='helper'&&input.safeMode===true&&bytes!==null&&bytes>75*MIB)why.push('Crash recovery permits only a very small helper');
   return Object.freeze({schema:'zeref-model-preflight/v1',allowed:why.length===0,status:why.length?'too big / unavailable':peakMB>budgetMB*.8?'tight':'fits',
     reason:why.join('; '),kind,modelBytes:bytes,cachedBytes:cached,downloadBytes:missing,storageAvailable,reserveBytes:reserve,
-    budgetMB,peakMB,parts,contextTokens,threads:1,hardwareConcurrency:valid(input.hardwareConcurrency)?input.hardwareConcurrency:null,
+    budgetMB,peakMB,parts,contextTokens,threads:1,hardwareConcurrency:valid(input.hardwareConcurrency)?input.hardwareConcurrency:null,kvBasis:kind==='pinned'?'pinned manifest geometry':helperKVEstimate(input.architecture,contextTokens,mobile?48:96)!==null?'published configuration, float32 estimate':'conservative reserve; architecture unavailable',
     deviceMemory:valid(input.deviceMemory)?input.deviceMemory:null,wasmMemory:'estimated, not measured',thermal:'unavailable; stop if warm',
     gpuMaxBuffer:valid(input.gpuMaxBuffer)?input.gpuMaxBuffer:null,gpuMaxStorageBinding:valid(input.gpuMaxStorageBinding)?input.gpuMaxStorageBinding:null});
 }
@@ -86,4 +97,70 @@ export async function cachedHelperBytes(modelId,files,storage=globalThis.caches)
 }
 export function preflightText(r){
   return r.status+' · RAM estimate '+(r.peakMB??'unknown')+'/'+r.budgetMB+' MiB · download '+(r.downloadBytes===null?'unknown':Math.ceil(r.downloadBytes/MIB)+' MiB')+' · storage '+(r.storageAvailable===null?'unknown':Math.floor(r.storageAvailable/MIB)+' MiB free in origin quota')+(r.reason?' · '+r.reason:'')+'.';
+}
+
+// Delete stale saved model copies and report what went, in plain
+// counts. Stale means old pinned brain copies that are not the current
+// checkpoint, whole old brain caches, and teacher copies for models
+// other than the one about to load (or all teacher copies when the
+// caller asks, before a pinned download that needs the space). Sizes
+// come from saved headers only; a missing size stays unknown and is
+// never guessed. The current brain copy and the chosen teacher copy
+// are never deleted here. Saved copies quietly eating the space and
+// quota a new load needs was part of the iPhone load crash.
+export async function evictStaleModelCaches(opts={}){
+  const cachesImpl=opts.cachesImpl||(typeof caches!=='undefined'?caches:null);
+  const receipt={deletedEntries:0,deletedCaches:0,freedBytesKnown:0,unknownSizes:0};
+  if(!cachesImpl||typeof cachesImpl.keys!=='function')return receipt;
+  const keepBrainSha=opts.keepBrainSha||null;
+  const keepTeacherId=opts.keepTeacherId||null;
+  const teacherMode=opts.teacherMode||'others'; // others, all, none
+  const sizeOf=async(cache,req)=>{
+    try{
+      const hit=await cache.match(req);
+      const len=hit&&hit.headers&&typeof hit.headers.get==='function'
+        ?Number(hit.headers.get('content-length')||hit.headers.get('x-zeref-bytes')):NaN;
+      if(Number.isFinite(len)&&len>0)receipt.freedBytesKnown+=len;
+      else receipt.unknownSizes+=1;
+    }catch{receipt.unknownSizes+=1}
+  };
+  try{
+    for(const name of await cachesImpl.keys()){
+      if(/zeref-brain/.test(name)&&name!=='zeref-brain-v1'){
+        if(await cachesImpl.delete(name))receipt.deletedCaches+=1;
+        continue;
+      }
+      if(name==='zeref-brain-v1'&&keepBrainSha){
+        const cache=await cachesImpl.open(name);
+        for(const req of await cache.keys()){
+          if(!String(req.url||req).endsWith(keepBrainSha)){
+            await sizeOf(cache,req);
+            if(await cache.delete(req))receipt.deletedEntries+=1;
+          }
+        }
+      }
+      if(name==='transformers-cache'&&teacherMode!=='none'){
+        const cache=await cachesImpl.open(name);
+        for(const req of await cache.keys()){
+          const url=String(req.url||req);
+          const keep=teacherMode==='others'&&keepTeacherId
+            &&(url.includes('/'+keepTeacherId+'/resolve/')||url.includes('/'+encodeURIComponent(keepTeacherId)+'/resolve/'));
+          if(!keep){
+            await sizeOf(cache,req);
+            if(await cache.delete(req))receipt.deletedEntries+=1;
+          }
+        }
+      }
+    }
+  }catch{/* cache cleanup is best effort; the load check still runs */}
+  return receipt;
+}
+export function evictReceiptText(receipt){
+  if(!receipt||(!receipt.deletedEntries&&!receipt.deletedCaches))return '';
+  const freed=receipt.freedBytesKnown>0
+    ?' about '+Math.round(receipt.freedBytesKnown/MIB)+' MB freed':'';
+  return 'Cleaned old saved model copies from this device: '
+    +receipt.deletedEntries+' saved pieces'
+    +(receipt.deletedCaches?' and '+receipt.deletedCaches+' old saved sets':'')
+    +freed+'. The current brain and the model you picked were kept.';
 }

@@ -214,7 +214,7 @@
     const d = document.createElement('div'); d.className = 'err'; d.textContent = text; log.append(d); foldLog();
     d.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }
-  let shelfBusy = false, learningBusy = false, statusBusy = false;
+  let shelfBusy = false, learningBusy = false, statusBusy = false,lastDiaryChip=null;
   async function shelf() {
     if (shelfBusy || peakBusy() || modelResident()) return;
     shelfBusy = true;
@@ -243,14 +243,15 @@
       const topic = typeof row.topic === 'string' && row.topic ? row.topic : 'a landed lesson';
       const teacher = row.provenance && row.provenance.teacher_model ? row.provenance.teacher_model : 'teacher unavailable';
       const passed = row.provenance && row.provenance.teacher_review_passed === true ? 'review PASS' : 'review state unavailable';
-      setChip('chip-learning', 'Learning: ' + topic);
+      setChip('chip-learning', 'Lessons: checking count');
       try {
         const mr = await fetchFresh(CORPUS_MANIFEST_URL);
         if (!mr.ok) throw new Error('HTTP ' + mr.status);
         const man = await mr.json();
         const base = Number.isInteger(man.train_rows) ? man.train_rows : null;
+        setChip('chip-learning',base===null?'Lessons: '+lines.length.toLocaleString('en-US')+' clean rows (partial)':'Lessons '+(base+lines.length).toLocaleString('en-US'));
         setGrow('grow-corpus', (base === null ? 'Corpus: ' + lines.length.toLocaleString('en-US') + ' clean talk rows landed' : 'Corpus: ' + (base + lines.length).toLocaleString('en-US') + ' rows (' + base.toLocaleString('en-US') + ' lessons-006 + ' + lines.length.toLocaleString('en-US') + ' clean talk)') + ' (source: landed manifests on Beast main, lessons manifest dated ' + (man.date || 'unavailable') + ', read ' + hhmm(new Date()) + ')');
-      } catch { setGrow('grow-corpus', 'Corpus: ' + lines.length.toLocaleString('en-US') + ' talk lessons landed (PARTIAL source: corpus manifest unavailable, read ' + hhmm(new Date()) + ')'); }
+      } catch { setChip('chip-learning','Lessons: '+lines.length.toLocaleString('en-US')+' clean rows (partial)'); setGrow('grow-corpus', 'Corpus: ' + lines.length.toLocaleString('en-US') + ' talk lessons landed (PARTIAL source: corpus manifest unavailable, read ' + hhmm(new Date()) + ')'); }
       try {
         const dr = await fetchFresh(DICTIONARY_MANIFEST_URL);
         if (!dr.ok) throw new Error('HTTP ' + dr.status);
@@ -266,7 +267,7 @@
       setChip('summary-learning', topic + ', ' + passed);
       $('learning-latest').textContent = 'Latest clean landed lesson topic: ' + topic + '. Teacher: ' + teacher + ', ' + passed + '. Lesson words: ' + v(row.assistant) + ' This row landed on main as training material. It is not her pinned voice and it has not changed her brain by itself.';
     } catch (err) {
-      setChip('chip-learning', 'Learning: Unavailable'); setGrow('grow-corpus', 'Corpus: Unavailable'); setGrow('grow-dictionary', 'Dictionary: Unavailable');
+      setChip('chip-learning', 'Lessons: unavailable'); setGrow('grow-corpus', 'Corpus: Unavailable'); setGrow('grow-dictionary', 'Dictionary: Unavailable');
       setChip('summary-learning', 'Unavailable, source could not be read');
       $('learning-latest').textContent = 'Latest landed lesson is Unavailable right now (' + (err && err.message ? err.message : 'fetch failed') + '). No lesson is guessed. Tap Try again above, or open Onyxx Command for teacher receipts.';
     } finally { learningBusy = false; }
@@ -316,7 +317,9 @@
         + ' Diary tick ' + v(di.tick) + ' (RECORDED)'
         + (diaryAge ? ', ' + diaryAge : '')
         + '. Mood: ' + v(di.mood) + (di.place ? '. Place: ' + v(di.place) : '') + '.';
-      const diaryStale = diaryAge && Date.parse(di.last_tick_at || '') < Date.now() - 900000;
+      lastDiaryChip={tick:di.tick,at:di.last_tick_at};
+      const diaryStale = diaryAge && Date.parse(di.last_tick_at || '') < Date.now() - 5400000;
+      // Diary ticks land about every 40 minutes.
       setChip('chip-diary', 'Diary tick ' + v(di.tick) + (shortAge(di.last_tick_at) ? ' \u00b7 ' + shortAge(di.last_tick_at) : '') + (diaryStale ? ' STALE' : ''));
       setChip('chip-mood', 'Mood: ' + v(di.mood) + (di.place ? ' \u00b7 ' + di.place : ''));
       setChip('summary-diary', 'tick ' + v(di.tick) + (shortAge(di.last_tick_at) ? ', ' + shortAge(di.last_tick_at) : '') + (diaryStale ? ', STALE' : ''));
@@ -425,14 +428,27 @@
     if (s < 86400) return Math.floor(s / 3600) + 'h' + Math.floor((s % 3600) / 60) + 'm';
     return Math.floor(s / 86400) + 'd' + Math.floor((s % 86400) / 3600) + 'h';
   }
+  let chipEvalFlight=null;
+  function paintDiaryChip(){if(!lastDiaryChip)return;const age=shortAge(lastDiaryChip.at);const at=Date.parse(lastDiaryChip.at||'');setChip('chip-diary','Diary '+v(lastDiaryChip.tick)+(age?' · '+age:' · age unavailable')+(Number.isFinite(at)&&Date.now()-at>5400000?' STALE':''))}
+  function paintSignalChips(){
+    paintDiaryChip();
+    if(chipEvalFlight)return;
+    if(!sparkSignalLast&&!stepSignalLast){setChip('chip-spark','Spark: waiting');setChip('chip-step','Step: waiting');return}
+    if((peakBusy()||modelResident())&&(!sparkSignalModule||!stepSignalModule))return;
+    chipEvalFlight=sparkSignalForTurn().then(({evaluation:s,stepEvaluation:t})=>{
+      const count=Array.isArray(t.mask8)?t.mask8.filter(Boolean).length:0;
+      setChip('chip-spark','Spark: '+(s.status==='fresh'?'fresh':s.status==='stale'?'STALE':'unavailable'));
+      setChip('chip-step','Step: '+(t.status==='fresh'?'present':t.status==='partial'?'partial':'absent')+' '+count+'/8');
+    }).catch(()=>{setChip('chip-spark','Spark: unavailable');setChip('chip-step','Step: unavailable')}).finally(()=>{chipEvalFlight=null})
+  }
   function sparkShow() {
     const node = $('spark-timer');
     const twin = $('spark-timer-settings');
     const show = (text) => { if (node) node.textContent = text; if (twin) twin.textContent = text; };
     try { window.__zerefWorldSparkStep = sparkLast ? sparkLast.step : null; } catch { /* no window global */ }
+    paintSignalChips();
     if (!node && !twin) return;
     if (!sparkLast) {
-      setChip('chip-spark', 'Spark: waiting');
       setChip('summary-spark', 'waiting for a verified cycle');
       show('Waiting for a verified World Spark cycle. No step is shown until the cycle checks pass.');
       return;
@@ -440,14 +456,12 @@
     const age = Date.now() - sparkLast.at;
     const receiptAge = plainAge(sparkLast.at);
     if (age < 0 || age > SPARK_STALE_MS) {
-      setChip('chip-spark', 'Spark step ' + sparkLast.step.toLocaleString('en-US') + ' STALE');
       setChip('summary-spark', 'step ' + sparkLast.step.toLocaleString('en-US') + ', STALE');
       show('Last verified step ' + sparkLast.step.toLocaleString('en-US')
         + (receiptAge ? ', cycle ' + receiptAge : '')
         + '. STALE: the cycle job has not published a newer verified cycle yet. The last verified step stays shown, labeled old.');
       return;
     }
-    setChip('chip-spark', 'Spark step ' + sparkLast.step.toLocaleString('en-US'));
     setChip('summary-spark', 'step ' + sparkLast.step.toLocaleString('en-US') + ', gain p ' + sparkLast.gain.toFixed(3));
     show('Step ' + sparkLast.step.toLocaleString('en-US')
       + ', gain p ' + sparkLast.gain.toFixed(6)
@@ -508,10 +522,12 @@
   // single small same-origin read, shared freshness logic from
   // zeref-brain/her54-status.mjs. Stale reads STALE with its age,
   // a failed read says unavailable, nothing is invented.
-  let her54StatusModule = null, her54Flight = null;
+  let her54StatusModule = null, her54Flight = null,lastHer54Receipt=null;
+  function paintHer54Age(){if(lastHer54Receipt&&her54StatusModule){const ev=her54StatusModule.evaluateHer54Receipt(lastHer54Receipt,Date.now());setChip('chip-her54',ev.label);const node=$('her54-create-stat');if(node)node.textContent=ev.label+'. Slots 0-17 feed her mouth as DERIVED bounded state.';}}
   function her54ReceiptPoll() {
     const node = $('her54-create-stat');
-    if (!node || her54Flight || node.closest('[role=tabpanel]')?.hidden) return Promise.resolve();
+    if (!node || her54Flight || document.hidden) return Promise.resolve();
+    paintHer54Age();
     if (peakBusy() || modelResident()) return Promise.resolve();
     her54Flight = (async () => {
       try {
@@ -520,11 +536,13 @@
         }
         const response = await fetchFresh('live/zeref_pin_weights.json');
         if (!response.ok) throw new Error('HER54 receipt unavailable');
-        const receipt = await response.json();
+        const receipt = await response.json();lastHer54Receipt=receipt;
         const ev = her54StatusModule.evaluateHer54Receipt(receipt, Date.now());
+        setChip('chip-her54',ev.label);
         node.textContent = ev.label
           + '. Slots 0-17 feed her mouth as DERIVED bounded state.';
       } catch {
+        lastHer54Receipt=null;setChip('chip-her54','HER54: unavailable');
         node.textContent = 'HER54 receipt unavailable right now. '
           + 'Slots 0-17 feed her mouth as DERIVED bounded state.';
       } finally {
@@ -538,7 +556,7 @@
   if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) her54ReceiptPoll(); }, SPARK_POLL_MS);
   // Pause while hidden: no polling, no reload, bounded small reads only.
   if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden) sparkPoll(); }, SPARK_POLL_MS);
-  if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden && !peakBusy() && !modelResident()) sparkShow(); }, LIGHT_TALK ? 30000 : 1000);
+  if (!window.__zerefSafeMode) setInterval(() => { if (!document.hidden && !peakBusy() && !modelResident()) sparkShow();else if(!document.hidden&&sparkSignalModule&&stepSignalModule)paintSignalChips(); }, LIGHT_TALK ? 30000 : 1000);
 
   // Live device senses, when the visitor turned them on in Her senses
   // Local browser summaries on window.__zerefOnyxx are permissioned MEASURED
@@ -762,10 +780,14 @@
     try { return 'caches' in window && !!(await (await caches.open('zeref-brain-v1')).match(new URL('zeref-brain/zeref-step.onnx?sha256=' + man.onnx.sha256, location.href).href)); } catch { return false; }
   }
   async function pinnedPreflight(man) {
-    const m = await import('./model-preflight.mjs?v=1');
+    const m = await import('./model-preflight.mjs?v=galaxy3');
+    // Stale saved copies go before the space check, with a plain
+    // receipt. A fresh download needs the space, so saved teacher
+    // copies go too; a saved brain only needs old pins cleaned.
+    const evictText = ''; // Storage deletion is an explicit Settings action, never a wake side effect.
     const device = await m.collectDeviceInputs();
     const cachedBytes = await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href));
-    return {plan:m.planModelPreflight({...device,isIOS:IS_IOS,kind:'pinned',device:'wasm',modelBytes:man?.onnx?.bytes,cachedBytes,contextTokens:448,safeMode:window.__zerefSafeMode}),text:m.preflightText};
+    return {plan:m.planModelPreflight({...device,isIOS:IS_IOS,kind:'pinned',device:'wasm',modelBytes:man?.onnx?.bytes,cachedBytes,contextTokens:448,safeMode:window.__zerefSafeMode}),text:m.preflightText,evictText};
   }
   // A newer approved checkpoint the pin poll found. It is loaded only when
   // the user taps the brain button, never on its own: loading a second 96.7 MB
@@ -848,20 +870,21 @@
     // is released before the new one builds. The retry button runs this
     // same path, so a retry no longer repeats the out-of-memory start.
     setPeak(true);
+    let modelLoadStage='preflight';
     loading = Promise.resolve(sparkWarm).then(async () => {
-      const {plan,text} = await pinnedPreflight(target);
-      bLine.textContent='Preflight: '+text(plan);
+      const {plan,text,evictText} = await pinnedPreflight(target);
+      bLine.textContent='Checking this device first. '+(evictText?evictText+' ':'')+text(plan);
       if(!plan.allowed)throw new Error(text(plan));
       if(brainLoadAbort.signal.aborted)throw new Error('Model load stopped');
-      return unloadResidentForBrain();
+      modelLoadStage='release prior model';return unloadResidentForBrain();
     }).then(async (freed) => {
       if (!freed) throw new Error('she is answering right now; tap again when she finishes');
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      return import('./zeref-brain/brain.mjs?v=preflight1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2');
     }).then((m) => m.loadBrain(target, (p) => {
-      bBar.value = p.total ? p.loaded / p.total : 0;
+      modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
     }, { skipDiceTable: LIGHT_TALK && !dice, signal: brainLoadAbort.signal })).then(async (b) => {
       if(brainLoadAbort.signal.aborted||document.hidden){await b.release();throw new Error('Model stopped and released')}
@@ -877,7 +900,7 @@
       if(!brain)window.__zerefClearModelPeak?.('brain');
       if(bStop)bStop.hidden=true;
       bBar.hidden = true; bGo.hidden = false; bGo.textContent = 'Check device and try again';
-      bLine.textContent = 'Her brain could not start in this browser: ' + (err && err.message ? err.message : 'unknown error') + '. Nothing was made up in her place. Tap Try again, or use the GitHub chat link below.';
+      bLine.textContent = 'Her brain could not start at '+modelLoadStage+': ' + (err && err.message ? err.message : 'unknown error') + '. Nothing was made up in her place. Tap Try again, or use the GitHub chat link below.';
       throw err;
     }).finally(() => {
       // A completed load must not be reused after a guest unloads the resident brain.
@@ -1629,13 +1652,13 @@
     var cards = ['card-diary', 'card-pinned', 'card-spark', 'card-shelf', 'card-learning'];
     var saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
-    function apply(id, on, save) {
+    function apply(id, on, save, expand = false) {
       var card = $(id);
       if (!card) return;
       card.hidden = !on;
-      if (on) card.open = true;
+      if (on && expand) card.open = true;else if (!on) card.open = false;
       document.querySelectorAll('[data-card="' + id + '"]').forEach(function (n) {
-        if (n.classList.contains('status-chip')) n.setAttribute('aria-expanded', on ? 'true' : 'false');
+        if (n.classList.contains('status-chip')) n.setAttribute('aria-expanded', card.open ? 'true' : 'false');
         if (n.classList.contains('card-toggle')) {
           n.setAttribute('aria-pressed', on ? 'true' : 'false');
           n.textContent = n.textContent.replace(/: (on|off)$/, ': ' + (on ? 'on' : 'off'));
@@ -1646,14 +1669,14 @@
         try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* choice stays for this visit */ }
       }
     }
-    cards.forEach(function (id) { apply(id, saved[id] === true, false); });
+    cards.forEach(function (id) { apply(id, saved[id] !== false, false); });
     document.querySelectorAll('.status-chip[data-card], .card-toggle[data-card]').forEach(function (n) {
       n.addEventListener('click', function () {
         var card = $(n.getAttribute('data-card'));
         if (!card) return;
-        var on = card.hidden;
-        apply(card.id, on, true);
-        if (on && n.classList.contains('status-chip')) { var infoTab = $('tab-info'); if (infoTab) infoTab.click(); card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+        var chip=n.classList.contains('status-chip');var on=chip?true:card.hidden;
+        apply(card.id,on,true,chip);
+        if(chip){window.__zerefOpenSection?.('growth',false);card.scrollIntoView({block:'nearest',behavior:'smooth'});}
       });
     });
   })();
@@ -1737,7 +1760,7 @@
         else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
         else if (e.key === 'Home') j = 0;
         else if (e.key === 'End') j = tabs.length - 1;
-        if (j !== null) { e.preventDefault(); activate(tabs[j].id, true); }
+        if (j !== null) { e.preventDefault(); tabs[j].click();tabs[j].focus(); }
       });
     });
     document.querySelectorAll('[data-goto-tab]').forEach(function (a) {
@@ -1770,22 +1793,25 @@
     var aliases = {
       guide: ['info', 'info'], talk: ['talk', 'panel-talk'], call: ['talk', 'panel-talk'],
       create: ['create', 'create-continuant'], senses: ['zeref', 'senses'],
-      growth: ['info', 'status-cards'], eternity: ['math', 'math'],
-      planetary: ['planetary', 'panel-planetary'], receipts: ['math', 'receipts-index'],
-      settings: ['settings', 'settings'], models: ['models', 'panel-models']
+      growth: ['growth', 'panel-growth'], eternity: ['math', 'math'],
+      planetary: ['planetary', 'panel-planetary'], receipts: ['receipts', 'receipts-index'],
+      settings: ['settings', 'settings'], models: ['settings', 'panel-models']
     };
     var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-section]'));
-    function open(name, scroll) {
+    var routing=false;
+    function open(name, scroll, activated=false) {
       var route = aliases[name]; if (!route) return false;
-      var tab = $('tab-' + route[0]); if (tab) tab.click();
+      var tab = $('tab-' + route[0]); if(tab&&!activated){routing=true;try{tab.click()}finally{routing=false}}
       buttons.forEach(function (b) {
-        if (b.getAttribute('data-section') === name) b.setAttribute('aria-current', 'true');
+        if (b.getAttribute('data-section') === (name==='models'?'settings':name)) b.setAttribute('aria-current', 'true');
         else b.removeAttribute('aria-current');
       });
       var note = $('section-note');
       if (note) note.textContent = name.charAt(0).toUpperCase() + name.slice(1) + ' · Open a section when you need it.';
       try { history.replaceState(null, '', '#' + name); } catch (e) { /* hash is a courtesy */ }
       if (name === 'create') her54ReceiptPoll();
+      if(name==='models'){const shelf=$('model-shelf-settings');if(shelf)shelf.open=true;window.__zerefLoadGroup?.('models');}
+      if (name === 'settings') { const n=$('settings-storage-meter'); if(n)navigator.storage?.estimate?.().then(e=>{n.textContent=Number.isFinite(e?.quota)&&Number.isFinite(e?.usage)?Math.round(e.usage/1048576)+' MiB used / '+Math.round(e.quota/1048576)+' MiB browser quota':'Browser storage quota unavailable'}).catch(()=>{n.textContent='Browser storage quota unavailable'}); }
       if (name === 'call' && scroll) { $('call-open').click(); return true; }
       if (scroll) {
         var target = $(route[1]);
@@ -1794,11 +1820,57 @@
       return true;
     }
     buttons.forEach(function (b) {
-      b.addEventListener('click', function () { open(b.getAttribute('data-section'), true); });
+      b.addEventListener('click', function () { if(!routing)open(b.getAttribute('data-section'),true,b.getAttribute('role')==='tab'); });
+    });
+    document.querySelectorAll('[data-open-section]').forEach(b=>b.addEventListener('click',()=>open(b.getAttribute('data-open-section'),true)));
+    $('settings-models-link')?.addEventListener('click',()=>open('models',true));
+    $('settings-evict-models')?.addEventListener('click',async ()=>{
+      if(peakBusy()||modelResident()){alert('Stop the active model first.');return}
+      if(!confirm('Delete older saved model downloads and helper copies? Zeref’s current pinned copy and conversations stay untouched.'))return;
+      try{const m=await import('./model-preflight.mjs?v=galaxy3');const r=await m.evictStaleModelCaches({keepBrainSha:manifest?.onnx?.sha256,teacherMode:'all'});$('settings-storage-meter').textContent=m.evictReceiptText(r)||'No matching saved files found.'}catch{$('settings-storage-meter').textContent='Storage cleanup unavailable.'}
     });
     var hash = (location.hash || '').slice(1);
-    if (aliases[hash]) open(hash, false);
+    if (aliases[hash]) open(hash, false);else if(hash==='panel-models')open('models',false);
     window.__zerefOpenSection = open;
+  })();
+
+
+  // First visit demo path: four plain steps, no account, nothing heavy
+  // loads from these taps beyond the section each step names.
+  (function demoPath() {
+    document.querySelectorAll('[data-demo-step]').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        var step = el.getAttribute('data-demo-step');
+        if (step === 'call') { e.preventDefault(); var c = $('call-open'); if (c) c.click(); }
+        else if (step === 'create') { e.preventDefault(); if (window.__zerefOpenSection) window.__zerefOpenSection('create', true); }
+        else if (step === 'senses') { e.preventDefault(); if (window.__zerefOpenSection) window.__zerefOpenSection('senses', true); }
+        else if (step === 'talk') { e.preventDefault(); var m = $('msg'); if (m) m.focus(); }
+      });
+    });
+  })();
+
+  // Model picker lives in Settings only. Pinned Zeref is the default
+  // speaker; other picks name where that help really runs and never
+  // swap her visible voice.
+  (function modelPicker() {
+    var pick = $('model-picker'), note = $('model-picker-note');
+    if (!pick || !note) return;
+    var words = {
+      pinned: 'Pinned Zeref answers here, verbatim hers. Wake her in Talk.',
+      growing: 'Growing proof lives under Growth. This page still speaks with pinned Zeref, never a silent swap.',
+      teacher: 'Teacher help loads from the shelf below, behind glass, labelled TEACHER_NOT_BEAST_VOICE. Zeref writes the reply.',
+      guest: 'Guest models stay isolated on the shelf below. They never write her chain and never speak as her.'
+    };
+    try {
+      var saved = localStorage.getItem('zeref-modelpick');
+      if (saved && words[saved]) pick.value = saved;
+    } catch (e) { /* private mode keeps pinned default */ }
+    function paint() { note.textContent = words[pick.value] || words.pinned; }
+    pick.addEventListener('change', function () {
+      try { localStorage.setItem('zeref-modelpick', pick.value); } catch (e) { /* choice stays for this visit */ }
+      paint();
+    });
+    paint();
   })();
 
   // Voice everything, gesture only: Talk voice toggle mirrors the
@@ -1853,19 +1925,20 @@
     if (bootCountersDone || window.__zerefSafeMode) return;
     if (peakBusy() || modelResident()) { setTimeout(bootCounters, 60000); return; }
     bootCountersDone = true;
-    shelf(); learning(); sparkPoll();
+    shelf(); learning(); sparkPoll(); her54ReceiptPoll();
   };
   if (LIGHT_TALK) {
     const infoTab = $('tab-info');
     if (infoTab) infoTab.addEventListener('click', bootCounters, { once: true });
+    $('tab-growth')?.addEventListener('click',bootCounters,{once:true});
     setTimeout(bootCounters, 45000);
   } else bootCounters();
   const retryButton = $('status-retry-button');
-  if (retryButton) retryButton.addEventListener('click', () => { status(); shelf(); learning(); sparkPoll(); });
+  if (retryButton) retryButton.addEventListener('click', () => { status(); shelf(); learning(); sparkPoll(); her54ReceiptPoll(); });
   document.querySelectorAll('[data-focus-msg]').forEach(function (button) {
     button.addEventListener('click', function () {
-      const talkTab = $('tab-talk');
-      if (talkTab) talkTab.click();
+      if(window.__zerefOpenSection)window.__zerefOpenSection('talk',false);
+      else {const talkTab = $('tab-talk');if(talkTab)talkTab.click();}
       msg.focus();
       msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });

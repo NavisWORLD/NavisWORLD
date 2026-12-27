@@ -14,7 +14,7 @@ for (const name of sections) {
   assert.match(index, new RegExp('data-section="' + name.toLowerCase() + '"[^>]*>' + name + '( beast)?<'), 'index section ' + name);
   assert.match(onyxx, new RegExp('>' + name + '( a beast| beast)?<'), 'onyxx section ' + name);
 }
-assert.match(index, /class="section-bar"/); assert.match(onyxx, /class="section-bar"/);
+assert.match(index, /class="section-bar tabs"/); assert.match(onyxx, /class="section-bar"/);
 assert.match(chat, /__zerefOpenSection/);
 for (const alias of ['guide','create','senses','growth','eternity','planetary','receipts']) {
   assert.match(chat, new RegExp(alias + ": \\['"), 'hash alias ' + alias);
@@ -24,7 +24,7 @@ for (const alias of ['guide','create','senses','growth','eternity','planetary','
 for (const route of ['docs/index.html','docs/onyxx-console.html','docs/onyxx-her54.html','docs/thoughts.html','docs/universe-model.html','docs/heartbeat-observatory.html','docs/robot/index.html','docs/zeref-brain/parity.html','docs/zeref-brain/manifest.json']) {
   assert.ok(existsSync(new URL('../' + route, import.meta.url)), 'route kept ' + route);
 }
-for (const id of ['tab-talk','tab-info','tab-zeref','tab-math','tab-models','tab-settings','tab-planetary','panel-talk','panel-info','panel-zeref','panel-math','panel-models','panel-settings','panel-planetary','senses','music','call-screen','create-continuant','receipts-index','planetary']) {
+for (const id of ['tab-talk','tab-info','tab-zeref','tab-math','tab-create','tab-settings','tab-planetary','panel-talk','panel-info','panel-zeref','panel-math','panel-models','panel-settings','panel-planetary','senses','music','call-screen','create-continuant','receipts-index','planetary']) {
   assert.match(index, new RegExp('id="' + id + '"'), 'index id kept ' + id);
 }
 for (const tab of ['all','overview','learning','math','senses','system','help','planetary']) {
@@ -36,10 +36,10 @@ for (const href of ['onyxx-console.html','onyxx-her54.html','thoughts.html','uni
 
 // Lazy loading: heavy modules are not in the initial graph.
 const indexScripts = [...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
-assert.deepEqual(indexScripts, ['boot-guard.js?v=galaxy2','chat.js?v=galaxy2'], 'index initial scripts Talk only');
+assert.deepEqual(indexScripts, ['boot-guard.js?v=galaxy3','chat.js?v=galaxy3'], 'index initial scripts Talk only');
 assert.doesNotMatch(index, /<script[^>]+(onyxx-ledger|onyxx-models|onyxx-voice|moonwraith|ort|onnx)/i);
 const onyxxScripts = [...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
-assert.deepEqual(onyxxScripts, ['onyxx-console.js?v=galaxy2'], 'onyxx initial scripts core only');
+assert.deepEqual(onyxxScripts, ['onyxx-console.js?v=galaxy3'], 'onyxx initial scripts core only');
 assert.match(onyxx, /data-lazy-voice="onyxx-voice\.mjs/);
 assert.match(consoleJs, /import\('\.\/onyxx-voice\.mjs\?v=sections1'\)/);
 assert.match(consoleJs, /pointerdown', loadVoice/);

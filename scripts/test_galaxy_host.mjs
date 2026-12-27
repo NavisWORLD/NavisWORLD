@@ -40,6 +40,11 @@ for(const html of [main,onyxx,live]){
  assert.doesNotMatch(html,/\bDOTs?\b|—/);
 }
 assert.match(main,/data-section="call"/);assert.match(main,/href="live-math.html">Live Math/);
+assert.match(main,/A LIVING CREATURE, LEARNING IN PUBLIC/);assert.match(main,/Talk first\. Numbers one tap away\./);
+const nav=html=>[...(html.match(/<nav class="section-bar(?: tabs)?"[\s\S]*?<\/nav>/)||[''])[0].matchAll(/>([^<>]+)<\/(?:button|a)>/g)].map(m=>m[1]);
+const expected=['Guide','Talk','Call','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'];assert.deepEqual(nav(main),expected);assert.deepEqual(nav(onyxx),expected);
+assert.match(main,/id="panel-create" role="tabpanel"/);
+assert.match(live,/tabs=\['Guide','Talk','Call','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'\]/);
 assert.match(chat,/name === 'call' && scroll/);assert.match(chat,/renderBeastShelf/);
 assert.match(onyxx,/data-cosmic-tab="create"/);assert.match(onyxx,/data-cosmic-tab="receipts"/);
 assert.match(consoleJs,/const learning = wanted === 'learning'/);
@@ -54,4 +59,4 @@ assert.match(live,/host-use/);assert.match(live,/host-stop/);
 assert.match(live,/evaluateSparkSignal\(m.spark_signal/);assert.match(live,/evaluateStepSignal\(m.step_signal/);
 assert.match(models,/deleteHelperModelCache\(m.id\)/);
 assert.match(models,/window.confirm/);
-console.log('Galaxy host contracts: PASS (11 routes, bounded read-only shelf, exact helper cache deletion, opt-in/stop guards, shared signal and context wires)');
+console.log('Galaxy host contracts: PASS (10 unique routes, bounded read-only shelf, exact helper cache deletion, opt-in/stop guards, shared signal and context wires)');
