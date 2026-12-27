@@ -18,7 +18,7 @@ assert.ok(chat.includes('CNS heartbeat persisted'), 'heartbeat receipt preserved
 assert.ok(chat.includes('retrieved context: '), 'context receipt preserved');
 assert.ok(!chat.includes("note('That is her whole reply"), 'whole-reply red wall removed from chat flow');
 assert.ok(css.includes('.receipt-details>summary'), 'summary styled tap target');
-assert.ok(index.includes('chat.js?v=step1'), 'chat.js cache bust');
+assert.ok(index.includes('chat.js?v=fold1'), 'chat.js cache bust');
 assert.ok(chat.includes('stepSignalReceiptLine(stepEvaluation)'), 'step receipt line inside collapsed body');
 assert.ok(chat.includes('frozen per turn (prefill and every decode step, not per-token dynamic)'), 'frozen contract receipted');
 assert.ok(index.includes('chat.css?v=talkfix1'), 'chat.css cache bust');
@@ -31,4 +31,31 @@ assert.ok(chat.includes('serving prompt kept:'), 'final prompt kept receipt');
 assert.ok(chat.includes('pendingTeacherUsed'), 'teacher candidate cleared only after generation');
 assert.ok(models.includes('activeGenerationFinish'), 'unload settles in-flight teacher generation');
 assert.ok(models.includes("onyxx-model-worker.js?v=talkfix1"), 'model worker cache bust');
+// Lane H refresh root contracts: no unbounded archive or ledger pass
+// beside a resident brain, reply lands before durable appends, ORT arena
+// does not retain growth across turns, decode yields on a phone.
+const brainSrc = readFileSync(new URL('../docs/zeref-brain/brain.mjs', import.meta.url), 'utf8');
+const coreSrc = readFileSync(new URL('../docs/zeref-brain/core.mjs', import.meta.url), 'utf8');
+const gitMemorySrc = readFileSync(new URL('../docs/zeref-brain/git-memory.mjs', import.meta.url), 'utf8');
+const experimentalSrc = readFileSync(new URL('../docs/zeref-brain/experimental-ledger.mjs', import.meta.url), 'utf8');
+const tokenInfinitySrc = readFileSync(new URL('../docs/zeref-brain/token-infinity.mjs', import.meta.url), 'utf8');
+assert.ok(chat.includes('if (!LIGHT_TALK && transcriptVerifiedRoot !== head.rootHash)'),
+  'full archive hash pass deferred on phone');
+assert.ok(chat.includes('residentMessages: 6') && chat.includes('folded continuity: '),
+  'folded continuity wired with receipt');
+assert.ok(chat.indexOf("const b = bubble('him'") < chat.indexOf('await rememberTurn('),
+  'verbatim reply lands before durable appends');
+assert.ok(chat.includes('yieldBetweenSteps: LIGHT_TALK'), 'phone decode yields');
+assert.ok(coreSrc.includes('yieldBetweenSteps'), 'core honors decode yield');
+assert.ok(brainSrc.includes('enableCpuMemArena: false') && brainSrc.includes('enableMemPattern: false'),
+  'ORT arena and mem pattern off');
+assert.ok(gitMemorySrc.includes('walkRecentEvents') && !gitMemorySrc.includes('openCursor()'),
+  'bounded memory walks chain newest first, no hash-order cursor');
+assert.ok(experimentalSrc.includes('ledgerEntriesScannedBounded')
+  && experimentalSrc.includes('maxScan = 120'),
+  'experimental retrieval bounded chain walk');
+assert.ok(tokenInfinitySrc.includes('foldedCache') && tokenInfinitySrc.includes('residentPagesHashVerified'),
+  'folded digest cached by head, resident pages verified');
+assert.ok(!chat.includes('location.reload') && !boot.includes('location.reload'),
+  'no reload path');
 console.log('talk receipt cleanup contract PASS');
