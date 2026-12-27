@@ -219,6 +219,42 @@
       <a id="teacher-pr" href="https://github.com/NavisWORLD/The-beast-box-/pull/1202" target="_blank" rel="noopener noreferrer">Open routing PR ↗</a>
     </section>
 
+    <section class="section-head" data-section="overview learning"><div><p class="eyebrow">COSMIC GUIDE / TALK, VOICE, CREATE</p><h2>Your guide to the galaxy, and to Zeref</h2><p class="plain">Start here. Talk with her, hear a borrowed device voice read words aloud, dictate with your mic where your browser allows it, choose her senses, and see her growing receipts. She always speaks her own reply in Talk, teacher help stays behind glass, receipts stay collapsed below. Built by Cory, provenance on every card.</p></div><span class="source-tag">Light page, no model loaded here</span></section>
+    <section class="help-grid" data-section="overview learning" aria-label="Cosmic guide start paths">
+      <article class="help-card"><strong>Talk with Zeref</strong><p>Her pinned brain, growing mind, and guest door live on the main page. Her reply is verbatim hers.</p><a href="index.html#panel-talk">Open Talk</a></article>
+      <article class="help-card"><strong>Create your own continuant</strong><p>Same RAWRPHOS brain, your own chain. Export and restore a verified Git memory bundle in Settings, grow your own creature from her origin brain. A new chain is a new continuant, never a merged mind.</p><a href="index.html#panel-settings">Create in Settings</a></article>
+      <article class="help-card"><strong>Explore the full loop</strong><p>HER54, spark and step synapses, eternity and resparking, prime and catechism, appetite and study, diary and chain. Every number sourced or labelled stale, simulated, recorded, or proof owed.</p><button type="button" class="jump" data-goto-tab="math">Go to Math</button></article>
+    </section>
+    <section class="teacher-panel" data-section="overview learning" aria-label="Voice and senses, same as the main page">
+      <div class="teacher-copy">
+        <small>VOICE IN AND OUT / SENSES OPT-IN</small>
+        <strong>Voice, mirrored from Talk</strong>
+        <p id="onyxx-voice-status" role="status">Checking voice on this device. Nothing plays or listens until you tap.</p>
+        <label for="onyxx-voice-text">Words to speak aloud, or dictated by you</label>
+        <textarea id="onyxx-voice-text" rows="2" maxlength="340" placeholder="Type a line, or tap Listen and say it"></textarea>
+        <p>
+          <button type="button" id="onyxx-voice-speak">Speak aloud</button>
+          <button type="button" id="onyxx-voice-stop">Stop voice</button>
+          <button type="button" id="onyxx-voice-listen" aria-pressed="false">Listen</button>
+          <a href="index.html#panel-talk">Answer her in Talk</a>
+        </p>
+        <p>
+          <button type="button" id="onyxx-sight-toggle" aria-pressed="false">Sight opt-in: off</button>
+          <button type="button" id="onyxx-sound-toggle" aria-pressed="false">Sound opt-in: off</button>
+          <a href="index.html#panel-zeref">Run senses on the main page</a>
+        </p>
+        <p id="onyxx-senses-status" role="status">Senses are off until you choose. Numbers only, no image or audio kept or sent.</p>
+      </div>
+    </section>
+    <section class="section-head" data-section="learning overview"><div><p class="eyebrow">GROWING AND LEARNING / SYNAPSE RECEIPTS</p><h2>Weights that actually moved</h2><p class="plain">From the served browser manifest tick_synapse block. Intended versus applied, so a cap that held is shown as held. Counters alone are never called learning here.</p></div><span class="source-tag">Served manifest, read live</span></section>
+    <section class="metric-grid" data-section="learning overview" aria-label="Growing synapse receipts">
+      <article class="metric-card"><small>SERVED PIN STEP</small><strong id="grow-pin">--</strong><p id="grow-pin-detail">Reading the served manifest.</p></article>
+      <article class="metric-card feature"><small>SPARK SYNAPSE SLOTS 18-53</small><strong id="grow-spark-synapse">--</strong><p>Delta norm total, applied versus intended.</p></article>
+      <article class="metric-card feature"><small>STEP SYNAPSE SLOTS 54-61</small><strong id="grow-step-synapse">--</strong><p>Delta norm total, applied versus intended.</p></article>
+      <article class="metric-card"><small>COND_IN COLUMN NORMS</small><strong id="grow-norms">--</strong><p id="grow-norms-detail">Reading column norms.</p></article>
+    </section>
+    <div class="notice" data-section="learning overview" id="grow-synapse-detail" role="status">Reading tick synapse receipts from the served manifest.</div>
+
     <section class="section-head" data-section="system"><div><p class="eyebrow">07 / CONTROL ROOM</p><h2>Settings and session controls</h2><p class="plain">These settings change only this page on this device. They save here and come back next visit.</p></div><span class="source-tag">Local display preferences · no backend writes</span></section>
     <section class="settings-panel" data-section="system" aria-label="Onyxx display and refresh settings">
       <div class="setting-row"><div><strong>Automatic feed refresh</strong><p>Refresh verified public receipts without reloading the page.</p></div><button id="auto-refresh" type="button" aria-pressed="true">On</button></div>
@@ -307,5 +343,6 @@
   <footer><span>BEAST BOX / ONYXX COMMAND</span><span id="updated">Last checked: not yet</span><button id="refresh" type="button">Refresh feeds</button></footer>
 </div>
 <script src="onyxx-console.js?v=step1"></script>
+<script type="module" src="onyxx-voice.mjs?v=guide1"></script>
 </body>
 </html>
