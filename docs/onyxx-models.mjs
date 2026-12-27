@@ -39,7 +39,7 @@
 // so a wrong id can never pretend to work.
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=talkfix1';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=talkfix1';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan } from './onyxx-model-policy.mjs?v=fold1';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=talkfix1';
 
 'use strict';
@@ -687,7 +687,7 @@ async function generateOnce(text, opts) {
   const plan = teacherGenerationPlan(loaded, DEVICE_PROFILE, { light: LIGHT });
   try {
     mode = (DEVICE_PROFILE.isIOS || window.__zerefSafeMode === true) ? 'slow' : (loaded.mode || modelMode(loaded, DEVICE_PROFILE)); // light generation: smallest resident context on constrained tabs
-    folded = foldContextLines(inj.lines, mode);
+    folded = foldContextLines(inj.lines, mode, { query: text });
     inj.lines = folded.lines;
     inj.foldReceipt = folded.receipt;
     useChatTemplate = loaded.kind === 'chat' && loaded.chatTemplate;
