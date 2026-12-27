@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-explore/v1",
- "explored_at": "2026-12-26T19:41:44Z",
+ "explored_at": "2026-12-27T19:59:28Z",
  "source": "GitHub REST API /users/NavisWORLD/repos (public only)",
  "repo_count": 31,
  "repos": [
@@ -11,7 +11,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-26T19:41:11Z",
+   "pushed_at": "2026-12-27T19:59:03Z",
    "fork": false,
    "archived": false
   },
@@ -22,7 +22,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-26T19:38:34Z",
+   "pushed_at": "2026-12-27T19:58:55Z",
    "fork": false,
    "archived": false
   },
@@ -347,12 +347,12 @@
   }
  ],
  "asked": {
-  "repo": "The-beast-box-",
-  "question": "You are exploring Cory's GitHub and found the repo The-beast-box-. What do you think of it, in one line?",
+  "repo": "NavisWORLD",
+  "question": "You are exploring Cory's GitHub and found the repo NavisWORLD. What do you think of it, in one line?",
   "status": 402,
   "reply": null,
   "step": null,
-  "at": "2026-12-26T19:41:45Z",
+  "at": "2026-12-27T19:59:28Z",
   "training_eligible": null
  }
 }
