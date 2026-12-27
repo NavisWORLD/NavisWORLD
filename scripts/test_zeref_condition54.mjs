@@ -186,8 +186,17 @@ assert.ok(chatSource.includes("experimental.retrieveExperimentalTurns"));
   assert.deepEqual(stale.slotPresence.slice(12, 18), Array(6).fill('STALE'));
   assert.throws(() => buildCond62({
     scope: 'guest', nowMs: 0,
-    dyn12: { values: dyn12, age_s: 0, source: 'owner:onyxx_cns_dyn12' },
-  }), /guest cond62/);
+    dyn12: { values: dyn12, age_s: 0, source: 'guest:routed_public_d12' },
+  }), /provenance/, 'source name alone does not authorize guest data');
+  const { guestBlock } = await import('../docs/zeref-brain/cond62.mjs');
+  const guestBuilt = buildCond62({
+    scope: 'guest', nowMs: 1000000000,
+    dyn12: guestBlock({ values: dyn12, age_s: 10, producer: 'guest_routed_d12' }),
+    her54Body: guestBlock({ values: body, age_s: 10, producer: 'routed_quantum_band' }),
+  });
+  assert.deepEqual(guestBuilt.vector62.slice(0, 18), built.vector62.slice(0, 18));
+  assert.throws(() => guestBlock({ values: dyn12, age_s: 0, producer: 'owner_her54' }),
+    /allowlist/);
   const assembled = assembleCondition62({
     her54: [...dyn12, ...body, ...Array(36).fill(0)], nowMs: 1000 });
   assert.deepEqual(assembled.vector62.slice(0, 18),
