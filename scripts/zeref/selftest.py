@@ -444,7 +444,7 @@ check("createDeviceModelProfile" in models_js and "modelMode" in models_js and "
       and "onyxx-model-policy.mjs" in models_js,
       "model shelf uses measured size admission: modes, governor order, cancel, checkpoint, per-model dtype discovery")
 check("VALID_DTYPES" in worker_js and "dtype: selectedDtype" in worker_js
-      and "modelLoadAttempts" in policy_js and "attemptsFor(entry, probe.dtypes)" in models_js and "get_available_dtypes" in worker_js,
+      and "modelLoadAttempts" in policy_js and "attemptsFor(entry, probe.dtypes, profile)" in models_js and "get_available_dtypes" in worker_js,
       "worker probes published quantization variants and attempts only Hub-verified dtypes")
 check("chatTemplate" in worker_js and "chat template" not in worker_js,
       "models without chat templates remain loadable through plain-prompt fallback")
