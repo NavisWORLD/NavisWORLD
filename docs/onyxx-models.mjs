@@ -38,10 +38,10 @@
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
 import { deleteHelperModelCache } from './onyxx-model-cache.mjs?v=1';
-import {collectDeviceInputs,planModelPreflight,preflightText,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=galaxy3';
+import {collectDeviceInputs,planModelPreflight,preflightText,deviceHostConsent,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=devicewire1';
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=talkfix1';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, measuredVariantCandidates, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan, fitLabel } from './onyxx-model-policy.mjs?v=galaxy3';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, measuredVariantCandidates, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan, fitLabel } from './onyxx-model-policy.mjs?v=devicewire1';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=talkfix1';
 
 'use strict';
@@ -100,12 +100,7 @@ const HAS_WEBGPU = typeof navigator !== 'undefined' && !!navigator.gpu;
 // consent the budget is larger and WebGPU is tried first on iPhone;
 // without it the protective default budget applies. Settings stay in
 // Settings; this shelf only reads the switch.
-function hostConsentOn() {
-  try {
-    const raw = localStorage.getItem('zeref-device-compute-v1');
-    return !!raw && JSON.parse(raw).enabled === true;
-  } catch { return false; }
-}
+function hostConsentOn(){return deviceHostConsent();}
 function deviceProfile() {
   return createDeviceModelProfile({
     isIOS: IS_IOS,
@@ -398,6 +393,7 @@ async function loadModel(entry) {
   }
   const deviceInputs = await collectDeviceInputs({wantGPU:HAS_WEBGPU});
   if (cancelled()) return;
+  if(profile.hostConsent!==hostConsentOn()){cancelLoad();setStatus('Device permission changed. Tap Load again for a new check.');return;}
   const allowSmallHelper=window.__zerefAllowSmallHelperOnce===true;
   // Every candidate uses its measured bytes and verified config when available.
   // iPhone attempts only the smallest admitted candidate, no retry storm.
@@ -447,11 +443,13 @@ async function loadModel(entry) {
       continue;
     }
     window.__zerefMarkModelPeak?.('guest',entry.id);
+    if(profile.hostConsent!==hostConsentOn()){cancelLoad();setStatus('Device permission changed. Tap Load again for a new check.');return;}
     setStatus('Preflight: '+preflightText(attempts[i].preflight));
     const result = await tryLoad(entry, attempts[i], i + 1, attempts.length);
     await recordGuestLoadOutcome(entry, attempts[i], result.ok, result.message);
     if (cancelled()) return;
     if (result.ok) {
+      entry.preflightReceipt=attempts[i].preflight;
       entry.loadProof={stage:result.stage||'loaded',at:Date.now(),device:attempts[i].device,dtype:attempts[i].dtype,firstToken:false};
       loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype || attempts[i].dtype, device: attempts[i].device, mode };
       try { window.__zerefSetModelResident && window.__zerefSetModelResident(true, 'guest'); } catch { /* governor flag is best effort */ }
@@ -491,6 +489,7 @@ function unloadModel(silent) {
 // out the teardown pause, so her brain can start on a freed budget.
 // Returns true when the guest voice is gone (or was never loaded).
 async function unloadGuestAsync() {
+  if(loading)cancelLoad();
   unloadModel(true);
   await sleep(TEARDOWN_MS);
   return true;
@@ -987,6 +986,8 @@ async function renderStorage() {
 window.addEventListener('pagehide',()=>{if(loading)cancelLoad();else unloadModel(true)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(loading)cancelLoad();else unloadModel(true)}});
 window.__zerefLocalModel = {
+  get loading() { return !!loading; },
+  get loadReceipt() { return loaded?.preflightReceipt||loading?.entry?.preflightReceipt||null; },
   get active() { return mouth === 'guest' && !!loaded; },
   get name() { return loaded ? loaded.name : ''; },
   get id() { return loaded ? loaded.id : ''; },

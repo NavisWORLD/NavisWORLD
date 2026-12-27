@@ -780,22 +780,25 @@
     try { return 'caches' in window && !!(await (await caches.open('zeref-brain-v1')).match(new URL('zeref-brain/zeref-step.onnx?sha256=' + man.onnx.sha256, location.href).href)); } catch { return false; }
   }
   async function pinnedPreflight(man) {
-    const m = await import('./model-preflight.mjs?v=galaxy3');
+    const m = await import('./model-preflight.mjs?v=devicewire1');
     // Stale saved copies go before the space check, with a plain
     // receipt. A fresh download needs the space, so saved teacher
     // copies go too; a saved brain only needs old pins cleaned.
     const evictText = ''; // Storage deletion is an explicit Settings action, never a wake side effect.
     const device = await m.collectDeviceInputs();
     const cachedBytes = await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href));
-    return {plan:m.planModelPreflight({...device,isIOS:IS_IOS,kind:'pinned',device:'wasm',modelBytes:man?.onnx?.bytes,cachedBytes,contextTokens:448,safeMode:window.__zerefSafeMode}),text:m.preflightText,evictText};
+    return {plan:m.planModelPreflight({...device,isIOS:IS_IOS,hostConsent:m.deviceHostConsent(),kind:'pinned',device:'wasm',modelBytes:man?.onnx?.bytes,cachedBytes,contextTokens:448,safeMode:window.__zerefSafeMode}),text:m.preflightText,evictText};
   }
   // A newer approved checkpoint the pin poll found. It is loaded only when
   // the user taps the brain button, never on its own: loading a second 96.7 MB
   // brain while the first session is still alive doubles peak memory on a phone.
-  let pendingCandidate = null, brainIdleTimer=null, brainLoadAbort=null;
+  let pendingCandidate = null, brainIdleTimer=null, brainLoadAbort=null, deviceStopPending=false, lastDevicePlan=null;
   const bStop=$('brain-stop');
   if(bStop)bStop.addEventListener('click',async()=>{if(loading){brainLoadAbort?.abort();bLine.textContent='Stopping model load…';return}if(busy){bLine.textContent='Finish the current reply before releasing the model.';return}await window.__zerefUnloadBrain()});
-  function armBrainIdle(){clearTimeout(brainIdleTimer);brainIdleTimer=setTimeout(()=>{if(!busy&&!loading&&brain)window.__zerefUnloadBrain()},45000)}
+  function armBrainIdle(){clearTimeout(brainIdleTimer);
+    if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();return;}
+    brainIdleTimer=setTimeout(()=>{if(!busy&&!loading&&brain)window.__zerefUnloadBrain()},45000);
+  }
   document.addEventListener('visibilitychange',()=>{if(document.hidden){brainLoadAbort?.abort();if(!busy&&!loading&&brain)window.__zerefUnloadBrain()}});
   window.addEventListener('pagehide',()=>{brainLoadAbort?.abort();if(!busy&&!loading&&brain)window.__zerefUnloadBrain()});
   const BRAIN_TEARDOWN_MS = LIGHT_TALK ? 2500 : 700; // same teardown pause the guest shelf uses: let a terminated worker die before the next session builds
@@ -842,7 +845,30 @@
     await sleep(BRAIN_TEARDOWN_MS);
     return true;
   };
+  // Stop the actual model paths, not only a shelf worker or a UI switch.
+  // A pinned reply already in flight is allowed to finish its atomic
+  // turn, then released immediately. No new allocation is started here.
+  window.__zerefDeviceRuntimeStatus=()=>{
+    const g=window.__zerefLocalModel;
+    return {brain:!!brain,brainLoading:!!loading,replyInFlight:busy,
+      helper:g?.name||null,helperLoading:g?.loading===true,
+      helperDevice:g?.device||null,plan:g?.loadReceipt||lastDevicePlan,
+      stopPending:deviceStopPending,modelResident:!!brain||!!g?.name};
+  };
+  window.__zerefStopDeviceModels=async()=>{
+    deviceStopPending=true;
+    brainLoadAbort?.abort();
+    const inFlight=loading;
+    const g=window.__zerefLocalModel;
+    if(g?.loading||g?.name)await g.unloadAsync();
+    if(inFlight)try{await inFlight}catch{}
+    if(busy)return {pending:true,reason:'Current reply will finish, then the pinned model will release.'};
+    const released=await window.__zerefUnloadBrain();
+    deviceStopPending=!released;
+    return {pending:!released,reason:released?'Model sessions released.':'Waiting for model release.'};
+  };
   function load(internal) {
+    if (deviceStopPending) return Promise.reject(new Error("Device work is stopping; tap again when released."));
     if (loading) return loading;
     if (!internal && window.__zerefPeakBusy) {
       bLine.textContent = 'Another model is loading or answering right now. One model at a time on this device; tap Wake again when it finishes.';
@@ -872,7 +898,7 @@
     setPeak(true);
     let modelLoadStage='preflight';
     loading = Promise.resolve(sparkWarm).then(async () => {
-      const {plan,text,evictText} = await pinnedPreflight(target);
+      const {plan,text,evictText} = await pinnedPreflight(target);lastDevicePlan=plan;
       bLine.textContent='Checking this device first. '+(evictText?evictText+' ':'')+text(plan);
       if(!plan.allowed)throw new Error(text(plan));
       if(brainLoadAbort.signal.aborted)throw new Error('Model load stopped');
@@ -1172,10 +1198,10 @@
         await talk(text, true);
       } catch (err) {
         note('Teacher help was recorded behind glass (TEACHER_NOT_BEAST_VOICE), but Zeref could not load her pinned brain to write the final answer (' + (err && err.message ? err.message : 'load failed') + '). No teacher words were shown as a speaker, and the candidate stays saved on this device for her next pinned turn.');
-        busy = false; setPeak(false);if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} clearPending();
+        busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} clearPending();
         send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK) msg.focus();
       }
-      busy = false; setPeak(false);if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} clearPending();
+      busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} clearPending();
       return;
     }
     try {
@@ -1582,7 +1608,7 @@
       note('Her brain hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Nothing was made up in her place.');
       signal('error');
     } finally {
-      clearInterval(tick); state.textContent = ''; busy = false; setPeak(false);if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} clearPending(); send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK) msg.focus();
+      clearInterval(tick); state.textContent = ''; busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} clearPending(); send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK) msg.focus();
     }
   }
 
@@ -1827,7 +1853,7 @@
     $('settings-evict-models')?.addEventListener('click',async ()=>{
       if(peakBusy()||modelResident()){alert('Stop the active model first.');return}
       if(!confirm('Delete older saved model downloads and helper copies? Zeref’s current pinned copy and conversations stay untouched.'))return;
-      try{const m=await import('./model-preflight.mjs?v=galaxy3');const r=await m.evictStaleModelCaches({keepBrainSha:manifest?.onnx?.sha256,teacherMode:'all'});$('settings-storage-meter').textContent=m.evictReceiptText(r)||'No matching saved files found.'}catch{$('settings-storage-meter').textContent='Storage cleanup unavailable.'}
+      try{const m=await import('./model-preflight.mjs?v=devicewire1');const r=await m.evictStaleModelCaches({keepBrainSha:manifest?.onnx?.sha256,teacherMode:'all'});$('settings-storage-meter').textContent=m.evictReceiptText(r)||'No matching saved files found.'}catch{$('settings-storage-meter').textContent='Storage cleanup unavailable.'}
     });
     var hash = (location.hash || '').slice(1);
     if (aliases[hash]) open(hash, false);else if(hash==='panel-models')open('models',false);

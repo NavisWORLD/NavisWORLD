@@ -8,7 +8,7 @@
 </style><link rel="stylesheet" href="galaxy-shell.css?v=3"></head>
 <body class="galaxy-math"><header><div><span class="mark">✦</span><b>ZEREF</b> <span class="sub"> / &nbsp; Live Math</span></div><button id="beast" class="chip">My beast</button></header>
 <nav id="nav" aria-label="Galaxy guide"></nav>
-<main><section id="talk">
+<main><section id="talk" hidden>
 <div class="hero"><svg viewBox="0 0 540 300" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
 <defs><radialGradient id="glow"><stop stop-color="#e9eaff"/><stop offset=".25" stop-color="#847cff"/><stop offset=".52" stop-color="#7952ff" stop-opacity=".35"/><stop offset="1" stop-color="#554fd2" stop-opacity="0"/></radialGradient>
 <radialGradient id="orb" cx=".28" cy=".25" r=".8"><stop stop-color="#f0ffff"/><stop offset=".22" stop-color="#92f3f4"/><stop offset=".47" stop-color="#9d9efa"/><stop offset=".7" stop-color="#7659d4"/><stop offset=".95" stop-color="#2b2867"/><stop offset="1" stop-color="#bd96fd"/></radialGradient>
@@ -17,20 +17,20 @@
 <g transform="translate(285 150) rotate(-21)" fill="none" stroke="url(#ring)">
 <ellipse rx="239" ry="86" opacity=".3"/><ellipse rx="170" ry="42" opacity=".8"/><ellipse rx="186" ry="48" opacity=".45"/><circle r="88" fill="url(#orb)"/><path d="M-170 0a170 42 0 0 0 340 0" stroke-width="3"/><path d="M-186 0a186 48 0 0 0 372 0" opacity=".65"/><circle cx="-165" cy="32" r="7" fill="#a6f0eb"/><circle cx="206" cy="-43" r="4" fill="#fce0ff"/></g>
 <path fill="#fff" d="M159 48l3 12 12 3-12 3-3 12-3-12-12-3 12-3zm271 135 2 9 9 2-9 2-2 9-2-9-9-2 9-2z"/></svg>
-<span class="eyebrow">01 &nbsp; / &nbsp; Voice &amp; text</span><h1>Talk to Zeref</h1><p>One conversation, one heartbeat at a time.</p>
-<div class="row"><button class="primary" id="call">◖)) &nbsp; Call Zeref</button><button id="voice">Voice off</button></div><p class="sub">First visit, under a minute, no account: create your beast, talk, call, senses only if you say yes. Nothing loads until you tap. Settings live in Settings.</p><div class="row"><button data-demo="Create">1 Create</button><button data-demo="Talk">2 Talk</button><button data-demo="Call">3 Call</button><button data-demo="Senses">4 Senses</button></div></div>
-<div class="grid"><article class="card"><div class="row"><h2>Conversation</h2><button class="plain" id="stop">Stop</button></div>
+<span class="eyebrow">LOCAL BEAST / PRIVATE CHAIN</span><h1>Talk with your beast</h1><p>Separate from the public Zeref conversation.</p>
+<div class="row"><button class="primary" id="call">◖)) &nbsp; Call your beast</button><button id="voice">Voice off</button></div><p class="sub">First visit, under a minute, no account: create your beast, talk, call, senses only if you say yes. Nothing loads until you tap. Settings live in Settings.</p><div class="row"><button data-demo="Create">1 Create</button><button data-demo="Talk">2 Talk</button><button data-demo="Call">3 Call</button><button data-demo="Senses">4 Senses</button></div></div>
+<div class="grid"><article class="card"><div class="row"><h2>Local conversation</h2><button class="plain" id="stop">Stop</button></div>
 <button id="hosting" aria-pressed="false">Use this device</button>
 <div id="messages" class="messages" aria-live="polite"></div>
 <div class="composer"><textarea rows="2" maxlength="700" id="draft" aria-label="Your message" placeholder="What would you like to ask?"></textarea><div class="row"><button id="mic">Dictate</button><small id="count">0 / 700</small><button id="send" class="primary">Send ↑</button></div></div>
-<div role="status" class="sub" id="note"></div><small>First send loads about 101 MB on demand. Replies come directly from the pinned model. Dictation may use your device’s speech service.</small>
+<div role="status" class="sub" id="note"></div><small>First send loads about 101 MB on demand. Local replies use the verified pinned model, with this beast’s separate state and chain. Dictation may use your device’s speech service.</small>
 </article><aside class="card"><span class="eyebrow">Local continuity</span><h2 id="name"></h2><div id="stats"></div><button id="proof" class="plain">View receipts ↗</button><button id="new" class="plain">Create a beast +</button></aside></div></section>
 <section id="page" hidden></section>
 <details id="legacy" hidden><summary>Advanced archive</summary><p>Old workspaces. Opening releases the model. Close to unload.</p><div id="labs"></div></details>
 </main><footer><a id="home">Main Zeref</a><a id="onyxx">Onyxx Command</a><a id="guide">Guide to the galaxy</a><span>Bounded state · verifiable history</span></footer>
 <dialog id="consent" aria-labelledby="consent-title">
 <span class="eyebrow">Private session</span>
-<h2 id="consent-title">Run Zeref on this device?</h2>
+<h2 id="consent-title">Run your local beast on this device?</h2>
 <p>First download about 101 MB. Uses battery and memory.</p><p>Only your chat runs here. History stays in this browser.</p><p>Stop or leave to end permission. Camera, mic and dictation are separate choices.</p>
 <div class="row"><button id="decline">Cancel</button><button class="primary" id="agree">Use this device</button></div>
 </dialog>
@@ -514,9 +514,9 @@ const el=(tag,text,parent,cls='')=>{const e=document.createElement(tag);e.textCo
 function btn(label,parent,fn,cls=''){const b=el('button',label,parent,cls);b.type='button';b.onclick=()=>Promise.resolve().then(fn).catch(fail);return b}
 const blobURL=s=>URL.createObjectURL(new Blob([s],{type:'text/javascript'}));
 const say=(s,err=false)=>{$('note').className=err?'error':'sub';$('note').textContent=s};
-function fail(e){say(e.message||String(e),true);if(view!=='Talk')el('p',e.message||String(e),$('page'),'error')}
+function fail(e){say(e.message||String(e),true);if(view!=='Beast')el('p',e.message||String(e),$('page'),'error')}
 const text=$('draft'),page=$('page');
-let active,db,weights,worker,timer,idle,busy=false,committing=false,view='Talk',version=0,engine,voice=false,calling=false,recognizer,utterance=0,samples={},streams=[],sensorEpoch=0,audioCtx,raf,profile='zeref-origin',cap=48;
+let active,db,weights,worker,timer,idle,busy=false,committing=false,view='Eternity',version=0,engine,voice=false,calling=false,recognizer,utterance=0,samples={},streams=[],sensorEpoch=0,audioCtx,raf,profile='zeref-origin',cap=48;
 const read=k=>{try{return localStorage.getItem('zg:'+k)}catch{return null}};
 function write(k,v){try{localStorage.setItem('zg:'+k,v);return true}catch{return false}}
 function connect(){
@@ -547,13 +547,13 @@ async function create(name,seed){
  const d={name:name.trim().slice(0,32)||'My beast',id,seed:seed.slice(0,60)||id,head,state,total:0,resident:[],digest:[],blocks:0};
  await commit(d);return d
 }
-async function select(d){
+async function select(d,showTalk=true){
  if(busy)throw Error('Finish or stop the current turn first.');
  revokeHost();release();endCall();const nextWeights=await get('fast',d.id);if(busy)throw Error('Turn in progress.');active=d;weights=nextWeights;write('active',d.id);
  const pending=read('pending'+d.id);
  text.value=read('draft'+d.id)||'';
  if(pending){const p=JSON.parse(pending);if(p.head===d.head)text.value=p.text;write('pending'+d.id,'')}
- say(text.value?'Draft restored. Review and tap Send.':'Ready to type · model unloaded');reset();refresh();go('Talk')
+ say(text.value?'Draft restored. Review and tap Send.':'Ready to type · model unloaded');reset();refresh();if(showTalk)go('Beast')
 }
 function fold(d,turn){
  const resident=[...d.resident,turn],digest=[...d.digest];let blocks=d.blocks;
@@ -571,8 +571,8 @@ function stat(parent,label,value){const line=el('div','',parent,'stat');el('span
 function refresh(){
  const d=active;$('beast').textContent='✦ '+d.name;$('name').textContent=d.name;
  const box=$('messages');box.replaceChildren();
- for(const a of d.resident)for(const [who,s] of [['You',a.user],['Zeref',a.reply]]){
- const m=el('div','',box,'msg'+(who==='Zeref'?' z':''));el('small',who,m);m.append(document.createTextNode(s))
+ for(const a of d.resident)for(const [who,s] of [['You',a.user],[d.name+' · local',a.reply]]){
+ const m=el('div','',box,'msg'+(who!=='You'?' z':''));el('small',who,m);m.append(document.createTextNode(s))
  }
  box.scrollTop=box.scrollHeight;
  const panel=$('stats');panel.replaceChildren();stat(panel,'Moments',d.total);stat(panel,'Resident',d.resident.length);
@@ -600,6 +600,7 @@ function revokeHost(){
  hostState(false)
 }
 $('hosting').onclick=()=>{if(hosting){stop();say('Local compute off. Saved history stays here.')}else requestHost()};
+window.addEventListener('storage',e=>{if(e.key==='zeref-device-compute-v1'){try{if(!JSON.parse(e.newValue||'null')?.enabled&&hosting)stop('Device help revoked on another page.')}catch{if(hosting)stop('Device help revoked.')}}});
 $('decline').onclick=revokeHost;
 $('consent').oncancel=revokeHost;
 $('agree').onclick=()=>{
@@ -635,10 +636,10 @@ async function send(){
   if(preflightBusy)return;
   preflightBusy=true;say('Checking device memory and storage before model load…');
   try{
-   const p=await import('./model-preflight.mjs?v=galaxy3');
+   const p=await import('./model-preflight.mjs?v=devicewire1');
    const man=await parity(),device=await p.collectDeviceInputs();
    const cachedBytes=await p.cachedPinnedBytes(man,new URL('zeref-brain/',site));
-   const plan=p.planModelPreflight({...device,kind:'pinned',device:'wasm',modelBytes:man.onnx.bytes,cachedBytes,contextTokens:320});
+   const plan=p.planModelPreflight({...device,hostConsent:hosting,kind:'pinned',device:'wasm',modelBytes:man.onnx.bytes,cachedBytes,contextTokens:320});
    say('Preflight: '+p.preflightText(plan));
    if(!plan.allowed){revokeHost();return}
   }catch(e){revokeHost();say('Model preflight unavailable: '+e.message,true);return}
@@ -681,7 +682,7 @@ async function send(){
  }catch(e){stop(e.message)}
 }
 function silence(){utterance++;window.speechSynthesis?.cancel()}
-function endCall(){calling=false;silence();const r=recognizer;recognizer=null;r?.abort();$('call').textContent='◖))  Call Zeref';$('mic').textContent='Dictate'}
+function endCall(){calling=false;silence();const r=recognizer;recognizer=null;r?.abort();$('call').textContent='◖))  Call your beast';$('mic').textContent='Dictate'}
 async function speak(str,resume=false){
  silence();const token=utterance;
  if(!window.speechSynthesis)throw Error('Speech output unavailable.');
@@ -764,19 +765,23 @@ async function growth(){
 }
 function go(name){
  if(!active)return;
- if(name==='Live Math')name='Eternity';if(!tabs.includes(name)||name==='Call')name='Talk';
- if(['Senses','Create'].includes(view)&&(name!=='Talk'||streams.length))clearSensors();
- if(name!=='Talk')endCall();
+ if(name==='Live Math')name='Eternity';if(!tabs.includes(name)&&name!=='Beast')name='Eternity';
+ if(['Senses','Create'].includes(view)&&(name!=='Beast'||streams.length))clearSensors();
+ if(view==='Beast'&&name!=='Beast')stop('Local model released. Draft stays saved.');
+ if(name!=='Beast')endCall();
  version++;view=name;
  $('legacy').hidden=name!=='Settings';if(name!=='Settings')$('legacy').open=false;
  try{history.replaceState(null,'','#'+encodeURIComponent(name))}catch{}
- for(const b of $('nav').children)b.setAttribute('aria-current',String((b.dataset.view||b.textContent)===name));
- $('talk').hidden=name!=='Talk';page.hidden=name==='Talk';page.replaceChildren();
- if(name==='Talk')return;
+ for(const b of $('nav').children)b.setAttribute('aria-current',String((b.dataset.view||b.textContent)===(name==='Beast'?'Create':name)));
+ $('talk').hidden=name!=='Beast';page.hidden=name==='Beast';page.replaceChildren();
+ if(name==='Beast')return;
  const top=el('div','',page,'row');el('h1',name,top);btn('Read aloud',top,()=>speak($('tiles').innerText));el('div','',page,'tiles').id='tiles';
  const d=active;
- if(name==='Guide'){
-  btn('Open Talk',card('01  /  Talk','Type, or call. Her words are her own. Your draft stays if a turn stalls.'),()=>go('Talk'),'primary');
+ if(name==='Talk'||name==='Call'){
+  link(card('One public Zeref','Main is the public model conversation. Live Math explores her research and separate local beasts.'),name==='Call'?'Call Zeref on Main':'Talk to Zeref on Main','index.html#'+name.toLowerCase());
+  btn('Your local beasts',card('Private conversation','Choose a beast in Create to open its own saved local conversation.'),()=>go('Create'));
+ }else if(name==='Guide'){
+  link(card('01  /  Talk','One public Zeref conversation, with her verbatim replies.'),'Talk to Zeref on Main','index.html#talk');
   btn('Start a beast',card('02  /  Create','Your beast: light, signals, senses, and its own chain. Same pinned mouth. Choices live in Settings.'),()=>go('Create'));
   btn('Follow the chain',card('03  /  Verify','Growth shows the loops. Receipts shows what this device saved.'),()=>go('Receipts'));
   card('First visit demo','Under a minute: Create your beast, Talk, Call, then Senses only if you say yes. No account. Growth shows fresh or stale, never guessed. Safe mode link on Main if a tab ever crashes.');
@@ -830,7 +835,7 @@ function go(name){
  }else if(name==='Senses'){
   const c=card('One sample at a time','Opt in. One sample, then the device stops. Numbers only, raw frames and audio discarded.');
   btn('Sample light',c,()=>sample('light'));btn('Sample sound',c,()=>sample('sound'));el('p','No device input',c).id='reading';
-  btn('Return to Talk',c,()=>go('Talk'));btn('Stop & clear',c,()=>{clearSensors();$('reading').textContent='Off'});
+  btn('Return to your beast',c,()=>go('Beast'));btn('Stop & clear',c,()=>{clearSensors();$('reading').textContent='Off'});
   card('Labels','MEASURED fresh device input · DERIVED computed · SIMULATED generated · RECORDED past workload · RECORDED-derived resparked · TAUGHT teacher context.')
  }else if(name==='Growth'){
   const c=card('This beast','Local fast weights are separate from public training.');stat(c,'Messages',d.total*2);stat(c,'Last fast Δ',d.receipt?.fastDelta);stat(c,'Recollection',d.resident.length+' resident · '+d.digest.length+' digest · '+d.blocks+' blocks');stat(c,'Door checks','Proof owed');
@@ -838,9 +843,10 @@ function go(name){
   link(card('Teacher behind glass','Teachers help in Main and Onyxx, labelled TEACHER_NOT_BEAST_VOICE. Zeref speaks the reply.'),'Open Onyxx',site+'onyxx-console.html');
   link(card('Behavior · proof owed','Sealed six-check door and recollection runs still required.'),'Catechism ledger',repo+'/blob/main/evidence/zeref-catechism/ledger.jsonl');growth()
  }else if(name==='Eternity'||name==='Live Math'){
+  link(card('Zeref lives on Main','Follow the public model and its verified growth. Your local beasts are separate.'),'Talk to Zeref','index.html#talk');
   card('Infinite, bounded','Unbounded total, bounded resident. Folded continuity, dropped 0. Chain, lessons and dictionary grow without infinite DOM or memory.');
   card('Psi · 12 × 42','Research view; prime and gate receipts stay separate from the browser turn. No infinite DOM or resident memory.');
-  card('One bounded state','N(t+1) = sin(P N(t) + b(t)). Here P is the identity, with spectral radius 1. A turn drives the 54 values, and sine keeps each within ±1.');
+  card('One bounded state','N(t+1) = sin(P N(t) + b(t)). In the local example P is the identity, with spectral radius 1. A turn drives the 54 values, and sine keeps each within ±1.');
   card('62 signals','0–11 · dynamics. 12–17 · body. 18–53 · simulated spark, change and respark. 54–61 · step and tick. Unavailable signal slots stay zero.');
   card('Capped bonds','ΔW = η (pre × post − λ W). Training caps updates per step and per round. The local Δ measures the change in browser fast weights.');
   card('Heartbeat identity','SHA-256 links head, state, senses, reply, labels. This beast has its own chain.');
@@ -877,11 +883,12 @@ function go(name){
   btn('Sample light',se,()=>sample('light'));btn('Sample sound',se,()=>sample('sound'));
   el('p','Sensors off',se).id='reading';btn('Stop sensors',se,()=>{clearSensors();$('reading').textContent='Off'});
   const m=card('Device','Model on demand. Releases after 45 idle seconds.');
-  stat(m,'Permission',hosting?'This visit':'Off');
+  stat(m,'Permission',hosting?'This visit, bounded browser budget':'Off');
+  stat(m,'Compute path',worker?'Pinned model, WASM CPU':'No model resident');
   const pf=el('p','Device check: reading this device, nothing loads.',m);
   import('./device-preflight.mjs').then(mod=>{pf.textContent=mod.preflightLine(mod.preflightDevice({modelMB:101}))}).catch(()=>{pf.textContent='Device check unavailable. Nothing loads until you tap.'});
   btn('Stop device',m,()=>{stop();say('Model unloaded');go('Settings')});
-  const budget=el('p','Check before loading',m);btn('Check device',m,async()=>{try{const p=await import('./model-preflight.mjs?v=galaxy3'),man=await parity(),device=await p.collectDeviceInputs(),cachedBytes=await p.cachedPinnedBytes(man,new URL('zeref-brain/',site));budget.textContent=p.preflightText(p.planModelPreflight({...device,kind:'pinned',device:'wasm',modelBytes:man.onnx.bytes,cachedBytes,contextTokens:320}))}catch(e){budget.textContent='Unavailable: '+e.message}});
+  const budget=el('p','Check before loading',m);btn('Check device',m,async()=>{try{const p=await import('./model-preflight.mjs?v=devicewire1'),man=await parity(),device=await p.collectDeviceInputs(),cachedBytes=await p.cachedPinnedBytes(man,new URL('zeref-brain/',site));budget.textContent=p.preflightText(p.planModelPreflight({...device,hostConsent:hosting,kind:'pinned',device:'wasm',modelBytes:man.onnx.bytes,cachedBytes,contextTokens:320}))}catch(e){budget.textContent='Unavailable: '+e.message}});
   const adv=el('details','',m);el('summary','Advanced',adv);
   btn('Short replies',adv,()=>{cap=32;go('Settings')});btn('Standard replies',adv,()=>{cap=48;go('Settings')});stat(adv,'Reply length',cap+' tokens');
   const mo=card('Models','Zeref is the speaker here. Helpers stay behind glass.');
@@ -920,7 +927,7 @@ $('send').onclick=send;$('stop').onclick=()=>stop();$('mic').onclick=listen;
 $('voice').onclick=()=>{voice=!voice;$('voice').textContent=voice?'Voice on':'Voice off';if(!voice)endCall()};
 $('call').onclick=()=>{if(calling)return endCall();if(busy||!active)return;requestHost(()=>{calling=true;$('call').textContent='End call';listen()})};
 $('new').onclick=$('beast').onclick=()=>go('Create');$('proof').onclick=()=>go('Receipts');
-for(const b of document.querySelectorAll('[data-demo]'))b.onclick=()=>{const v=b.dataset.demo;if(v==='Call')$('call').click();else go(v)};
+for(const b of document.querySelectorAll('[data-demo]'))b.onclick=()=>{const v=b.dataset.demo;if(v==='Call')$('call').click();else if(v==='Talk')go('Beast');else go(v)};
 document.addEventListener('submit',e=>e.preventDefault());
 function suspend(){clearSensors();stop('Paused in background. Your draft is saved.');if($('lab').open)$('lab').close()}
 addEventListener('pagehide',suspend);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
@@ -929,9 +936,9 @@ $('send').disabled=true;
  db=await connect();profile=read('profile')||profile;
  const initialRoute=decodeURIComponent(location.hash.slice(1)).toLowerCase();
  const id=read('active'),d=id&&await get('beasts',id);
- for(const t of tabs){const b=btn(t,$('nav'),()=>go(t));b.dataset.view=t;if(t==='Call')b.onclick=()=>{go('Talk');$('call').click()}}
- await select(d||await create('Origin','Zeref'));
- go(initialRoute==='live math'?'Eternity':tabs.find(t=>t.toLowerCase()===initialRoute)||'Talk')
+ for(const t of tabs){const b=btn(t,$('nav'),()=>go(t));b.dataset.view=t;if(t==='Talk'||t==='Call')b.onclick=()=>{stop();location.assign(new URL('index.html#'+t.toLowerCase(),location.href).href)}}
+ await select(d||await create('Origin','Zeref'),false);
+ go(initialRoute==='beast'?'Beast':initialRoute==='live math'?'Eternity':tabs.find(t=>t.toLowerCase()===initialRoute)||'Eternity')
 })().catch(e=>say('Local memory unavailable. Open in a full browser with storage enabled. '+e.message,true))
 
 </script></body></html>

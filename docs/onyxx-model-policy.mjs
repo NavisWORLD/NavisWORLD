@@ -2,7 +2,7 @@
 // must admit the selected variant before any model weights load. Peak
 // math is canonical in model-preflight.mjs and imported here, so the
 // shelf card words and the admission decision always agree.
-import { estimatePeakMBForWeights,deviceBudget } from './model-preflight.mjs?v=galaxy3';
+import { estimatePeakMBForWeights,deviceBudget } from './model-preflight.mjs?v=devicewire1';
 export function createDeviceModelProfile(input = {}) {
   const isIOS = input.isIOS === true;
   const lowMemory = input.lowMemory === true;

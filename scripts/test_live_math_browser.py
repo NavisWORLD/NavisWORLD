@@ -29,6 +29,11 @@ with sync_playwright() as playwright:
     assert page.locator("#nav button").all_inner_texts() == ["Guide","Talk","Call","Create","Senses","Growth","Eternity","Planetary","Receipts","Settings"]
     assert page.evaluate("!worker && !document.querySelector('iframe')")
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    assert page.locator("#talk").is_hidden()
+    page.get_by_role("button", name="Create", exact=True).click()
+    page.wait_for_selector("#host-status")
+    page.get_by_role("button", name="Origin · 0", exact=True).click()
+    page.wait_for_selector("#draft")
     page.fill("#draft", "recover this")
     page.reload()
     page.wait_for_function("document.getElementById('draft').value === 'recover this'")
@@ -78,14 +83,16 @@ with sync_playwright() as playwright:
     assert "Device off" in page.locator("#host-status").inner_text()
     page.get_by_role("button", name="Settings", exact=True).click()
     assert page.get_by_role("link", name="Choose, download or delete a helper").get_attribute("href").endswith("#models")
-    page.get_by_role("button", name="Talk", exact=True).click()
+    page.get_by_role("button", name="Create", exact=True).click()
+    page.get_by_role("button", name="Origin · 0", exact=True).click()
+    page.wait_for_selector("#draft")
     page.evaluate("window.__sameDocument=42")
     page.fill("#draft", "typed without navigation")
     assert page.evaluate("window.__sameDocument===42")
     page.evaluate("tabs.forEach(go)")
     assert page.locator("body *").count() < 250
     page.evaluate("""async () => {
-        go('Talk');
+        go('Beast');
         const t={n:1,user:'test',reply:'fixture',head:'abc',state:active.state,receipt:{pin:42}};
         await commit(fold(active,t),t,{pin:42});
     }""")
@@ -93,6 +100,8 @@ with sync_playwright() as playwright:
     page.wait_for_selector("#messages .z")
     assert page.evaluate("active.total===1 && weights.pin===42")
     assert page.evaluate("get('turns',[active.id,1]).then(t=>t.reply)") == "fixture"
+    page.get_by_role("button", name="Talk", exact=True).click()
+    page.wait_for_url("**/index.html#talk")
     assert not errors, errors
     browser.close()
 

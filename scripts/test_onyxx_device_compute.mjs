@@ -66,6 +66,7 @@ class FakeWorker {
   }
   terminate() {}
 }
+setDeviceComputeConsent(storage,true);
 let progress = [];
 const runner = new DeviceComputeRunner({
   storage, workerFactory: () => new FakeWorker(),
@@ -95,3 +96,25 @@ const mod = readFileSync(new URL('../docs/onyxx-device-compute.mjs', import.meta
 assert.doesNotMatch(mod, /location\.reload/);
 
 console.log('test_onyxx_device_compute PASS');
+
+// Consent is enforced by the actual runner. Cancel settles an in-flight
+// worker even if it never replies, and records the completed prefix.
+setDeviceComputeConsent(storage,false);
+const denied=await runner.run('novelty',[{topics:['x'],seen:[]}]);
+assert.equal(denied.status,'denied');assert.equal(runner.workers.length,0);
+setDeviceComputeConsent(storage,true);
+class HangingWorker extends FakeWorker {postMessage(){} terminate(){this.stopped=true;}}
+const w=new HangingWorker();
+const waiting=new DeviceComputeRunner({storage,workerFactory:()=>w});
+const task=waiting.run('novelty',[{topics:['x'],seen:[]}]);waiting.cancel();
+assert.equal((await task).status,'cancelled');assert.equal(waiting.readCheckpoint().nextChunk,0);
+assert.equal(w.stopped,true);assert.equal(waiting.pending.size,0);
+const chat=readFileSync(new URL('../docs/chat.js',import.meta.url),'utf8');
+const models=readFileSync(new URL('../docs/onyxx-models.mjs',import.meta.url),'utf8');
+assert.match(chat,/hostConsent:m.deviceHostConsent\(\)/);
+assert.match(chat,/__zerefStopDeviceModels=async/);
+assert.match(chat,/brainLoadAbort\?\.abort\(\)/);
+assert.match(models,/if\(loading\)cancelLoad\(\)/);
+assert.match(mod,/await window.__zerefStopDeviceModels\?\.\(\)/);
+assert.match(mod,/physical free RAM unavailable/);
+console.log('Device consent and stop: real allocator, release, interrupted worker, truthful availability PASS');
