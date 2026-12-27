@@ -186,16 +186,53 @@ function terms(value) {
   return String(value || '').toLowerCase().match(/[a-z0-9]{2,}/g) || [];
 }
 
-export async function retrieveExperimentalTurns(query, c54Hash = null, limit = 5) {
+export async function retrieveExperimentalTurns(query, c54Hash = null, limit = 5, { maxScan = 120 } = {}) {
   if (typeof query !== 'string' || !query.trim()) throw new Error('query must be non-empty text');
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('limit must be in [1,100]');
   if (c54Hash !== null && (typeof c54Hash !== 'string' || !/^[a-f0-9]{64}$/.test(c54Hash)))
     throw new Error('c54Hash must be a lowercase SHA-256 digest');
+  const scanCap = Math.max(1, Math.min(500, Math.floor(maxScan) || 120));
   const db = await openDB();
   try {
-    const rows = await readRows(db);
-    const verification = await verifyRows(rows);
-    if (!verification.valid) throw new Error('experimental ledger verification failed: ' + verification.reason);
+    // Bounded newest-first chain walk. The old path getAll plus full
+    // hash verification of every experimental row on every Talk turn,
+    // beside a resident brain, growing without bound. Scanned rows are
+    // hash verified and chain checked; full verification remains the
+    // separate verifyExperimentalLedger pass.
+    const metaTx = db.transaction(META, 'readonly');
+    const metaDone = txDone(metaTx);
+    const headReq = metaTx.objectStore(META).get('head');
+    const head = await new Promise((resolve, reject) => {
+      headReq.onsuccess = () => resolve(headReq.result || null);
+      headReq.onerror = () => reject(headReq.error || new Error('experimental head read failed'));
+    });
+    await metaDone;
+    const rows = [];
+    let cursorHash = head && head.hash ? head.hash : null;
+    let expectedSequence = head && Number.isInteger(head.sequence) ? head.sequence : null;
+    while (cursorHash && cursorHash !== GENESIS && rows.length < scanCap) {
+      const tx = db.transaction(TURNS, 'readonly');
+      const done = txDone(tx);
+      const req = tx.objectStore(TURNS).get(cursorHash);
+      const row = await new Promise((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error || new Error('experimental row read failed'));
+      });
+      await done;
+      if (!row) throw new Error('experimental ledger chain is incomplete');
+      const { entryHash, ...payload } = row;
+      if (!isRecord(row) || row.schema !== 'zeref-experimental-turn-v1'
+        || entryHash !== cursorHash
+        || (expectedSequence !== null && row.sequence !== expectedSequence)
+        || row.canonicalMemoryRead !== false || row.canonicalMemoryWrite !== false
+        || row.identity !== IDENTITY || await sha256(payload) !== entryHash) {
+        throw new Error('experimental ledger scanned-row verification failed');
+      }
+      rows.push(row);
+      expectedSequence = row.sequence - 1;
+      cursorHash = row.prevHash;
+      if (rows.length % 50 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+    }
     const queryTerms = new Set(terms(query));
     const matches = rows.map((row) => {
       const text = [row.prompt, row.primaryReply, row.observerReflection].join(' ');
@@ -208,6 +245,8 @@ export async function retrieveExperimentalTurns(query, c54Hash = null, limit = 5
     return {
       schema: 'zeref-experimental-retrieval-v1',
       ledgerEntriesVerified: rows.length,
+      ledgerEntriesScannedBounded: rows.length,
+      fullLedgerVerified: false,
       matches: matches.map((item) => ({ ...item.row, lexicalOverlap: item.overlap, c54StateMatch: item.stateMatch })),
       canonicalUntouched: IDENTITY,
       canonicalMemoryRead: false,
