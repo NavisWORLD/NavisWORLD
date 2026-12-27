@@ -26,7 +26,7 @@ const models = readFileSync(new URL('../docs/onyxx-models.mjs', import.meta.url)
 const boot = readFileSync(new URL('../docs/boot-guard.js', import.meta.url), 'utf8');
 const presence = readFileSync(new URL('../docs/talking-presence.mjs', import.meta.url), 'utf8');
 assert.ok(!/\?v=(teacher2|serving1|loadfix1|spark1)/.test(index + chat + boot + models + presence), 'stale cache bust tokens gone from Talk graph');
-assert.ok(boot.includes('onyxx-device-compute.mjs?v=talkfix1') && presence.includes('onyxx-device-compute.mjs?v=talkfix1'), 'device compute one module instance');
+assert.ok(boot.includes('onyxx-device-compute.mjs?v=devicewire1') && presence.includes('onyxx-device-compute.mjs?v=devicewire1'), 'device compute one module instance');
 assert.ok(chat.includes('serving prompt kept:'), 'final prompt kept receipt');
 assert.ok(chat.includes('pendingTeacherUsed'), 'teacher candidate cleared only after generation');
 assert.ok(models.includes('activeGenerationFinish'), 'unload settles in-flight teacher generation');
