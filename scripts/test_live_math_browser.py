@@ -26,7 +26,7 @@ with sync_playwright() as playwright:
     url = f"http://127.0.0.1:{server.server_port}/live-math.html"
     page.goto(url)
     page.wait_for_function("document.getElementById('send').disabled === false")
-    assert page.locator("nav button").count() == 9
+    assert page.locator("#nav button").all_inner_texts() == ["Guide","Talk","Call","Create","Senses","Growth","Eternity","Planetary","Receipts","Settings"]
     assert page.evaluate("!worker && !document.querySelector('iframe')")
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     page.fill("#draft", "recover this")
@@ -62,6 +62,26 @@ with sync_playwright() as playwright:
     page.reload()
     page.wait_for_function("document.getElementById('send').disabled === false")
     assert page.evaluate("!hosting && !worker")
+    # New Create host controls use the same per-visit consent and stop path.
+    page.get_by_role("button", name="Create", exact=True).click()
+    page.wait_for_selector("#host-status")
+    assert "Device off" in page.locator("#host-status").inner_text()
+    assert page.get_by_text("Your beasts", exact=True).count() == 1
+    page.click("#host-use")
+    page.wait_for_selector("#consent[open]")
+    assert page.evaluate("!hosting && !worker")
+    page.click("#agree")
+    assert page.evaluate("hosting && !worker")
+    assert "Device on" in page.locator("#host-status").inner_text()
+    page.click("#host-stop")
+    assert page.evaluate("!hosting && !worker")
+    assert "Device off" in page.locator("#host-status").inner_text()
+    page.get_by_role("button", name="Settings", exact=True).click()
+    assert page.get_by_role("link", name="Choose, download or delete a helper").get_attribute("href").endswith("#models")
+    page.get_by_role("button", name="Talk", exact=True).click()
+    page.evaluate("window.__sameDocument=42")
+    page.fill("#draft", "typed without navigation")
+    assert page.evaluate("window.__sameDocument===42")
     page.evaluate("tabs.forEach(go)")
     assert page.locator("body *").count() < 250
     page.evaluate("""async () => {

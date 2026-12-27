@@ -44,7 +44,7 @@
     const d = Math.floor(delta / 86400000); return 'updated ' + d + (d === 1 ? ' day ago' : ' days ago');
   };
   let refreshTimer = null;
-  let refreshBusy = false;
+  let refreshBusy = false, sectionRefreshPending = false, currentSection = "overview", shellReady = false;
   let autoRefresh = true;
   let pauseWhenHidden = true;
   let refreshInterval = 300000;
@@ -504,7 +504,7 @@
 
   function drawWaveform(values) {
     const canvas = $('her54-canvas');
-    if (!canvas || !canvas.getContext) return;
+    if (!canvas || !canvas.getContext || document.body.classList.contains('galaxy-onyxx')) return;
     const ctx = canvas.getContext('2d');
     const width = canvas.width;
     const height = canvas.height;
@@ -974,16 +974,29 @@ async function renderRegistry() {
     button.disabled = true;
     setState('connection-label', 'FETCHING PUBLIC RECEIPTS', 'warn');
     try {
-      const settled = await Promise.allSettled([
-        json(SOURCES.latest), json(SOURCES.meta), appetiteThrottled(), readTail(SOURCES.study).then(tail => tail.text), jsonOptional(SOURCES.growth), jsonOptional(SOURCES.manifest), browserManifestCached()
-      ]);
+      // Read the small verified pair first. Read study and growth only
+      // on their section, one source at a time. Never download the whole
+      // dashboard's feed stack just because a visitor opened Overview.
+      const wanted = currentSection;
+      const settled = await Promise.allSettled([json(SOURCES.latest), json(SOURCES.meta), browserManifestCached()]);
       const val = (i, fallback) => settled[i].status === 'fulfilled' ? settled[i].value : fallback;
       const latest = val(0, null), meta = val(1, null);
       if (!latest && !meta) throw new Error('Onyxx latest and metadata sources both unavailable');
-      await render(latest, meta, val(2, {}), val(3, ''), val(4, null), val(6, null));
-      renderLedgerManifest(val(5, null), meta);
+      let appetite = latest?.appetite || {}, studyText = '', growth = null;
+      const learning = wanted === 'learning' || wanted === 'all';
+      if (learning) {
+        try { appetite = await appetiteThrottled(); } catch {}
+        try { studyText = (await readTail(SOURCES.study)).text; } catch {}
+        try { growth = await jsonOptional(SOURCES.growth); } catch {}
+      }
+      await render(latest, meta, appetite, studyText, growth, val(2, null));
+      if (learning || wanted === 'receipts') {
+        let ledgerManifest = null;
+        try { ledgerManifest = await jsonOptional(SOURCES.manifest); } catch {}
+        renderLedgerManifest(ledgerManifest, meta);
+      }
       const partial = settled.filter(item => item.status === 'rejected').length;
-      if (partial) put('updated', 'Last checked: ' + new Date().toLocaleTimeString() + ' · ' + partial + ' secondary source(s) unavailable, shown as empty rather than guessed.');
+      if (partial) put('updated', 'Last checked: ' + new Date().toLocaleTimeString() + ' · ' + partial + ' core source(s) unavailable.');
     } catch (error) {
       $('connection').dataset.state = 'error';
       put('connection-label', 'FEED ERROR · ' + (error && error.message ? error.message : 'unknown'));
@@ -997,25 +1010,28 @@ async function renderRegistry() {
         // yield between each, never ten fetches at once beside the
         // core render. That everything-at-once stack was the
         // bottleneck. Due gates and labels are unchanged.
+        const wanted = currentSection;
         const secondary = [
-          () => renderTeacher(),
-          () => due('pin-model', 60000) ? (async () => { const pin = await renderPin(); await renderModel(pin); })() : Promise.resolve(),
-          () => renderGrowthCounters(),
-          () => renderRegistry(),
-          () => renderPrimeCatechism(),
-          () => due('receipt', 300000) ? renderReceipt() : Promise.resolve(),
-          () => due('ledger', 300000) ? renderLedger() : Promise.resolve(),
-          () => due('heart', 3600000) ? renderHeart() : Promise.resolve(),
-          () => due('respark', 300000) ? renderRespark() : Promise.resolve(),
-          () => renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')
-        ];
+          [['learning'], () => renderTeacher()],
+          [['receipts','learning'], () => due('pin-model', 60000) ? (async () => { const pin = await renderPin(); await renderModel(pin); })() : Promise.resolve()],
+          [['learning'], () => renderGrowthCounters()],
+          [['receipts'], () => renderRegistry()],
+          [['math','receipts','learning'], () => renderPrimeCatechism()],
+          [['receipts','math'], () => due('receipt', 300000) ? renderReceipt() : Promise.resolve()],
+          [['learning','receipts'], () => due('ledger', 300000) ? renderLedger() : Promise.resolve()],
+          [['receipts','math'], () => due('heart', 3600000) ? renderHeart() : Promise.resolve()],
+          [['math','receipts'], () => due('respark', 300000) ? renderRespark() : Promise.resolve()],
+          [['learning'], () => renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]
+        ].filter(([groups]) => wanted === 'all' || groups.includes(wanted)).map(([, run]) => run);
         for (const step of secondary) {
+          if (currentSection !== wanted || document.hidden) break;
           try { await step(); } catch (error) { /* one source never blocks the rest */ }
           await new Promise(resolve => setTimeout(resolve, 0));
         }
       } finally {
         button.disabled = false;
         refreshBusy = false;
+        if (sectionRefreshPending && !document.hidden) { sectionRefreshPending = false; refresh(); }
       }
     }
   }
@@ -1079,10 +1095,16 @@ async function renderRegistry() {
     button.addEventListener('click', () => {
       document.querySelectorAll('.tab').forEach(other => other.classList.toggle('active', other === button));
       const wanted = button.dataset.tab;
+      currentSection = wanted;
       document.querySelectorAll('[data-section]').forEach(section => {
         const groups = String(section.dataset.section || '').split(/\s+/);
         section.classList.toggle('tab-hidden', wanted !== 'all' && !groups.includes(wanted));
       });
+      document.body.classList.add('galaxy-ready');
+      if (wanted === 'create') import('./galaxy-beasts.mjs?v=1').then(m => m.renderBeastShelf($('onyxx-beast-shelf'))).catch(() => {});
+      if (shellReady && !['create','help','planetary','system'].includes(wanted)) {
+        if (refreshBusy) sectionRefreshPending = true; else refresh();
+      }
     });
   });
   (function starfield() {
@@ -1155,6 +1177,7 @@ async function renderRegistry() {
   }
   const overviewTab = document.querySelector('.tab[data-tab="overview"]');
   if (overviewTab) overviewTab.click();
+  shellReady = true;
   scheduleRefresh();
   refresh();
 })();

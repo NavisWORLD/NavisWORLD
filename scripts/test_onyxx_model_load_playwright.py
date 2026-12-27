@@ -73,9 +73,9 @@ try:
               const noConsent=planModelPreflight({isIOS:true,kind:'helper',device:'wasm',modelBytes:variantBytes,quota:8192*1048576,usage:0,contextTokens:512});
               const preflight=planModelPreflight({isIOS:true,kind:'helper',device:'wasm',modelBytes:variantBytes,quota:8192*1048576,usage:0,contextTokens:512,hostConsent:true,comfortMB:300});
               if(!preflight.allowed)throw new Error('CI iPhone consent preflight refused: '+preflight.reason);
-              if(preflight.status==='fits comfortably'&&preflight.peakMB>300)throw new Error('false comfort claim at peak '+preflight.peakMB);
+              if(preflight.status==='fits'&&preflight.peakMB>300)throw new Error('false comfort claim at peak '+preflight.peakMB);
               const fit=fitLabel({sizeMB:Math.ceil(variantBytes/1048576)},iphoneProfile);
-              if(fit.fit==='comfortable'&&fit.peakMB>300)throw new Error('card fit wording false comfort');
+              if(fit.fit==='fits'&&fit.peakMB>300)throw new Error('card fit wording false comfort');
               let chatTemplate = false;
               const loaded = await new Promise((resolve, reject) => {
                 const timer = setTimeout(() => reject(new Error('model load timed out after 10 minutes')), 600000);

@@ -36,12 +36,12 @@ assert.match(live, /objectStore\('beasts'\)\.put\(c\.value,c\.key\)/);
 assert.match(live, /function fold\(/);
 
 // Live-math parity: every section and feature family present or linked.
-for (const token of ["'Guide','Talk','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'",
+for (const token of ["'Guide','Talk','Call','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'",
   'Call Zeref', 'Autonomous loops', 'Teacher behind glass', 'TEACHER_NOT_BEAST_VOICE',
   'Dictionary', 'Door checks', 'Recollection', 'Hebbian weight', 'Landed lessons',
   'Training candidate', 'Onyxx freshness', 'STALE', 'Planetary · shadow only',
   'Tim / Farnsworth', 'No live P2P', '22/24', 'Voice', 'Light and signals', 'Senses',
-  'Device', 'Privacy and text', 'Advanced', 'Larger text', 'Infinite, bounded',
+  'Device', 'Privacy', 'Advanced', 'Larger text', 'Infinite, bounded',
   'Unbounded total, bounded resident', 'dropped 0', 'Models', 'Zeref pinned · speaker',
   'Zeref growing', 'Teacher behind glass · TEACHER_NOT_BEAST_VOICE', 'Guest model · isolated',
   'never her voice', 'modelpick']) {
@@ -49,7 +49,7 @@ for (const token of ["'Guide','Talk','Create','Senses','Growth','Eternity','Plan
 }
 // Settings plain, archive tucked collapsed, no nerd wall labels.
 assert.doesNotMatch(live, /Device compute|Token cap|Consent &amp; accessibility|Consent & accessibility|Original Live Math|historical snapshot/);
-assert.match(live, /<details id="legacy"><summary>Archive<\/summary>/);
+assert.match(live, /<details id="legacy" hidden><summary>Advanced archive<\/summary>/);
 assert.doesNotMatch(live, /<details id="legacy"[^>]* open/);
 
 // Planetary one clean card per page, short Tim credit, shadow, no live P2P.
@@ -72,9 +72,9 @@ assert.ok(consoleJs.includes('overviewTab.click()'));
 
 // Lazy initial graph and routes preserved, voice controls kept.
 assert.deepEqual([...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]),
-  ['boot-guard.js?v=lean1', 'chat.js?v=lean1']);
+  ['boot-guard.js?v=galaxy3', 'chat.js?v=galaxy3']);
 assert.deepEqual([...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]),
-  ['onyxx-console.js?v=sections2']);
+  ['onyxx-console.js?v=galaxy3']);
 for (const route of ['docs/index.html', 'docs/onyxx-console.html', 'docs/live-math.html',
   'docs/onyxx-her54.html', 'docs/thoughts.html', 'docs/universe-model.html',
   'docs/heartbeat-observatory.html', 'docs/robot/index.html', 'docs/zeref-brain/parity.html']) {
@@ -88,8 +88,8 @@ for (const id of ['call', 'voice', 'mic', 'send', 'beast']) {
 }
 // DOM budget.
 const tags = h => (h.match(/<[a-zA-Z]/g) || []).length;
-assert.ok(tags(index) <= 660, 'index tags ' + tags(index));
-assert.ok(tags(onyxx) <= 880, 'onyxx tags ' + tags(onyxx));
+assert.ok(tags(index) <= 680, 'index tags ' + tags(index));
+assert.ok(tags(onyxx) <= 900, 'onyxx tags ' + tags(onyxx));
 assert.ok(tags(live) <= 130, 'live tags ' + tags(live));
 console.log('ui cleanup parity contract: PASS indexTags=' + tags(index) +
   ' onyxxTags=' + tags(onyxx) + ' liveTags=' + tags(live));

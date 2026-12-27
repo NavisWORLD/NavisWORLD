@@ -55,7 +55,8 @@ assert.ok(!chat.includes('device-preflight'), 'Wake preflight is lane R, no dupl
 assert.match(read('docs/device-preflight.mjs'), /planModelPreflight/);
 assert.match(boot, /'tab-settings': 'settings'/);
 assert.ok(!boot.includes("'tab-models'"));
-assert.match(boot, /settings: \['onyxx-models\.mjs/);
+assert.match(boot, /models: \['onyxx-models\.mjs/);
+assert.match(boot, /model-shelf-settings/);
 // Live Math: demo steps, voice pick only in Settings, picker pinned.
 for (const step of ['Create','Talk','Call','Senses']) {
   assert.ok(live.includes('data-demo="' + step + '"'), 'live demo ' + step);
@@ -88,7 +89,7 @@ assert.match(preflightLine(preflightDevice({ wasm: true, worker: true, cached: t
 // One nav row, unique labels everywhere in navigation.
 const navBlock = index.match(/<nav class="section-bar tabs"[\s\S]*?<\/nav>/)[0];
 const navLabels = [...navBlock.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(m => m[1].trim());
-assert.deepStrictEqual(navLabels, ['Guide','Talk','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings']);
+assert.deepStrictEqual(navLabels, ['Guide','Talk','Call','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings']);
 assert.strictEqual(new Set(navLabels).size, navLabels.length, 'unique nav labels');
 assert.strictEqual((index.match(/class="section-bar/g) || []).length, 1, 'one nav row');
 assert.ok(!index.includes('aria-label="Page sections"'), 'no second tab row');

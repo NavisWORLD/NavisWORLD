@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {MIB,deviceBudget,planModelPreflight,collectDeviceInputs,cachedPinnedBytes,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from '../docs/model-preflight.mjs';
+import {MIB,deviceBudget,planModelPreflight,collectDeviceInputs,cachedPinnedBytes,cachedHelperBytes,helperKVEstimate,evictStaleModelCaches,evictReceiptText} from '../docs/model-preflight.mjs';
 const phone={isIOS:true,modelBytes:100849358,quota:1024*MIB,usage:200*MIB,kind:'pinned',contextTokens:448,device:'wasm'};
 const pinned=planModelPreflight(phone);
 assert.equal(pinned.allowed,true);assert.equal(pinned.status,'tight');assert.equal(pinned.threads,1);
@@ -24,7 +24,7 @@ assert.equal(smol360.allowed,false);
 const smol360c=planModelPreflight({...phone,kind:'helper',modelBytes:251*MIB,hostConsent:true});
 assert.equal(smol360c.allowed,true);assert.equal(smol360c.status,'tight');assert.equal(smol360c.budgetMB,900);
 const py14=planModelPreflight({...phone,kind:'helper',modelBytes:23*MIB});
-assert.equal(py14.status,'fits comfortably');
+assert.equal(py14.status,'fits');
 for(const v of [
  {...phone,quota:210*MIB}, {...phone,quota:null}, {...phone,saveData:true},
  {...phone,batteryLevel:.15,charging:false}, {...phone,modelBytes:0},
@@ -45,7 +45,7 @@ const helpers={keys:async()=>['transformers-cache'],open:async()=>({match:async 
 assert.equal(await cachedHelperBytes('owner/model',[{path:'tokenizer.json',bytes:25},{path:'onnx/model.onnx',bytes:100}],helpers),25);
 const read=f=>fs.readFileSync(new URL('../docs/'+f,import.meta.url),'utf8');
 const chat=read('chat.js'),modelJs=read('onyxx-models.mjs'),boot=read('boot-guard.js'),brain=read('zeref-brain/brain.mjs'),live=read('live-math.html');
-assert.ok(chat.indexOf('if(!plan.allowed)throw')<chat.indexOf("import('./zeref-brain/brain.mjs?v=lean1')"));
+assert.ok(chat.indexOf('if(!plan.allowed)throw')<chat.indexOf("import('./zeref-brain/brain.mjs?v=lean2')"));
 assert.match(chat,/await brain.release\(\)/);assert.match(brain,/await session.release\(\)/);
 assert.match(chat,/brainLoadAbort\?\.abort/);assert.match(chat,/45000/);
 assert.match(modelJs,/attempts=attempts.filter\(a=>a.preflight.allowed\)/);
@@ -65,7 +65,8 @@ assert.ok(!brain.includes('new Blob('),'no Blob parts copy in the brain load');
 assert.match(brain,/getReader\(\)/,'chunks stream into one buffer');
 assert.match(brain,/InferenceSession\.create\(bytes, sessionOptions\)/);
 assert.match(chat,/evictStaleModelCaches/);
-assert.match(modelJs,/evictStaleModelCaches/);
+assert.doesNotMatch(modelJs,/await evictStaleModelCaches/);
+assert.match(chat,/settings-evict-models/);
 assert.ok(!modelJs.includes("plan.peakPlan + ' MB'"),'peak plan object print fixed');
 // Cache eviction: stale brain pins, old brain caches, and other
 // teacher copies go; current brain and chosen teacher stay.
@@ -92,15 +93,19 @@ assert.ok(!modelJs.includes("plan.peakPlan + ' MB'"),'peak plan object print fix
 }
 console.log('Model preflight: PASS pinned budget, oversized refusal, storage/cache, GPU limits, battery/data, one measured variant and crash recovery contracts');
 
+const smallConfig={num_hidden_layers:6,num_attention_heads:4,num_key_value_heads:4,hidden_size:256};
+assert.equal(helperKVEstimate(smallConfig,512),16);
+const narrow=planModelPreflight({...phone,kind:'helper',architecture:smallConfig,modelBytes:33015605});assert.equal(narrow.allowed,true);
+assert.equal(helperKVEstimate({},512),null);
 // Unload order and plain receipt contracts in the shelf loader.
 {
   const unloadAt = modelJs.indexOf('await window.__zerefUnloadBrain()');
-  const evictAt = modelJs.indexOf('evictStaleModelCaches({ keepTeacherId');
+  const leaseAt = modelJs.indexOf("await window.__zerefAcquireModelLease('guest')");
   const probeAt = modelJs.indexOf('const probe = await probeModel(entry, worker)');
   const loadAt = modelJs.indexOf('const result = await tryLoad');
-  assert.ok(unloadAt > 0 && unloadAt < evictAt && evictAt < probeAt && probeAt < loadAt, 'pinned unload awaited, cache evict, probe, then load');
+  assert.ok(unloadAt > 0 && unloadAt < leaseAt && leaseAt < probeAt && probeAt < loadAt, 'pinned unload awaited, lease, probe, then load');
   assert.match(modelJs, /Not loaded\. Plain receipt:/);
-  assert.match(modelJs, /Downshift that fits this budget/);
+  assert.match(modelJs, /Smaller helper to check/);
   assert.match(modelJs, /hostConsentOn\(\)/);
   assert.ok(!modelJs.includes('HAS_WEBGPU && !IS_IOS'), 'WebGPU not disabled on iPhone');
   assert.ok(!modelJs.includes('fits this device comfortably'), 'no false comfort claim in shelf');

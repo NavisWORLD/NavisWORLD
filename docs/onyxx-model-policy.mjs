@@ -2,7 +2,7 @@
 // must admit the selected variant before any model weights load. Peak
 // math is canonical in model-preflight.mjs and imported here, so the
 // shelf card words and the admission decision always agree.
-import { estimatePeakMBForWeights } from './model-preflight.mjs?v=peak1';
+import { estimatePeakMBForWeights,deviceBudget } from './model-preflight.mjs?v=galaxy3';
 export function createDeviceModelProfile(input = {}) {
   const isIOS = input.isIOS === true;
   const lowMemory = input.lowMemory === true;
@@ -17,13 +17,11 @@ export function createDeviceModelProfile(input = {}) {
   else if (smallScreen) conservativeModelMB = 450;
   else if (deviceMemory !== null) conservativeModelMB = Math.max(512, Math.min(4096, Math.floor(deviceMemory * 256)));
   // Comfort guide and hard budget are different numbers with different
-  // words. Fits comfortably means peak at or under the comfort guide.
+  // words. Fits means peak at or under the comfort guide.
   // Tight means peak above comfort but inside budget. Above budget is
   // refused with a plain receipt and a smaller-model downshift. The
   // larger budget exists only behind explicit device-help consent.
-  const budgetMB = isIOS ? (hostConsent ? 900 : 450)
-    : (lowMemory || smallScreen) ? (hostConsent ? 1000 : Math.floor(conservativeModelMB * 1.5))
-    : Math.floor(conservativeModelMB * 1.5);
+  const budgetMB = deviceBudget({isIOS,smallScreen:smallScreen||lowMemory,deviceMemory,hostConsent});
   return Object.freeze({
     isIOS, lowMemory, smallScreen, hasWebGPU, deviceMemory, constrained, hostConsent,
     maxModelMB: conservativeModelMB,
@@ -49,7 +47,7 @@ export function estimatePeakMB(model, profile = null) {
   const size = estimateModelMB(model);
   if (!Number.isFinite(size)) return Infinity;
   const mobile = !profile || profile.isIOS === true || profile.smallScreen === true || profile.constrained === true;
-  return estimatePeakMBForWeights(size, { mobile });
+  return estimatePeakMBForWeights(size, { mobile,architecture:model?.architecture });
 }
 // Exact fit words from peak versus comfort guide versus budget.
 // Comfortable only when peak is at or under comfort, with the headroom
@@ -61,7 +59,7 @@ export function fitLabel(model, profile = null) {
   if (!Number.isFinite(peakMB)) return Object.freeze({ fit: 'unknown', peakMB, comfortMB, budgetMB,
     text: 'Size is measured from the published files before any download. Comfort guide ' + comfortMB + ' MB, budget ' + budgetMB + ' MB.' });
   const numbers = 'Peak memory about ' + peakMB.toLocaleString('en-US') + ' MB. Comfort guide ' + comfortMB.toLocaleString('en-US') + ' MB, budget ' + budgetMB.toLocaleString('en-US') + ' MB' + (profile && profile.hostConsent ? ' with device help on' : '') + '.';
-  if (peakMB <= comfortMB) return Object.freeze({ fit: 'comfortable', peakMB, comfortMB, budgetMB, text: 'Fits comfortably. ' + numbers });
+  if (peakMB <= Math.min(comfortMB,budgetMB)) return Object.freeze({ fit: 'fits', peakMB, comfortMB, budgetMB, text: 'Fits by RAM estimate. ' + numbers });
   if (peakMB <= budgetMB) return Object.freeze({ fit: 'tight', peakMB, comfortMB, budgetMB, text: 'Tight: above the comfort guide, inside budget. One model at a time, pinned brain freed first. ' + numbers });
   return Object.freeze({ fit: 'too-big', peakMB, comfortMB, budgetMB, text: 'Too big for this budget. Pick a smaller helper' + (profile && profile.isIOS && !profile.hostConsent ? ', or turn on Use this device to help Zeref think in Settings for the larger device-help budget' : '') + '. ' + numbers });
 }
@@ -168,12 +166,28 @@ export function modelLoadAttempts(model, profile, availableDtypes = null, measur
   return attempts;
 }
 
-// Shelf order: SmolLM2 class first for phones, then comfortable resident
+// Candidates only, not permission to allocate. A measured tiny q8 or fp32
+// graph may fit while an unmeasured q4 may not. Never fall through to auto.
+export function measuredVariantCandidates(profile,variants={}){
+ const gpuOnly=new Set(['fp16','q4f16','q2f16','q1f16']);
+ const supported=new Set(['fp32','fp16','q8','int8','uint8','q4','q2','q1','bnb4','q4f16','q2f16','q1f16']);
+ const candidates=[];
+ for(const [dtype,v] of Object.entries(variants)){
+  if(!supported.has(dtype)||v?.complete!==true||!Number.isFinite(v.bytes)||v.bytes<=0)continue;
+  if(profile?.isIOS&&v.bytes>75*1048576&&['fp32','fp16','q8','int8','uint8','bnb4'].includes(dtype))continue;
+  if(profile?.hasWebGPU)candidates.push({dtype,device:'webgpu',bytes:v.bytes});
+  if(!gpuOnly.has(dtype))candidates.push({dtype,device:'wasm',bytes:v.bytes});
+ }
+ return candidates.sort((a,b)=>a.bytes-b.bytes||(a.device==='webgpu'?-1:1)-(b.device==='webgpu'?-1:1));
+}
+
+// Shelf order: SmolLM2 class first for desktop, smallest for a phone
 // models, chat voices before base voices, smaller first. Nothing hidden.
 export function modelShelfOrder(models, profile = null) {
   const modeRank = { resident: 0, streaming: 1, slow: 2 };
   const smolRank = (m) => (/smollm/i.test(String((m && m.name) || '') + ' ' + String((m && m.id) || '')) ? 0 : 1);
   return [...models].sort((a, b) => {
+    if(profile?.constrained){const diff=estimateModelMB(a)-estimateModelMB(b);if(Number.isFinite(diff)&&diff!==0)return diff;}
     const bySmol = smolRank(a) - smolRank(b);
     if (bySmol) return bySmol;
     const byMode = modeRank[modelMode(a, profile)] - modeRank[modelMode(b, profile)];

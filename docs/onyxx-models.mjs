@@ -37,10 +37,11 @@
 // the verified Transformers.js repo, in its instruct form, which is the
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
-import {collectDeviceInputs,planModelPreflight,preflightText,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=peak1';
+import { deleteHelperModelCache } from './onyxx-model-cache.mjs?v=1';
+import {collectDeviceInputs,planModelPreflight,preflightText,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=galaxy3';
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=talkfix1';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan, fitLabel } from './onyxx-model-policy.mjs?v=peak1';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, measuredVariantCandidates, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan, fitLabel } from './onyxx-model-policy.mjs?v=galaxy3';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=talkfix1';
 
 'use strict';
@@ -157,12 +158,9 @@ function setText(id, text) { const n = $(id); if (n) n.textContent = text; }
 function setStatus(text) { setText('models-status', text); }
 function estMB(m) { return estimateModelMB(m); }
 
-// Attempts are selected by the tested device policy. Phones stay on WASM
-// and never fall through to fp32, which can exhaust Safari's shared memory.
-// Desktop tries WebGPU when available, then WASM. The worker validates every
-// dtype before handing it to Transformers.js.
+// Measured candidate size first; allocation is gated below.
 function attemptsFor(m, availableDtypes, profile) {
-  return modelLoadAttempts(m, profile || deviceProfile(), availableDtypes, m.quantizationBytes || null);
+  return measuredVariantCandidates(profile||deviceProfile(),m.variantDetails||{});
 }
 
 function probeModel(entry, reuseWorker) {
@@ -186,7 +184,7 @@ function probeModel(entry, reuseWorker) {
     const onProbeMsg = (event) => {
       const data = event && event.data;
       if (!data || data.modelId !== entry.id) return;
-      if (data.type === 'probe-result') finish({ ok: true, dtypes: data.dtypes || [], variants: data.variants || {} });
+      if (data.type === 'probe-result') finish({ ok: true, dtypes: data.dtypes || [], variants: data.variants || {},architecture:data.architecture||null });
       else if (data.type === 'probe-error') finish({ ok: false, message: data.message || 'model capability probe failed' });
     };
     const onProbeError = (event) => finish({ ok: false, message: event && event.message ? event.message : 'probe worker failed' });
@@ -197,7 +195,7 @@ function probeModel(entry, reuseWorker) {
 }
 
 function spawnWorker() {
-  return new Worker('onyxx-model-worker.js?v=peak1', { type: 'module' });
+  return new Worker('onyxx-model-worker.js?v=galaxy3', { type: 'module' });
 }
 function killWorker() {
   if (!worker) { window.__zerefClearModelPeak?.('guest'); return; }
@@ -251,24 +249,24 @@ function updateProgress(d) {
 function tryLoad(entry, attempt, n, total) {
   return new Promise((resolve) => {
     const w = worker;
-    let done = false;
-    const finish = (ok, message, chatTemplate, dtype) => {
+    let done = false, lastStage='preflight';
+    const finish = (ok, message, chatTemplate, dtype, stage=lastStage) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       w.removeEventListener('message', onMsg);
       w.removeEventListener('error', onWorkerError);
       w.removeEventListener('messageerror', onMessageError);
-      resolve({ ok, message: message || '', chatTemplate: chatTemplate !== false, dtype: dtype || '' });
+      resolve({ ok, message: message || '', chatTemplate: chatTemplate !== false, dtype: dtype || '',stage });
     };
     const timer = setTimeout(() => finish(false, 'timed out after 10 minutes'), LOAD_TIMEOUT_MS);
     if (loading) loading.cancel = () => finish(false, 'cancelled by you');
     const onMsg = (e) => {
       const d = e && e.data;
       if (!d) return;
-      if (d.type === 'progress') updateProgress(d);
-      else if (d.type === 'loaded') finish(true, '', d.chatTemplate, d.dtype);
-      else if (d.type === 'error') finish(false, (d.errorName ? d.errorName + ': ' : '') + (d.message || 'load failed') + (d.dtype ? ' [' + d.dtype + ', ' + (d.device || 'unknown device') + ']' : ''));
+      if (d.type === 'progress') {lastStage=d.stage||lastStage;updateProgress(d);}
+      else if (d.type === 'loaded') finish(true, '', d.chatTemplate, d.dtype,d.stage);
+      else if (d.type === 'error') finish(false, (d.errorName ? d.errorName + ': ' : '') + (d.message || 'load failed') + (d.dtype ? ' [' + d.dtype + ', ' + (d.device || 'unknown device') + ']' : ''),null,null,d.stage||lastStage);
     };
     const onWorkerError = (e) => finish(false, e && e.message ? 'worker failed: ' + e.message : 'worker failed while loading model');
     const onMessageError = () => finish(false, 'worker returned an unreadable model-loader message');
@@ -371,14 +369,6 @@ async function loadModel(entry) {
   if (loaded) { unloadModel(true); await sleep(TEARDOWN_MS); }
   killWorker(); // never orphan a previous worker beside the new session
   if (cancelled()) return;
-  {
-    // Stale saved copies go before the new download needs the space,
-    // with a plain receipt. The chosen teacher and current brain stay.
-    const receipt = await evictStaleModelCaches({ keepTeacherId: entry.id, teacherMode: 'others' });
-    const text = evictReceiptText(receipt);
-    if (text) setStatus(text + ' Loading ' + entry.name + ' next. One model at a time.');
-    if (cancelled()) return;
-  }
   if(window.__zerefAcquireModelLease && !await window.__zerefAcquireModelLease('guest')){loading=null;setPeak(false);showProgress(false);document.body.classList.remove('model-loading');setStatus('Another tab holds a model. Close or stop it first.');renderShelf();return;}
   if(cancelled()){window.__zerefClearModelPeak?.('guest');return;}
   window.__zerefMarkModelPeak?.('guest',entry.id);
@@ -391,13 +381,14 @@ async function loadModel(entry) {
     loading = null; setPeak(false);
     document.body.classList.remove('model-loading');
     showProgress(false);
+    entry.loadProof={stage:'model metadata',error:probe.message,at:Date.now()};
     setStatus('Could not inspect ' + entry.name + ': ' + probe.message);
     renderShelf();
     return;
   }
-  entry.availableDtypes = probe.dtypes;
+  entry.availableDtypes = probe.dtypes;entry.variantDetails=probe.variants;entry.architecture=probe.architecture;
   entry.quantizationBytes = Object.fromEntries(Object.entries(probe.variants).map(([dtype, item]) => [dtype, item.bytes]));
-  const measuredSizes = Object.values(entry.quantizationBytes).filter((bytes) => Number.isFinite(bytes) && bytes > 0);
+  const measuredSizes = Object.values(probe.variants).filter(v=>v.complete===true&&Number.isFinite(v.bytes)&&v.bytes>0).map(v=>v.bytes);
   if (measuredSizes.length) entry.sizeMB = Math.ceil(Math.min(...measuredSizes) / 1048576);
   let attempts = attemptsFor(entry, probe.dtypes, profile);
   // Streaming and slow modes try the smallest measured version first.
@@ -408,25 +399,30 @@ async function loadModel(entry) {
   const deviceInputs = await collectDeviceInputs({wantGPU:HAS_WEBGPU});
   if (cancelled()) return;
   const allowSmallHelper=window.__zerefAllowSmallHelperOnce===true;
-  // Every candidate uses its measured bytes; zero/incomplete metadata refuses.
-  // iPhone does not attempt a GPU or fp32 retry at the peak.
+  // Every candidate uses its measured bytes and verified config when available.
+  // iPhone attempts only the smallest admitted candidate, no retry storm.
   attempts=await Promise.all(attempts.map(async a=>{
     const v=probe.variants[a.dtype]||{};const cachedBytes=await cachedHelperBytes(entry.id,v.fileSizes);
     return {...a,preflight:planModelPreflight({...deviceInputs,isIOS:IS_IOS,kind:'helper',hostConsent:profile.hostConsent,comfortMB:profile.comfortableResidentMB,
       modelBytes:v.complete===false?null:v.bytes,largestFileBytes:v.largestFileBytes,
-      device:a.device,cachedBytes,contextTokens:LIGHT?512:2048,safeMode:window.__zerefSafeMode===true,allowSmallHelper})};
+      device:a.device,cachedBytes,architecture:probe.architecture,contextTokens:LIGHT?512:2048,safeMode:window.__zerefSafeMode===true,allowSmallHelper})};
   }));
   if(cancelled())return;
   const rejected=attempts.filter(a=>!a.preflight.allowed);
   attempts=attempts.filter(a=>a.preflight.allowed);
-  if (IS_IOS) attempts=attempts.slice(0,2); // WebGPU best, then WASM downshift
+  if (IS_IOS) {
+    const first=attempts[0], fallback=first?.device==='webgpu'?attempts.find(a=>a.device==='wasm'):null;
+    attempts=[first,fallback].filter(Boolean);
+  }
+  entry.preflightReceipt=attempts[0]?.preflight||rejected[0]?.preflight||null;
   window.__zerefAllowSmallHelperOnce=false;
   if (!attempts.length && rejected.length) {
     killWorker();loading=null;setPeak(false);showProgress(false);
     document.body.classList.remove('model-loading');window.__zerefClearModelPeak?.('guest');
+    entry.loadProof={stage:'preflight',error:rejected[0].preflight.reason,at:Date.now()};
     clearCheckpoint();
     const smaller=SHELF.filter(m=>m.id!==entry.id&&fitLabel(m,profile).fit!=='too-big').sort((a,b)=>estimatePeakMB(a,profile)-estimatePeakMB(b,profile))[0];
-    setStatus('Not loaded. Plain receipt: '+preflightText(rejected[0].preflight)+(smaller?' Downshift that fits this budget: '+smaller.name+' (peak about '+estimatePeakMB(smaller,profile)+' MB).':'')+' Zeref alone in Talk always works, no helper needed.');renderShelf();return;
+    setStatus('Not loaded. Plain receipt: '+preflightText(rejected[0].preflight)+(smaller?' Smaller helper to check: '+smaller.name+' (peak estimate '+estimatePeakMB(smaller,profile)+' MB).':'')+' Zeref alone in Talk needs no helper.');renderShelf();return;
   }
   if (attempts.length) setStatus('Preflight: '+preflightText(attempts[0].preflight));
   if (!attempts.length) {
@@ -456,6 +452,7 @@ async function loadModel(entry) {
     await recordGuestLoadOutcome(entry, attempts[i], result.ok, result.message);
     if (cancelled()) return;
     if (result.ok) {
+      entry.loadProof={stage:result.stage||'loaded',at:Date.now(),device:attempts[i].device,dtype:attempts[i].dtype,firstToken:false};
       loaded = { ...entry, chatTemplate: result.chatTemplate !== false, dtype: result.dtype || attempts[i].dtype, device: attempts[i].device, mode };
       try { window.__zerefSetModelResident && window.__zerefSetModelResident(true, 'guest'); } catch { /* governor flag is best effort */ }
       clearCheckpoint();
@@ -467,7 +464,8 @@ async function loadModel(entry) {
       renderShelf();
       return;
     }
-    lastError = result.message;
+    lastError = (result.stage||'last observed stage unavailable')+': '+result.message;entry.loadProof={stage:result.stage||'unknown',error:result.message,at:Date.now()};
+    if(IS_IOS&&(/memory|allocation|out of|oom/i.test(result.message)||attempts[i].device!=='webgpu'))break;
   }
   if (cancelled()) return;
   killWorker(); // last attempt may have timed out with a session still building
@@ -754,6 +752,7 @@ async function generateOnce(text, opts) {
   if (!worker || !loaded) { setPeak(false); throw new Error('teacher worker was unloaded before it answered; no teacher words were used this turn'); }
   return new Promise((resolve, reject) => {
     const activeWorker = worker;
+    const generationProof=loaded.loadProof;
     const id = nextId++;
     let settled = false;
     const retireWorker = () => {
@@ -774,7 +773,9 @@ async function generateOnce(text, opts) {
       activeWorker.removeEventListener('message', onMsg);
       activeWorker.removeEventListener('error', onWorkerError);
       activeWorker.removeEventListener('messageerror', onMessageError);
+      if(generationProof){if(error){generationProof.stage="first token / generation";generationProof.error=error.message;generationProof.firstToken=false;}else if(answer?.trim()){generationProof.firstToken=true;delete generationProof.error;generationProof.stage="first token / generation passed";}else{generationProof.stage="first token / generation";generationProof.error="Empty generation";generationProof.firstToken=false;}generationProof.at=Date.now();}
       if (loaded) armHelperIdle();
+      renderShelf();
       if (error) reject(error);
       else resolve(answer);
     };
@@ -783,6 +784,7 @@ async function generateOnce(text, opts) {
       if (!d || d.id !== id) return;
       if (d.type === 'done') {
         const answer = d.text || '';
+        if(loaded?.loadProof&&answer.trim())loaded.loadProof.firstToken=true;
         lastTransfer = decodeModelOutput({ codec, text: answer });
         physicsRuntime.feedback(answer);
         finish(null, answer);
@@ -872,10 +874,8 @@ function renderShelf() {
     const mode = modelMode(m, profile);
     const modeLine = document.createElement('p');
     modeLine.className = 'model-mode mode-' + mode;
-    // One fit sentence from the same peak math admission uses: fits
-    // comfortably only at or under the comfort guide, tight inside
-    // budget, too big above budget. Mode words carry no fit claim.
-    modeLine.textContent = fitLabel(m, profile).text + ' ' + modelModeLabel(mode);
+    const estimate=fitLabel(m,profile);
+    modeLine.textContent=m.preflightReceipt?'Last checked variant: '+preflightText(m.preflightReceipt):estimate.text+' Actual storage and runtime admission pending.';
     card.append(modeLine);
     if (Array.isArray(m.availableDtypes)) {
       const variants = document.createElement('p');
@@ -892,7 +892,7 @@ function renderShelf() {
       need.textContent = HAS_WEBGPU ? 'WebGPU preferred; WASM fallback available.' : 'WebGPU unavailable; trying compatible WASM variants.';
       card.append(need);
     }
-    const warning = modelLoadWarning(m, profile);
+    const warning = m.preflightReceipt && !m.preflightReceipt.allowed ? m.preflightReceipt.reason : '';
     if (warning) {
       const limit = document.createElement('p');
       limit.className = 'model-state';
@@ -908,8 +908,8 @@ function renderShelf() {
     const state = document.createElement('p');
     state.className = 'model-state';
     state.textContent = (loaded && loaded.id === m.id)
-      ? 'Loaded · teacher assist behind glass (TEACHER_NOT_BEAST_VOICE). Zeref speaks.'
-      : ((loading && loading.entry.id === m.id) ? 'Loading…' : '');
+      ? 'Measured load passed · '+loaded.device+' / '+loaded.dtype+' · '+(loaded.loadProof?.firstToken?'first token passed':loaded.loadProof?.error?'first token failed: '+loaded.loadProof.error:'first token pending')+' · Teacher behind glass (TEACHER_NOT_BEAST_VOICE). Zeref speaks.'
+      : ((loading && loading.entry.id === m.id) ? 'Loading…' : m.loadProof?.error?'Last failure at '+m.loadProof.stage+': '+m.loadProof.error:'');
     card.append(state);
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -934,6 +934,25 @@ function renderShelf() {
       btn.addEventListener('click', () => loadModel(m));
     }
     card.append(btn);
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'link';
+    remove.textContent = 'Delete saved files';
+    remove.disabled = !!loading || (loaded && loaded.id === m.id);
+    remove.addEventListener('click', async () => {
+      if (loading || (loaded && loaded.id === m.id) || window.__zerefPeakBusy) {
+        setStatus('Unload the helper and finish the current turn first.'); return;
+      }
+      if (!window.confirm('Delete saved download files for ' + m.name + '? Her memory and pinned model stay untouched.')) return;
+      remove.disabled = true;
+      try {
+        const r = await deleteHelperModelCache(m.id);
+        if (readCheckpoint()?.modelId === m.id && r.remaining === 0) clearCheckpoint();
+        setStatus(r.deleted + ' matching helper files deleted, ' + r.remaining + ' remaining. Other caches and memory unchanged.');
+        await renderStorage();
+      } catch (error) { setStatus('Could not delete saved helper files: ' + error.message); }
+      finally { renderShelf(); }
+    });
+    card.append(remove);
     grid.append(card);
   });
 }
@@ -1082,7 +1101,7 @@ function init() {
   if (discover) discover.addEventListener('click', discoverModels);
   const search = $('models-search');
   if (search) search.addEventListener('keydown', (event) => { if (event.key === 'Enter') discoverModels(); });
-  if (!readCheckpoint()) { const profile = deviceProfile(); setStatus(SHELF.length + ' teacher models on the shelf, SmolLM2 first for phones. Budget ' + peakBudgetMB(profile) + ' MB peak' + (profile.hostConsent ? ' with device help on (Settings switch).' : '. Turn on Use this device to help Zeref think in Settings for the larger device-help budget.') + ' Only measured variants inside budget load, one at a time, pinned brain freed first. A loaded teacher assists behind glass (TEACHER_NOT_BEAST_VOICE) and Zeref always speaks the visible reply herself.'); }
+  if (!readCheckpoint()) { const profile = deviceProfile(); setStatus(SHELF.length + ' teacher models on the shelf, smallest helper first on phones. Budget ' + peakBudgetMB(profile) + ' MB peak' + (profile.hostConsent ? ' with device help on (Settings switch).' : '. Turn on Use this device to help Zeref think in Settings for the larger device-help budget.') + ' Only measured variants inside budget load, one at a time, pinned brain freed first. A loaded teacher assists behind glass (TEACHER_NOT_BEAST_VOICE) and Zeref always speaks the visible reply herself.'); }
   const sw = $('mouth-switch');
   if (sw) {
     sw.addEventListener('click', () => {

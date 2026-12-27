@@ -247,7 +247,7 @@ bman = json.loads((brain_dir / "manifest.json").read_text(encoding="utf-8"))
 # HER54 receipt (timer fix, 2026-12-04). Anything else, including the old door, fails here.
 _chat_fetches = set(re.findall(r"fetch\((\w+)", js))
 check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"bust"} and all(n in js for n in ("fetchFresh(FEED)", "fetchFresh(LIVE)", "fetchFresh(DIARY_URL)", "fetchFresh(PIN_URL)", "fetchFresh(LATEST_URL)", "fetchFresh(META_URL)", "fetchFresh(LESSON_URL)"))
-      and "zeref-brain/brain.mjs?v=lean1" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
+      and "zeref-brain/brain.mjs?v=lean2" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
 check("failed its sha256 check" in bjs and "sha256Hex(bytes.subarray(off, off + ch.bytes))" in bjs and "createObjectURL" not in bjs and "new Blob(" not in bjs and "tokenizer failed its sha256 check" in bjs
       and "new URL(ch.file, BASE)" in bjs and "new URL(man.tokenizer.file, BASE)" in bjs
       and "RELEASE_BASE" not in bjs,
@@ -318,20 +318,20 @@ check(all(x in html for x in ('id="status-chips"', 'id="chip-diary"', 'id="chip-
 check(all(x in html for x in ('class="skip-link"', 'class="avatar-ring"', 'data-focus-msg', 'id="chat-empty"',
       'class="wake-steps"', 'class="mode-legend"', 'id="status-retry"', 'id="settings-help"'))
       and "LESSON_URL" in js and "evidence/zeref-talk-lessons/dialogue.jsonl" in js
-      and "Learning: Unavailable" in js and "status-retry-button" in js
+      and "Lessons: unavailable" in js and "status-retry-button" in js
       and ".hero-row{" in css and ".chat-empty" in css and "skeleton-sheen" in css
       and "prefers-reduced-motion" in css and "body.larger-text" in css,
       "website revamp 2: glass cosmic hero, Talk focus action, empty state, wake steps, model mode legend, skeleton loading, plain retry, latest clean landed lesson or Unavailable, never an invented age")
 check("zeref-active-tab" not in js, "tabs write nothing to localStorage (the browser test fails the page on any stored key)")
 check(all(x in html for x in ('class="chat-head"', 'id="call-open"', 'id="mic"', 'id="starter-wrap"', 'id="panel-info"', 'id="live-math-novelties"', 'id="settings-voice"', 'id="voice-toggle"', 'id="voice-picker"', 'id="voice-rate"', 'id="voice-pitch"', 'id="call-screen"', 'id="call-listen"', 'id="call-camera"', 'id="call-end"', 'Novelty', 'Token Infinity folding', 'dropped turns stay 0', 'HER54 bounded', 'Growth lattice'))
-      and html.index('id="card-diary"') > html.index('id="panel-info"') and html.index('id="card-diary"') < html.index('id="panel-zeref"')
+      and html.index('id="card-diary"') > html.index('id="panel-growth"') and html.index('id="card-diary"') < html.index('id="panel-receipts"')
       and html.index('class="start-here"') > html.index('id="panel-info"')
       and html.index('id="brain-go"') < html.index('id="log"')
       and "speechSynthesis" in js and "SpeechRecognition" in js and "getUserMedia" in js
       and "borrowed mouth" in html and "Mic dictation is Unavailable" in js
       and "MEASURED on this device" in js and "Feed off means silence" in html
       and "zeref-reply" in js and "zeref-voice-v1" in js,
-      "real chat separation: Talk is header bubbles starters composer with mic and call, Wake is compact in chat header, explanation and cards live in Info, voice picker rate pitch in Settings, call listening thinking speaking states, measured numbers only after opt-in")
+      "real chat separation: Talk is header bubbles starters composer with mic and call, Wake is compact in chat header, explanation lives in Guide, cards in Growth, voice picker rate pitch in Settings, call listening thinking speaking states, measured numbers only after opt-in")
 check(html.index('id="msg"') > html.index('id="panel-talk"') and html.index('id="msg"') < html.index('id="panel-zeref"'), "message box lives in the Talk tab")
 check(html.index('id="moonwraith"') > html.index('id="panel-zeref"') and html.index('id="moonwraith"') < html.index('id="panel-math"'), "creature stage lives in the Zeref tab")
 check(html.index('id="math"') > html.index('id="panel-math"') and html.index('id="math"') < html.index('id="panel-models"'), "math card lives in the Math tab")
@@ -356,7 +356,7 @@ models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
 policy_js = (docs / "onyxx-model-policy.mjs").read_text(encoding="utf-8")
 worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
 boot_js = (docs / "boot-guard.js").read_text(encoding="utf-8")
-check("onyxx-models.mjs?v=lean1" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
+check("onyxx-models.mjs?v=galaxy3" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
 check("__zerefSafeMode" in boot_js and "requestIdleCallback" in boot_js, "crash guard safe mode and idle heavy load")
 check(models_js.count("{ id: '") == 36, "curated shelf carries 36 named guest voices")
 check("onnx-community/Qwen3-0.6B-Instruct-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "HuggingFaceTB/SmolLM3-3B-ONNX" in models_js and "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "HuggingFaceTB/SmolLM2-360M-Instruct" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
@@ -444,7 +444,7 @@ check("createDeviceModelProfile" in models_js and "modelMode" in models_js and "
       and "onyxx-model-policy.mjs" in models_js,
       "model shelf uses measured size admission: modes, governor order, cancel, checkpoint, per-model dtype discovery")
 check("VALID_DTYPES" in worker_js and "dtype: selectedDtype" in worker_js
-      and "modelLoadAttempts" in policy_js and "attemptsFor(entry, probe.dtypes, profile)" in models_js and "get_available_dtypes" in worker_js,
+      and "measuredVariantCandidates" in policy_js and "attemptsFor(entry, probe.dtypes, profile)" in models_js and "get_available_dtypes" in worker_js,
       "worker probes published quantization variants and attempts only Hub-verified dtypes")
 check("chatTemplate" in worker_js and "chat template" not in worker_js,
       "models without chat templates remain loadable through plain-prompt fallback")

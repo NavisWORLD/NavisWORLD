@@ -30,7 +30,9 @@ jobs:
       - name: Cosmic sections and lazy loading contract
         run: node scripts/test_sections_lazy.mjs
       - name: UI cleanup and live-math parity contract
-        run: node scripts/test_ui_cleanup_parity.mjs
+        run: |
+          node scripts/test_ui_cleanup_parity.mjs
+          node scripts/test_galaxy_host.mjs
       - name: Revamp settings demo and preflight contract
         run: node scripts/test_revamp_contract.mjs
       - name: Zeref fluid call and deterministic audio engine contract
@@ -86,7 +88,9 @@ jobs:
           python -m pip install playwright
           python -m playwright install --with-deps chromium
       - name: Test Live Math in a phone-sized browser
-        run: python scripts/test_live_math_browser.py
+        run: |
+          python scripts/test_live_math_browser.py
+          python scripts/test_galaxy_browser.py
       - name: Smoke test a real open-source browser model
         run: python scripts/test_onyxx_model_load_playwright.py
       - name: Prove real cross-model HER54 teacher transfer in browser

@@ -129,6 +129,9 @@ export async function verifiedTokenizer(man) {
 // onProgress({phase, loaded, total})
 export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   const t0 = performance.now();
+  const custom = opts.adaptiveStore || null;
+  if(custom && (typeof custom.restore !== 'function' || typeof custom.save !== 'function' || typeof opts.sessionKey !== 'string' || !opts.sessionKey.startsWith('beast-local-'))) throw new Error('Local beast requires explicit isolated adaptive storage');
+  const restoreState=custom?custom.restore:restoreHebbianFastState,saveState=custom?custom.save:saveHebbianFastState;
   let { bytes, from } = await modelBytes(man, onProgress, { signal: opts.signal || null });
   if (opts.signal && opts.signal.aborted) { bytes = null; throw new Error('Stopped before tokenizer'); }
   const tokenizer = await verifiedTokenizer(man);
@@ -169,7 +172,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   } finally {
     bytes = null; // the runtime holds its own weights now; drop ours
   }
-  if (opts.signal && opts.signal.aborted) { try { session.release(); } catch { /* already released */ } throw new Error('Stopped and model released'); }
+  if (opts.signal && opts.signal.aborted) { try { await session.release(); } catch { /* already released */ } throw new Error('Stopped and model released'); }
   // Conditioning geometry, fail-closed both ways. Old pins declare
   // condition54 / 54 / cond54_direct and must still load (rollback).
   // New pins declare condition62 / 62 / cond62_direct. The graph must
@@ -183,7 +186,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   try {
     conditionSpec = resolveConditioningSpec(man);
   } catch (err) {
-    try { session.release(); } catch { /* failed capability check */ }
+    try { await session.release(); } catch { /* failed capability check */ }
     throw err;
   }
   const inputNames = Array.isArray(session.inputNames) ? session.inputNames : [];
@@ -210,19 +213,19 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     const graphHasSpec = conditionSpec.dimensions === 62 ? hasCondition62 : hasCondition54;
     const graphHasOther = conditionSpec.dimensions === 62 ? hasCondition54 : hasCondition62;
     if (!graphHasSpec || graphHasOther || !conditionWeightGate) {
-      try { session.release(); } catch { /* failed capability check */ }
+      try { await session.release(); } catch { /* failed capability check */ }
       throw new Error('manifest requires trained ' + conditionSpec.input
         + ' direct input (' + conditionSpec.dimensions + 'D, ' + conditionSpec.path
         + '), but the verified ONNX session does not provide it');
     }
   }
   if (!conditionSpec && (hasCondition54 || hasCondition62)) {
-    try { session.release(); } catch { /* failed capability check */ }
+    try { await session.release(); } catch { /* failed capability check */ }
     throw new Error('ONNX session has an undeclared condition input; refusing an ambiguous model contract');
   }
   const cached = stored;
-  const sessionKey = 'bb-deada969';
-  const restored = await restoreHebbianFastState({
+  const sessionKey = custom?opts.sessionKey:'bb-deada969';
+  const restored = await restoreState({
     sessionKey,
     expectedCheckpointPin: man.provenance.training_steps,
   });
@@ -268,7 +271,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
             && (opts.conditionDiagnostics ?? opts.condition54Diagnostics) === true });
       try {
         const nextStepCount = adaptiveStepCount + 1;
-        const saved = await saveHebbianFastState({
+        const saved = await saveState({
           sessionKey,
           checkpointPin: man.provenance.training_steps,
           stepCount: nextStepCount,
@@ -276,7 +279,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
         });
         adaptiveFastState = Float32Array.from(result.fastState);
         adaptiveStepCount = nextStepCount;
-        return { ...result, adaptiveState: { persisted: true, turn: nextStepCount, sha256: saved.sha256 } };
+        return { ...result, adaptiveState: { persisted: !custom, staged: !!custom, turn: nextStepCount, sha256: saved.sha256 } };
       } catch (err) {
         return { ...result, adaptiveState: { persisted: false,
           error: err && err.message ? err.message : 'adaptive state persistence failed' } };

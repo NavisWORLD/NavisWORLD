@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, modelMode, modelModeLabel, fitLabel, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, decompressFoldedPages, peakPlanMB, teacherGenerationPlan } from '../docs/onyxx-model-policy.mjs';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelBlockReason, modelLoadWarning, modelLoadAttempts, measuredVariantCandidates, modelMode, modelModeLabel, fitLabel, modelShelfOrder, foldContextLines, estimateContextTokens, CONTEXT_CAPS, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, decompressFoldedPages, peakPlanMB, teacherGenerationPlan } from '../docs/onyxx-model-policy.mjs';
 import { estimatePeakMBForWeights, planModelPreflight, MIB } from '../docs/model-preflight.mjs';
 import { compareLedgerRows } from '../docs/zeref-brain/git-sync.mjs';
 
@@ -28,7 +28,7 @@ const ordered = modelShelfOrder([
   { name: 'SmolLM2 360M', kind: 'base', sizeMB: 369 },
   { name: 'SmolLM2 135M Instruct', kind: 'chat', sizeMB: 115 },
 ], iphone).map((m) => m.name);
-assert.deepEqual(ordered.slice(0, 2), ['SmolLM2 135M Instruct', 'SmolLM2 360M']);
+assert.deepEqual(ordered.slice(0, 2), ['Tiny base', 'SmolLM2 135M Instruct']);
 // Default iOS path: ONE smallest attempt, no retry storm at the peak.
 assert.deepEqual(modelLoadAttempts(small, iphone), [{ dtype: 'q4', device: 'wasm' }]);
 assert.deepEqual(modelLoadAttempts(small, iphone, ['q4', 'q2'], { q4: 90000000, q2: 50000000 }),
@@ -160,14 +160,18 @@ assert.equal(teacher360.temperature, 0.7);
 assert.equal(teacher360.topP, 0.9);
 assert.equal(teacher360.promptMode, 'compact');
 
+assert.doesNotMatch(modelModeLabel('resident'),/fits.*comfortably/i);
+const variants={q4:{complete:true,bytes:90e6},q8:{complete:true,bytes:30e6},fp32:{complete:false,bytes:1},auto:{complete:true,bytes:1}};
+assert.deepEqual(measuredVariantCandidates(iphone,variants).map(x=>x.dtype),['q8','q4']);
+assert.deepEqual(measuredVariantCandidates(mobileGpu,variants).slice(0,2).map(x=>x.device),['webgpu','wasm']);
 // Fit wording math contract: comfortable only at or under comfort,
 // tight inside budget, too big above budget, consent raises budget only.
 {
   const consent = createDeviceModelProfile({ isIOS: true, hasWebGPU: true, hostConsent: true });
   assert.equal(peakBudgetMB(iphone), 450);
   assert.equal(peakBudgetMB(consent), 900);
-  assert.equal(fitLabel({ sizeMB: 29 }, iphone).fit, 'comfortable');
-  assert.match(fitLabel({ sizeMB: 29 }, iphone).text, /Fits comfortably/);
+  assert.equal(fitLabel({ sizeMB: 29 }, iphone).fit, 'fits');
+  assert.match(fitLabel({ sizeMB: 29 }, iphone).text, /Fits by RAM estimate/);
   assert.equal(fitLabel(smol135, iphone).fit, 'tight');
   assert.doesNotMatch(fitLabel(smol135, iphone).text, /Fits comfortably/);
   const smol360i = { name: 'SmolLM2 360M Instruct', sizeMB: 263 };
@@ -181,7 +185,9 @@ assert.equal(teacher360.promptMode, 'compact');
     assert.equal(estimatePeakMB({ sizeMB: mb }, iphone), estimatePeakMBForWeights(mb, { mobile: true }));
     const r = planModelPreflight({ isIOS: true, kind: 'helper', modelBytes: mb * MIB, quota: 8192 * MIB, usage: 0, device: 'wasm', contextTokens: 512 });
     assert.equal(r.peakMB, estimatePeakMB({ sizeMB: mb }, iphone));
-    assert.equal(r.status === 'fits comfortably', r.peakMB <= 300);
+    assert.equal(r.status === 'fits', r.peakMB <= 300);
   }
 }
-console.log('Fit wording: comfortable/tight/too-big math, consent budget, card equals admission peak passed.');
+console.log('Fit wording: fits/tight/too-big math, consent budget, card equals admission peak passed.');
+
+assert.equal(peakBudgetMB(createDeviceModelProfile({isIOS:true,deviceMemory:1,hostConsent:true})),256);

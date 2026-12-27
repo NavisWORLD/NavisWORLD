@@ -15,6 +15,15 @@ export function deviceBudget({isIOS=false,smallScreen=false,deviceMemory=null,js
     budget=Math.min(budget,Math.floor((jsHeapLimit-jsHeapUsed)/MIB));
   return Math.max(0,budget);
 }
+// Exact KV formula from a published, validated model config (float32 upper
+// estimate). Unknown architecture uses the prior conservative reserve.
+export function helperKVEstimate(config,contextTokens,replyTokens=48){
+ const c=config||{},layers=c.num_hidden_layers??c.n_layer,heads=c.num_attention_heads??c.n_head;
+ const kvHeads=c.num_key_value_heads??heads,hidden=c.hidden_size??c.n_embd;
+ const dim=c.head_dim??(Number.isFinite(hidden)&&Number.isFinite(heads)?hidden/heads:null);
+ if(![layers,heads,kvHeads,dim].every(v=>Number.isInteger(v)&&v>0&&v<=4096)||kvHeads>heads)return null;
+ return Math.max(16,Math.ceil(2*layers*kvHeads*dim*(contextTokens+replyTokens)*4/MIB));
+}
 export function planModelPreflight(input={}) {
   const kind=input.kind==='pinned'?'pinned':'helper';
   const bytes=valid(input.modelBytes)&&input.modelBytes>0?input.modelBytes:null;
@@ -30,13 +39,12 @@ export function planModelPreflight(input={}) {
   // cancel. Peak then holds the file buffer plus the session weights:
   // two copies total, never three. The old helper plan counted three
   // copies (weights plus two build copies) against a 450 MB cap, which
-  // refused every chat helper on iPhone while the card said the same
-  // model fits comfortably. One formula now feeds card and admission.
+  // refused chat helpers on iPhone while the card contradicted admission. One formula now feeds card and admission.
   const weightsMB=bytes===null?null:Math.ceil(bytes/MIB);
   const contextTokens=kind==='pinned'?Math.min(512,Math.max(1,input.contextTokens||448)):Math.min(mobile?512:2048,Math.max(1,input.contextTokens||512));
   const kvMB=kind==='pinned'
     ? Math.ceil((2*46*4*64*(contextTokens+64)*4+54*(contextTokens+64)*4)/MIB)
-    : mobile?64:128;
+    : (helperKVEstimate(input.architecture,contextTokens,mobile?48:96)??(mobile?64:128));
   const parts={weightsMB,buildCopiesMB:weightsMB,
     kvMB,tokenizerMB:12,runtimeMB:56,domReceiptsMB:40,headroomMB:32};
   const peakMB=weightsMB===null?null:Object.values(parts).reduce((a,b)=>a+b,0);
@@ -54,9 +62,9 @@ export function planModelPreflight(input={}) {
   }
   if(kind==='helper'&&input.safeMode===true&&input.allowSmallHelper!==true)why.push('Crash recovery: Zeref only until you choose a smaller helper');
   if(kind==='helper'&&input.safeMode===true&&bytes!==null&&bytes>75*MIB)why.push('Crash recovery permits only a very small helper');
-  return Object.freeze({schema:'zeref-model-preflight/v1',allowed:why.length===0,status:why.length?'too big / unavailable':peakMB<=comfortMB?'fits comfortably':'tight',comfortMB,hostConsent:input.hostConsent===true,
+  return Object.freeze({schema:'zeref-model-preflight/v1',allowed:why.length===0,status:why.length?'too big / unavailable':peakMB<=Math.min(comfortMB,budgetMB)?'fits':'tight',comfortMB,hostConsent:input.hostConsent===true,
     reason:why.join('; '),kind,modelBytes:bytes,cachedBytes:cached,downloadBytes:missing,storageAvailable,reserveBytes:reserve,
-    budgetMB,peakMB,parts,contextTokens,threads:1,hardwareConcurrency:valid(input.hardwareConcurrency)?input.hardwareConcurrency:null,
+    budgetMB,peakMB,parts,contextTokens,threads:1,hardwareConcurrency:valid(input.hardwareConcurrency)?input.hardwareConcurrency:null,kvBasis:kind==='pinned'?'pinned manifest geometry':helperKVEstimate(input.architecture,contextTokens,mobile?48:96)!==null?'published configuration, float32 estimate':'conservative reserve; architecture unavailable',
     deviceMemory:valid(input.deviceMemory)?input.deviceMemory:null,wasmMemory:'estimated, not measured',thermal:'unavailable; stop if warm',
     gpuMaxBuffer:valid(input.gpuMaxBuffer)?input.gpuMaxBuffer:null,gpuMaxStorageBinding:valid(input.gpuMaxStorageBinding)?input.gpuMaxStorageBinding:null});
 }
@@ -64,9 +72,9 @@ export function planModelPreflight(input={}) {
 // the words on the card and the load decision can never disagree.
 // weightsMB is the measured variant size; overhead is KV, tokenizer,
 // runtime, page and headroom from the same parts planModelPreflight uses.
-export function estimatePeakMBForWeights(weightsMB,{mobile=true}={}){
+export function estimatePeakMBForWeights(weightsMB,{mobile=true,architecture=null,contextTokens=mobile?512:2048}={}){
   if(!valid(weightsMB)||weightsMB<=0)return Infinity;
-  return Math.ceil(weightsMB)*2+(mobile?64:128)+12+56+40+32;
+  return Math.ceil(weightsMB)*2+(helperKVEstimate(architecture,contextTokens,mobile?48:96)??(mobile?64:128))+12+56+40+32;
 }
 export async function collectDeviceInputs({nav=globalThis.navigator,perf=globalThis.performance,wantGPU=false}={}){
   nav=nav||{};
@@ -105,7 +113,7 @@ export async function cachedHelperBytes(modelId,files,storage=globalThis.caches)
   }catch{return 0}
 }
 export function preflightText(r){
-  return r.status+' · peak estimate '+(r.peakMB??'unknown')+' MB, comfort guide '+r.comfortMB+' MB, budget '+r.budgetMB+' MB'+(r.hostConsent?' with device help on':'')+' · download '+(r.downloadBytes===null?'unknown':Math.ceil(r.downloadBytes/MIB)+' MiB')+' · storage '+(r.storageAvailable===null?'unknown':Math.floor(r.storageAvailable/MIB)+' MiB free in origin quota')+(r.reason?' · '+r.reason:'')+'.';
+  return r.status+' · peak estimate '+(r.peakMB??'unknown')+' MiB, comfort guide '+r.comfortMB+' MiB, budget '+r.budgetMB+' MiB'+(r.hostConsent?' with device help on':'')+' · download '+(r.downloadBytes===null?'unknown':Math.ceil(r.downloadBytes/MIB)+' MiB')+' · storage '+(r.storageAvailable===null?'unknown':Math.floor(r.storageAvailable/MIB)+' MiB free in origin quota')+(r.reason?' · '+r.reason:'')+'.';
 }
 
 // Delete stale saved model copies and report what went, in plain
@@ -153,7 +161,7 @@ export async function evictStaleModelCaches(opts={}){
         for(const req of await cache.keys()){
           const url=String(req.url||req);
           const keep=teacherMode==='others'&&keepTeacherId
-            &&(url.includes(keepTeacherId)||url.includes(encodeURIComponent(keepTeacherId)));
+            &&(url.includes('/'+keepTeacherId+'/resolve/')||url.includes('/'+encodeURIComponent(keepTeacherId)+'/resolve/'));
           if(!keep){
             await sizeOf(cache,req);
             if(await cache.delete(req))receipt.deletedEntries+=1;
