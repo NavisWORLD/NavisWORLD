@@ -14,7 +14,7 @@ for (const name of sections) {
   assert.match(index, new RegExp('data-section="' + name.toLowerCase() + '"[^>]*>' + name + '<'), 'index section ' + name);
   assert.match(onyxx, new RegExp('>' + name + '( a beast)?<'), 'onyxx section ' + name);
 }
-assert.match(index, /class="section-bar"/); assert.match(onyxx, /class="section-bar"/);
+assert.match(index, /class="section-bar tabs"/); assert.match(onyxx, /class="section-bar"/);
 assert.match(chat, /__zerefOpenSection/);
 for (const alias of ['guide','create','senses','growth','eternity','planetary','receipts']) {
   assert.match(chat, new RegExp(alias + ": \\['"), 'hash alias ' + alias);
@@ -24,7 +24,7 @@ for (const alias of ['guide','create','senses','growth','eternity','planetary','
 for (const route of ['docs/index.html','docs/onyxx-console.html','docs/onyxx-her54.html','docs/thoughts.html','docs/universe-model.html','docs/heartbeat-observatory.html','docs/robot/index.html','docs/zeref-brain/parity.html','docs/zeref-brain/manifest.json']) {
   assert.ok(existsSync(new URL('../' + route, import.meta.url)), 'route kept ' + route);
 }
-for (const id of ['tab-talk','tab-info','tab-zeref','tab-math','tab-models','tab-settings','tab-planetary','panel-talk','panel-info','panel-zeref','panel-math','panel-models','panel-settings','panel-planetary','senses','music','call-screen','create-continuant','receipts-index','planetary']) {
+for (const id of ['tab-talk','tab-info','tab-zeref','tab-math','tab-create','tab-settings','tab-planetary','panel-talk','panel-info','panel-zeref','panel-math','panel-models','panel-settings','panel-planetary','senses','music','call-screen','create-continuant','receipts-index','planetary']) {
   assert.match(index, new RegExp('id="' + id + '"'), 'index id kept ' + id);
 }
 for (const tab of ['all','overview','learning','math','senses','system','help','planetary']) {
