@@ -72,6 +72,10 @@ function simpleBlock(block, width, staleAfterS) {
   const source = String(block.source || 'unnamed');
   const label = block.label ?? null;
   const ageS = ageOf(block.age_s ?? block.age_seconds);
+  if (block.values === null || block.values === undefined) {
+    return { values: Array(width).fill(0), mask: Array(width).fill(false),
+      presence: 'ABSENT', ageS, source, label, reason: 'block values absent' };
+  }
   const values = finiteList(block.values, width);
   const mask = maskList(block.mask, width);
   if (!values || !mask) {
@@ -118,7 +122,7 @@ function sparkParts(block, nowS) {
       ageS = baseAge;
     }
   }
-  if (ageS === null) return absent('ABSENT', null, source, 'spark age unprovable; never held as fresh', tick);
+  if (ageS === null) return absent('STALE', null, source, 'spark age unprovable; fail closed stale', tick);
   if (ageS > SPARK_STALE_AFTER_S) return absent('STALE', ageS, source, 'spark tick age exceeds the freshness bound', tick);
   return { values, mask, presence: 'PRESENT', ageS, source, reason: null, tick };
 }
