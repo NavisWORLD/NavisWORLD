@@ -6,7 +6,7 @@ from pathlib import Path
 from threading import Thread
 from time import monotonic
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 root = Path(__file__).resolve().parents[1] / "docs"
 server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(root)))
@@ -21,7 +21,7 @@ try:
         navigations, crashes = [], []
         page.on("framenavigated", lambda f: navigations.append(f.url) if f == page.main_frame else None)
         page.on("crash", lambda p: crashes.append(True))
-        page.wait_for_function("document.querySelectorAll('[data-growth-policy]').length===2")
+        expect(page.locator("[data-growth-policy]")).to_have_count(2)
         assert page.locator("[data-growth-policy][open]").count() == 0
         assert "Wake authorization · ENABLED" in page.locator("[data-growth-policy]").first.text_content()
         stats = page.evaluate("""async () => {
@@ -38,14 +38,18 @@ try:
         for n in range(2):
             start = monotonic()
             page.locator("#brain-go").click(timeout=30000)
-            page.wait_for_function("!document.querySelector('#send').disabled || /could not start/.test(document.querySelector('#brain-line').innerText)", timeout=120000)
+            try:
+                expect(page.locator("#send")).to_be_enabled(timeout=120000)
+            except AssertionError:
+                print(page.locator("#brain-line").inner_text())
+                raise
             loaded = page.locator("#brain-line").inner_text()
             assert page.locator("#send").is_enabled(), loaded
             seconds = monotonic() - start
             page.locator("#msg").fill("My secret word is marigold." if not n else "What is our secret word?")
             page.locator("#send").click()
-            page.wait_for_function("n=>document.querySelectorAll('#log details').length>n",arg=n,timeout=120000)
-            page.wait_for_function("!window.__zerefPeakBusy",timeout=30000)
+            expect(page.locator("#log details").nth(n)).to_be_attached(timeout=120000)
+            expect(page.locator("#send")).to_be_enabled(timeout=30000)
             print("MOBILE_ONNX", json.dumps({"iteration": n, "load_s": seconds, "receipt": loaded,
                   "nodes": page.locator("*").count(), "heap_bytes": page.evaluate("performance.memory?.usedJSHeapSize ?? null"),
                   "archive": stats, "refreshes": len(navigations), "crashes": len(crashes)}))
@@ -53,7 +57,7 @@ try:
                 page.evaluate("dispatchEvent(new Event('memorypressure'))")
             else:
                 assert page.evaluate("window.__zerefUnloadBrain()")
-            page.wait_for_function("document.querySelector('#send').disabled")
+            expect(page.locator("#send")).to_be_disabled(timeout=15000)
         assert not navigations and not crashes
         browser.close()
 finally:

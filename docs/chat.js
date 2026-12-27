@@ -1288,6 +1288,16 @@
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'persistent memory retrieval unavailable'].filter(Boolean).join('; ');
       }
+      if (/^(?:please )?(?:define |what does |meaning of |use )/i.test(text.trim())) {
+        try {
+          const { exactLesson } = await import('./zeref-brain/talk-dictionary.mjs');
+          const lesson = await exactLesson(text, { evaluation:new URLSearchParams(location.search).has('evaluation') });
+          if (lesson) {
+            contextInfo.text = [lesson.context, contextInfo.text].filter(Boolean).join('\n\n');
+            contextInfo.sources.push(lesson.receipt);
+          }
+        } catch { contextInfo.sources.push('Dictionary unavailable or unverified. No dictionary excerpt attached.'); }
+      }
       const pendingTeacherUsed = pendingTeacherContext;
       if (pendingTeacherUsed) {
         contextInfo.text = [contextInfo.text, pendingTeacherUsed].filter(Boolean).join('\n\n');

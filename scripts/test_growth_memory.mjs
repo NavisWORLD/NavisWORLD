@@ -46,3 +46,19 @@ const brain=readFileSync(new URL('../docs/zeref-brain/brain.mjs',import.meta.url
 assert.ok(!brain.slice(brain.indexOf('export async function loadBrain')).includes('await cachedBytes('));
 assert.match(brain,/bytes.byteLength === man.onnx.bytes && await sha256Hex/);
 console.log('Verified 1000 turns, tampered index rejection, measurement policy and single-buffer load',plan.peakMB,plan.parts);
+
+const {exactLesson} = await import('../docs/zeref-brain/talk-dictionary.mjs');
+const calls = [];
+async function fetcher(url) {
+  calls.push(url.pathname.split('/').at(-1));
+  return new Response(readFileSync(url));
+}
+const fact = await exactLesson('What does caterpillar mean?',{fetcher});
+assert.deepEqual(calls,['index.json','c.json']);
+assert.equal(fact.definition,'The larva of a butterfly or moth.');
+assert.match(fact.example,/caterpillar/);
+assert.match(fact.context,/TEACHER_NOT_BEAST_VOICE/);
+assert.equal((await exactLesson('Use caterpillar in a sentence.',{fetcher})).rowHash,fact.rowHash);
+assert.equal(await exactLesson('Define caterpillar',{evaluation:true,fetcher:()=>assert.fail()}),null);
+assert.equal(await exactLesson('Define friend',{fetcher}),null);
+await assert.rejects(exactLesson('Define caterpillar',{fetcher:async()=>new Response('{}')}),/SHA mismatch/);
