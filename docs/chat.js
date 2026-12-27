@@ -316,7 +316,7 @@
         + ' Diary tick ' + v(di.tick) + ' (RECORDED)'
         + (diaryAge ? ', ' + diaryAge : '')
         + '. Mood: ' + v(di.mood) + (di.place ? '. Place: ' + v(di.place) : '') + '.';
-      const diaryStale = diaryAge && Date.parse(di.last_tick_at || '') < Date.now() - 900000;
+      const diaryStale = diaryAge && Date.parse(di.last_tick_at || '') < Date.now() - 5400000; // Diary ticks land about every 40 minutes, so STALE starts at 90 minutes. A 15 minute bound labelled every normal tick stale. Age always shows.
       setChip('chip-diary', 'Diary tick ' + v(di.tick) + (shortAge(di.last_tick_at) ? ' \u00b7 ' + shortAge(di.last_tick_at) : '') + (diaryStale ? ' STALE' : ''));
       setChip('chip-mood', 'Mood: ' + v(di.mood) + (di.place ? ' \u00b7 ' + di.place : ''));
       setChip('summary-diary', 'tick ' + v(di.tick) + (shortAge(di.last_tick_at) ? ', ' + shortAge(di.last_tick_at) : '') + (diaryStale ? ', STALE' : ''));
@@ -1777,7 +1777,7 @@
   (function sections() {
     var aliases = {
       guide: ['info', 'info'], talk: ['talk', 'panel-talk'],
-      create: ['settings', 'create-continuant'], senses: ['zeref', 'senses'],
+      create: ['create', 'create-continuant'], senses: ['zeref', 'senses'],
       growth: ['info', 'status-cards'], eternity: ['math', 'math'],
       planetary: ['planetary', 'panel-planetary'], receipts: ['math', 'receipts-index'],
       settings: ['settings', 'settings']
@@ -1805,6 +1805,45 @@
     var hash = (location.hash || '').slice(1);
     if (aliases[hash]) open(hash, false);
     window.__zerefOpenSection = open;
+  })();
+
+
+  // First visit demo path: four plain steps, no account, nothing heavy
+  // loads from these taps beyond the section each step names.
+  (function demoPath() {
+    document.querySelectorAll('[data-demo-step]').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        var step = el.getAttribute('data-demo-step');
+        if (step === 'call') { e.preventDefault(); var c = $('call-open'); if (c) c.click(); }
+        else if (step === 'create') { e.preventDefault(); if (window.__zerefOpenSection) window.__zerefOpenSection('create', true); }
+        else if (step === 'senses') { e.preventDefault(); if (window.__zerefOpenSection) window.__zerefOpenSection('senses', true); }
+        else if (step === 'talk') { e.preventDefault(); var m = $('msg'); if (m) m.focus(); }
+      });
+    });
+  })();
+
+  // Model picker lives in Settings only. Pinned Zeref is the default
+  // speaker; other picks name where that help really runs and never
+  // swap her visible voice.
+  (function modelPicker() {
+    var pick = $('model-picker'), note = $('model-picker-note');
+    if (!pick || !note) return;
+    var words = {
+      pinned: 'Pinned Zeref answers here, verbatim hers. Wake her in Talk.',
+      growing: 'Growing proof lives under Growth. This page still speaks with pinned Zeref, never a silent swap.',
+      teacher: 'Teacher help loads from the shelf below, behind glass, labelled TEACHER_NOT_BEAST_VOICE. Zeref writes the reply.',
+      guest: 'Guest models stay isolated on the shelf below. They never write her chain and never speak as her.'
+    };
+    try {
+      var saved = localStorage.getItem('zeref-modelpick');
+      if (saved && words[saved]) pick.value = saved;
+    } catch (e) { /* private mode keeps pinned default */ }
+    function paint() { note.textContent = words[pick.value] || words.pinned; }
+    pick.addEventListener('change', function () {
+      try { localStorage.setItem('zeref-modelpick', pick.value); } catch (e) { /* choice stays for this visit */ }
+      paint();
+    });
+    paint();
   })();
 
   // Voice everything, gesture only: Talk voice toggle mirrors the
