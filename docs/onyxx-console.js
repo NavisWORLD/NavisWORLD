@@ -1034,7 +1034,26 @@ async function renderRegistry() {
       // first let the interval and visibility refresh overlap them and
       // stack duplicate fetches on a phone.
       try {
-        await Promise.allSettled([renderTeacher(), due('pin-model', 60000) ? (async () => { const pin = await renderPin(); await renderModel(pin); })() : Promise.resolve(), renderGrowthCounters(), renderRegistry(), renderPrimeCatechism(), due('receipt', 300000) ? renderReceipt() : Promise.resolve(), due('ledger', 300000) ? renderLedger() : Promise.resolve(), due('heart', 3600000) ? renderHeart() : Promise.resolve(), due('respark', 300000) ? renderRespark() : Promise.resolve(), renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')]);
+        // Bit by bit: secondary receipts run one at a time with a
+        // yield between each, never ten fetches at once beside the
+        // core render. That everything-at-once stack was the
+        // bottleneck. Due gates and labels are unchanged.
+        const secondary = [
+          () => renderTeacher(),
+          () => due('pin-model', 60000) ? (async () => { const pin = await renderPin(); await renderModel(pin); })() : Promise.resolve(),
+          () => renderGrowthCounters(),
+          () => renderRegistry(),
+          () => renderPrimeCatechism(),
+          () => due('receipt', 300000) ? renderReceipt() : Promise.resolve(),
+          () => due('ledger', 300000) ? renderLedger() : Promise.resolve(),
+          () => due('heart', 3600000) ? renderHeart() : Promise.resolve(),
+          () => due('respark', 300000) ? renderRespark() : Promise.resolve(),
+          () => renderWorkflowRun(SOURCES.autolearnRuns, 'autolearn', 'Auto-learn workflow')
+        ];
+        for (const step of secondary) {
+          try { await step(); } catch (error) { /* one source never blocks the rest */ }
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
       } finally {
         button.disabled = false;
         refreshBusy = false;
@@ -1144,6 +1163,37 @@ async function renderRegistry() {
     resize();
     start();
   })();
+  // Cosmic sections over the same console tabs, nothing removed.
+  document.querySelectorAll('[data-cosmic-section]').forEach(button => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('[data-cosmic-section]').forEach(other => other.removeAttribute('aria-current'));
+      button.setAttribute('aria-current', 'true');
+      const tab = document.querySelector('.tab[data-tab="' + button.dataset.cosmicTab + '"]');
+      if (tab) tab.click();
+      const note = $('onyxx-section-note');
+      if (note) note.textContent = button.textContent + ' section. It opened on your tap, bit by bit. Every old console tab is still here.';
+    });
+  });
+  // Voice loads on first tap or focus in the voice panel, never at
+  // page load. The module wires speak, listen, and senses opt-in
+  // itself, gesture only, borrowed mouth labelled, Unavailable
+  // where this browser has no speech, including some iPhones.
+  let voiceLoad = null;
+  const loadVoice = () => {
+    if (!voiceLoad) {
+      voiceLoad = import('./onyxx-voice.mjs?v=sections1').catch(() => {
+        voiceLoad = null;
+        const status = $('onyxx-voice-status');
+        if (status) status.textContent = 'Voice is Unavailable right now. Nothing is speaking or listening. Tap again to retry.';
+      });
+    }
+    return voiceLoad;
+  };
+  const voicePanel = $('onyxx-voice-panel');
+  if (voicePanel) {
+    voicePanel.addEventListener('pointerdown', loadVoice, { once: true });
+    voicePanel.addEventListener('focusin', loadVoice, { once: true });
+  }
   scheduleRefresh();
   refresh();
 })();
