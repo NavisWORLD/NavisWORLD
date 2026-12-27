@@ -129,6 +129,21 @@ assert.equal(hugeLine.receipt.dropped, 0);
 assert.equal(defaultResidentModel([smol360, small], iphone), small);
 assert.ok(modelLoadAttempts(smol360, iphone).length <= 3);
 assert.equal([...decompressFoldedPages(many, 'slow')].every((x) => x.dropped === 0 && x.residentPages === 1), true);
+// Buried salient facts survive folding; resident cap is strict.
+{
+  const buried = [];
+  for (let i = 0; i < 200; i++) buried.push('filler ' + i + ' ' + 'word '.repeat(30));
+  buried.push('The secret word is moonflower.');
+  buried.push('I am Zeref and Cory is my person.');
+  for (let i = 0; i < 20; i++) buried.push('recent filler ' + i + ' ' + 'word '.repeat(30));
+  const foldedBuried = foldContextLines(buried, 'slow', { query: 'secret word who are you' });
+  assert.equal(foldedBuried.receipt.accountingOk, true);
+  assert.equal(foldedBuried.receipt.dropped, 0);
+  assert.ok(foldedBuried.receipt.residentTokensEstimate <= CONTEXT_CAPS.slow.residentTokens,
+    'resident estimate inside cap, got ' + foldedBuried.receipt.residentTokensEstimate);
+  assert.ok(foldedBuried.lines.join('\n').includes('moonflower'), 'teacher digest carries secret');
+  assert.ok(foldedBuried.lines.join('\n').includes('Cory is my person'), 'teacher digest carries identity');
+}
 console.log('Onyxx model policy: no hard size block, resident/streaming/slow modes, governor peak, SmolLM2-first order, smallest-first streaming attempts, fp32 last resort passed. Git memory sync: append-only prefix and fork checks passed.');
 
 // Math teacher shape ported behind glass: complete candidate room,
