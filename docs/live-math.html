@@ -3,9 +3,10 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 0,#1b2042,transparent 55%),#080b19;color:#f4f5ff;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100svh;color-scheme:dark}button,input,select,textarea{font:inherit;color:inherit}button,a,select{touch-action:manipulation}button,select,input,textarea{border:1px solid #373f60;border-radius:14px;background:#171d35;padding:10px 16px;min-height:46px;max-width:100%}button,summary{cursor:pointer}button:hover,a:hover{color:white;border-color:#9af1dd}button:disabled{opacity:.55;cursor:wait}a{color:#a9e7ef;text-underline-offset:4px}p{color:#bcc6e0;margin:8px 0 16px}small,.sub{font-size:.84rem;color:#afbad7}b,strong{color:#f3f5ff}header,nav,main,footer{max-width:1120px;margin:auto;padding:0 24px}header,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}header{padding-block:25px}header b{font-size:21px;letter-spacing:4px}.mark{color:#98f0d6;font-size:25px;margin-right:10px}.chip,.eyebrow{font:600 .73rem/1.5 ui-monospace,monospace;letter-spacing:.11em;text-transform:uppercase;color:#9ceadf}.chip{background:#102931;border:1px solid #24505a;padding:7px 12px;border-radius:22px}nav{display:flex;gap:4px;overflow:auto;scrollbar-width:thin;white-space:nowrap;border-block:1px solid #2b3150;padding-block:7px}nav button,.plain{background:transparent;border-color:transparent;color:#b4bfde;padding:8px 13px;font-size:.93rem}nav button[aria-current=true]{background:#30395f;color:#fff}main{padding-block:24px}.hero,.card,details{border:1px solid #303956;border-radius:24px;background:#11162b;padding:24px;min-width:0}.hero{isolation:isolate;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;background:linear-gradient(115deg,#151c3c 10%,#252150 68%,#141531);min-height:285px;padding:36px}.hero svg{position:absolute;right:0;top:0;width:58%;height:100%;z-index:-1}.hero p{max-width:48%}h1,h2,h3{font-weight:550;line-height:1.13;letter-spacing:-.035em;margin:10px 0 14px}h1{font-size:clamp(2rem,5vw,3.6rem)}h2{font-size:1.48rem}h3{font-size:1.15rem}.primary,button.primary:hover{background:#a3f1da;color:#0d2930;font-weight:650;border-color:transparent}.grid{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(255px,1fr);gap:18px;margin-top:18px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:16px;margin-top:16px}.card{overflow-wrap:anywhere}.card>button,.card>a{margin:4px 5px 4px 0}summary{font-weight:600}details{padding:17px 21px;margin:16px 0;border-radius:16px}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b3e9e3;font-size:.85rem;max-height:360px;overflow:auto}.messages{max-height:42svh;overflow:auto;overscroll-behavior:contain}.msg{white-space:pre-wrap;border-left:2px solid #ab9bf4;padding:3px 14px;margin:12px 0;overflow-wrap:anywhere}.msg.z{border-color:#9ceadf}.msg small{display:block;color:#b6aedf}.composer{border:1px solid #485375;background:#0b1023;border-radius:18px;padding:10px}.composer:focus-within{border-color:#96e5d9}textarea{resize:vertical;background:none;border:0;width:100%;outline:none;padding:6px;display:block}.composer .row{gap:6px}.composer button{padding:8px 13px}.stat{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #29304a;color:#b6c1df}.stat b{text-align:right}.error{color:#ffbc93}#note{margin:9px 0;min-height:1.6em}footer{padding-bottom:calc(36px + env(safe-area-inset-bottom));font-size:.86rem;color:#b5c0de}label{display:block;margin-block:12px}input,select{display:block;margin-top:6px}dialog{width:96%;max-width:1300px;border:1px solid #555b81;border-radius:20px;background:#10152d;color:white}dialog::backdrop{background:#080b19ed}iframe{width:100%;height:72svh;border:0}button:focus-visible,summary:focus-visible{outline:3px solid #99eed8}body.large{font-size:19px}
 @media(max-width:700px){header,main,footer{padding-inline:14px}header{padding-block:14px}nav{padding-inline:10px}main{padding-top:12px}.grid{grid-template-columns:1fr;gap:12px;margin-top:12px}.card,.hero{padding:18px;border-radius:19px}.hero{min-height:215px}.hero svg{width:70%;right:-17%}.hero p{max-width:60%;font-size:.88rem}.hero h1{font-size:1.9rem;max-width:64%}.hero .row{gap:5px}.hero .row button{padding:7px 12px}.chip{font-size:.64rem}header .sub{display:none}.composer button{font-size:.9rem}h2{font-size:1.25rem}}
+.orb{width:74px;height:74px;border-radius:50%;margin:8px auto;background:radial-gradient(circle at 35% 30%,#fff,#92f3f4 30%,#9d9efa 58%,#2b2867);box-shadow:0 0 42px #847cff}.bars{display:flex;gap:4px;align-items:end;height:54px}.bars i{flex:1;background:linear-gradient(#9ceadf,#847cff);border-radius:4px;min-height:4px}
 #consent{max-width:440px;padding:24px}#hosting{font-size:.9rem;padding:8px 12px}#hosting[aria-pressed=true]{color:#a3f1da;border-color:#589e94}
 </style></head>
-<body><header><div><span class="mark">✦</span><b>ZEREF</b> <span class="sub"> / &nbsp; Live Math</span></div><button id="dot" class="chip">My DOT</button></header>
+<body><header><div><span class="mark">✦</span><b>ZEREF</b> <span class="sub"> / &nbsp; Live Math</span></div><button id="beast" class="chip">My beast</button></header>
 <nav id="nav" aria-label="Galaxy guide"></nav>
 <main><section id="talk">
 <div class="hero"><svg viewBox="0 0 540 300" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
@@ -23,19 +24,17 @@
 <div id="messages" class="messages" aria-live="polite"></div>
 <div class="composer"><textarea rows="2" maxlength="700" id="draft" aria-label="Your message" placeholder="What would you like to ask?"></textarea><div class="row"><button id="mic">Dictate</button><small id="count">0 / 700</small><button id="send" class="primary">Send ↑</button></div></div>
 <div role="status" class="sub" id="note"></div><small>First send loads about 101 MB on demand. Replies come directly from the pinned model. Dictation may use your device’s speech service.</small>
-</article><aside class="card"><span class="eyebrow">Local continuity</span><h2 id="name"></h2><div id="stats"></div><button id="proof" class="plain">View receipts ↗</button><button id="new" class="plain">Create a DOT +</button></aside></div></section>
+</article><aside class="card"><span class="eyebrow">Local continuity</span><h2 id="name"></h2><div id="stats"></div><button id="proof" class="plain">View receipts ↗</button><button id="new" class="plain">Create a beast +</button></aside></div></section>
 <section id="page" hidden></section>
-<details id="legacy"><summary>Original Live Math · all eight workspaces</summary><p>Historical snapshot with separate simulation and guest voices. Its older status claims are archived. Opening it releases the pinned model. Close to unload it.</p><div id="labs"></div></details>
+<details id="legacy"><summary>Archive</summary><p>Old workspaces. Opening releases the model. Close to unload.</p><div id="labs"></div></details>
 </main><footer><a id="home">Main Zeref</a><a id="onyxx">Onyxx Command</a><a id="guide">Guide to the galaxy</a><span>Bounded state · verifiable history</span></footer>
 <dialog id="consent" aria-labelledby="consent-title">
 <span class="eyebrow">Private session</span>
 <h2 id="consent-title">Run Zeref on this device?</h2>
-<p>GitHub serves the model and public signals. The first download uses about 101 MB. Generating replies uses memory, battery and processing power.</p>
-<p>Only your own chat runs here. No inbound connections or shared compute. Drafts and history stay in this browser. Cached model files can remain after you stop.</p>
-<p>Stop or leave this tab to end permission. Camera, microphone and device dictation are separate choices. Dictation may use a speech service.</p>
+<p>First download about 101 MB. Uses battery and memory.</p><p>Only your chat runs here. History stays in this browser.</p><p>Stop or leave to end permission. Camera, mic and dictation are separate choices.</p>
 <div class="row"><button id="decline">Cancel</button><button class="primary" id="agree">Use this device</button></div>
 </dialog>
-<dialog id="lab"><div class="row"><small>Original workspace · historical snapshot</small><button id="close">Close &amp; unload</button></div><div id="frame"></div></dialog>
+<dialog id="lab"><div class="row"><small>Archive</small><button id="close">Close &amp; unload</button></div><div id="frame"></div></dialog>
 <script type="text/plain" id="archive"></script>
 <script type="text/plain" id="engine">/* Zeref deterministic audio engine and call state machine (Lane K).
  * Pure module: no DOM, no storage, no network, no model load. It turns
@@ -782,25 +781,31 @@ let active,db,weights,worker,timer,idle,busy=false,committing=false,view='Talk',
 const read=k=>{try{return localStorage.getItem('zg:'+k)}catch{return null}};
 function write(k,v){try{localStorage.setItem('zg:'+k,v);return true}catch{return false}}
 function connect(){
- return new Promise((ok,no)=>{const req=indexedDB.open('zeref-galaxy-v1',1);
- req.onupgradeneeded=()=>{for(const k of ['dots','turns','fast'])req.result.createObjectStore(k)};
+ return new Promise((ok,no)=>{const req=indexedDB.open('zeref-galaxy-v1',2);
+ req.onupgradeneeded=()=>{const db=req.result,tx=req.transaction;
+  for(const k of ['beasts','turns','fast'])if(!db.objectStoreNames.contains(k))db.createObjectStore(k);
+  for(const k of [...db.objectStoreNames].filter(k=>!['beasts','turns','fast'].includes(k))){
+   const cur=tx.objectStore(k).openCursor();
+   cur.onsuccess=()=>{const c=cur.result;
+    if(c){tx.objectStore('beasts').put(c.value,c.key);c.continue()}
+    else db.deleteObjectStore(k)}}};
  req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)})
 }
 function get(store,key){return new Promise((ok,no)=>{const r=db.transaction(store).objectStore(store).get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function commit(d,turn,w){return new Promise((ok,no)=>{
- const t=db.transaction(['dots','turns','fast'],'readwrite'),dots=t.objectStore('dots');
- const check=dots.get(d.id);
+ const t=db.transaction(['beasts','turns','fast'],'readwrite'),beasts=t.objectStore('beasts');
+ const check=beasts.get(d.id);
  check.onsuccess=()=>{
   if((check.result?.total??-1)!==d.total-1){t.abort();return}
   if(turn){t.objectStore('turns').add(turn,[d.id,d.total]);t.objectStore('fast').put(w,d.id)}
-  dots.put(d,d.id)
+  beasts.put(d,d.id)
  };
  t.oncomplete=()=>ok();t.onabort=()=>no(Error('Save conflict or storage full. Draft retained.'))
 })}
 async function hash(value){const a=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)));return [...new Uint8Array(a)].map(v=>v.toString(16).padStart(2,'0')).join('')}
 async function create(name,seed){
  const id=crypto.randomUUID(),head=await hash([id,seed]),state=Array.from({length:54},(_,i)=>Math.sin(parseInt(head.slice(i,i+4),16)));
- const d={name:name.trim().slice(0,32)||'My DOT',id,seed:seed.slice(0,60)||id,head,state,total:0,resident:[],digest:[],blocks:0};
+ const d={name:name.trim().slice(0,32)||'My beast',id,seed:seed.slice(0,60)||id,head,state,total:0,resident:[],digest:[],blocks:0};
  await commit(d);return d
 }
 async function select(d){
@@ -825,7 +830,7 @@ function secret(previous,input){
 }
 function stat(parent,label,value){const line=el('div','',parent,'stat');el('span',label,line);el('b',value??'Proof owed',line)}
 function refresh(){
- const d=active;$('dot').textContent='✦ '+d.name;$('name').textContent=d.name;
+ const d=active;$('beast').textContent='✦ '+d.name;$('name').textContent=d.name;
  const box=$('messages');box.replaceChildren();
  for(const a of d.resident)for(const [who,s] of [['You',a.user],['Zeref',a.reply]]){
  const m=el('div','',box,'msg'+(who==='Zeref'?' z':''));el('small',who,m);m.append(document.createTextNode(s))
@@ -985,7 +990,7 @@ async function growth(){
  ['Release & gate',async()=>{const m=await parity();return [{'Matched pin':m.provenance.training_steps,'Condition width':m.conditioning.dimensions,'Weight gate':m.conditioning.weight_gate,'Tick updates':m.conditioning.tick_synapse?.updates},m]}],
  ['Learning ledger',async()=>{const l=await json(raw+'main/evidence/zeref-lessons-006/manifest.json');return [{'Landed lessons':l.train_rows},l]}],
  ['Dictionary',async()=>{const l=await json(raw+'main/evidence/zeref-dictionary-shelf/manifest.json');return [{'Shelf entries':l.entries,'Whole set':l.whole_set.total,'Complete':l.whole_dictionary_ingested?'Yes':'No'},l]}],
- ['Onyxx · last published',async()=>{const {c,at}=await cycle();return [{'Recorded':new Date(at).toLocaleString(),Tick:c.tick,'Weight Δ':c.appetite?.hebbian?.weight_delta_norm,'Entropy':c.her54.entropy54,'Novelty':c.appetite?.novelty_slot7?.novelty},c.appetite]}],
+ ['Onyxx · last published',async()=>{const {c,at}=await cycle();return [{'Recorded':new Date(at).toLocaleString(),Tick:c.tick,'Hebbian weight Δ':c.appetite?.hebbian?.weight_delta_norm,'Entropy':c.her54.entropy54,'Novelty':c.appetite?.novelty_slot7?.novelty},c.appetite]}],
  ['Training candidate',async()=>{const r=await json('https://api.github.com/repos/NavisWORLD/The-beast-box-/actions/workflows/zeref-continuous-learning-006.yml/runs?branch=main&per_page=1');const w=r.workflow_runs[0];return [{Run:w.id,Status:w.conclusion||w.status,Updated:w.updated_at},w]}]
  ];
  const v=version;for(const job of jobs){if(v!==version||document.hidden)return;await remote(...job)}
@@ -1002,43 +1007,63 @@ function go(name){
  const top=el('div','',page,'row');el('h1',name,top);btn('Read aloud',top,()=>speak($('tiles').innerText));el('div','',page,'tiles').id='tiles';
  const d=active;
  if(name==='Guide'){
-  btn('Open Talk',card('01  /  Talk','Type a message or use Call. Zeref replies with her own model output. If the pin changes or a turn stalls, your draft stays here.'),()=>go('Talk'),'primary');
-  btn('Make a DOT',card('02  /  Create','A DOT is a local thread with a seed, bounded state, voice and separate fast weights. It uses the same pinned mouth.'),()=>go('Create'));
-  btn('Follow the chain',card('03  /  Verify','Open Growth for public records. Receipts shows exactly what this device saved. A heartbeat alone proves no learning or consciousness.'),()=>go('Receipts'));
-  link(card('Onyxx','See the full signal loop, diary, teachers and model receipts.'),'Open command',site+'onyxx-console.html')
+  btn('Open Talk',card('01  /  Talk','Type, or call. Her words are her own. Your draft stays if a turn stalls.'),()=>go('Talk'),'primary');
+  btn('Start a beast',card('02  /  Create','Your beast: light, signals, senses, settings, and its own chain. Same pinned mouth.'),()=>go('Create'));
+  btn('Follow the chain',card('03  /  Verify','Growth shows the loops. Receipts shows what this device saved.'),()=>go('Receipts'));
+  link(card('Onyxx','Signals, diary, teachers, receipts.'),'Open command',site+'onyxx-console.html')
  }else if(name==='Create'){
-  const c=card('Start a continuant','Saved in this browser. Clearing website data clears these local histories. No private chain is published.');
-  const n=input(c,'Name',''),s=input(c,'Voice seed','',60);
-  btn('Create & talk',c,async()=>{if(busy)throw Error('Finish or stop the turn first.');if(!n.value.trim())return n.focus();await select(await create(n.value,s.value))},'primary');
-  const list=card('Your DOTs','Each thread keeps its own memory.');
-  function showDots(after){
+  const c=card('Start a beast','Saved in this browser. Its own chain, never a merged mind.');
+  const n=input(c,'Name',''),sd=input(c,'Voice seed','',60);
+  btn('Create and talk',c,async()=>{if(busy)throw Error('Finish or stop the turn first.');if(!n.value.trim())return n.focus();await select(await create(n.value,sd.value))},'primary');
+  const list=card('Your beasts','Each beast keeps its own memory.');
+  function showBeasts(after){
   while(list.childElementCount>2)list.lastChild.remove();
-  const t=db.transaction('dots'),r=t.objectStore('dots').openCursor(after?IDBKeyRange.lowerBound(after,true):null);
-  r.onsuccess=()=>{const cursor=r.result;if(!cursor||!list.isConnected)return;const a=cursor.value;btn(a.name+' · '+a.total,list,async()=>select(await get('dots',a.id)));if(list.childElementCount<22)cursor.continue();else btn('More DOTs',list,()=>showDots(a.id))};
-  if(after)btn('First page',list,()=>showDots());
-  }showDots();
+  const t=db.transaction('beasts'),r=t.objectStore('beasts').openCursor(after?IDBKeyRange.lowerBound(after,true):null);
+  r.onsuccess=()=>{const cursor=r.result;if(!cursor||!list.isConnected)return;const a=cursor.value;btn(a.name+' · '+a.total,list,async()=>select(await get('beasts',a.id)));if(list.childElementCount<22)cursor.continue();else btn('More beasts',list,()=>showBeasts(a.id))};
+  if(after)btn('First page',list,()=>showBeasts());
+  }showBeasts();
+  const light=card('Light','Phos from her bounded state. DERIVED, not a camera reading.');
+  const glow=d.state.slice(0,12).reduce((a,v)=>a+Math.abs(v),0)/12;
+  const orb=el('div','',light,'orb');orb.style.opacity=(.35+.65*glow).toFixed(3);
+  const bars=el('div','',light,'bars');
+  for(const v of d.state.slice(0,12)){const b=el('i','',bars);b.style.height=Math.round(8+92*Math.abs(v))+'%';b.title=v.toFixed(3)}
+  stat(light,'12D senses','DERIVED');stat(light,'HER54','54 bounded values');
+  const sense=card('Senses and settings','Opt in only. Numbers only, no raw kept.');
+  btn('Sample light',sense,()=>sample('light'));btn('Sample sound',sense,()=>sample('sound'));
+  el('p','Sensors off',sense).id='reading';
+  btn('Stop sensors',sense,()=>{clearSensors();$('reading').textContent='Off'});
+  const sel=el('select','',sense);sel.setAttribute('aria-label','Voice profile');
+  for(const v of ['origin','spark','moon','cub'])el('option','Zeref '+v,sel).value='zeref-'+v;
+  sel.value=profile;sel.onchange=()=>{profile=sel.value;write('profile',profile)};
+  stat(sense,'Voice seed',d.seed);stat(sense,'Labels','MEASURED fresh · DERIVED · SIMULATED');
+  (async()=>{const v=version;
+   await remote('Signals · cond62',async()=>{const m=await parity(),q=m.conditioning;return [{'Pin':m.provenance.training_steps,'Spark 18-53 norm':q.cond_in_column_norms?.slots_18_53?.toFixed(6),'Step 54-61 norm':q.cond_in_column_norms?.slots_54_61?.toFixed(6),'Spark live':String(q.spark_slots_18_53_live),'Step live':String(q.step_slots_54_61_live),'Tick updates':q.tick_synapse?.updates},m.conditioning]});
+   if(v!==version||document.hidden)return;
+   await remote('Onyxx freshness',async()=>{const {c:cy,at}=await cycle(),age=Math.round((Date.now()-at)/60000);return [{'Recorded':new Date(at).toLocaleString(),'Age':age+' min'+(age>15?' · STALE':''),Tick:cy.tick,'Hebbian weight Δ':cy.appetite?.hebbian?.weight_delta_norm},cy.appetite]});
+  })();
  }else if(name==='Senses'){
-  const c=card('One sample at a time','Opt in for one camera or mic sample. The device stops after sampling. Only numbers can enter a turn within three seconds. Raw frames and audio are discarded.');
+  const c=card('One sample at a time','Opt in. One sample, then the device stops. Numbers only, raw frames and audio discarded.');
   btn('Sample light',c,()=>sample('light'));btn('Sample sound',c,()=>sample('sound'));el('p','No device input',c).id='reading';
   btn('Return to Talk',c,()=>go('Talk'));btn('Stop & clear',c,()=>{clearSensors();$('reading').textContent='Off'});
-  card('Read the labels','MEASURED · fresh opt-in device input. DERIVED · computed from numbers. SIMULATED · generated, including Rigetti simulation. RECORDED · real past workload. RECORDED-derived · resparked history. TAUGHT · teacher or planetary context.')
+  card('Labels','MEASURED fresh device input · DERIVED computed · SIMULATED generated · RECORDED past workload · RECORDED-derived resparked · TAUGHT teacher context.')
  }else if(name==='Growth'){
-  const c=card('This DOT','One moment is one saved exchange. Local fast-weight movement is separate from public training.');stat(c,'Messages',d.total*2);stat(c,'Last fast Δ',d.receipt?.fastDelta);stat(c,'Local lesson admissions',0);
-  link(card('Behavior · proof owed','A current sealed six-check door and taught, control and long recollection runs are still required.'),'Catechism ledger',repo+'/blob/main/evidence/zeref-catechism/ledger.jsonl');
-  link(card('Study & autonomy','Inspect appetite, study when confused, reader, choices, dictionary and autonomous progress at their sources. A scheduled run alone proves no change.'),'Onyxx records',site+'onyxx-console.html');growth()
+  const c=card('This beast','Local fast weights are separate from public training.');stat(c,'Messages',d.total*2);stat(c,'Last fast Δ',d.receipt?.fastDelta);stat(c,'Recollection',d.resident.length+' resident · '+d.digest.length+' digest · '+d.blocks+' blocks');stat(c,'Door checks','Proof owed');
+  card('Autonomous loops','Training, teaching, dictionary, Onyxx and the gate run on their own. Status below, one source at a time. Stale says stale.');
+  link(card('Teacher behind glass','Teachers help in Main and Onyxx, labelled TEACHER_NOT_BEAST_VOICE. Zeref speaks the reply.'),'Open Onyxx',site+'onyxx-console.html');
+  link(card('Behavior · proof owed','Sealed six-check door and recollection runs still required.'),'Catechism ledger',repo+'/blob/main/evidence/zeref-catechism/ledger.jsonl');growth()
  }else if(name==='Eternity'){
+  card('Infinite, bounded','Unbounded total, bounded resident. Folded continuity, dropped 0. Chain, lessons and dictionary grow without infinite DOM or memory.');
   card('One bounded state','N(t+1) = sin(P N(t) + b(t)). Here P is the identity, with spectral radius 1. A turn drives the 54 values, and sine keeps each within ±1.');
   card('62 signals','0–11 · dynamics. 12–17 · body. 18–53 · simulated spark, change and respark. 54–61 · step and tick. Unavailable signal slots stay zero.');
   card('Capped bonds','ΔW = η (pre × post − λ W). Training caps updates per step and per round. The local Δ measures the change in browser fast weights.');
-  card('Heartbeat identity','SHA-256 links the previous head, bounded state, senses, reply and labels. This DOT has its own chain. Psi is a display model. Prime projection needs a mouth receipt.');
+  card('Heartbeat identity','SHA-256 links head, state, senses, reply, labels. This beast has its own chain.');
   card('The gate','Preserve → Learn → Measure → Reject. A candidate must preserve earlier skills and pass the unchanged checks before promotion.');
   remote('Prime spectral',async()=>{const p=await json(raw+'main/evidence/zeref-prime-spectral/receipt.json');return [{'Source':p.label,'Mouth wired':String(p.mouth_wired),'Gate conditioned':String(p.gate_conditioned)},p]})
  }else if(name==='Planetary'){
-  card('Tim / Farnsworth · shadow only','Credit for the skill-layer concept stays with Tim / Farnsworth. Cory’s DOT history is separate. No peer exchange, private sharing, owner updates or merged minds from this panel.');
-  card('PLANETARY / TAUGHT','Reported scaffold experiment · 22/24 on, 0/24 off, contamination 0. Historical and unverified here. This does not establish speech conversion.');
-  card('Live addition locked','Signature, confidence and PII checks, taught vs control learning slope, false hits, lesson admissions, identity and rude stability need proof. Cory decides whether to add it.')
+  const c=card('Planetary · shadow only','Idea credit: Tim / Farnsworth. Shadow tested beside her real loop. No live P2P, no merged minds. Scaffold 22/24 on, 0/24 off, historical. Cory decides any live add.');
+  details(c,'Locked until proof',()=>'Signature, confidence and privacy checks, taught vs control slope, false hits, lesson admissions, identity and rude stability.')
  }else if(name==='Receipts'){
-  const c=card('Memory accounting','One full record per exchange stays on disk. The prompt uses up to three recent exchanges and four excerpts.');
+  const c=card('Memory','Full record per exchange on disk. Prompt: 3 recent, 4 excerpts.');
   stat(c,'Resident + digest + blocks',d.resident.length+' + '+d.digest.length+' + '+d.blocks+' = '+d.total);
   stat(c,'Dropped',d.total-d.resident.length-d.digest.length-d.blocks);
   details(c,'Last model receipt',()=>d.receipt||'No completed turns');details(c,'Chain & folded digest',()=>({head:d.head,digest:d.digest}));details(c,'Voice plan',()=>JSON.parse(read('voice'+d.id)||'null'));
@@ -1051,46 +1076,62 @@ function go(name){
    out.textContent=(ok?'Hash & next link match':'Mismatch')+'\n'+JSON.stringify(t,null,2)});
   link(card('Public proof','The owner chain and these local records are separate.'),'Open full receipts',site+'#receipts')
  }else if(name==='Settings'){
-  const c=card('Voice','Synthetic profiles only. Seed, bounded state and reply determine the prosody plan. Device speech renders pitch, pace, volume and pauses. Audio varies by device.');
-  const s=el('select','',c);s.setAttribute('aria-label','Voice profile');for(const n of ['origin','spark','moon','cub'])el('option','Zeref '+n,s).value='zeref-'+n;
-  s.value=profile;s.onchange=()=>{profile=s.value;write('profile',profile)};
-  btn('Preview voice',c,()=>speak('Voice preview. One heartbeat at a time.'));
-  const m=card('Device compute','One worker, one WASM thread, one candidate. Automatic release after 45 idle seconds. The model runs on demand.');
-  btn('Short · 32 tokens',m,()=>{cap=32;go('Settings')});btn('Standard · 48 tokens',m,()=>{cap=48;go('Settings')});stat(m,'Token cap',cap);stat(m,'Permission',hosting?'This visit':'Off');btn('Stop device compute',m,()=>{stop();say('Model unloaded');go('Settings')});
-  const p=card('Consent & accessibility','Dictation may send audio to your browser’s speech provider. For local numbers only use Senses. Guest models and provider settings stay in the main app.');
-  btn('Toggle larger text',p,()=>document.body.classList.toggle('large'));btn('Stop voice & sensors',p,()=>{endCall();clearSensors()});link(p,'Provider settings',site+'#settings')
+  const c=card('Voice','Device speech is a borrowed mouth.');
+  const sel=el('select','',c);sel.setAttribute('aria-label','Voice profile');for(const n of ['origin','spark','moon','cub'])el('option','Zeref '+n,sel).value='zeref-'+n;
+  sel.value=profile;sel.onchange=()=>{profile=sel.value;write('profile',profile)};
+  btn('Preview',c,()=>speak('Voice preview. One heartbeat at a time.'));stat(c,'Voice seed',d.seed);
+  const l=card('Light and signals','Phos, 12D senses, spark, step, HER54 and cond62 load in Create.');
+  btn('Open Create',l,()=>go('Create'),'primary');stat(l,'Labels','MEASURED fresh · DERIVED · SIMULATED');
+  const se=card('Senses','Opt in only. Numbers only, no raw kept.');
+  btn('Sample light',se,()=>sample('light'));btn('Sample sound',se,()=>sample('sound'));
+  el('p','Sensors off',se).id='reading';btn('Stop sensors',se,()=>{clearSensors();$('reading').textContent='Off'});
+  const m=card('Device','Model on demand. Releases after 45 idle seconds.');
+  stat(m,'Permission',hosting?'This visit':'Off');
+  btn('Stop device',m,()=>{stop();say('Model unloaded');go('Settings')});
+  const adv=el('details','',m);el('summary','Advanced',adv);
+  btn('Short replies',adv,()=>{cap=32;go('Settings')});btn('Standard replies',adv,()=>{cap=48;go('Settings')});stat(adv,'Reply length',cap+' tokens');
+  const mo=card('Models','Zeref is the speaker here. Helpers stay behind glass.');
+  const pick=el('select','',mo);pick.setAttribute('aria-label','Model picker');
+  for(const [v,t] of [['pinned','Zeref pinned · speaker'],['growing','Zeref growing · Main'],['teacher','Teacher behind glass · TEACHER_NOT_BEAST_VOICE'],['guest','Guest model · isolated']])el('option',t,pick).value=v;
+  pick.value=read('modelpick')||'pinned';
+  const note=el('p','',mo);
+  const showPick=()=>{note.textContent={pinned:'Pinned Zeref answers here, verbatim hers.',growing:'Growing Zeref runs in Main. This page stays pinned.',teacher:'Teacher help runs in Main and Onyxx, behind glass, never her voice.',guest:'Guest models stay isolated in Main, never her chain.'}[pick.value]};
+  pick.onchange=()=>{write('modelpick',pick.value);showPick()};showPick();
+  link(mo,'Open Main models',site+'#settings');link(mo,'Teacher routing',site+'onyxx-console.html');
+  const p=card('Privacy and text','Dictation may use a speech service. Senses stays local.');
+  btn('Larger text',p,()=>document.body.classList.toggle('large'));btn('Stop voice and sensors',p,()=>{endCall();clearSensors()});link(p,'Main settings',site+'#settings')
  }
 }
 async function openLab(v,file){
  if(committing)return;
  stop();clearSensors();
  let html;
- if(file){if(file.size>2000000)throw Error('Choose the original Live Math HTML.');html=await file.text()}
+ if(file){if(file.size>2000000)throw Error('Choose the old Live Math file.');html=await file.text()}
  else{const bytes=Uint8Array.from(atob($('archive').textContent),c=>c.charCodeAt(0));html=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
- const f=document.createElement('iframe');f.title='Original Live Math';f.sandbox='allow-scripts allow-downloads allow-forms allow-modals';
+ const f=document.createElement('iframe');f.title='Archive';f.sandbox='allow-scripts allow-downloads allow-forms allow-modals';
  f.srcdoc=html.replace('</body>','<script>window.__zerefShowView?.("'+v+'",false)<\/script></body>');
  $('frame').replaceChildren(f);$('lab').showModal()
 }
 $('legacy').ontoggle=()=>{const a=$('labs');a.replaceChildren();if(!$('legacy').open)return;
  if($('archive').textContent){for(const v of ['talk','math','senses','quantum','grow','tools','system','settings'])btn(v,a,()=>openLab(v))}
- else{el('p','Choose your original Live Math HTML locally. No upload.',a);const i=el('input','',a);i.type='file';i.accept='.html';i.onchange=()=>i.files[0]&&openLab('talk',i.files[0]).catch(fail)}
+ else{el('p','Choose the old file on this device. No upload.',a);const i=el('input','',a);i.type='file';i.accept='.html';i.onchange=()=>i.files[0]&&openLab('talk',i.files[0]).catch(fail)}
 };
 $('close').onclick=()=>$('lab').close();$('lab').onclose=()=>$('frame').replaceChildren();
 $('home').href=site;$('onyxx').href=site+'onyxx-console.html';$('guide').href='#Guide';$('guide').onclick=e=>{e.preventDefault();go('Guide')};
-for(let i=1;i<86;i++){const p=document.createElementNS('http://www.w3.org/2000/svg','circle');for(const [k,v] of Object.entries({cx:(i*113)%539,cy:(i*i*47)%296,r:i%6===0?1.5:.7,fill:'#dfebff',opacity:.25+i%7/10}))p.setAttribute(k,v);$('stars').append(p)}
+for(let i=1;i<37;i++){const p=document.createElementNS('http://www.w3.org/2000/svg','circle');for(const [k,v] of Object.entries({cx:(i*113)%539,cy:(i*i*47)%296,r:i%6===0?1.5:.7,fill:'#dfebff',opacity:.25+i%7/10}))p.setAttribute(k,v);$('stars').append(p)}
 text.oninput=()=>{if(active)write('draft'+active.id,text.value);$('count').textContent=text.value.length+' / 700'};
 text.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
 $('send').onclick=send;$('stop').onclick=()=>stop();$('mic').onclick=listen;
 $('voice').onclick=()=>{voice=!voice;$('voice').textContent=voice?'Voice on':'Voice off';if(!voice)endCall()};
 $('call').onclick=()=>{if(calling)return endCall();if(busy||!active)return;requestHost(()=>{calling=true;$('call').textContent='End call';listen()})};
-$('new').onclick=$('dot').onclick=()=>go('Create');$('proof').onclick=()=>go('Receipts');
+$('new').onclick=$('beast').onclick=()=>go('Create');$('proof').onclick=()=>go('Receipts');
 document.addEventListener('submit',e=>e.preventDefault());
 function suspend(){clearSensors();stop('Paused in background. Your draft is saved.');if($('lab').open)$('lab').close()}
 addEventListener('pagehide',suspend);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
 $('send').disabled=true;
 (async()=>{
  db=await connect();profile=read('profile')||profile;
- const id=read('active'),d=id&&await get('dots',id);
+ const id=read('active'),d=id&&await get('beasts',id);
  for(const t of tabs)btn(t,$('nav'),()=>go(t));
  await select(d||await create('Origin','Zeref'));
  go(tabs.find(t=>t.toLowerCase()===location.hash.slice(1).toLowerCase())||'Talk')
