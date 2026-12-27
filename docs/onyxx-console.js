@@ -396,7 +396,7 @@
   async function renderSignals(latest, meta, browserManifest, consistent) {
     if (!signalModules) signalModules = Promise.all([
       import('./zeref-brain/spark-signal.mjs?v=direct1'),
-      import('./zeref-brain/step-signal.mjs?v=step2d'),
+      import('./zeref-brain/step-signal.mjs?v=step2e-pin'),
     ]).catch(error => { signalModules = null; throw error; });
     const [sparkModule, stepModule] = await signalModules;
     const options = { publishedAtMs: Date.parse(meta.generated_at_utc || ''),
