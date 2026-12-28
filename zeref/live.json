@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-28T19:57:49Z",
+ "fetched_at": "2026-12-28T20:28:36Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
@@ -13,16 +13,16 @@
    "raw_error": null
   },
   "spark_onyxx": {
-   "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json",
-   "error": null
+   "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl",
+   "error": "no valid fresh Spark receipt in either source"
   },
   "live_tick": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/latest.json",
    "head_url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/head.json",
    "error": null,
-   "transport": "raw",
-   "source_commit": null,
-   "raw_error": null
+   "transport": "github_contents_verified_pair",
+   "source_commit": "5555c617346f583b28ef32167444ca6d556a5285",
+   "raw_error": "HTTP 503"
   },
   "last_said": {
    "error": null
@@ -31,35 +31,35 @@
  "heartbeat": {
   "state": "STALE",
   "label": "SIMULATED per-second tick, deterministic",
-  "recorded_tick": 2444,
-  "xp_live": 30221.2479,
+  "recorded_tick": 2445,
+  "xp_live": 30234.4979,
   "signals": {
-   "energy": 74.91,
-   "signal": 51.13,
+   "energy": 71.61,
+   "signal": 50.2,
    "memory": 100,
-   "resonance": 88.46
+   "resonance": 89.36
   },
-  "batch_age_seconds": 2524.0,
-  "record_age_seconds": 2524.0,
-  "head_age_seconds": 478.1881639957428,
+  "batch_age_seconds": 1922.0,
+  "record_age_seconds": 1922.0,
+  "head_age_seconds": 526.554386138916,
   "lag_ticks": 1
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 2445,
+  "tick": 2446,
   "stage_name": "Crescent Sovereign",
   "mood": "content",
-  "place": "Echo Prism",
-  "place_tick": 2445,
-  "last_tick_at": "2026-12-28T19:47:50.302Z",
+  "place": "Selene Pool",
+  "place_tick": 2446,
+  "last_tick_at": "2026-12-28T20:28:00.105Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
-  "state": "live",
-  "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 91481, 63.4s old",
-  "tick": 91481,
-  "source_updated_at": "2026-12-28T19:56:46Z"
+  "state": null,
+  "source": null,
+  "label": null,
+  "tick": null,
+  "source_updated_at": "2026-12-28T20:26:57Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
