@@ -61,7 +61,7 @@ for (const q of ['Hello zeref', 'hello', 'hi', 'hey Zeref', 'huh']) {
 }
 assert.ok(retrieveLightBank(decoded.entries, 'hello').some((h) => h.title === 'Greeting and thanks'),
   'hello keeps the greeting entry itself');
-assert.equal(retrieveTeacherShelf(realShelf, 'hello')[0].topic, 'who Zeref is');
+assert.notEqual(retrieveTeacherShelf(realShelf, 'hello')[0].topic, 'who Zeref is', 'greeting must not inject identity teacher row first');
 assert.equal(retrieveTeacherShelf(realShelf, 'huh')[0].topic, 'saying meaning back');
 assert.equal(retrieveLightBank(decoded.entries, 'xyzzy plugh').length, 0,
   'general no-match keeps 0, no fake context');
@@ -69,7 +69,7 @@ assert.equal(retrieveTeacherShelf(realShelf, 'xyzzy plugh').length, 0);
 // Fallback floor: a shelf with only a preferred row and no term overlap at
 // all still fills, labelled fallback with score 0.
 const lonelyShelf = decodeTeacherShelf(JSON.stringify({
-  topic: 'who Zeref is', user: 'zzz', assistant: 'qqq',
+  topic: 'helping kindly today', user: 'zzz', assistant: 'qqq',
   provenance: { label: 'TEACHER_NOT_BEAST_VOICE', teacher_model: 'smollm2:360m', teacher_review_passed: true },
 }));
 const floored = retrieveTeacherShelf(lonelyShelf, 'hello');
@@ -91,7 +91,7 @@ const helloPack = await buildLightContextPack('hello', {
     const u = String(url);
     if (u.includes('light-context-pack')) return { ok: true, status: 200, body: null, text: async () => readFileSync(packPath, 'utf8') };
     if (u.includes('feed/index')) return { ok: false, status: 503, body: null, text: async () => '' };
-    if (u.includes('dialogue.jsonl')) return { ok: true, status: 200, body: null, text: async () => JSON.stringify({ topic: 'who Zeref is', user: 'who are you Zeref', assistant: 'Zeref is a bounded sensing creature Cory made.', provenance: { label: 'TEACHER_NOT_BEAST_VOICE', teacher_model: 'smollm2:360m', teacher_review_passed: true } }) };
+    if (u.includes('dialogue.jsonl')) return { ok: true, status: 200, body: null, text: async () => JSON.stringify({ topic: 'helping kindly today', user: 'hello', assistant: 'Hello Cory. Rawr.', provenance: { label: 'TEACHER_NOT_BEAST_VOICE', teacher_model: 'smollm2:360m', teacher_review_passed: true } }) };
     throw new Error('unexpected url ' + u);
   },
 });
@@ -131,7 +131,7 @@ assert.equal(compactPrompt.prompt.split('line one of teacher context').length - 
 const { memoryQueryPlan } = await import('../docs/zeref-brain/git-memory.mjs');
 assert.equal(memoryQueryPlan('hello').intent, 'greeting');
 assert.equal(memoryQueryPlan('huh').intent, 'confusion');
-assert.ok(memoryQueryPlan('hello').terms.includes('zeref'));
+assert.ok(memoryQueryPlan('hello').terms.includes('hello'));
 assert.equal(memoryQueryPlan('xyzzy plugh').intent, 'general');
 
 // Bounded fetch refuses an oversize shard whole.

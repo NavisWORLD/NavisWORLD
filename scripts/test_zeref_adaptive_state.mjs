@@ -55,7 +55,14 @@ const restored = await restoreHebbianFastState({ expectedCheckpointPin: 48304 })
 assert.equal(restored.status, 'OK');
 assert.equal(restored.stepCount, 7);
 assert.deepEqual(Array.from(restored.fastState), Array.from(small));
-assert.equal((await restoreHebbianFastState({ sessionKey, expectedCheckpointPin: 45744 })).status, 'PIN_MISMATCH');
+const migrated = await restoreHebbianFastState({ sessionKey, expectedCheckpointPin: 45744, expectedLength: small.length });
+assert.equal(migrated.status, 'MIGRATED');
+assert.equal(migrated.previousPin, 48304);
+assert.deepEqual(Array.from(migrated.fastState), Array.from(small));
+assert.equal(dbs.get('zeref_session_context_v1').get('hebbian_fast_state_archive').records.size, 1);
+const archivedOnly = await restoreHebbianFastState({ sessionKey, expectedCheckpointPin: 45744, expectedLength: 99 });
+assert.equal(archivedOnly.status, 'PIN_MISMATCH_ARCHIVED');
+assert.equal(archivedOnly.fastState, null);
 
 // 3,000,000 Float32 values occupy 12 MB.
 const large = new Float32Array(3_000_000); large[0] = 1.25; large[1_500_000] = -2.5; large[2_999_999] = 3.75;

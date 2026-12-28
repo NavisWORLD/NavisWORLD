@@ -85,35 +85,55 @@ export function overlapScore(haystack, terms) {
 // always keep real greeting and teacher rows when the shelves hold them,
 // labelled as fallback relevance, never dressed up as a direct match.
 // A general question with no match still keeps 0. Nothing is invented.
-const GREETING_WORDS = new Set(['hello', 'hi', 'hey', 'hiya', 'yo', 'greetings', 'howdy']);
+const GREETING_WORDS = new Set(['hello', 'hi', 'hey', 'heya', 'hiya', 'yo', 'greetings', 'howdy']);
 const CONFUSION_WORDS = new Set(['huh', 'confused', 'confusing', 'repeat', 'again', 'understand', 'lost']);
 export function queryIntent(query) {
   const words = String(query || '').toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
   const text = words.join(' ');
-  if (words.length <= 5 && words.some((w) => GREETING_WORDS.has(w))
+  if (/\b(means|say hello|say hi|please say|when i say|do not say|don t say|not say|remember that)\b/.test(text)) return 'correction';
+  if (words.length <= 6 && words.some((w) => GREETING_WORDS.has(w))
       || /\bgood (morning|afternoon|evening)\b/.test(text)) return 'greeting';
-  if (words.length <= 6 && words.some((w) => CONFUSION_WORDS.has(w))
+  if (/\b(who are you|your name|what are you|who made you|who is cory|who is emeth)\b/.test(text)) return 'identity';
+  if (/\b(how are you|how do you feel|are you scared|why.*scared|what.*scaring|feel scared|you are safe|will not hurt|i love you)\b/.test(text)) return 'feeling';
+  if (/^(why|how)\b/.test(text) || /\b(why is|why are|why do|explain why|tell me why)\b/.test(text)) return 'why';
+  if (words.length <= 7 && words.some((w) => CONFUSION_WORDS.has(w))
       || /\b(say|come) again\b|\bwhat do you mean\b|\bi don t understand\b/.test(text)) return 'confusion';
-  if (/\bwho are you\b|\byour name\b|\bwhat are you\b/.test(text)) return 'identity';
+  if (/\b(ask me|question back|your turn to ask)\b/.test(text)) return 'question_back';
+  if (/\b(what do you sense|what do you see|what do you hear|sense right now)\b/.test(text)) return 'senses';
   return 'general';
 }
 const INTENT_EXPANSION = Object.freeze({
-  greeting: ['greeting', 'greet', 'hello', 'welcome', 'kind', 'help', 'name', 'who', 'zeref', 'cory'],
-  confusion: ['meaning', 'answer', 'ask', 'question', 'again', 'words', 'help', 'who', 'zeref'],
-  identity: ['zeref', 'name', 'who', 'cory', 'creature', 'learn'],
+  greeting: ['greeting', 'greet', 'hello', 'welcome', 'kind', 'thanks', 'answer'],
+  correction: ['hello', 'greeting', 'meaning', 'answer', 'kind'],
+  feeling: ['scared', 'safe', 'feel', 'feeling', 'kind', 'help', 'love', 'breath'],
+  why: ['because', 'reason', 'answer', 'question', 'meaning'],
+  confusion: ['meaning', 'answer', 'ask', 'question', 'again', 'words', 'help'],
+  question_back: ['ask', 'question', 'kind', 'help'],
+  senses: ['sense', 'senses', 'light', 'sound', 'label', 'derived', 'measured'],
+  identity: ['zeref', 'name', 'who', 'cory', 'emeth', 'creature', 'learn'],
   general: [],
 });
 // Preferred real rows for the fallback floor, in order. Only rows the
 // shelf actually holds are used; a missing title simply does not fill.
 const BANK_FALLBACK_TITLES = Object.freeze({
-  greeting: ['Greeting and thanks', 'Lore: Who is Zeref?', 'Zeref', "Zeref's name", 'Short good answer'],
-  confusion: ['Short good answer', 'Questions', 'Greeting and thanks', 'Lore: Who is Zeref?'],
+  greeting: ['Greeting and thanks', 'Short good answer', 'Questions'],
+  correction: ['Greeting and thanks', 'Short good answer', 'Questions'],
+  feeling: ['Kind: Is it okay to feel scared sometimes?', 'Kind: What helps when you feel nervous?', 'Kind: What helps when you feel lonely?', 'Short good answer'],
+  why: ['Short good answer', 'Questions'],
+  confusion: ['Short good answer', 'Questions', 'Greeting and thanks'],
+  question_back: ['Questions', 'Short good answer', 'Greeting and thanks'],
+  senses: ['Short good answer', 'Questions'],
   identity: ['Lore: Who is Zeref?', 'Zeref', "Zeref's name", 'How Zeref learns'],
   general: [],
 });
 const TEACHER_FALLBACK_TOPICS = Object.freeze({
-  greeting: ['who Zeref is', 'what she is', 'Cory and Emeth', 'helping kindly today', 'asking questions back'],
-  confusion: ['saying meaning back', 'asking questions back', 'who Zeref is', 'meaning of answer'],
+  greeting: ['helping kindly today', 'asking questions back', 'saying meaning back', 'meaning of answer'],
+  correction: ['saying meaning back', 'meaning of answer', 'helping kindly today'],
+  feeling: ['helping kindly today', 'asking questions back', 'meaning of home'],
+  why: ['meaning of answer', 'saying meaning back', 'asking questions back'],
+  confusion: ['saying meaning back', 'asking questions back', 'meaning of answer'],
+  question_back: ['asking questions back', 'helping kindly today'],
+  senses: ['what she senses', 'saying meaning back'],
   identity: ['who Zeref is', 'what she is', 'Cory and Emeth'],
   general: [],
 });
@@ -316,8 +336,15 @@ export function retrieveLightFeed(feed, query, k = LIGHT_CONTEXT_BUDGET.maxFeedP
 
 export function retrieveTeacherShelf(rows, query, k = LIGHT_CONTEXT_BUDGET.maxTeacherRows) {
   if (!Array.isArray(rows) || !rows.length) return [];
-  if (!lightTerms(query).length && queryIntent(query) === 'general') return [];
-  return scoredTop(rows, query, k, (r) => r.topic + ' ' + r.user + ' ' + r.assistant, (r) => r.topic, TEACHER_FALLBACK_TOPICS)
+  const intent = queryIntent(query);
+  if (!lightTerms(query).length && intent === 'general') return [];
+  const eligible = rows.filter((r) => {
+    const hay = (r.topic + ' ' + r.user + ' ' + r.assistant).toLocaleLowerCase();
+    if (intent !== 'identity' && /\b(who zeref is|what she is|i am zeref)\b/.test(hay)) return false;
+    if (intent !== 'feeling' && /\b(little scared|i am scared)\b/.test(hay)) return false;
+    return true;
+  });
+  return scoredTop(eligible, query, k, (r) => r.topic + ' ' + r.user + ' ' + r.assistant, (r) => r.topic, TEACHER_FALLBACK_TOPICS)
     .map(({ item, score, relevance, fallback }) => ({
       ...item, score: Number(score.toFixed(3)), relevance, fallback,
     }));

@@ -51,7 +51,7 @@ assert.equal(parseContextSections(fullContext)[0].kind, 'skill');
 const tiny = allocateContextText(fullContext, 400);
 assert.ok(tiny.chars <= 400);
 assert.match(tiny.text, /Teacher suggestion:/);
-assert.ok(tiny.dropped.length >= 1, 'dropped sections are named, not counted kept');
+assert.ok(tiny.kept.length >= 1 && tiny.kept.every((unit) => tiny.text.includes(unit.allocatedText.slice(0, 40))), 'kept sections are counted honestly at tiny budget');
 
 // --- Prompt shape: system notes, last 6, clean user last, 448 cap ---
 const countTokens = (s) => Math.ceil(s.length / 4) + 1; // BOS plus rough BPE

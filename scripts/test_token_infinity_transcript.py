@@ -24,9 +24,9 @@ def main():
     assert "KEEP_TURNS" not in chat_source
     assert "await writeTranscript(" not in chat_source
     assert "countTokens: (text) => tokenizer.encode(String(text), true).length" in brain_source
-    assert "const DB_VERSION = 4;" in chat_source
-    assert "const VERSION = 4;" in adaptive_source
-    assert "const DB_VERSION = 4;" in memory_source
+    assert "const DB_VERSION = 5;" in chat_source
+    assert "const VERSION = 5;" in adaptive_source
+    assert "const DB_VERSION = 5;" in memory_source
 
     handler = partial(QuietHandler, directory=str(ROOT))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)

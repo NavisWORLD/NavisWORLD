@@ -217,19 +217,24 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   const restored = await restoreState({
     sessionKey,
     expectedCheckpointPin: man.provenance.training_steps,
+    expectedLength: man.dims.hebbian_dim * man.dims.hebbian_dim,
   });
-  let adaptiveFastState = restored.status === 'OK'
+  const restoredUsable = (restored.status === 'OK' || restored.status === 'MIGRATED')
+    && restored.fastState && restored.fastState.length === man.dims.hebbian_dim * man.dims.hebbian_dim;
+  let adaptiveFastState = restoredUsable
     ? restored.fastState
     : new Float32Array(man.dims.hebbian_dim * man.dims.hebbian_dim);
-  let adaptiveStepCount = restored.status === 'OK' ? restored.stepCount : 0;
+  let adaptiveStepCount = restoredUsable ? restored.stepCount : 0;
   return {
     manifest: man, conditioning: conditionSpec, from, cached, seconds: (performance.now() - t0) / 1000,
     sha256: man.onnx.sha256, record, recordError,
     adaptiveState: {
-      restored: restored.status === 'OK',
+      restored: restoredUsable,
       status: restored.status,
+      previousPin: restored.previousPin || null,
+      archiveKey: restored.archiveKey || null,
       turn: adaptiveStepCount,
-      sha256: restored.status === 'OK' ? restored.sha256 : null,
+      sha256: restoredUsable ? restored.sha256 : null,
     },
     decodeTokenIds: (ids) => tokenizer.decode(ids),
     countTokens: (text) => tokenizer.encode(String(text), true).length,

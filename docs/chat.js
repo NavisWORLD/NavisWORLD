@@ -26,7 +26,7 @@
   function setGrow(id, text) { const n = $(id); if (n) n.textContent = text; }
   const KEY = 'zeref-browser-thread-v1';
   const DB_NAME = 'zeref_session_context_v1';
-  const DB_VERSION = 4;
+  const DB_VERSION = 5;
   const TRANSCRIPT_STORE = 'conversation_transcript';
   const IDENTITY_KEY = 'bb-deada969';
   let transcriptMigration = null;
@@ -81,6 +81,64 @@
   // during the mouth swap does not eat the teacher help.
   const PENDING_TEACHER_KEY = 'zeref-pending-teacher-v1';
   let pendingTeacherContext = null;
+  let liveLearningModule = null;
+  let liveLearningStudyCount = 0;
+  let liveLearningStudyTimer = null;
+  let lastLiveLearningStudyAt = 0;
+  async function loadLiveLearning() {
+    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1');
+    return liveLearningModule;
+  }
+  function scheduleAutonomousStudy(plan, receiptBubble) {
+    if (!plan || document.hidden || liveLearningStudyCount >= 12) return;
+    const now = Date.now();
+    if (now - lastLiveLearningStudyAt < 20000) return;
+    clearTimeout(liveLearningStudyTimer);
+    liveLearningStudyTimer = setTimeout(async () => {
+      if (document.hidden || busy || loading || !brain) return;
+      lastLiveLearningStudyAt = Date.now();
+      liveLearningStudyCount += 1;
+      try {
+        const study = await brain.talk([], plan.prompt, {
+          contextText: '[TAUGHT_CANDIDATE | autonomous study | candidate_not_trained] Study topic: ' + plan.topic,
+          maxNewTokens: plan.maxNewTokens || 40,
+          yieldBetweenSteps: LIGHT_TALK,
+        });
+        const live = await loadLiveLearning();
+        const screened = live.screenStudyCandidate(study.text);
+        const event = {
+          schema: live.LIVE_LEARNING_SCHEMA,
+          intent: plan.intent,
+          topic: plan.topic,
+          candidate: screened.text,
+          accepted: screened.accepted,
+          rude: screened.rude,
+          identityOnly: screened.identityOnly,
+          trainingStatus: 'candidate_not_trained',
+          label: 'TAUGHT_CANDIDATE',
+          source: 'zeref-autonomous-study',
+          adaptiveGrowth: study.adaptiveState?.growth || null,
+          adaptiveReadbackVerified: study.adaptiveState?.readback_verified === true,
+        };
+        await recordMemoryEvent('self_study_event', event, {
+          source: 'zeref-autonomous-study', trainingStatus: 'candidate_not_trained',
+          checkpointStep: manifest?.provenance?.training_steps || null,
+        });
+        window.__zerefLastLiveLearning = { ...(window.__zerefLastLiveLearning || {}), study: event };
+        if (receiptBubble) {
+          const line = document.createElement('div');
+          line.className = 'meta';
+          line.textContent = live.liveLearningReceipt({ study: event });
+          receiptBubble.appendChild(line);
+        }
+      } catch (err) {
+        window.__zerefLastLiveLearning = { ...(window.__zerefLastLiveLearning || {}),
+          studyError: err && err.message ? err.message : 'autonomous study unavailable' };
+      } finally {
+        if (brain && !document.hidden) armBrainIdle();
+      }
+    }, 3500);
+  }
   try {
     const savedTeacher = localStorage.getItem(PENDING_TEACHER_KEY);
     if (savedTeacher && savedTeacher.length <= 2600 && savedTeacher.includes('TEACHER_NOT_BEAST_VOICE')) pendingTeacherContext = savedTeacher;
@@ -634,6 +692,7 @@
         if (!req.result.objectStoreNames.contains('hebbian_fast_state')) {
           req.result.createObjectStore('hebbian_fast_state', { keyPath: 'sessionKey' });
         }
+        if (!req.result.objectStoreNames.contains('hebbian_fast_state_archive')) req.result.createObjectStore('hebbian_fast_state_archive', { keyPath: 'archiveKey' });
         if (!req.result.objectStoreNames.contains(TRANSCRIPT_STORE)) {
           req.result.createObjectStore(TRANSCRIPT_STORE, { keyPath: 'sessionKey' });
         }
@@ -939,7 +998,7 @@
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
         ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser would not keep a saved copy, so the next wake downloads again.' : '.');
       const adaptive = b.adaptiveState || {};
-      bLine.textContent += ' · Hebbian state ' + (adaptive.restored ? 'restored, turn ' + adaptive.turn : 'new local state (' + (adaptive.status || 'not found') + ')');
+      bLine.textContent += ' · Hebbian state ' + (adaptive.status === 'MIGRATED' ? 'migrated from pin ' + adaptive.previousPin + ', archived, turn ' + adaptive.turn : adaptive.restored ? 'restored, turn ' + adaptive.turn : 'new local state (' + (adaptive.status || 'not found') + (adaptive.archiveKey ? ', old state archived' : '') + ')');
       send.disabled = false;
       return b;
     }).catch((err) => {
@@ -1305,6 +1364,19 @@
         // Cleared only after her pinned generation succeeds below, so a
         // failed turn does not eat the teacher help it never used.
       }
+      let liveCorrection = null;
+      let liveSignalsBefore = null;
+      try {
+        const live = await loadLiveLearning();
+        liveCorrection = live.extractOwnerCorrection(text);
+        liveSignalsBefore = live.detectLearningSignals({ userText: text, replyText: '', recentReplies: h.filter((m) => m.role === 'assistant').slice(-4).map((m) => m.content) });
+        if (liveCorrection) {
+          contextInfo.text = [live.correctionContext(liveCorrection), contextInfo.text].filter(Boolean).join('\n\n');
+          contextInfo.sources.push('TAUGHT · owner Talk correction queued for training pool');
+        }
+      } catch (err) {
+        contextInfo.error = [contextInfo.error, 'live learning planner unavailable'].filter(Boolean).join('; ');
+      }
       let physicsContext = '';
       let condition54 = null;
       let physicsBefore = null;
@@ -1537,6 +1609,46 @@
         note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
       }
       const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true });
+      let liveSignals = liveSignalsBefore;
+      let liveStudyPlan = null;
+      try {
+        const live = await loadLiveLearning();
+        liveSignals = live.detectLearningSignals({
+          userText: text, replyText: r.text,
+          recentReplies: h.filter((m) => m.role === 'assistant').slice(-4).map((m) => m.content),
+        });
+        if (liveCorrection) {
+          await recordMemoryEvent('correction_lesson', liveCorrection, {
+            source: 'zeref-owner-talk', trainingStatus: 'queued_training_pool',
+            checkpointStep: step,
+          });
+        }
+        if (liveCorrection || liveSignals.needsStudy) {
+          await recordMemoryEvent('live_learning_event', {
+            schema: live.LIVE_LEARNING_SCHEMA,
+            intent: liveSignals.intent,
+            signals: liveSignals,
+            correction: liveCorrection,
+            prompt: text,
+            response: r.text,
+            trainingStatus: liveCorrection ? 'queued_training_pool' : 'corrective_education_queued',
+          }, { source: 'zeref-live-learning', checkpointStep: step });
+          liveStudyPlan = live.planAutonomousStudy({
+            signals: liveSignals,
+            correction: liveCorrection,
+            memoryTopic: text,
+            her54Tick: physicsSnapshot && Number.isInteger(physicsSnapshot.tick) ? physicsSnapshot.tick : null,
+            cond62Present: Array.isArray(conditionForBrain) ? conditionForBrain.filter((v) => v !== 0).length : null,
+          });
+        }
+        window.__zerefLastLiveLearning = {
+          correction: liveCorrection, signals: liveSignals, studyPlan: liveStudyPlan,
+          adaptiveGrowth: r.adaptiveState?.growth || null,
+          adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true,
+        };
+      } catch (err) {
+        contextInfo.error = [contextInfo.error, 'live learning record unavailable'].filter(Boolean).join('; ');
+      }
       const conditionMode = brain.conditioning && brain.conditioning.input
         ? 'onnx_' + brain.conditioning.input : 'prompt_only';
       const heartbeatReceipt = await recordHeartbeat({
@@ -1662,11 +1774,18 @@
       const promptKept = (kind) => serving && Array.isArray(serving.contextSections)
         ? serving.contextSections.filter((s) => s.kind === kind).length : null;
       const kept = serving
-        ? ' · prompt kept bank ' + promptKept('bank') + ', teacher ' + (promptKept('teacher') + promptKept('teacherSuggestion')) + ', memory ' + promptKept('memory')
+        ? ' · prompt kept bank ' + promptKept('bank') + ', teacher shelf/memory rows behind glass ' + (promptKept('teacher') + promptKept('teacherSuggestion')) + ' (not a loaded teacher model), memory ' + promptKept('memory')
         : (contextInfo.counters
-          ? ' · pack kept bank ' + contextInfo.counters.bankKept + ', teacher ' + contextInfo.counters.teacherKept + ', memory ' + contextInfo.counters.memoryKept
+          ? ' · pack kept bank ' + contextInfo.counters.bankKept + ', teacher shelf/memory rows behind glass ' + contextInfo.counters.teacherKept + ' (not a loaded teacher model), memory ' + contextInfo.counters.memoryKept
           : '');
+      try {
+        const live = await loadLiveLearning();
+        const liveLine = live.liveLearningReceipt({ correction: liveCorrection, signals: liveSignals });
+        if (liveLine) receiptLines.push(liveLine);
+        if (liveStudyPlan) receiptLines.push('autonomous study scheduled between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
+      } catch { /* receipt only */ }
       b.append(receiptDetails('Receipts · step ' + step + kept + ' · tap to expand', receiptLines));
+      if (liveStudyPlan) scheduleAutonomousStudy(liveStudyPlan, b);
       if (r.text.trim() === '') note('She produced no words this turn (an empty reply). Nothing was put in her place.');
       signal('reply');
     } catch (err) {

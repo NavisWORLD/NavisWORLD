@@ -1,8 +1,9 @@
 // Persistent browser-side RAWRPHOS Hebbian fast state.
 // Only state returned by a real ONNX inference is persisted in IndexedDB.
 const DB = 'zeref_session_context_v1';
-const VERSION = 4;
+const VERSION = 5;
 const STORE = 'hebbian_fast_state';
+const ARCHIVE_STORE = 'hebbian_fast_state_archive';
 const DEFAULT_SESSION_KEY = 'bb-deada969';
 
 function identity(pinValue, stepValue) {
@@ -27,6 +28,7 @@ function openDB() {
     const req = indexedDB.open(DB, VERSION);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'sessionKey' });
+      if (!req.result.objectStoreNames.contains(ARCHIVE_STORE)) req.result.createObjectStore(ARCHIVE_STORE, { keyPath: 'archiveKey' });
       if (!req.result.objectStoreNames.contains('conversation_transcript')) req.result.createObjectStore('conversation_transcript', { keyPath: 'sessionKey' });
       if (!req.result.objectStoreNames.contains('memory_events')) req.result.createObjectStore('memory_events', { keyPath: 'hash' });
       if (!req.result.objectStoreNames.contains('memory_meta')) req.result.createObjectStore('memory_meta', { keyPath: 'key' });
@@ -61,7 +63,29 @@ export async function saveHebbianFastState({ sessionKey = DEFAULT_SESSION_KEY, c
     return { sessionKey, checkpointPin: id.pin, stepCount: id.step, sha256, length: typed.length };
   } finally { db.close(); }
 }
-export async function restoreHebbianFastState({ sessionKey = DEFAULT_SESSION_KEY, expectedCheckpointPin = null } = {}) {
+async function archiveHebbianRecord(record, reason) {
+  if (!record || typeof record.sessionKey !== 'string') return null;
+  const archiveKey = record.sessionKey + ':' + record.checkpointPin + ':' + record.sha256;
+  const db = await openDB();
+  try {
+    const tx = db.transaction(ARCHIVE_STORE, 'readwrite'), done = txDone(tx);
+    tx.objectStore(ARCHIVE_STORE).put({
+      archiveKey,
+      sessionKey: record.sessionKey,
+      checkpointPin: record.checkpointPin,
+      stepCount: record.stepCount,
+      length: record.length,
+      buffer: record.buffer,
+      sha256: record.sha256,
+      reason,
+      archivedAt: new Date().toISOString(),
+    });
+    await done;
+    return archiveKey;
+  } finally { db.close(); }
+}
+
+export async function restoreHebbianFastState({ sessionKey = DEFAULT_SESSION_KEY, expectedCheckpointPin = null, expectedLength = null } = {}) {
   if (typeof sessionKey !== 'string' || !sessionKey.trim()) throw new Error('invalid session key');
   const db = await openDB();
   let record;
@@ -74,7 +98,6 @@ export async function restoreHebbianFastState({ sessionKey = DEFAULT_SESSION_KEY
     [record] = await Promise.all([result, done]);
   } finally { db.close(); }
   if (!record) return { status: 'EMPTY', fastState: null };
-  if (expectedCheckpointPin !== null && Number(record.checkpointPin) !== Number(expectedCheckpointPin)) return { status: 'PIN_MISMATCH', fastState: null };
   if (!(record.buffer instanceof ArrayBuffer) || !Number.isSafeInteger(record.length) || record.length < 1 ||
       record.buffer.byteLength !== record.length * Float32Array.BYTES_PER_ELEMENT) return { status: 'TAMPER_DETECTED', fastState: null };
   let actual;
@@ -83,6 +106,19 @@ export async function restoreHebbianFastState({ sessionKey = DEFAULT_SESSION_KEY
   if (actual !== record.sha256) return { status: 'TAMPER_DETECTED', fastState: null };
   const fastState = new Float32Array(record.buffer.slice(0));
   if (!fastState.every(Number.isFinite)) return { status: 'TAMPER_DETECTED', fastState: null };
+  if (expectedCheckpointPin !== null && Number(record.checkpointPin) !== Number(expectedCheckpointPin)) {
+    // Pin migration, never silent reset. Archive the old pin state first.
+    // Compatible shape migrates into the new pin; incompatible shape stays
+    // archived and labelled while a fresh state starts.
+    const archiveKey = await archiveHebbianRecord(record, 'pin_migration');
+    if (expectedLength !== null && record.length !== expectedLength) {
+      return { status: 'PIN_MISMATCH_ARCHIVED', fastState: null, previousPin: record.checkpointPin,
+        stepCount: record.stepCount, sha256: actual, archiveKey };
+    }
+    return { status: 'MIGRATED', checkpointPin: Number(expectedCheckpointPin),
+      previousPin: record.checkpointPin, stepCount: record.stepCount,
+      sha256: actual, archiveKey, fastState };
+  }
   return { status: 'OK', checkpointPin: record.checkpointPin, stepCount: record.stepCount, sha256: actual, fastState };
 }
 
