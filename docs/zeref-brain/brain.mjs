@@ -3,9 +3,10 @@
 // against the sha256 values in manifest.json before use; a mismatch stops everything (no fallback).
 // The verified file is kept in Cache Storage, keyed by its sha256, so the next visit skips the download.
 import * as ort from './ort/ort.wasm.min.mjs';
+import { verifyLoop46 } from './loop46.mjs';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1';
+import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from './adaptive-state.mjs?v=heb1';
 
@@ -212,6 +213,12 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     try { await session.release(); } catch { /* failed capability check */ }
     throw new Error('ONNX session has an undeclared condition input; refusing an ambiguous model contract');
   }
+  try {
+    verifyLoop46(man, session.outputNames);
+  } catch (error) {
+    try { await session.release(); } catch { /* no use after rejection */ }
+    throw error;
+  }
   const cached = stored;
   const sessionKey = custom?opts.sessionKey:'bb-deada969';
   const restored = await restoreState({
@@ -253,7 +260,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
       // the vector for the turn, matching training support.
       const result = await reply(ort, session, man.dims, tokenizer, history, text,
         { ...opts, initialFastState: adaptiveFastState,
-          conditioning: conditionSpec,
+          conditioning: conditionSpec, loop46: man.loop46 ?? null,
           initialCondition: condition,
           conditionProvider: conditionSpec
             ? (opts.conditionProvider ?? opts.condition54Provider ?? null) : null,
