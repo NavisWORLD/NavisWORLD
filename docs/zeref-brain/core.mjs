@@ -357,6 +357,9 @@ export async function generate(ort, session, dims, promptIds, opts = {}) {
   const primary = makeCache(ort, L, H, Dh, W, n, fastValues);
   const baseline = diagnostics ? makeCache(ort, L, H, Dh, W, n, fastValues) : null;
   const receipts = [];
+  const loopBins = [0, 0, 0, 0];
+  const loopEnabled = session.outputNames?.includes('loop46_depth') === true;
+  if (opts.loop46 && !loopEnabled) throw new Error('Missing declared loop46 output');
   let logits = null;
   const gen = [];
   let stopReason = 'cap';
@@ -373,6 +376,21 @@ export async function generate(ort, session, dims, promptIds, opts = {}) {
     } finally {
       disposeTensor(idsTensor);
       disposeTensor(conditionTensor);
+    }
+    if (loopEnabled || output.loop46_depth) {
+      try {
+        const depths = output.loop46_depth?.data;
+        if (!loopEnabled || !depths || depths.length !== tokenIds.length
+            || !depths.every(k => Number.isInteger(k) && k >= 1 && k <= 4)) {
+          throw new Error('Invalid loop46 per-token depth');
+        }
+        if (cache === primary) for (const k of depths) loopBins[k - 1]++;
+      } catch (error) {
+        for (const k of ['logits','nk','nv','ns','nfast']) disposeTensor(output[k]);
+        throw error;
+      } finally {
+        disposeTensor(output.loop46_depth);
+      }
     }
     const nextLogits = Float32Array.from(output.logits.data);
     disposeTensor(output.logits);
@@ -499,6 +517,14 @@ export async function generate(ort, session, dims, promptIds, opts = {}) {
     }
     return {
       tokenIds: gen,
+      loop46: loopEnabled ? {
+        schema: 'zeref-loop46-turn/v1', label: 'DERIVED', afterLayer: 46,
+        depthHistogram: loopBins,
+        selectedPasses: loopBins.reduce((n, count, i) => n + count * (i + 1), 0),
+        executedPasses: 4 * loopBins.reduce((n, count) => n + count, 0),
+        hebbianWrites: loopBins.reduce((n, count) => n + count, 0),
+        her54Written: false,
+      } : null,
       stopReason,
       fastState: Float32Array.from(primary.fast.data),
       conditionReceipts: receipts,
@@ -556,6 +582,7 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
     condition54Receipts: generated.condition54Receipts,
     conditioning: generated.conditioning,
     servingReceipt: {
+      loop46: generated.loop46,
       promptTokens: assembled.promptTokens,
       maxPromptTokens,
       historyKept: assembled.historyKept,
