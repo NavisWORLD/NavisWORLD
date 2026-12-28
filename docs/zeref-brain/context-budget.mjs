@@ -15,21 +15,23 @@ export const CONTEXT_CHAR_BUDGET = 1600;
 
 // Priority order: lower allocates first and prints first.
 export const SECTION_PRIORITY = Object.freeze({
-  teacherSuggestion: 0,
-  teacher: 1,
-  folded: 2,
-  memory: 3,
-  physics: 4,
-  skill: 5,
-  bank: 6,
-  knowledge: 6,
-  feed: 7,
-  other: 8,
+  correction: 0,
+  teacherSuggestion: 1,
+  teacher: 2,
+  folded: 3,
+  memory: 4,
+  bank: 5,
+  knowledge: 5,
+  physics: 6,
+  skill: 7,
+  feed: 8,
+  other: 9,
 });
 
 // Guaranteed floor per kind, so a long teacher block cannot starve memory
 // or physics out of the prompt entirely.
 const SECTION_FLOOR = Object.freeze({
+  correction: 320,
   teacherSuggestion: 320,
   teacher: 220,
   folded: 300,
@@ -45,6 +47,7 @@ const SECTION_FLOOR = Object.freeze({
 // First-pass cap per kind. Leftover budget is redistributed past the cap
 // in priority order, so a lone section can still use the whole budget.
 const SECTION_CAP = Object.freeze({
+  correction: 700,
   teacherSuggestion: 700,
   teacher: 460,
   folded: 560,
@@ -111,6 +114,11 @@ export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
     remaining -= give;
   };
 
+  // Pass -1: minimum kept grant for every real section first. The old
+  // floor pass granted teacher/folded whole floors before bank/memory, so
+  // at phone budgets bank could be counted in the pack and still reach the
+  // prompt as bank 0. A truncated real section beats a starved section.
+  for (const unit of ordered) grantUpTo(unit, MIN_KEPT_CHARS);
   // Pass 0: floors, fair-shared inside each kind.
   for (const unit of ordered) {
     grantUpTo(unit, Math.ceil((SECTION_FLOOR[unit.kind] || 80) / countByKind[unit.kind]));
@@ -140,6 +148,7 @@ export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
 
 export function classifyContextLine(line) {
   const text = String(line || '');
+  if (/\[TAUGHT \| owner Talk correction|TAUGHT_CANDIDATE|live learning correction/.test(text)) return 'correction';
   if (/Teacher suggestion:|UNTRUSTED TEACHER CANDIDATE/.test(text)) return 'teacherSuggestion';
   if (/Onyxx runtime:|HER54 state|DERIVED hash54/.test(text)) return 'physics';
   if (/^(Conversation skill|Task skill|Reference notes)/.test(text.trim())) return 'skill';

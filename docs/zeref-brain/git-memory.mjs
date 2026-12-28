@@ -3,7 +3,7 @@
 'use strict';
 
 const DB_NAME = 'zeref_session_context_v1';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const IDENTITY = 'bb-deada969';
 const EVENTS = 'memory_events';
 const META = 'memory_meta';
@@ -19,6 +19,7 @@ function openDB() {
       if (!db.objectStoreNames.contains('hebbian_fast_state')) {
         db.createObjectStore('hebbian_fast_state', { keyPath: 'sessionKey' });
       }
+      if (!db.objectStoreNames.contains('hebbian_fast_state_archive')) db.createObjectStore('hebbian_fast_state_archive', { keyPath: 'archiveKey' });
       if (!db.objectStoreNames.contains('conversation_transcript')) {
         db.createObjectStore('conversation_transcript', { keyPath: 'sessionKey' });
       }
@@ -211,13 +212,19 @@ export function memoryQueryPlan(query) {
   const words = String(query || '').toLowerCase().match(/[a-z0-9]+/g) || [];
   const direct = Array.from(new Set(memoryTerms(query))).slice(0, 24);
   let intent = 'general';
-  if (words.length <= 5 && words.some((w) => ['hello', 'hi', 'hey', 'hiya', 'yo', 'greetings', 'howdy'].includes(w))) intent = 'greeting';
+  if (/\b(means|say hello|say hi|please say|when i say|remember that)\b/.test(words.join(' '))) intent = 'correction';
+  else if (words.length <= 6 && words.some((w) => ['hello', 'hi', 'hey', 'heya', 'hiya', 'yo', 'greetings', 'howdy'].includes(w))) intent = 'greeting';
   else if (words.length <= 6 && words.some((w) => ['huh', 'confused', 'confusing', 'repeat', 'understand', 'lost'].includes(w))) intent = 'confusion';
-  else if (/\bwho are you\b|\byour name\b|\bwhat are you\b/.test(words.join(' '))) intent = 'identity';
+  else if (/\bwho are you\b|\byour name\b|\bwhat are you\b|\bwho made you\b/.test(words.join(' '))) intent = 'identity';
+  else if (/\b(how are you|how do you feel|are you scared|why.*scared|what.*scaring|you are safe|i love you)\b/.test(words.join(' '))) intent = 'feeling';
+  else if (/^(why|how|what|where|when|who)\b/.test(words.join(' '))) intent = 'why';
   const expansionByIntent = {
-    greeting: ['hello', 'zeref', 'cory', 'name', 'help', 'kind'],
-    confusion: ['meaning', 'answer', 'ask', 'question', 'words', 'zeref'],
-    identity: ['zeref', 'name', 'cory', 'learn'],
+    greeting: ['hello', 'heya', 'cory', 'kind', 'answer'],
+    correction: ['hello', 'heya', 'taught', 'correction', 'answer'],
+    feeling: ['scared', 'safe', 'feel', 'cory', 'love', 'kind'],
+    why: ['because', 'reason', 'answer', 'question'],
+    confusion: ['meaning', 'answer', 'ask', 'question', 'words'],
+    identity: ['zeref', 'name', 'cory', 'emeth', 'learn'],
     general: [],
   };
   const expansion = expansionByIntent[intent].filter((t) => !direct.includes(t));
@@ -228,11 +235,11 @@ export async function retrieveMemoryContext(query, limit = 5) {
   const terms = Array.from(new Set(memoryTerms(query)));
   if (!terms.length) return '';
   const rows = await readMemoryEvents();
-  const candidates = rows.filter((row) => row.type === 'zeref_turn' || row.type === 'guest_teacher_turn' || row.type === 'guest_model_load' || row.type === 'zeref_heartbeat');
+  const candidates = rows.filter((row) => ['zeref_turn','guest_teacher_turn','guest_model_load','zeref_heartbeat','correction_lesson','self_study_event','live_learning_event'].includes(row.type));
   const scored = candidates.map((row) => {
     let data = {};
     try { data = JSON.parse(row.content); } catch { data = { response: row.content }; }
-    const searchable = memoryTerms([data.prompt, data.response, data.additionalThought, data.modelId, data.modelName, data.dtype, data.device, data.outcome, data.kind, data.tick, data.model && data.model.name, data.model && data.model.conditioning, data.body && data.body.status, row.metadata && row.metadata.model].join(' '));
+    const searchable = memoryTerms([data.prompt, data.response, data.trigger, data.assistant, data.ownerText, data.topic, data.candidate, data.additionalThought, data.modelId, data.modelName, data.dtype, data.device, data.outcome, data.kind, data.tick, data.model && data.model.name, data.model && data.model.conditioning, data.body && data.body.status, row.metadata && row.metadata.model].join(' '));
     const overlap = terms.reduce((count, term) => count + (searchable.includes(term) ? 1 : 0), 0);
     return { row, data, score: overlap * 10 + row.sequence / Math.max(1, rows.length) };
   }).filter((item) => item.score > 1).sort((a, b) => b.score - a.score || b.row.sequence - a.row.sequence).slice(0, Math.max(1, Math.min(10, limit)));
@@ -257,6 +264,16 @@ export async function retrieveMemoryContext(query, limit = 5) {
       const model = data.modelName || (row.metadata && row.metadata.model) || 'unnamed guest model';
       const state = data.physicsRuntime || {};
       return 'Guest teacher candidate #' + row.sequence + ' from ' + model + ' (not Zeref, not trained): prompt "' + prompt + '"; candidate answer "' + response + '"; HER54 tick ' + String(state.tick ?? 'unavailable') + ', observed ' + String(state.observed ?? 'unavailable') + '/54.';
+    }
+    if (row.type === 'correction_lesson') {
+      return '[TAUGHT | owner Talk correction | queued for training pool] Correction #' + row.sequence
+        + ': when Cory says "' + String(data.trigger || data.user || '').slice(0, 160)
+        + '", taught answer "' + String(data.assistant || '').slice(0, 240) + '".';
+    }
+    if (row.type === 'self_study_event' || row.type === 'live_learning_event') {
+      return '[TAUGHT_CANDIDATE | autonomous study | candidate_not_trained] Study #' + row.sequence
+        + ': topic "' + String(data.topic || '').slice(0, 180)
+        + '"; candidate "' + String(data.candidate || data.response || '').slice(0, 360) + '".';
     }
     const state = data.physicsRuntime || {};
     return 'Zeref experience #' + row.sequence + ' (recorded prior turn): prompt "' + prompt + '"; Zeref answer "' + response + '"; HER54 tick ' + String(state.tick ?? 'unavailable') + ', observed ' + String(state.observed ?? 'unavailable') + '/54.';
@@ -287,16 +304,16 @@ export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan =
     const keptRows = [];
     let fallbackRow = null;
     const scanned = await walkRecentEvents(db, scanCap, (row) => {
-      if (!row || (row.type !== 'zeref_turn' && row.type !== 'guest_teacher_turn')) return;
+      if (!row || !['zeref_turn','guest_teacher_turn','correction_lesson','self_study_event','live_learning_event'].includes(row.type)) return;
       let data = {};
       try { data = JSON.parse(row.content); } catch { data = { response: row.content }; }
       // Score only bounded prompt and response fields. Whole-body
       // lowercasing copied physics snapshots on every phone turn.
-      const haystack = [data.prompt, data.response, data.modelName, data.modelId]
+      const haystack = [data.prompt, data.response, data.trigger, data.assistant, data.ownerText, data.topic, data.candidate, data.modelName, data.modelId]
         .map((value) => String(value || '').slice(0, 1200)).join(' ').toLowerCase();
       let overlap = 0;
       for (const term of terms) if (haystack.includes(term)) overlap += 1;
-      const score = overlap * 10 + (Number.isInteger(row.sequence) ? row.sequence / 100000 : 0);
+      const score = overlap * 10 + (row.type === 'correction_lesson' ? 25 : row.type === 'self_study_event' ? 8 : 0) + (Number.isInteger(row.sequence) ? row.sequence / 100000 : 0);
       if (plan.intent !== 'general' && !fallbackRow) fallbackRow = row;
       if (overlap > 0) {
         keptRows.push({ row, score });
@@ -323,6 +340,16 @@ export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan =
         return '[TEACHER_NOT_BEAST_VOICE] Guest teacher candidate #' + row.sequence + ' from ' + model
           + ' (teacher help behind glass, not Zeref, not trained): prompt "' + prompt
           + '"; candidate answer "' + response + '".' + relevance;
+      }
+      if (row.type === 'correction_lesson') {
+        return '[TAUGHT | owner Talk correction | queued for training pool] Correction #' + row.sequence
+          + ': when Cory says "' + String(data.trigger || data.user || '').slice(0, 160)
+          + '", taught answer "' + String(data.assistant || '').slice(0, 240) + '".' + relevance;
+      }
+      if (row.type === 'self_study_event' || row.type === 'live_learning_event') {
+        return '[TAUGHT_CANDIDATE | autonomous study | candidate_not_trained] Study #' + row.sequence
+          + ': topic "' + String(data.topic || '').slice(0, 180)
+          + '"; candidate "' + String(data.candidate || data.response || '').slice(0, 360) + '".' + relevance;
       }
       return 'Zeref experience #' + row.sequence + ' (recorded prior turn): prompt "' + prompt
         + '"; Zeref answer "' + response + '".' + relevance;
