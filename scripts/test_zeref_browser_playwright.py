@@ -346,7 +346,7 @@ try:
           vector[1023] = -4.25;
           await adaptive.saveHebbianFastState({ checkpointPin: 48304, stepCount: 11, fastState: vector });
           const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('zeref_session_context_v1', 4);
+            const request = indexedDB.open('zeref_session_context_v1', 5);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
           });
@@ -414,7 +414,7 @@ try:
           if (manifest.conditioning?.dimensions === 62 && (actual.status !== 'OK' || actual.stepCount !== 2))
             throw Error('real model fast weights did not survive reload');
           const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('zeref_session_context_v1', 4);
+            const request = indexedDB.open('zeref_session_context_v1', 5);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
           });
