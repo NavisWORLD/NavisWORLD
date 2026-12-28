@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "c768adcca28504f6e33e615c41fb3a96c4e5e3a13c92bd2900fd662dd02bfb00",
+ "checkpoint_sha256": "d72736d01d699b039d096a9972175c8a7381c4cdefb6d0e63238e184473c5508",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
@@ -17804,16 +17804,18 @@
    "torch_ids": [
     334,
     1185,
-    736,
-    645,
-    4,
-    386,
-    419,
-    645,
+    15,
+    269,
+    334,
+    1185,
+    17,
+    595,
+    1275,
+    85,
     17,
     2
    ],
-   "reply": " I remember this one! A little one.",
+   "reply": " I remember, and I remember. Rawr.",
    "onnx_python_ids_equal": true
   },
   {
@@ -18869,9 +18871,7 @@
     262,
     419,
     645,
-    4,
-    334,
-    524,
+    15,
     334,
     409,
     399,
@@ -18882,7 +18882,7 @@
     1962,
     1433,
     73,
-    15,
+    17,
     334,
     936,
     447,
@@ -18904,16 +18904,11 @@
     17,
     334,
     493,
-    332,
-    262,
-    419,
-    693,
-    674,
-    366,
-    34,
+    1453,
+    17,
     2
    ],
-   "reply": " I'm a little girl. I am a little one! I say I do not know. I'm Zeref, I don't know. Rest. I'll be here. I will be my friend. I can be a little more than you?",
+   "reply": " I'm a little girl. I am a little one, I do not know. I'm Zeref. I don't know. Rest. I'll be here. I will be my friend. I can learn.",
    "onnx_python_ids_equal": true
   }
  ]
