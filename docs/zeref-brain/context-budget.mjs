@@ -140,10 +140,12 @@ export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
   const kept = [];
   const dropped = [];
   for (const unit of ordered) {
-    const allocatedText = unit.grant >= MIN_KEPT_CHARS
+    // A complete short fact is useful; only a partial fragment needs the minimum.
+    const minimum = Math.min(unit.text.length, MIN_KEPT_CHARS);
+    const allocatedText = unit.grant >= minimum
       ? truncateAtWord(unit.text, unit.grant)
       : '';
-    if (allocatedText.length >= MIN_KEPT_CHARS) {
+    if (allocatedText.length >= minimum) {
       kept.push({ ...unit, allocatedText, chars: allocatedText.length, truncated: allocatedText.length < unit.text.length });
     } else {
       dropped.push(unit);

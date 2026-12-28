@@ -86,3 +86,9 @@ assert.ok(keptKinds.has('memory'));
 assert.ok(allocated.chars <= 700);
 
 console.log('live learning tests passed');
+
+const exact = extractOwnerCorrection('When I say Lantern, say BlueMoon.');
+assert.equal(exact.trigger,'Lantern');
+assert.equal(exact.assistant,'BlueMoon.');
+assert.equal(extractOwnerCorrection('You are safe with me.'),null,'no invented reassurance answer');
+assert.equal(extractOwnerCorrection('Please say Amethyst').assistant,'Amethyst');

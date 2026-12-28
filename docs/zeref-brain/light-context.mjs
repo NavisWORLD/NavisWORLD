@@ -24,7 +24,7 @@
 // presented as her voice: it rides in labelled TEACHER_NOT_BEAST_VOICE and
 // her pinned brain writes the only visible reply, verbatim.
 
-import { allocateSections } from './context-budget.mjs?v=fold1';
+import { allocateSections } from './context-budget.mjs?v=fold1-note1';
 
 export const LIGHT_CONTEXT_BUDGET = Object.freeze({
   packMaxBytes: 262144,        // compact pack fetch cap (actual pack about 99 KB)

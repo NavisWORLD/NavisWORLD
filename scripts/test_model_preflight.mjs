@@ -48,7 +48,7 @@ const helpers={keys:async()=>['transformers-cache'],open:async()=>({match:async 
 assert.equal(await cachedHelperBytes('owner/model',[{path:'tokenizer.json',bytes:25},{path:'onnx/model.onnx',bytes:100}],helpers),25);
 const read=f=>fs.readFileSync(new URL('../docs/'+f,import.meta.url),'utf8');
 const chat=read('chat.js'),modelJs=read('onyxx-models.mjs'),boot=read('boot-guard.js'),brain=read('zeref-brain/brain.mjs'),live=read('live-math.html');
-assert.ok(chat.indexOf('if(!plan.allowed)throw') >= 0 && chat.indexOf("import('./zeref-brain/brain.mjs?v=lean2c-heb1')") > chat.indexOf('if(!plan.allowed)throw'));
+assert.ok(chat.indexOf('if(!plan.allowed)throw') >= 0 && chat.indexOf("import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1')") > chat.indexOf('if(!plan.allowed)throw'));
 assert.match(chat,/await brain.release\(\)/);assert.match(brain,/await session.release\(\)/);
 assert.match(chat,/brainLoadAbort\?\.abort/);assert.match(chat,/45000/);
 assert.match(modelJs,/attempts=attempts.filter\(a=>a.preflight.allowed\)/);

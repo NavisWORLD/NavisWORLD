@@ -305,3 +305,8 @@ assert.equal(gen62.conditionReceipts[0].per_token_dynamic, false);
 }
 
 console.log('Serving geometry test passed: allocator teacher-first inside 1600, system plus last-6 plus clean user inside 448 tokens, DERIVED hash54 masked and frozen, specials banned, eos/cap stop receipted, light pack kept counted after allocation');
+
+const shortComplete = allocateContextText('Zeref experience: lavender.', 100);
+assert.equal(shortComplete.text,'Zeref experience: lavender.');
+assert.equal(shortComplete.kept[0].truncated,false);
+assert.equal(allocateContextText('Zeref experience: lavender.', 12).text,'','partial short fact must not be kept');
