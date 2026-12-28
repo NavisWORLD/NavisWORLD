@@ -406,3 +406,33 @@ assert.ok(chatSource.includes("experimental.retrieveExperimentalTurns"));
 }
 
 console.log('Zeref browser condition54 tensor test passed: HER54 DERIVED masked to slots 0-17 without spark, frozen per turn, state hashes, logit shifts, trained-weight gate, isolated retrieval, bounds, disposal');
+
+// Canonical named body coordinates are independent of legacy routed bands.
+{
+  const {her54BodySummary, HER54_BODY_SUMMARY_CONTRACT,
+    buildCond62, guestBlock} = await import('../docs/zeref-brain/cond62.mjs');
+  const state = Array.from({length:54}, (_,i)=>i===12 ? 0 : (i%7-3)/10);
+  const owner = her54BodySummary(state,{age_s:10,source:'owner:onyxx_her54_output_condition54_12_17'});
+  const training = her54BodySummary(state,{age_s:0,source:'training:recorded_her54_body_12_17'});
+  const browser = her54BodySummary(state,{age_s:0,source:'browser:local_her54_runtime_body_12_17'});
+  const a=buildCond62({scope:'owner',her54Body:owner,bodySummaryOnly:true});
+  for(const [scope,her54Body] of [['training',training],['browser',browser]]) {
+    const b=buildCond62({scope,her54Body,bodySummaryOnly:true});
+    assert.deepEqual(a.vector62.slice(12,18),b.vector62.slice(12,18));
+    assert.equal(a.receipt.blocks.her54_body.body_summary_state_sha256,b.receipt.blocks.her54_body.body_summary_state_sha256);
+    assert.equal(b.receipt.body_summary_profile,HER54_BODY_SUMMARY_CONTRACT);
+    assert.equal(b.receipt.body_summary_status,'canonical_her54_body');
+  }
+  assert.equal(a.vector62[12],0); assert.equal(a.presentMask[12],true);
+  const legacy=guestBlock({values:state.slice(12,18),producer:'routed_quantum_band',age_s:0,
+    semantics:'quantum_band_simulated',label:'SIMULATED'});
+  const g=buildCond62({scope:'guest',her54Body:legacy,bodySummaryOnly:true});
+  assert.deepEqual(g.vector62.slice(12,18),Array(6).fill(0));
+  assert.deepEqual(g.presentMask.slice(12,18),Array(6).fill(false));
+  const stale=buildCond62({scope:'owner',her54Body:{...owner,age_s:901},bodySummaryOnly:true});
+  assert.deepEqual(stale.slotPresence.slice(12,18),Array(6).fill('STALE'));
+  const fut=buildCond62({scope:'owner',nowMs:1000,spark:{vector36:Array(36).fill(.2),
+    mask36:Array(36).fill(true),presence:'PRESENT',applied:true,tick_at_epoch:1.05}});
+  assert.deepEqual(fut.presentMask.slice(18,54),Array(36).fill(false));
+  assert.deepEqual(fut.slotPresence.slice(18,54),Array(36).fill('INVALID'));
+}
