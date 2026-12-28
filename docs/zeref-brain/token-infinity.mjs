@@ -7,7 +7,7 @@ import { foldConversation, foldedCandidatesFromMessages, mergeFoldedCandidates }
 import { advanceIndex } from './turn-index.mjs';
 
 const DB_NAME = 'zeref_session_context_v1';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const IDENTITY = 'bb-deada969';
 const NODES = 'transcript_nodes';
 const ROOTS = 'transcript_roots';
@@ -80,6 +80,7 @@ function openDB() {
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains('hebbian_fast_state')) db.createObjectStore('hebbian_fast_state', { keyPath: 'sessionKey' });
+      if (!db.objectStoreNames.contains('hebbian_fast_state_archive')) db.createObjectStore('hebbian_fast_state_archive', { keyPath: 'archiveKey' });
       if (!db.objectStoreNames.contains('conversation_transcript')) db.createObjectStore('conversation_transcript', { keyPath: 'sessionKey' });
       if (!db.objectStoreNames.contains('memory_events')) db.createObjectStore('memory_events', { keyPath: 'hash' });
       if (!db.objectStoreNames.contains('memory_meta')) db.createObjectStore('memory_meta', { keyPath: 'key' });
