@@ -50,46 +50,36 @@ function cleanPhrase(value, cap = 160) {
 export function extractOwnerCorrection(value) {
   const text = cleanPhrase(value, 1200);
   if (!text) return null;
-  const lower = text.toLocaleLowerCase();
   let trigger = null;
   let answer = null;
   let kind = null;
 
-  let m = lower.match(/\bwhen i say\s+([^,.!?]+?)\s*,?\s*(?:please\s+)?say\s+([^.!?]+)/i);
+  let m = text.match(/\bwhen i say\s+([^,.!?]+?)\s*,?\s*(?:please\s+)?say\s+([^.!?]+[.!?]?)/i);
   if (m) {
     trigger = cleanPhrase(m[1], 80);
     answer = cleanPhrase(m[2], 160);
     kind = 'when_i_say';
   }
   if (!answer) {
-    m = lower.match(/\b([a-z][a-z0-9' -]{0,40}?)\s+means\s+([^.!?]+)/i);
+    m = text.match(/\b([a-z][a-z0-9' -]{0,40}?)\s+means\s+([^.!?]+[.!?]?)/i);
     if (m && !/^(what|why|how|who|where|when)\b/.test(m[1].trim())) {
       trigger = cleanPhrase(m[1], 80);
       answer = cleanPhrase(m[2], 160);
       kind = 'means';
     }
   }
-  if (!answer && /\b(say hello|say hi)\b/.test(lower)) {
-    trigger = /\bheya\b/.test(lower) ? 'Heya' : 'hello';
-    answer = /\bhello cory\b/.test(lower) ? 'Hello Cory. Rawr.' : 'Hello. Rawr.';
-    kind = 'greeting_repair';
-  }
   if (!answer) {
-    m = lower.match(/\bplease say\s+([^.!?]+)/i);
+    m = text.match(/\bplease say\s+([^.!?]+[.!?]?)/i);
     if (m) {
       trigger = 'the last request';
       answer = cleanPhrase(m[1], 160);
       kind = 'please_say';
     }
   }
-  if (!answer && /\byou are safe with me\b|\bi will not hurt you\b/.test(lower)) {
-    trigger = 'Cory says you are safe';
-    answer = 'Thank you Cory. I feel safer. Rawr.';
-    kind = 'safety';
-  }
+  // A reassurance or a bare greeting is not an explicit answer.
+  // Preserve the taught payload verbatim (case, words and punctuation
+  // within the bounded extraction); never synthesize a Rawr target.
   if (!answer) return null;
-  if (!/[.!?]$/.test(answer)) answer += '.';
-  if (!/\brawr\b/i.test(answer) && kind !== 'means') answer = answer.replace(/[.!?]$/, '. Rawr.');
   return {
     schema: LIVE_LEARNING_SCHEMA,
     label: 'TAUGHT',
