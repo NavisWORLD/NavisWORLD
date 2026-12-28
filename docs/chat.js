@@ -26,7 +26,7 @@
   function setGrow(id, text) { const n = $(id); if (n) n.textContent = text; }
   const KEY = 'zeref-browser-thread-v1';
   const DB_NAME = 'zeref_session_context_v1';
-  const DB_VERSION = 4;
+  const DB_VERSION = 5;
   const TRANSCRIPT_STORE = 'conversation_transcript';
   const IDENTITY_KEY = 'bb-deada969';
   let transcriptMigration = null;
@@ -692,6 +692,7 @@
         if (!req.result.objectStoreNames.contains('hebbian_fast_state')) {
           req.result.createObjectStore('hebbian_fast_state', { keyPath: 'sessionKey' });
         }
+        if (!req.result.objectStoreNames.contains('hebbian_fast_state_archive')) req.result.createObjectStore('hebbian_fast_state_archive', { keyPath: 'archiveKey' });
         if (!req.result.objectStoreNames.contains(TRANSCRIPT_STORE)) {
           req.result.createObjectStore(TRANSCRIPT_STORE, { keyPath: 'sessionKey' });
         }
