@@ -550,3 +550,6 @@ html.ios-light body{background:#0b0820}
 .demo-path a,.demo-path button{display:inline-block;border:1px solid rgba(154,241,221,.5);border-radius:999px;padding:4px 12px;color:#dffcf2;background:rgba(10,16,36,.65);text-decoration:none;font:inherit;cursor:pointer;min-height:36px}
 .demo-path a:hover,.demo-path button:hover{border-color:#9af1dd;color:#fff}
 .create-continuant{border:1px solid rgba(132,124,255,.4);border-radius:18px;padding:14px;margin:10px 0;background:radial-gradient(ellipse at 15% 0,rgba(154,241,221,.18),transparent 55%),rgba(16,20,44,.6)}
+
+/* Local profile text stays in the existing collapsed device detail. */
+#device-profile-receipt{white-space:pre-wrap;overflow-wrap:anywhere}
