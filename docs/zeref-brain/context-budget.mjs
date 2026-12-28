@@ -114,7 +114,14 @@ export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
     remaining -= give;
   };
 
-  // Pass -1: minimum kept grant for every real section first. The old
+  // Pass -2: correction and teacher suggestion floors first, so a tiny
+  // budget still keeps the labelled teaching text readable.
+  for (const unit of ordered) {
+    if (unit.kind === 'correction' || unit.kind === 'teacherSuggestion') {
+      grantUpTo(unit, Math.ceil((SECTION_FLOOR[unit.kind] || 320) / countByKind[unit.kind]));
+    }
+  }
+  // Pass -1: minimum kept grant for every real section next. The old
   // floor pass granted teacher/folded whole floors before bank/memory, so
   // at phone budgets bank could be counted in the pack and still reach the
   // prompt as bank 0. A truncated real section beats a starved section.
