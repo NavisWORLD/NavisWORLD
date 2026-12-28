@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-28T17:57:46Z",
+ "fetched_at": "2026-12-28T18:27:51Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
@@ -31,18 +31,18 @@
  "heartbeat": {
   "state": "STALE",
   "label": "SIMULATED per-second tick, deterministic",
-  "recorded_tick": 2441,
-  "xp_live": 30182.2487,
+  "recorded_tick": 2442,
+  "xp_live": 30194.3996,
   "signals": {
-   "energy": 82.34,
-   "signal": 52.97,
-   "memory": 100,
-   "resonance": 93.33
+   "energy": 82.26,
+   "signal": 47.75,
+   "memory": 99.7,
+   "resonance": 88.86
   },
-  "batch_age_seconds": 2653.0,
-  "record_age_seconds": 2653.0,
-  "head_age_seconds": 475.42000913619995,
-  "lag_ticks": 1
+  "batch_age_seconds": 1969.0,
+  "record_age_seconds": 1969.0,
+  "head_age_seconds": 480.57502007484436,
+  "lag_ticks": 0
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
@@ -57,9 +57,9 @@
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 91361, 60.5s old",
-  "tick": 91361,
-  "source_updated_at": "2026-12-28T17:56:46Z"
+  "label": "Rigetti SIMULATED tick 91391, 65.6s old",
+  "tick": 91391,
+  "source_updated_at": "2026-12-28T18:26:46Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
