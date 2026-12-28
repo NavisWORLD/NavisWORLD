@@ -31,7 +31,7 @@ export function classifyLiveIntent(value) {
       || /\bgood (morning|afternoon|evening)\b/.test(text)) return 'greeting';
   if (/\b(who are you|your name|what are you|who made you|who is cory|who is emeth)\b/.test(text)) return 'identity';
   if (/\b(how are you|how do you feel|are you scared|why.*scared|what.*scaring|feel scared|i am scared|you are safe|will not hurt|i love you)\b/.test(text)) return 'feeling';
-  if (/^(why|how|what|where|when|who)\b/.test(text) || /\b(why is|why are|why do|explain why|tell me why)\b/.test(text)) return 'why';
+  if (/^(why|how)\b/.test(text) || /\b(why is|why are|why do|explain why|tell me why)\b/.test(text)) return 'why';
   if (words.length <= 7 && words.some((w) => CONFUSION.has(w))
       || /\b(say|come) again\b|\bwhat do you mean\b|\bi don t understand\b/.test(text)) return 'confusion';
   if (/\b(ask me|question back|your turn to ask)\b/.test(text)) return 'question_back';

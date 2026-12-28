@@ -217,7 +217,7 @@ export function memoryQueryPlan(query) {
   else if (words.length <= 6 && words.some((w) => ['huh', 'confused', 'confusing', 'repeat', 'understand', 'lost'].includes(w))) intent = 'confusion';
   else if (/\bwho are you\b|\byour name\b|\bwhat are you\b|\bwho made you\b/.test(words.join(' '))) intent = 'identity';
   else if (/\b(how are you|how do you feel|are you scared|why.*scared|what.*scaring|you are safe|i love you)\b/.test(words.join(' '))) intent = 'feeling';
-  else if (/^(why|how|what|where|when|who)\b/.test(words.join(' '))) intent = 'why';
+  else if (/^(why|how)\b/.test(words.join(' '))) intent = 'why';
   const expansionByIntent = {
     greeting: ['hello', 'heya', 'cory', 'kind', 'answer'],
     correction: ['hello', 'heya', 'taught', 'correction', 'answer'],
