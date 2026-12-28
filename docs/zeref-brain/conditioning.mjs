@@ -19,7 +19,7 @@
 // metadata is not a contradiction: it is reported unavailable, never
 // filled in with a guessed live flag or norm.
 
-import { buildCond62 } from './cond62.mjs';
+import { buildCond62, her54BodySummary } from './cond62.mjs';
 
 export const CONDITIONING_GEOMETRIES = Object.freeze({
   condition54: Object.freeze({ input: 'condition54', dimensions: 54, path: 'cond54_direct' }),
@@ -300,7 +300,7 @@ function stepBlockFromEvaluation(evaluation) {
 }
 
 export function assembleCondition62({ her54, sparkEvaluation = null,
-    stepEvaluation = null, nowMs = Date.now() } = {}) {
+    stepEvaluation = null, nowMs = Date.now(), bodySummaryOnly = false } = {}) {
   const state = checkedHer54(her54);
   return buildCond62({
     scope: 'browser',
@@ -308,10 +308,9 @@ export function assembleCondition62({ her54, sparkEvaluation = null,
     dyn12: { values: state.slice(0, 12), age_s: 0,
       source: 'browser:local_her54_runtime_dyn12',
       label: 'DERIVED (local HER54 runtime)' },
-    her54Body: { values: state.slice(12, 18), age_s: 0,
-      source: 'browser:local_her54_runtime_body_12_17',
-      label: 'DERIVED (HER54 body state)',
-      semantics: 'her54_body_derived' },
+    her54Body: her54BodySummary(state, { age_s: 0,
+      source: 'browser:local_her54_runtime_body_12_17' }),
+    bodySummaryOnly,
     spark: sparkBlockFromEvaluation(sparkEvaluation),
     step: stepBlockFromEvaluation(stepEvaluation),
   });

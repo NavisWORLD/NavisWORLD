@@ -19,6 +19,12 @@
 
 export const COND62_SCHEMA = 'beastbox-cond62/v1';
 export const COND62_WIDTH = 62;
+export const HER54_BODY_SUMMARY_CONTRACT = 'beastbox-her54-body-summary/v1';
+const HER54_BODY_SUMMARY_SOURCES = new Set([
+  'owner:onyxx_her54_output_condition54_12_17',
+  'browser:local_her54_runtime_body_12_17',
+  'training:recorded_her54_body_12_17',
+]);
 export const SLOTS_12_17_SEMANTICS_CONTRACT =
   'beastbox-cond62-slots12-17/v1';
 export const SLOTS_12_17_SEMANTICS = Object.freeze([
@@ -52,6 +58,22 @@ function maskList(mask, width) {
   if (!mask.every((v) => typeof v === 'boolean')) return null;
   return [...mask];
 }
+// Exact coordinate selector for the named HER54 readout. Legacy routed
+// bands are not silently relabelled; the guest has no private body input.
+export function her54BodySummary(condition54, { age_s, source, mask54 = null } = {}) {
+  if (!HER54_BODY_SUMMARY_SOURCES.has(source)) throw new Error('HER54 body summary source not authorized');
+  let values = finiteList(condition54, 54);
+  let mask = maskList(mask54, 54);
+  if (!values || !mask || values.some(v => Math.abs(v) > 1)) { values = null; mask = null; }
+  return {
+    values: values ? values.slice(12, 18) : null,
+    mask: mask ? mask.slice(12, 18) : null,
+    age_s, source, label: 'DERIVED (HER54 body state)', semantics: 'her54_body_derived',
+    body_summary_contract: HER54_BODY_SUMMARY_CONTRACT,
+    body_summary_state_sha256: values ? vectorSha256(values) : null,
+  };
+}
+
 function ageOf(v) {
   return finite(v) && v >= 0 ? Number(v) : null;
 }
@@ -144,6 +166,8 @@ const SLOTS_12_17_LABEL_PREFIX = {
 const SLOTS_12_17_PAIRINGS = [
   { scopes: ['training'], source: 'training:routed_quantum_band_12_17',
     semantics: 'quantum_band_simulated' },
+  { scopes: ['training'], source: 'training:recorded_her54_body_12_17',
+    semantics: 'her54_body_derived' },
   { scopes: ['guest'], source: 'guest:routed_quantum_band',
     producer: 'routed_quantum_band', semantics: 'quantum_band_simulated' },
   { scopes: ['owner'], source: 'owner:routed_band_12_17',
@@ -263,7 +287,8 @@ function sparkParts(block, nowS) {
   let ageS = null;
   const tickEpoch = parseEpochSeconds(block.tick_at_epoch);
   if (tickEpoch !== null && nowS !== null) {
-    ageS = Math.max(0, nowS - tickEpoch);
+    ageS = nowS - tickEpoch;
+    if (ageS < 0) return absent('INVALID', ageS, source, 'spark tick ahead of consumer clock', tick);
   } else {
     const baseAge = ageOf(block.tick_age_seconds ?? block.age_seconds);
     const published = parseEpochSeconds(block.generated_at_epoch ?? block.generated_at_utc);
@@ -350,7 +375,7 @@ export function guestBlock({ values, age_s, producer, label = null,
 // Build the cond62 vector, present mask, and receipt. nowMs is
 // injected epoch milliseconds; deterministic in tests.
 export function buildCond62({ scope, nowMs = null, dyn12 = null,
-    her54Body = null, spark = null, step = null } = {}) {
+    her54Body = null, spark = null, step = null, bodySummaryOnly = false } = {}) {
   if (!['owner', 'guest', 'training', 'onyxx', 'browser'].includes(scope)) {
     throw new Error('unknown cond62 scope ' + JSON.stringify(scope ?? null));
   }
@@ -371,6 +396,9 @@ export function buildCond62({ scope, nowMs = null, dyn12 = null,
       }
     }
   }
+  const bodySummaryDeclared = her54Body?.body_summary_contract === HER54_BODY_SUMMARY_CONTRACT
+    && HER54_BODY_SUMMARY_SOURCES.has(her54Body.source);
+  if (bodySummaryOnly && !bodySummaryDeclared) her54Body = null;
   const nowS = finite(nowMs) ? nowMs / 1000 : null;
   const vector = Array(COND62_WIDTH).fill(0);
   const presentMask = Array(COND62_WIDTH).fill(false);
@@ -406,6 +434,17 @@ export function buildCond62({ scope, nowMs = null, dyn12 = null,
       blocks[name].semantics = part.semantics;
     }
   }
+
+  const bodyBlock = blocks.her54_body;
+  let bodySummaryStatus = 'absent';
+  if (bodySummaryDeclared && bodyBlock.presence !== 'INVALID') {
+    bodySummaryStatus = 'canonical_her54_body';
+    bodyBlock.body_summary_contract = HER54_BODY_SUMMARY_CONTRACT;
+    bodyBlock.body_summary_state_sha256 = her54Body.body_summary_state_sha256;
+  } else if (['quantum_band_simulated','routed_band_derived','her54_body_derived'].includes(slots1217Semantics)) {
+    bodySummaryStatus = 'legacy_' + slots1217Semantics;
+  }
+  bodyBlock.body_summary_status = bodySummaryStatus;
 
   const sparkPart = sparkParts(spark, nowS);
   for (const [offset, name, label] of [
@@ -456,6 +495,8 @@ export function buildCond62({ scope, nowMs = null, dyn12 = null,
     vector_sha256: vectorSha256(vector),
     slots_12_17_semantics: slots1217Semantics,
     slots_12_17_semantics_contract: SLOTS_12_17_SEMANTICS_CONTRACT,
+    body_summary_profile: bodySummaryOnly ? HER54_BODY_SUMMARY_CONTRACT : 'legacy_compatible',
+    body_summary_status: bodySummaryStatus,
     blocks,
     label: 'cond62: dyn12 DERIVED, slots 12-17 ' + slots1217Semantics
       + (SLOTS_12_17_LABEL_PREFIX[slots1217Semantics]
