@@ -1,56 +1,65 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-28T01:58:22Z",
+ "fetched_at": "2026-12-28T02:28:11Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
-   "error": "HTTP 503"
+   "error": null
   },
   "pin": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
    "error": null,
-   "transport": "github_contents_verified_blob",
-   "raw_error": "HTTP 503"
+   "transport": "raw",
+   "raw_error": null
   },
   "spark_onyxx": {
-   "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl",
-   "error": "no valid fresh Spark receipt in either source"
+   "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json",
+   "error": null
   },
   "live_tick": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/latest.json",
    "head_url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-live-tick/live/head.json",
-   "error": "HTTP 503",
-   "transport": "unavailable",
+   "error": null,
+   "transport": "raw",
    "source_commit": null,
-   "raw_error": "HTTP 503"
+   "raw_error": null
   },
   "last_said": {
    "error": null
   }
  },
  "heartbeat": {
-  "state": "DOWN",
-  "label": "SIMULATED per-second tick unavailable or identity mismatch",
-  "recorded_tick": null,
-  "xp_live": null,
-  "signals": null
+  "state": "STALE",
+  "label": "SIMULATED per-second tick, deterministic",
+  "recorded_tick": 2418,
+  "xp_live": 29891.4132,
+  "signals": {
+   "energy": 43.31,
+   "signal": 48.83,
+   "memory": 97.99,
+   "resonance": 89.44
+  },
+  "batch_age_seconds": 2794.0,
+  "record_age_seconds": 2794.0,
+  "head_age_seconds": 29.90966296195984,
+  "lag_ticks": 1
  },
  "diary": {
-  "label": null,
-  "tick": null,
-  "stage_name": null,
-  "mood": null,
-  "place": null,
-  "place_tick": null,
-  "last_tick_at": null,
-  "seed_label": null
+  "label": "RECORDED (zeref-diary branch, hash-chained)",
+  "tick": 2419,
+  "stage_name": "Crescent Sovereign",
+  "mood": "sleepy",
+  "place": "Echo Prism",
+  "place_tick": 2419,
+  "last_tick_at": "2026-12-28T02:23:03.823Z",
+  "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
-  "state": null,
-  "source": null,
-  "label": null,
-  "tick": null,
-  "source_updated_at": "2026-12-28T01:56:19Z"
+  "state": "live",
+  "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
+  "label": "Rigetti SIMULATED tick 90433, 69.5s old",
+  "tick": 90433,
+  "source_updated_at": "2026-12-28T02:27:03Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
