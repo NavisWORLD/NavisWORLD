@@ -48,7 +48,29 @@ const helpers={keys:async()=>['transformers-cache'],open:async()=>({match:async 
 assert.equal(await cachedHelperBytes('owner/model',[{path:'tokenizer.json',bytes:25},{path:'onnx/model.onnx',bytes:100}],helpers),25);
 const read=f=>fs.readFileSync(new URL('../docs/'+f,import.meta.url),'utf8');
 const chat=read('chat.js'),modelJs=read('onyxx-models.mjs'),boot=read('boot-guard.js'),brain=read('zeref-brain/brain.mjs'),live=read('live-math.html');
-assert.ok(chat.indexOf('if(!plan.allowed)throw') >= 0 && chat.indexOf("import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1')") > chat.indexOf('if(!plan.allowed)throw'));
+// The load path must refuse, release, check cancellation, and take the lease
+// before the exact brain module is imported, independent of cache version.
+function guardedBrainImport(source) {
+  const begin = source.indexOf("let modelLoadStage='preflight';");
+  const end = source.indexOf('}).then((m) => m.loadBrain(target', begin);
+  if (begin < 0 || end < 0) return false;
+  const block = source.slice(begin, end);
+  const stages = [
+    block.indexOf('if(!plan.allowed)throw'),
+    block.indexOf('return unloadResidentForBrain()'),
+    block.indexOf('if (!freed) throw'),
+    block.indexOf('if(document.hidden||brainLoadAbort.signal.aborted)throw'),
+    block.indexOf("!await window.__zerefAcquireModelLease('brain')"),
+    block.search(/return import\(['"]\.\/zeref-brain\/brain\.mjs(?:\?v=[A-Za-z0-9_-]+)?['"]\)/),
+  ];
+  return stages.every((at,i) => at >= 0 && (!i || stages[i-1] < at));
+}
+assert.ok(guardedBrainImport(chat),'preflight, teardown, cancellation and lease precede pinned brain import');
+for (const missing of ['if(!plan.allowed)throw', 'return unloadResidentForBrain()', 'if (!freed) throw',
+  'if(document.hidden||brainLoadAbort.signal.aborted)throw', "!await window.__zerefAcquireModelLease('brain')",
+  './zeref-brain/brain.mjs']) {
+  assert.equal(guardedBrainImport(chat.replace(missing,'REMOVED')),false,missing);
+}
 assert.match(chat,/await brain.release\(\)/);assert.match(brain,/await session.release\(\)/);
 assert.match(chat,/brainLoadAbort\?\.abort/);assert.match(chat,/45000/);
 assert.match(modelJs,/attempts=attempts.filter\(a=>a.preflight.allowed\)/);

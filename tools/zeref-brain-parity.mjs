@@ -12,6 +12,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { ZerefTokenizer } from '../docs/zeref-brain/tokenizer.mjs';
+import { verifyLoop46 } from '../docs/zeref-brain/loop46.mjs';
 import { reply, MAX_NEW_TOKENS, resolveConditioningSpec } from '../docs/zeref-brain/core.mjs';
 import { assembleConditionVector } from '../docs/zeref-brain/conditioning.mjs';
 import { evaluateSparkSignal } from '../docs/zeref-brain/spark-signal.mjs';
@@ -39,13 +40,14 @@ console.log(`tokenizer parity ${tOk}/${ref.tokenizer.length}`); fail += ref.toke
 ort.env.wasm.numThreads = man.browser_session_options.numThreads;
 const t0 = performance.now();
 const session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: man.browser_session_options.graphOptimizationLevel });
+const loop46 = verifyLoop46(man, session.outputNames);
 console.log(`session create ${Math.round(performance.now() - t0)} ms`);
 let gOk = 0;
 const cases = [];
 for (let i = 0; i < ref.greedy.length; i++) {
   const g = ref.greedy[i];
   const t1 = performance.now();
-  const r = await reply(ort, session, man.dims, tok, g.history, g.text);
+  const r = await reply(ort, session, man.dims, tok, g.history, g.text, {loop46});
   const assemblyChanged = JSON.stringify(r.messages) !== JSON.stringify(g.messages);
   const same = !assemblyChanged && JSON.stringify(r.promptIds) === JSON.stringify(g.prompt_ids)
     && JSON.stringify(r.tokenIds) === JSON.stringify(g.torch_ids) && r.text === g.reply;
@@ -94,7 +96,7 @@ if (spec) {
   const text = fixture ? fixture.text : ref.greedy[0].text;
   const vector = fixture && Array.isArray(fixture.vector) ? fixture.vector : condition;
   const runCase = () => reply(ort, session, man.dims, tok, history, text, {
-    conditioning: spec, initialCondition: vector,
+    conditioning: spec, initialCondition: vector, loop46,
     conditionSparkSignal: sparkEvaluation,
     conditionStepSignal: spec.dimensions === 62 ? stepEvaluation : null,
   });

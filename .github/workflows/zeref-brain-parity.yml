@@ -61,4 +61,4 @@ jobs:
       - name: Run the parity check
         run: node tools/zeref-brain-parity.mjs
       - name: Run the mouth guard unit tests
-        run: node --test docs/zeref-brain/core.test.mjs
+        run: node --test docs/zeref-brain/core.test.mjs docs/zeref-brain/loop46.test.mjs

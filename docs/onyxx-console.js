@@ -422,9 +422,16 @@
     put('spark-signal-labels', spark.label);
     put('spark-signal-age-tag', 'spark_signal ' + spark.status + ' · ' + stamp(spark.ageSeconds));
     const conditioning = browserManifest?.conditioning;
+    const loop = browserManifest?.loop46;
+    const loopPin = browserManifest?.provenance?.checkpoint_sha256;
+    const pairedLoop = consistent && loopPin && meta.loop46?.pin === loopPin && meta.loop46.receipt;
+    const loopText = loop?.checkpoint_sha256 === loopPin && loop?.probe_parity === true
+      ? ' · Layer 46 loop, K up to 4 · ' + (loop.identity_output ? 'zero output influence' : 'checkpoint weights')
+          + (pairedLoop ? ' · ' + pairedLoop.updates + ' optimizer updates' : ' · no matching Onyxx update count')
+      : ' · No verified loop export';
     const geometry = conditioning?.input ? conditioning.input + ' ' + conditioning.dimensions + 'D ' + (conditioning.path || '') : 'conditioning unavailable from manifest';
     put('step-signal-columns', columnsNote(browserManifest, '54-61',
-      'step_slots_54_61_live', 'slots_54_61') + ' Served geometry: ' + geometry
+      'step_slots_54_61_live', 'slots_54_61') + ' Served geometry: ' + geometry + loopText
       + '. Conditioning vector frozen per turn, not per-token dynamic.');
     put('step-signal-applied', 'applied ' + step.applied + ' / ' + step.status.toUpperCase());
     put('step-signal-detail', stepModule.stepSignalReceiptLine(step));
