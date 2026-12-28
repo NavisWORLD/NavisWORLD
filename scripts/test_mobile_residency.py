@@ -58,6 +58,14 @@ try:
             else:
                 assert page.evaluate("window.__zerefUnloadBrain()")
             expect(page.locator("#send")).to_be_disabled(timeout=15000)
+        page.wait_for_function("window.__zerefReadDeviceProfile().events.filter(e=>e.stage==='allocation_released').length >= 2")
+        profile = page.evaluate("window.__zerefReadDeviceProfile()")
+        assert profile["schema"] == "zeref-device-profile/v1"
+        stages = [e["stage"] for e in profile["events"]]
+        assert "preflight_allowed" in stages and "resident" in stages and "memory_pressure" in stages
+        assert stages.count("allocation_released") >= 1
+        assert len(profile["events"]) <= 24
+        print("MOBILE_PROFILE", json.dumps(profile))
         assert not navigations and not crashes
         browser.close()
 finally:

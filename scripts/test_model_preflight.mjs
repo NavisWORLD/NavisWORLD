@@ -35,6 +35,9 @@ for(const v of [
 assert.equal(planModelPreflight({...phone,quota:null,cachedBytes:phone.modelBytes}).allowed,true);
 assert.equal(planModelPreflight({...phone,kind:'helper',safeMode:true,allowSmallHelper:true,modelBytes:40*MIB}).allowed,true);
 assert.equal(deviceBudget({isIOS:true,deviceMemory:1}),256);
+assert.equal(deviceBudget({isIOS:true,hostConsent:true,jsHeapLimit:1024*MIB,jsHeapUsed:1024*MIB}),0);
+assert.equal(deviceBudget({isIOS:true,jsHeapLimit:1024*MIB,jsHeapUsed:1025*MIB}),0);
+assert.equal(planModelPreflight({...phone,jsHeapLimit:1024*MIB,jsHeapUsed:1024*MIB}).allowed,false);
 const d=await collectDeviceInputs({nav:{userAgent:'iPhone',hardwareConcurrency:6,storage:{estimate:async()=>({quota:1024*MIB,usage:10*MIB})},getBattery:async()=>({level:.1,charging:false})}});
 assert.equal(d.isIOS,true);assert.equal(d.hardwareConcurrency,6);assert.equal(d.batteryLevel,.1);assert.equal(d.usage,10*MIB);
 const sha='abc',model={onnx:{sha256:sha,bytes:phone.modelBytes}};

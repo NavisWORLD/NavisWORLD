@@ -82,7 +82,9 @@ jobs:
       - name: Phone light context pack and teacher behind glass tests
         run: node scripts/test_light_context.mjs
       - name: Live learning while talking tests
-        run: node scripts/test_live_learning.mjs
+        run: |
+          node scripts/test_live_learning.mjs
+          node scripts/test_mobile_study_guard.mjs
       - name: Onyxx per-model HER54 translation and transfer tests
         run: node scripts/test_onyxx_model_translator.mjs
       - name: Moonwraith lazy startup and animation lifecycle tests
