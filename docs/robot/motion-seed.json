@@ -2,47 +2,47 @@
  "schema": "navisworld-zeref-spark-motion-seed/v1",
  "source": "zeref/live.json",
  "label": "moves chosen from Zeref's recorded state · SIMULATED motion",
- "fetched_at": "2026-12-28T07:58:17Z",
+ "fetched_at": "2026-12-28T08:35:23Z",
  "heartbeat": {
   "state": "STALE",
   "label": "SIMULATED per-second tick, deterministic",
-  "recorded_tick": 2426,
-  "xp_live": 30000.0786,
+  "recorded_tick": 2427,
+  "xp_live": 30013.0024,
   "signals": {
-   "energy": 72.7,
-   "signal": 48.66,
-   "memory": 98.05,
-   "resonance": 98.53
+   "energy": 92.49,
+   "signal": 49.28,
+   "memory": 100,
+   "resonance": 95.22
   },
-  "batch_age_seconds": 2564.0,
-  "record_age_seconds": 2564.0,
-  "head_age_seconds": 573.4220471382141,
+  "batch_age_seconds": 2543.0,
+  "record_age_seconds": 2543.0,
+  "head_age_seconds": 398.8701961040497,
   "lag_ticks": 1
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 2427,
+  "tick": 2428,
   "stage_name": "Crescent Sovereign",
   "mood": "content",
-  "place": "Rift Gate",
-  "place_tick": 2427,
-  "last_tick_at": "2026-12-28T07:46:22.726Z",
+  "place": "Lattice Arch",
+  "place_tick": 2428,
+  "last_tick_at": "2026-12-28T08:24:42.231Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 90763, 33.4s old",
-  "tick": 90763,
-  "source_updated_at": "2026-12-28T07:57:45Z"
+  "label": "Rigetti SIMULATED tick 90800, 39.7s old",
+  "tick": 90800,
+  "source_updated_at": "2026-12-28T08:34:45Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
   "live_step": null,
   "live_sha_prefix": null,
-  "pin_step": 58224,
-  "pin_sha_prefix": "c768adcca285",
-  "pin_release": "zeref-006-cycle-125-c768adcca285"
+  "pin_step": 58544,
+  "pin_sha_prefix": "d72736d01d69",
+  "pin_release": "zeref-006-cycle-126-d72736d01d69"
  },
  "last_said": {
   "at": "2026-12-19T05:20:07.820151Z",
