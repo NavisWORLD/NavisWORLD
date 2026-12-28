@@ -7,7 +7,7 @@
 // by model workers when the runtime supports them. Battery and thermal
 // state come from navigator APIs where they exist, else Unavailable.
 
-import {deviceBudget,collectDeviceInputs,deviceHostConsent,DEVICE_HOST_KEY} from './model-preflight.mjs?v=devicewire1';
+import {deviceBudget,collectDeviceInputs,deviceHostConsent,DEVICE_HOST_KEY} from './model-preflight.mjs?v=profile2';
 export const DEVICE_COMPUTE_KEY = DEVICE_HOST_KEY;
 export const DEVICE_COMPUTE_CHECKPOINT_KEY = 'zeref-device-compute-checkpoint-v1';
 export const MAX_WORKERS = 4;

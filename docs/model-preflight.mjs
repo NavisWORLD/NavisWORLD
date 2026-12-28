@@ -15,8 +15,8 @@ export function deviceBudget({isIOS=false,smallScreen=false,deviceMemory=null,js
   // brain unloaded first, abort any time, safe mode after a crash.
   let budget = isIOS ? (hostConsent ? 900 : 450) : mobile ? (hostConsent ? 1000 : 550) : 1600;
   if(valid(deviceMemory) && deviceMemory>0) budget=Math.min(mobile?budget:4096,Math.floor(deviceMemory*1024*.25));
-  if(valid(jsHeapLimit)&&valid(jsHeapUsed)&&jsHeapLimit>jsHeapUsed)
-    budget=Math.min(budget,Math.floor((jsHeapLimit-jsHeapUsed)/MIB));
+  if(valid(jsHeapLimit)&&valid(jsHeapUsed))
+    budget=Math.min(budget,Math.max(0,Math.floor((jsHeapLimit-jsHeapUsed)/MIB)));
   return Math.max(0,budget);
 }
 // Exact KV formula from a published, validated model config (float32 upper

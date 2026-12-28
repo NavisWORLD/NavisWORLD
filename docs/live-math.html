@@ -640,7 +640,7 @@ async function send(){
   if(preflightBusy)return;
   preflightBusy=true;say('Checking device memory and storage before model load…');
   try{
-   const p=await import('./model-preflight.mjs?v=devicewire1');
+   const p=await import('./model-preflight.mjs?v=profile2');
    const man=await parity(),device=await p.collectDeviceInputs();
    const cachedBytes=await p.cachedPinnedBytes(man,new URL('zeref-brain/',site));
    const plan=p.planModelPreflight({...device,hostConsent:hosting,kind:'pinned',device:'wasm',modelBytes:man.onnx.bytes,cachedBytes,contextTokens:320});
@@ -896,7 +896,7 @@ function go(name){
   const pf=el('p','Device check: reading this device, nothing loads.',m);
   import('./device-preflight.mjs').then(mod=>{pf.textContent=mod.preflightLine(mod.preflightDevice({modelMB:101}))}).catch(()=>{pf.textContent='Device check unavailable. Nothing loads until you tap.'});
   btn('Stop device',m,()=>{stop();say('Model unloaded');go('Settings')});
-  const budget=el('p','Check before loading',m);btn('Check device',m,async()=>{try{const p=await import('./model-preflight.mjs?v=devicewire1'),man=await parity(),device=await p.collectDeviceInputs(),cachedBytes=await p.cachedPinnedBytes(man,new URL('zeref-brain/',site));budget.textContent=p.preflightText(p.planModelPreflight({...device,hostConsent:hosting,kind:'pinned',device:'wasm',modelBytes:man.onnx.bytes,cachedBytes,contextTokens:320}))}catch(e){budget.textContent='Unavailable: '+e.message}});
+  const budget=el('p','Check before loading',m);btn('Check device',m,async()=>{try{const p=await import('./model-preflight.mjs?v=profile2'),man=await parity(),device=await p.collectDeviceInputs(),cachedBytes=await p.cachedPinnedBytes(man,new URL('zeref-brain/',site));budget.textContent=p.preflightText(p.planModelPreflight({...device,hostConsent:hosting,kind:'pinned',device:'wasm',modelBytes:man.onnx.bytes,cachedBytes,contextTokens:320}))}catch(e){budget.textContent='Unavailable: '+e.message}});
   const adv=el('details','',m);el('summary','Advanced',adv);
   btn('Short replies',adv,()=>{cap=32;go('Settings')});btn('Standard replies',adv,()=>{cap=48;go('Settings')});stat(adv,'Reply length',cap+' tokens');
   const mo=card('Models','Zeref is the speaker here. Helpers stay behind glass.');

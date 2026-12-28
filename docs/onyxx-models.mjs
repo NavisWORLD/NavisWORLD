@@ -38,10 +38,10 @@
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
 import { deleteHelperModelCache } from './onyxx-model-cache.mjs?v=1';
-import {collectDeviceInputs,planModelPreflight,preflightText,deviceHostConsent,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=devicewire1';
+import {collectDeviceInputs,planModelPreflight,preflightText,deviceHostConsent,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=profile2';
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
 import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=talkfix1';
-import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, measuredVariantCandidates, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan, fitLabel } from './onyxx-model-policy.mjs?v=devicewire1';
+import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, measuredVariantCandidates, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan, fitLabel } from './onyxx-model-policy.mjs?v=profile2';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=talkfix1';
 
 'use strict';
@@ -411,6 +411,7 @@ async function loadModel(entry) {
     attempts=[first,fallback].filter(Boolean);
   }
   entry.preflightReceipt=attempts[0]?.preflight||rejected[0]?.preflight||null;
+  window.__zerefRecordModelProfile?.(attempts.length?'preflight_allowed':'preflight_refused','guest',entry.preflightReceipt);
   window.__zerefAllowSmallHelperOnce=false;
   if (!attempts.length && rejected.length) {
     killWorker();loading=null;setPeak(false);showProgress(false);
@@ -458,7 +459,7 @@ async function loadModel(entry) {
       document.body.classList.remove('model-loading');
       showProgress(false);
       setStatus('Loaded ' + entry.name + ' in ' + mode + ' mode (' + (result.dtype || attempts[i].dtype) + ' on ' + attempts[i].device + '). Teacher assist is on behind glass (TEACHER_NOT_BEAST_VOICE): Zeref still speaks every visible reply herself, learning from the candidate. Unload it here any time. Bigger models answer slower; that is the honest trade.');
-      setMouth('guest');armHelperIdle();
+      window.__zerefRecordModelProfile?.('resident','guest');setMouth('guest');armHelperIdle();
       renderShelf();
       return;
     }

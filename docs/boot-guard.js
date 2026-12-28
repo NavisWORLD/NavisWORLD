@@ -20,6 +20,40 @@
   var safe = !!interrupted || crashes >= 2 || /[?&]safe=1(?:&|$)/.test(location.search);
   window.__zerefAllowSmallHelperOnce = false;
   var releaseLease=null,leaseOwner=null,leaseReleaseTimer=null;
+  // Each boot owns only the marker it actually wrote. An empty unload
+  // in another tab must not erase the interrupted allocation evidence.
+  var ownPeak = null, markerNonce = Math.random().toString(36).slice(2);
+  var PROFILE_KEY='zeref-device-profile-v1', priorProfile=null;
+  try { priorProfile=JSON.parse(sessionStorage.getItem(PROFILE_KEY)||'null'); } catch (_) {}
+  var navEntry=typeof performance!=='undefined' && performance.getEntriesByType
+    ? performance.getEntriesByType('navigation')[0] : null;
+  var profile={schema:'zeref-device-profile/v1',bootAt:now,
+    navigationType:navEntry&&navEntry.type||null,
+    previousClean:prev?prev.clean===true:null,previousBootAt:priorProfile&&priorProfile.bootAt||null,
+    previousEvents:priorProfile&&Array.isArray(priorProfile.events)?priorProfile.events.slice(-24):[],
+    interrupted:interrupted?{kind:interrupted.kind,at:interrupted.at}:null,
+    events:[]};
+  var finite=function(v){return typeof v==='number'&&Number.isFinite(v)?v:null};
+  window.__zerefRecordModelProfile=function(stage,owner,details){
+    // No chat text, identity, credentials or device fingerprint. Numeric
+    // stages only; no polling, allocation or network request.
+    details=details||{};
+    var memory=typeof performance!=='undefined'&&performance.memory;
+    profile.events.push({at:Date.now(),stage:String(stage).slice(0,48),owner:owner,
+      jsHeapBytes:finite(memory&&memory.usedJSHeapSize),
+      jsHeapLimit:finite(memory&&memory.jsHeapSizeLimit),
+      peakEstimateMiB:finite(details.peakMB),budgetMiB:finite(details.budgetMB),
+      storageAvailableBytes:finite(details.storageAvailable),downloadBytes:finite(details.downloadBytes),
+      loadSeconds:finite(details.seconds)});
+    profile.events=profile.events.slice(-24);
+    try {sessionStorage.setItem(PROFILE_KEY,JSON.stringify(profile));} catch (_) {}
+  };
+  window.__zerefReadDeviceProfile=function(){
+    return { ...profile, safeMode:window.__zerefSafeMode===true,
+      memoryBasis:'Browser JS heap only when exposed, not physical process RAM; null means unavailable.',
+      pressureBasis:'Observable browser events, not iOS jetsam diagnostics.',
+      userAgentFamily:/iPhone|iPad|iPod/.test(navigator.userAgent||'')?'iOS-like':'other'};
+  };
   // Web Locks (where exposed) are an origin-wide exclusive model lease.
   // No claim is made about OS memory or other origins. Without Web Locks
   // the explicit per-tab governor and unclean marker still apply.
@@ -35,15 +69,24 @@
     });
   };
   window.__zerefMarkModelPeak = function(kind,id){
-    var value=JSON.stringify({kind:kind,id:String(id||''),at:Date.now()});
+    var value=JSON.stringify({kind:kind,id:String(id||''),at:Date.now(),nonce:markerNonce});
+    ownPeak=value;
+    window.__zerefRecordModelProfile('allocation_started',kind);
     try{sessionStorage.setItem(PEAK_KEY,value)}catch(_){}
     try{localStorage.setItem(PEAK_KEY,value)}catch(_){}
   };
   window.__zerefClearModelPeak = function(kind){
     if(leaseOwner===kind&&releaseLease&&!leaseReleaseTimer){leaseReleaseTimer=setTimeout(function(){releaseLease();releaseLease=null;leaseOwner=null;leaseReleaseTimer=null},isIOS?1800:500)}
-    [function(){return sessionStorage},function(){return localStorage}].forEach(function(get){
-      try{var store=get(),marker=JSON.parse(store.getItem(PEAK_KEY)||'null');if(marker&&marker.kind===kind)store.removeItem(PEAK_KEY)}catch(_){}
-    });
+    if(ownPeak){
+      try{
+        if(JSON.parse(ownPeak).kind!==kind)return;
+        [function(){return sessionStorage},function(){return localStorage}].forEach(function(get){
+          try{var store=get();if(store.getItem(PEAK_KEY)===ownPeak)store.removeItem(PEAK_KEY)}catch(_){}
+        });
+        ownPeak=null;
+        window.__zerefRecordModelProfile('allocation_released',kind);
+      }catch(_){}
+    }
   };
   var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent || '') ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -82,6 +125,7 @@
     try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), clean: !!clean, crashes: clean ? 0 : crashes })); } catch (e) { /* private mode */ }
   }
   save(false);
+  window.__zerefRecordModelProfile('boot','device');
   if (light) document.documentElement.classList.add('ios-light');
   if (safe) {
     document.documentElement.classList.add('safe-mode');
@@ -96,13 +140,26 @@
   // heartbeat, and only a real pagehide marks it clean. A kill leaves an
   // unclean recent boot behind, two in a row engage safe mode, and safe
   // mode still lets every layer load on its tap, just never on its own.
-  window.addEventListener('pagehide', function () { save(true); });
+  window.addEventListener('pagehide', function () {
+    window.__zerefRecordModelProfile('pagehide','device'); save(true);
+  });
+  if(document.addEventListener)document.addEventListener('visibilitychange',function(){
+    window.__zerefRecordModelProfile(document.hidden?'hidden':'visible','device');
+  });
+  var profileDetail=document.getElementById('device-profile-read');
+  var profileText=document.getElementById('device-profile-receipt');
+  var profileIntro=profileText&&profileText.textContent;
+  if(profileDetail)profileDetail.addEventListener('toggle',function(){
+    if(profileDetail.open&&profileText)profileText.textContent=profileIntro+
+      '\n\nLocal load and refresh receipt (copy after phone test; physical process RAM is unavailable in Safari):\n'+
+      JSON.stringify(window.__zerefReadDeviceProfile(),null,2);
+  });
   setInterval(function () { if (!document.hidden) save(false); }, 15000);
   // One group per need. Bounded resident: a layer joins only when its tab
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
     presence: ['talking-presence.mjs?v=devicewire1'],
-    models: ['onyxx-models.mjs?v=devicewire1'],
+    models: ['onyxx-models.mjs?v=devicewire1-profile2'],
     settings: ['onyxx-device-compute.mjs?v=devicewire1'],
     providers: ['onyxx-providers.mjs?v=talkfix1'],
     memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],

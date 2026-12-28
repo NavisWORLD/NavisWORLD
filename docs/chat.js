@@ -84,6 +84,7 @@
   let liveLearningModule = null;
   let liveLearningStudyCount = 0;
   let liveLearningStudyTimer = null;
+  let studyBusy = false;
   let lastLiveLearningStudyAt = 0;
   async function loadLiveLearning() {
     if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1');
@@ -95,7 +96,16 @@
     if (now - lastLiveLearningStudyAt < 20000) return;
     clearTimeout(liveLearningStudyTimer);
     liveLearningStudyTimer = setTimeout(async () => {
-      if (document.hidden || busy || loading || !brain) return;
+      if (document.hidden || busy || loading || releasing || deviceStopPending || window.__zerefPeakBusy || !brain || msg.value.trim()) return;
+      // The same resident session writes one Hebbian state. Claim its turn
+      // before the first await so Talk, helper loads, pressure and idle
+      // release cannot overlap this study pass.
+      clearTimeout(brainIdleTimer);
+      studyBusy = true;
+      busy = true;
+      setPeak(true);
+      send.disabled = true;
+      window.__zerefRecordModelProfile?.('study_start','brain');
       lastLiveLearningStudyAt = Date.now();
       liveLearningStudyCount += 1;
       try {
@@ -135,7 +145,14 @@
         window.__zerefLastLiveLearning = { ...(window.__zerefLastLiveLearning || {}),
           studyError: err && err.message ? err.message : 'autonomous study unavailable' };
       } finally {
-        if (brain && !document.hidden) armBrainIdle();
+        window.__zerefRecordModelProfile?.('study_end','brain');
+        studyBusy = false;
+        busy = false;
+        setPeak(false);
+        if (deviceStopPending || document.hidden) {
+          deviceStopPending = !await window.__zerefUnloadBrain();
+        } else if (brain) armBrainIdle();
+        send.disabled = deviceStopPending || !(brain || guestMouth());
       }
     }, 3500);
   }
@@ -189,8 +206,8 @@
   }
   function clearPending() { savePending('', false); }
   // Governor checkpoint: if iOS reclaims the tab, words and place survive.
-  window.addEventListener('pagehide', () => { try { if (msg && msg.value) savePending(msg.value, busy); } catch {} });
-  document.addEventListener('visibilitychange', () => { try { if (document.hidden && msg && msg.value) savePending(msg.value, busy); } catch {} });
+  window.addEventListener('pagehide', () => { try { if (msg && msg.value) savePending(msg.value, busy && !studyBusy); } catch {} });
+  document.addEventListener('visibilitychange', () => { try { if (document.hidden && msg && msg.value) savePending(msg.value, busy && !studyBusy); } catch {} });
 
   const v = (x) => (x === null || x === undefined || x === '' ? 'unavailable' : String(x));
   const short = (l) => v(l).split(' (')[0];
@@ -848,7 +865,7 @@
     try { return 'caches' in window && !!(await (await caches.open('zeref-brain-v1')).match(new URL('zeref-brain/zeref-step.onnx?sha256=' + man.onnx.sha256, location.href).href)); } catch { return false; }
   }
   async function pinnedPreflight(man) {
-    const m = await import('./model-preflight.mjs?v=devicewire2');
+    const m = await import('./model-preflight.mjs?v=profile2');
     // Stale saved copies go before the space check, with a plain
     // receipt. A fresh download needs the space, so saved teacher
     // copies go too; a saved brain only needs old pins cleaned.
@@ -862,7 +879,7 @@
   // brain while the first session is still alive doubles peak memory on a phone.
   let pendingCandidate = null, brainIdleTimer=null, brainLoadAbort=null, deviceStopPending=false, lastDevicePlan=null;
   const bStop=$('brain-stop');
-  if(bStop)bStop.addEventListener('click',async()=>{if(loading){brainLoadAbort?.abort();bLine.textContent='Stopping model load…';return}if(busy){bLine.textContent='Finish the current reply before releasing the model.';return}await window.__zerefUnloadBrain()});
+  if(bStop)bStop.addEventListener('click',async()=>{if(loading){brainLoadAbort?.abort();bLine.textContent='Stopping model load…';return}if(busy){deviceStopPending=true;bLine.textContent='Current reply or study will finish, then the model will release.';return}await window.__zerefUnloadBrain()});
   function armBrainIdle(){clearTimeout(brainIdleTimer);
     if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();return;}
     brainIdleTimer=setTimeout(()=>{if(!busy&&!loading&&brain)window.__zerefUnloadBrain()},45000);
@@ -904,6 +921,7 @@
     return releasing;
   };
   window.addEventListener('memorypressure', () => {
+    window.__zerefRecordModelProfile?.('memory_pressure','device');
     void window.__zerefStopDeviceModels().catch(() => {
       bLine.textContent = 'Memory pressure. Release unverified, check device settings.';
     });
@@ -977,7 +995,7 @@
     setPeak(true);
     let modelLoadStage='preflight';
     loading = Promise.resolve(sparkWarm).then(async () => {
-      const {plan,text,evictText} = await pinnedPreflight(target);lastDevicePlan=plan;
+      const {plan,text,evictText} = await pinnedPreflight(target);lastDevicePlan=plan;window.__zerefRecordModelProfile?.(plan.allowed?'preflight_allowed':'preflight_refused','brain',plan);
       bLine.textContent='Checking this device first. '+(evictText?evictText+' ':'')+text(plan);
       if(!plan.allowed)throw new Error(text(plan));
       if(brainLoadAbort.signal.aborted)throw new Error('Model load stopped');
@@ -989,11 +1007,12 @@
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
       modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1');
     }).then((m) => m.loadBrain(target, (p) => {
+      if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
     }, { skipDiceTable: LIGHT_TALK && !dice, signal: brainLoadAbort.signal })).then(async (b) => {
       if(brainLoadAbort.signal.aborted||document.hidden){await b.release();throw new Error('Model stopped and released')}
-      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; setResident(true, 'brain');armBrainIdle();
+      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; setResident(true, 'brain');window.__zerefRecordModelProfile?.('resident','brain',{seconds:b.seconds});armBrainIdle();
       bLine.textContent = 'Pinned mouth loaded in this browser · step ' + manifest.provenance.training_steps.toLocaleString('en-US') +
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
         ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser would not keep a saved copy, so the next wake downloads again.' : '.');
@@ -1002,6 +1021,7 @@
       send.disabled = false;
       return b;
     }).catch((err) => {
+      window.__zerefRecordModelProfile?.('load_failed','brain');
       if(!brain)window.__zerefClearModelPeak?.('brain');
       if(bStop)bStop.hidden=true;
       bBar.hidden = true; bGo.hidden = false; bGo.textContent = 'Check device and try again';
@@ -1797,7 +1817,7 @@
   }
 
   function submitMessage() {
-    if (busy || releasing) return;
+    if (busy || releasing || deviceStopPending) return;
     if (window.__zerefPeakBusy) { note('Another model is loading or answering right now. One model and one generation at a time on this device; your message is still in the box.'); return; }
     const text = msg.value.trim();
     if (!text) return;
@@ -2038,7 +2058,7 @@
     $('settings-evict-models')?.addEventListener('click',async ()=>{
       if(peakBusy()||modelResident()){alert('Stop the active model first.');return}
       if(!confirm('Delete older saved model downloads and helper copies? Zeref’s current pinned copy and conversations stay untouched.'))return;
-      try{const m=await import('./model-preflight.mjs?v=devicewire2');const r=await m.evictStaleModelCaches({keepBrainSha:manifest?.onnx?.sha256,teacherMode:'all'});$('settings-storage-meter').textContent=m.evictReceiptText(r)||'No matching saved files found.'}catch{$('settings-storage-meter').textContent='Storage cleanup unavailable.'}
+      try{const m=await import('./model-preflight.mjs?v=profile2');const r=await m.evictStaleModelCaches({keepBrainSha:manifest?.onnx?.sha256,teacherMode:'all'});$('settings-storage-meter').textContent=m.evictReceiptText(r)||'No matching saved files found.'}catch{$('settings-storage-meter').textContent='Storage cleanup unavailable.'}
     });
     var hash = (location.hash || '').slice(1);
     if (aliases[hash]) open(hash, false);else if(hash==='panel-models')open('models',false);
