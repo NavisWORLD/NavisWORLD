@@ -13,8 +13,9 @@
 <link rel="stylesheet" href="talking-presence.css?v=talkfix1">
 <link rel="stylesheet" href="galaxy-shell.css?v=4">
 <link rel="stylesheet" href="chat-first.css?v=1">
-<link rel="stylesheet" href="zeref-avatar.css?v=1">
+<link rel="stylesheet" href="zeref-avatar.css?v=2">
 <link rel="stylesheet" href="zeref-permissions.css?v=1">
+<link rel="stylesheet" href="cosmic-sections.css?v=1">
 </head>
 <body class="galaxy-main talk-active">
 <a class="skip-link" href="#panel-talk">Skip to Talk</a>
@@ -96,7 +97,8 @@
     <p class="state" id="state" role="status"></p>
   </section>
 
-  <section class="panel" id="panel-create" role="tabpanel" aria-labelledby="tab-create" hidden><div class="settings-group create-continuant" id="create-continuant">
+  <section class="panel" id="panel-create" role="tabpanel" aria-labelledby="tab-create" hidden>
+    <header class="section-intro"><span class="section-kicker">Your beasts</span><h2>Make a world</h2><p>Begin a separate beast with its own continuity and memory.</p></header><div class="settings-group create-continuant" id="create-continuant">
         <img class="create-avatar" data-zeref-avatar src="zeref-moonwraith.png" alt="Zeref" width="48" height="48">
         <h3>Start a beast</h3>
         Your beast, your chain, never a merged mind. Start with light, senses and a voice. Teacher help stays behind glass.
@@ -211,6 +213,7 @@
   </section>
 
   <section class="panel" id="panel-zeref" role="tabpanel" aria-labelledby="tab-zeref" hidden>
+    <header class="section-intro"><span class="section-kicker">Senses</span><h2>Her world</h2><p>See her body and choose which device signals to share. Everything stays off until you choose.</p></header>
     <section class="creature" aria-label="Zeref the Moonwraith, her body in 3D">
       <div class="mw" id="moonwraith">
         <img class="portrait" loading="lazy" decoding="async" src="zeref-moonwraith.png" width="512" height="512" alt="Zeref the Moonwraith: a black fluffy cat dragon with violet starry eyes, a crescent mark, moon horns and star-membrane wings">
@@ -226,23 +229,6 @@
       </div>
       <p class="small views-note" id="view-status">Living view: her home camera. One world, four cameras; the views switch the camera, never the world.</p>
       <p class="small"><a href="onyxx-console.html">Open Onyxx Command: learning loop, sensors, HER54 and verified receipts ↗</a></p>
-    </section>
-
-    <section id="music" class="player" aria-label="Cory's song">
-      <button type="button" id="play-song" aria-controls="song" aria-pressed="false" aria-label="Tap to play Cory's song">
-        <span class="play-icon" aria-hidden="true">▶</span>
-      </button>
-      <div class="player-body">
-        <p class="prompt" id="music-prompt">Tap to play Cory's song</p>
-        <div class="wave" aria-hidden="true">
-          <img loading="lazy" decoding="async" src="zeref-song-wave.png" alt="" width="720" height="90">
-          <div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-        <p class="credit">Music by Cory (NavisWORLD) · 3:29</p>
-      </div>
-      <audio id="song" preload="none" loop playsinline controlslist="nodownload">
-        <source src="zeref-song.mp3" type="audio/mpeg">
-      </audio>
     </section>
 
     <section class="senses" id="senses" aria-label="Zeref's senses: sight and sound">
@@ -270,6 +256,7 @@
   </section>
 
   <section class="panel" id="panel-math" role="tabpanel" aria-labelledby="tab-math" hidden>
+    <header class="section-intro"><span class="section-kicker">Eternity</span><h2>Inside her math</h2><p>Follow the bounded dynamics, memory and receipts. Numbers, not guesses.</p></header>
     <section class="receipt-link" aria-label="Verified HER54 experiment receipt">
       <p><a href="onyxx-her54.html">Onyxx: HER54 Phase 2 live receipt</a></p>
     </section>
@@ -335,7 +322,7 @@
   </section>
 
   <section class="panel" id="panel-growth" role="tabpanel" aria-labelledby="tab-growth" hidden>
-    <h2>Growth</h2>
+    <header class="section-intro"><span class="section-kicker">Learning</span><h2>Growth</h2><p>Her latest lessons, diary and verified checkpoint at a glance.</p></header>
     <div class="daily-growth" aria-label="Latest verified diary and lesson">
       <p id="daily-growth-diary">Diary: checking</p>
       <p id="daily-growth-lesson">Latest landed lesson: checking</p>
@@ -394,6 +381,7 @@
     <a class="link" href="onyxx-console.html">Open full growth receipts in Onyxx</a>
   </section>
   <section class="panel" id="panel-receipts" role="tabpanel" aria-labelledby="tab-receipts" hidden>
+    <header class="section-intro"><span class="section-kicker">Evidence</span><h2>Receipts</h2><p>Open any source to inspect the verified record.</p></header>
     <details class="receipts-index" id="receipts-index">
       <summary>Receipts and verified sources</summary>
       <p class="small">Azure storage: both independent peers passed isolated write, read, hash and delete checks on 24 Dec 2026. Canonical diary mirror verified. <a href="https://github.com/NavisWORLD/The-beast-box-/actions/runs/51481554108">See recorded proof</a>. No routing or secret changes.</p>
@@ -688,9 +676,9 @@
   </dialog>
 
 </div>
-<script src="boot-guard.js?v=devicewire1-profile2-chatfirst1"></script>
-<script src="chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst1" defer></script>
-<script type="module" src="zeref-avatar.mjs?v=1"></script>
+<script src="boot-guard.js?v=devicewire1-profile2-chatfirst2"></script>
+<script src="chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst2" defer></script>
+<script type="module" src="zeref-avatar.mjs?v=2"></script>
 <script type="module" src="zeref-permissions.mjs?v=1"></script>
 </body>
 </html>

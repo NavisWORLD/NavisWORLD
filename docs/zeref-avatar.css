@@ -1,42 +1,21 @@
-/* Zeref's receipt-driven avatar. Existing artwork remains the fallback.
- * Motion uses compositor transforms only. No animation if the state is
- * absent, stale, off-screen, historical, or reduced motion is preferred. */
-.za-shell { position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;vertical-align:middle;isolation:isolate; }
-.za-shell > .za-fallback { opacity:0;display:block; }
-.za-art { position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;overflow:visible;transform:translateZ(0); }
-.za-shell.za-bubble { width:24px;height:24px;vertical-align:middle;margin-inline-end:.36rem; }
-.za-bubble > .za-fallback { width:24px;height:24px; }
-.za-shell[data-za-status="FRESH"] .za-state-dot { fill:#80d6b1; }
-.za-shell[data-za-status="STALE"] .za-state-dot { fill:#d6af75; }
-.za-shell[data-za-status="ABSENT"] .za-state-dot,.za-shell[data-za-status="HISTORICAL"] .za-state-dot { fill:#78819a; }
-.za-shell[data-za-status="FRESH"] .za-art { filter:drop-shadow(0 0 var(--za-glow-radius,0px) var(--za-accent,transparent)); }
-.za-stale-mark {display:none;}
-.za-shell[data-za-status="STALE"] .za-stale-mark,.za-shell[data-za-status="ABSENT"] .za-stale-mark {display:block;}
-.za-sr {position:absolute!important;width:1px!important;height:1px!important;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
-.za-cat { transform-origin:40px 59px; }
-.za-eyes { transform-origin:40px 42px; }
-.za-left-ear { transform-origin:28px 30px; }
-.za-right-ear { transform-origin:52px 30px; }
-.za-tail { transform-origin:53px 60px; }
-.za-shell[data-za-status="FRESH"] .za-left-ear { transform:rotate(var(--za-perk,0deg)); }
-.za-shell[data-za-status="FRESH"] .za-right-ear { transform:rotate(calc(-1 * var(--za-perk,0deg))); }
-.za-shell[data-za-status="FRESH"][data-za-page-visible="1"][data-za-visible="1"] .za-cat { animation:za-breath var(--za-breath,7s) ease-in-out infinite; }
-.za-shell[data-za-status="FRESH"][data-za-page-visible="1"][data-za-visible="1"][data-za-tail="1"] .za-tail { animation:za-sway var(--za-breath,7s) ease-in-out infinite; }
-.za-shell[data-za-status="FRESH"][data-za-page-visible="1"][data-za-visible="1"][data-za-blink="1"] .za-eyes { animation:za-blink var(--za-blink,8s) var(--za-blink-delay,0s) linear infinite; }
-/* Presence is already a real request/playback event on the page. No
- * avatar state invents text or speech; no talking mouth on mere typing. */
-body[data-presence="thinking"] .za-shell[data-za-status="FRESH"] .za-left-ear,
-body[data-presence="typing"] .za-shell[data-za-status="FRESH"] .za-left-ear { transform:rotate(-12deg); }
-body[data-presence="thinking"] .za-shell[data-za-status="FRESH"] .za-right-ear,
-body[data-presence="typing"] .za-shell[data-za-status="FRESH"] .za-right-ear { transform:rotate(12deg); }
-body[data-presence="speaking"] .za-shell[data-za-status="FRESH"][data-za-page-visible="1"][data-za-visible="1"] .za-mouth { transform-origin:40px 52px;animation:za-speaking .55s ease-in-out infinite; }
-@keyframes za-breath {0%,100% { transform:scale(1); }50% { transform:scale(var(--za-breath-scale,1)); }}
-@keyframes za-sway {0%,100% {transform:rotate(0deg);}50% {transform:rotate(var(--za-tail,0deg));}}
-@keyframes za-blink {0%,87%,98%,100%{transform:scaleY(1);}93%{transform:scaleY(.07);}}
-@keyframes za-speaking {0%,100%{transform:scaleY(1);}50%{transform:scaleY(2.3);}}
-@media (prefers-reduced-motion:reduce) {
- .za-shell .za-cat,.za-shell .za-eyes,.za-shell .za-tail,.za-shell .za-mouth {animation:none!important;}
- .za-shell .za-left-ear,.za-shell .za-right-ear{transform:none!important;}
-}
-.reduced-motion .za-shell .za-cat,.reduced-motion .za-shell .za-eyes,.reduced-motion .za-shell .za-tail,.reduced-motion .za-shell .za-mouth{animation:none!important;}
-.reduced-motion .za-shell .za-left-ear,.reduced-motion .za-shell .za-right-ear{transform:none!important;}
+/* Original Zeref/Nova production sprite: CSS only while fresh and visible. */
+.za-shell {position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;vertical-align:middle;isolation:isolate;}
+.za-shell>.za-fallback{display:block;opacity:1;}
+.za-shell[data-za-atlas="ready"]>.za-fallback{opacity:0;}
+.za-stage{position:absolute;inset:0;display:none;pointer-events:none;}
+.za-shell[data-za-atlas="ready"] .za-stage{display:block}
+.za-sprite{position:absolute;left:50%;top:50%;width:92%;aspect-ratio:128/139;max-height:100%;transform:translate(-50%,-50%);background-image:var(--za-atlas);background-size:800% 1100%;background-position:var(--za-col,85.7142857%) var(--za-row,0%);background-repeat:no-repeat;transform-origin:center bottom;}
+.za-shell.za-bubble{width:26px;height:28px;vertical-align:middle;margin-inline-end:.36rem;}
+.za-bubble>.za-fallback{width:26px;height:28px;}
+.za-state-dot{position:absolute;right:2px;bottom:2px;width:9px;height:9px;border:1px solid #17132b;border-radius:50%;background:#78819a;color:#17132b;font:700 8px/7px system-ui;text-align:center;}
+.za-shell[data-za-status="FRESH"] .za-state-dot{background:#80d6b1}
+.za-shell[data-za-status="STALE"] .za-state-dot{background:#d6af75}
+.za-shell[data-za-status="FRESH"] .za-sprite{filter:drop-shadow(0 0 var(--za-glow-radius,0px) var(--za-accent,transparent))}
+.za-stale-mark{display:none}
+.za-shell[data-za-status="STALE"] .za-stale-mark,.za-shell[data-za-status="ABSENT"] .za-stale-mark{display:block}
+.za-sr{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.za-shell[data-za-status="FRESH"][data-za-page-visible="1"][data-za-visible="1"][data-za-sprite-animated="1"] .za-sprite{animation:za-frames var(--za-frame-period,6s) steps(var(--za-steps,6),end) infinite,za-breath var(--za-breath,7s) ease-in-out infinite}
+@keyframes za-frames{from{background-position:var(--za-col) var(--za-row)}to{background-position:var(--za-end) var(--za-row)}}
+@keyframes za-breath{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(var(--za-breath-scale,1))}}
+@media (prefers-reduced-motion:reduce){.za-shell .za-sprite{animation:none!important;background-position:85.7142857% 0!important;}}
+.reduced-motion .za-shell .za-sprite{animation:none!important;background-position:85.7142857% 0!important;}

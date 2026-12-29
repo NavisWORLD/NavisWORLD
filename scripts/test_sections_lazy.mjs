@@ -24,7 +24,7 @@ for (const alias of ['guide','create','senses','growth','eternity','planetary','
 for (const route of ['docs/index.html','docs/onyxx-console.html','docs/onyxx-her54.html','docs/thoughts.html','docs/universe-model.html','docs/heartbeat-observatory.html','docs/robot/index.html','docs/zeref-brain/parity.html','docs/zeref-brain/manifest.json']) {
   assert.ok(existsSync(new URL('../' + route, import.meta.url)), 'route kept ' + route);
 }
-for (const id of ['tab-talk','tab-info','tab-zeref','tab-math','tab-create','tab-settings','tab-planetary','panel-talk','panel-info','panel-zeref','panel-math','panel-models','panel-settings','panel-planetary','senses','music','call-screen','create-continuant','receipts-index','planetary']) {
+for (const id of ['tab-talk','tab-info','tab-zeref','tab-math','tab-create','tab-settings','tab-planetary','panel-talk','panel-info','panel-zeref','panel-math','panel-models','panel-settings','panel-planetary','senses','call-screen','create-continuant','receipts-index','planetary']) {
   assert.match(index, new RegExp('id="' + id + '"'), 'index id kept ' + id);
 }
 for (const tab of ['all','overview','learning','math','senses','system','help','planetary']) {
@@ -36,7 +36,7 @@ for (const href of ['onyxx-console.html','onyxx-her54.html','thoughts.html','uni
 
 // Lazy loading: heavy modules are not in the initial graph.
 const indexScripts = [...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
-assert.deepEqual(indexScripts, ['boot-guard.js?v=devicewire1-profile2-chatfirst1','chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst1','zeref-avatar.mjs?v=1','zeref-permissions.mjs?v=1'], 'index initial scripts Talk only');
+assert.deepEqual(indexScripts, ['boot-guard.js?v=devicewire1-profile2-chatfirst2','chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst2','zeref-avatar.mjs?v=2','zeref-permissions.mjs?v=1'], 'index initial scripts Talk only');
 assert.doesNotMatch(index, /<script[^>]+(onyxx-ledger|onyxx-models|onyxx-voice|moonwraith|ort|onnx)/i);
 const onyxxScripts = [...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
 assert.deepEqual(onyxxScripts, ['onyxx-console.js?v=galaxy3e-runner3-loop46'], 'onyxx initial scripts core only');
@@ -53,8 +53,8 @@ assert.match(ledger, /openPanel/);
 assert.match(consoleJs, /const secondary = \[/);
 assert.match(consoleJs, /for \(const step of secondary\)/);
 assert.doesNotMatch(consoleJs, /Promise\.allSettled\(\[renderTeacher/);
-// No eager heavy assets: song preload none, hidden images lazy.
-assert.match(index, /<audio id="song" preload="none"/);
+// No eager heavy assets, public soundtrack intentionally retired.
+assert.doesNotMatch(index, /<audio id="song"|id="play-song"|zeref-song\.mp3/);
 assert.doesNotMatch(index, /rel="preload"[^>]+(onnx|wasm|glb|mp3)/i);
 
 // Voice everything, gesture only, borrowed mouth, honest Unavailable.

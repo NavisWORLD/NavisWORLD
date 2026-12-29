@@ -187,39 +187,35 @@ export function buildAvatarReceipt({ meta, cycle, liveCard, diary, turn, previou
       blinkPeriodS:fresh && heartFresh?5+((heart.recorded_tick%5)*0.7):null,
       blinkDelayS:fresh && heartFresh?-(heart.recorded_tick%7)*0.31:0,
     },
-    notes:'Visual mapping only; body/signal values DERIVED from bounded software state. Heartbeat SIMULATED; diary RECORDED; Spark derivative SIMULATED. No biological heartbeat, protected warmth measurement, subjective feeling, or live quantum link. Historical/local turn counts are not current sensor freshness. Sparse local software coordinates are zero-masked for visual RMS only; observed mask identifies known coordinates.',
+    notes:'Visual mapping only; body/signal values DERIVED from bounded software state. Heartbeat SIMULATED; diary RECORDED; Spark derivative SIMULATED. No biological heartbeat, protected warmth measurement, subjective feeling, or live quantum link. Sprite gestures use the original atlas and actual presence; Spark derivative and entropy adjust frame cadence, not a separately sensed anatomical angle. Optional pointer gaze is UI interaction only. Historical/local turn counts are not current sensor freshness. Sparse local software coordinates are zero-masked for visual RMS only; observed mask identifies known coordinates.',
   };
 }
 
 // Small layered SVG, no filter or per-frame JS. The established Moonwraith
 // raster image remains visible until this enhancement has mounted.
-const SVG = `<svg class="za-art" viewBox="0 0 80 80" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
- <circle cx="40" cy="40" r="38" fill="#17132b" stroke="#65539b" stroke-width="1.4"/>
- <circle cx="40" cy="40" r="34" fill="#211a3a" opacity=".65"/>
- <g class="za-stars" fill="#d9c8f9"><path d="M13 18l1.3 3.8 3.7 1.3-3.7 1.3L13 28l-1.3-3.6L8 23.1l3.7-1.3z"/><circle cx="62" cy="18" r="1.3"/><circle cx="17" cy="57" r="1.2"/></g>
- <g class="za-tail"><path d="M53 60Q70 66 72 50Q74 39 64 43" fill="none" stroke="#0d1023" stroke-width="8" stroke-linecap="round"/><path d="M64 43Q72 40 69 49" fill="none" stroke="#a697e9" stroke-width="2.9" stroke-linecap="round"/></g>
- <g class="za-cat">
- <path d="M25 39Q13 30 10 37Q14 49 12 54L19 52 22 58 30 50M55 39Q67 30 70 37Q66 49 68 54L61 52 58 58 50 50" fill="#343054" stroke="#9282c4" stroke-width="1.25"/>
- <path d="M14 39l4 5-1 5m49-10-4 5 1 5" fill="none" stroke="#c1aef0" stroke-width="1.1"/>
- <path d="M28 45Q20 51 18 61Q25 61 29 66L33 61Q39 69 48 65L53 61 58 65Q65 56 52 46Z" fill="#121527" stroke="#5a4d85" stroke-width="1.3"/>
- <path d="M31 53Q29 61 34 65M49 54Q53 61 48 65" fill="none" stroke="#393851" stroke-width="1.2"/>
- <g class="za-left-ear"><path d="M22 33L18 12Q30 14 35 27Z" fill="#101223" stroke="#7463aa" stroke-width="1.5"/><path d="M23 27l-2-10 8 9z" fill="#936ca8"/><path d="M20 14Q15 7 20 6Q24 6 23 16" fill="#b9b0e4"/></g>
- <g class="za-right-ear"><path d="M58 33L62 12Q50 14 45 27Z" fill="#101223" stroke="#7463aa" stroke-width="1.5"/><path d="M57 27l2-10-8 9z" fill="#936ca8"/><path d="M60 14Q65 7 60 6Q56 6 57 16" fill="#b9b0e4"/></g>
- <path d="M20 31Q26 21 39 23Q54 21 60 33L62 39 59 39 64 44 60 45 59 51Q51 57 40 57Q28 57 21 51L17 46 20 44 17 39 20 38Z" fill="#0a1021" stroke="#7162a3" stroke-width="1.3"/>
- <path d="M43 27a6 6 0 1 0 2 9a5 5 0 1 1-2-9z" fill="#f0dbad"/>
- <g class="za-eyes"><ellipse cx="30.5" cy="41.5" rx="5.6" ry="6.8" fill="#ad8dff"/><ellipse cx="49.5" cy="41.5" rx="5.6" ry="6.8" fill="#ad8dff"/><ellipse cx="31" cy="42.3" rx="2.8" ry="4.4" fill="#271e49"/><ellipse cx="49" cy="42.3" rx="2.8" ry="4.4" fill="#271e49"/><circle cx="29" cy="39" r="1.5" fill="#fff6fa"/><circle cx="48" cy="39" r="1.5" fill="#fff6fa"/></g>
- <path d="M37 49q3-2 6 0l-3 2z" fill="#c5a5cf"/>
- <path class="za-mouth" d="M36 52q4 3 8 0" fill="none" stroke="#b0a5d4" stroke-width="1.5" stroke-linecap="round"/>
- </g>
- <circle class="za-state-dot" cx="68" cy="67" r="5" fill="#78819a" stroke="#17132b" stroke-width="1.6"/><path class="za-stale-mark" d="M66.1 67h3.8" stroke="#17132b" stroke-width="1.6" stroke-linecap="round"/>
- </svg>`;
+// Exact original production sprite artwork requested by Cory, encoded for web.
+// No independent animator or sensor claims: the existing receipt selects timing.
+const SPRITE = `<span class="za-stage" aria-hidden="true"><span class="za-cat za-sprite"></span><span class="za-state-dot"><span class="za-stale-mark">−</span></span></span>`;
+export function spritePose(status,phase='ready',gaze=null) {
+  if(status!=='FRESH') return {row:0,column:6,frames:1,mode:'neutral'};
+  if(Number.isInteger(gaze)&&gaze>=0&&gaze<16) return {row:9+Math.floor(gaze/8),column:gaze%8,frames:1,mode:'UI pointer gaze'};
+  const modes={thinking:[8,6,'review'],waking:[6,6,'waiting'],typing:[7,6,'generating'],speaking:[3,4,'speaking gesture'],listening:[6,6,'listening'],error:[5,8,'error']};
+  const state=modes[phase]??[0,7,'idle']; return {row:state[0],column:0,frames:state[1],mode:state[2]};
+}
 const selector='[data-zeref-avatar], img.avatar, img.chat-avatar, img.call-avatar';
 export function installZerefAvatar(doc=globalThis.document, win=globalThis.window) {
   if (!doc || !win || doc.documentElement.dataset.zerefAvatarInstalled) return null;
   doc.documentElement.dataset.zerefAvatarInstalled='1';
   let meta=null,cycle=null,liveCard=null,diary=null,turn=null,previous=null,timeout=0;
   const hosts = new Map();
-  let latestBubble=null;
+  let latestBubble=null, atlasURL=null;
+  // One lazy, same-origin encoded sprite. Existing portrait is visible until verified.
+  import('./zeref-atlas/atlas.mjs?v=1').then(async ({atlasBlob,atlasMeta})=>{
+    const blob=atlasBlob(); if(blob.size!==atlasMeta.encoded_bytes) return;
+    const hash=Array.from(new Uint8Array(await win.crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+    if(hash!==atlasMeta.encoded_sha256) return;
+    atlasURL=win.URL.createObjectURL(blob);paint();
+  }).catch(()=>{});
   const visible = (host, value) => { host.dataset.zaVisible=value?'1':'0'; };
   const observer = typeof win.IntersectionObserver === 'function'
     ? new win.IntersectionObserver(entries => { for (const e of entries) visible(e.target,e.isIntersecting); })
@@ -256,7 +252,14 @@ export function installZerefAvatar(doc=globalThis.document, win=globalThis.windo
     shell.dataset.zaVisible='0';
     // Keep the img's original accessible text; SVG is decorative. The
     // explicit title says stale/absent instead of impersonating speech.
-    shell.insertAdjacentHTML('beforeend',SVG);
+    shell.insertAdjacentHTML('beforeend',SPRITE);
+    shell.addEventListener('pointermove',event=>{
+      if(event.pointerType!=='mouse' || shell.dataset.zaStatus!=='FRESH' || win.matchMedia('(prefers-reduced-motion: reduce)').matches || doc.documentElement.classList.contains('reduced-motion')) return;
+      const box=shell.getBoundingClientRect(),dx=event.clientX-box.left-box.width/2,dy=event.clientY-box.top-box.height/2;
+      if(Math.hypot(dx,dy)<4) return;
+      shell.dataset.zaGaze=String((Math.round((Math.atan2(dx,-dy)*180/Math.PI)/22.5)+16)%16);paintPose(shell);
+    },{passive:true});
+    shell.addEventListener('pointerleave',()=>{delete shell.dataset.zaGaze;paintPose(shell);});
     if (kind!=='bubble') {
       const label=doc.createElement('span');
       label.className='za-sr'; label.textContent='Zeref avatar: signal receipt absent.';
@@ -282,6 +285,13 @@ export function installZerefAvatar(doc=globalThis.document, win=globalThis.windo
     for(const el of root.querySelectorAll(selector)) mount(el,el.closest('.msg.him')?'bubble':'current');
     if(root.matches('.msg.him')) bubbleAvatar(root);
     for(const message of root.querySelectorAll('.msg.him')) bubbleAvatar(message);
+  }
+  function paintPose(host) {
+    const reduced=win.matchMedia('(prefers-reduced-motion: reduce)').matches || doc.documentElement.classList.contains('reduced-motion');
+    const pose=spritePose(reduced?'STALE':host.dataset.zaStatus,doc.body.dataset.presence,host.dataset.zaGaze===undefined?null:Number(host.dataset.zaGaze));
+    host.dataset.zaSpriteMode=pose.mode;host.dataset.zaSpriteAnimated=pose.frames>1?'1':'0';
+    host.style.setProperty('--za-row',String(pose.row*10)+'%');host.style.setProperty('--za-col',String(pose.column*100/7)+'%');
+    host.style.setProperty('--za-end',String((pose.column+pose.frames-1)*100/7)+'%');host.style.setProperty('--za-steps',String(Math.max(1,pose.frames-1)));
   }
   function paint() {
     if (timeout) { win.clearTimeout(timeout);timeout=0; }
@@ -309,6 +319,9 @@ export function installZerefAvatar(doc=globalThis.document, win=globalThis.windo
       host.style.setProperty('--za-blink-delay',m.blinkDelayS+'s');
       host.dataset.zaBlink=m.blinkPeriodS!==null?'1':'0';
       host.dataset.zaTail=m.tailDeg>0?'1':'0';
+      if(atlasURL){host.style.setProperty('--za-atlas',`url("${atlasURL}")`);host.dataset.zaAtlas='ready';}
+      host.style.setProperty('--za-frame-period',String(Math.max(.6,(m.periodS??7)/(1+((receipt.sources.sparkDerivativeRms??0)+Math.abs(m.earPerkDeg)/10))))+'s');
+      paintPose(host);
     }
     doc.dispatchEvent(new win.CustomEvent('zeref-avatar-mapping',{detail:receipt}));
     // An expiry timeout is scheduled only while there is a fresh source.
@@ -360,9 +373,12 @@ export function installZerefAvatar(doc=globalThis.document, win=globalThis.windo
     }
   });
   mutation.observe(doc.body,{childList:true,subtree:true});
+  const phaseObserver=new win.MutationObserver(()=>{for(const host of hosts.keys())paintPose(host);});
+  phaseObserver.observe(doc.body,{attributes:true,attributeFilter:['data-presence']});
+  phaseObserver.observe(doc.documentElement,{attributes:true,attributeFilter:['class']});
   paint();
   return { dispose() {
-    mutation.disconnect();observer?.disconnect();win.clearTimeout(timeout);
+    mutation.disconnect();phaseObserver.disconnect();observer?.disconnect();if(atlasURL)win.URL.revokeObjectURL(atlasURL);win.clearTimeout(timeout);
     doc.removeEventListener('visibilitychange',paint);
     doc.removeEventListener('zeref-avatar-public-receipt',publicReceipt);
     doc.removeEventListener('zeref-avatar-receipt',completedTurn);

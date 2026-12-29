@@ -4,7 +4,7 @@ let panelPromise = null;
 
 function loadMoonwraithPanel() {
   if (!panelPromise) {
-    panelPromise = import('./panel.mjs').catch((error) => {
+    panelPromise = import('./panel.mjs?v=atlas2').catch((error) => {
       panelPromise = null;
       const status = document.getElementById('mw-status');
       if (status) status.textContent = 'Moonwraith view could not load. The Talk page remains available. ' +

@@ -1,7 +1,7 @@
 // Standalone contract: node scripts/test_zeref_avatar.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildAvatarReceipt } from '../docs/zeref-avatar.mjs';
+import { buildAvatarReceipt, spritePose } from '../docs/zeref-avatar.mjs';
 const nowMs=Date.parse('2026-12-29T22:17:20.000Z');
 const head='a'.repeat(64), sha='b'.repeat(64);
 const v54=Array(54).fill(.3), v62=Array(62).fill(.2);
@@ -107,3 +107,15 @@ assert.match(js,/Zeref\\b/);
 assert.doesNotMatch(js,/\b(?:fetch|requestAnimationFrame|setInterval)\s*\(/);
 assert.doesNotMatch(js,/Math\.random\s*\(/);
 console.log('Zeref avatar: matched public receipts, stale cutoff, turn-only fast delta, scalar receipt, reduced motion and visibility contracts passed.');
+
+const {atlasBlob,atlasMeta}=await import('../docs/zeref-atlas/atlas.mjs');
+const {createHash}=await import('node:crypto');
+const bytes=Buffer.from(await atlasBlob().arrayBuffer());
+assert.equal(bytes.length,atlasMeta.encoded_bytes);
+assert.equal(createHash('sha256').update(bytes).digest('hex'),atlasMeta.encoded_sha256);
+assert.equal(spritePose('STALE','thinking').column,6);
+assert.equal(spritePose('FRESH','thinking').row,8);
+assert.equal(spritePose('FRESH','typing').row,7);
+assert.equal(spritePose('FRESH','speaking').frames,4);
+for(let i=0;i<16;i++){const p=spritePose('FRESH','ready',i);assert.equal(p.row,9+Math.floor(i/8));assert.equal(p.column,i%8);assert.equal(p.frames,1)}
+console.log('Original atlas byte hash, state and 16 gaze poses passed');

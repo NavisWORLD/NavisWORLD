@@ -35,6 +35,10 @@ try:
         page.goto(base + "index.html")
         page.wait_for_function("Boolean(window.__zerefOpenSection)")
         assert page.locator("#panel-talk").is_visible()
+        page.wait_for_function('document.querySelector(".chat-top .za-shell")?.dataset.zaAtlas === "ready"')
+        assert page.locator("#song, #play-song").count() == 0
+        assert page.locator(".chat-top .za-sprite").is_visible()
+        assert page.locator(".chat-top .za-shell").get_attribute("data-za-sprite-mode") is not None
         assert not page.locator("#status-chips").is_visible()
         assert page.locator("#status-chips button").count()==8
         assert page.locator("nav.habit-nav button").count()==4
