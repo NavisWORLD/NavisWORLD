@@ -87,7 +87,7 @@
   let studyBusy = false;
   let lastLiveLearningStudyAt = 0;
   async function loadLiveLearning() {
-    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1');
+    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1');
     return liveLearningModule;
   }
   function scheduleAutonomousStudy(plan, receiptBubble) {
@@ -136,10 +136,10 @@
         });
         window.__zerefLastLiveLearning = { ...(window.__zerefLastLiveLearning || {}), study: event };
         if (receiptBubble) {
-          const line = document.createElement('div');
-          line.className = 'meta';
-          line.textContent = live.liveLearningReceipt({ study: event });
-          receiptBubble.appendChild(line);
+          const line = live.liveLearningReceipt({ study: event });
+          const details = receiptBubble.querySelector('.receipt-details .receipt');
+          if (details) details.textContent += '\n' + line;
+          else receiptBubble.append(receiptDetails('Study receipt', [line]));
         }
       } catch (err) {
         window.__zerefLastLiveLearning = { ...(window.__zerefLastLiveLearning || {}),
@@ -232,6 +232,38 @@
   }
 
   function setChip(id, text) { const n = $(id); if (n) n.textContent = text; }
+  const uiWakeKey = 'zeref-chat-first-wake-v1', uiVisitKey = 'zeref-chat-visit-v1', starterKey = 'zeref-chat-starters-dismissed-v1', receiptsKey = 'zeref-chat-receipts-v1';
+  const readUI = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+  const saveUI = (key, value) => { try { localStorage.setItem(key, value); } catch { /* device did not save this presentation choice */ } };
+  const priorVisit = (() => { try { return JSON.parse(readUI(uiVisitKey) || 'null'); } catch { return null; } })();
+  const thisDay = new Date().toLocaleDateString('en-CA');
+  if (priorVisit && priorVisit.day !== thisDay) setChip('day-greeting', 'Welcome back. Your conversation stays on this device.');
+  const startersNode = $('starter-wrap');
+  if (startersNode && readUI(starterKey) === '1') startersNode.hidden = true;
+  function dismissStarters() { if (startersNode) startersNode.hidden = true; saveUI(starterKey, '1'); }
+  $('starter-dismiss')?.addEventListener('click', dismissStarters);
+  const receiptChoice = $('receipts-verbosity');
+  if (receiptChoice) {
+    receiptChoice.value = readUI(receiptsKey) === 'detailed' ? 'detailed' : 'compact';
+    receiptChoice.addEventListener('change', () => saveUI(receiptsKey, receiptChoice.value));
+  }
+  function rememberVisit() {
+    saveUI(uiVisitKey, JSON.stringify({ day: thisDay, pin: Number.isInteger(liveStep) ? liveStep : null }));
+  }
+  function paintChatStatus() {
+    const age = Date.parse(lastDiaryChip?.at || '');
+    const diary = !Number.isFinite(age) || age > Date.now() ? 'diary unavailable'
+      : (Date.now() - age > 5400000 ? 'diary STALE' : 'diary fresh');
+    const pin = Number.isInteger(liveStep) ? 'pin ' + liveStep.toLocaleString('en-US')
+      : Number.isInteger(manifest?.provenance?.training_steps) ? 'browser ' + manifest.provenance.training_steps.toLocaleString('en-US') : 'pin unavailable';
+    setChip('chat-status', 'Growing · ' + pin + ' · ' + diary);
+    const away = $('daily-growth-away');
+    if (away) {
+      const delta = Number.isInteger(liveStep) && Number.isInteger(priorVisit?.pin) && priorVisit.day !== thisDay ? liveStep - priorVisit.pin : 0;
+      away.hidden = !(delta > 0);
+      if (delta > 0) away.textContent = 'Her approved checkpoint advanced ' + delta.toLocaleString('en-US') + ' steps since your previous visit. Pin receipt above; this is not a claim of mastered lessons.';
+    }
+  }
   function shortAge(ts) {
     const ms = typeof ts === 'number' ? ts : Date.parse(ts || '');
     if (!Number.isFinite(ms)) return '';
@@ -273,6 +305,7 @@
     body.className = 'receipt';
     body.textContent = lines.filter(Boolean).join('\n');
     d.append(sm, body);
+    d.toggleAttribute('open', receiptChoice?.value === 'detailed');
     return d;
   }
   function bubble(cls, meta, text) {
@@ -340,10 +373,12 @@
         } else setGrow('grow-dictionary', 'Dictionary: Unavailable (manifest counts missing, nothing guessed)');
       } catch { setGrow('grow-dictionary', 'Dictionary: Unavailable (shelf manifest could not be read, nothing guessed)'); }
       setChip('summary-learning', topic + ', ' + passed);
+      setChip('daily-growth-lesson', 'Latest landed lesson: ' + topic + ' · TEACHER, training material only');
       $('learning-latest').textContent = 'Latest clean landed lesson topic: ' + topic + '. Teacher: ' + teacher + ', ' + passed + '. Lesson words: ' + v(row.assistant) + ' This row landed on main as training material. It is not her pinned voice and it has not changed her brain by itself.';
     } catch (err) {
       setChip('chip-learning', 'Lessons: unavailable'); setGrow('grow-corpus', 'Corpus: Unavailable'); setGrow('grow-dictionary', 'Dictionary: Unavailable');
       setChip('summary-learning', 'Unavailable, source could not be read');
+      setChip('daily-growth-lesson', 'Latest landed lesson: unavailable');
       $('learning-latest').textContent = 'Latest landed lesson is Unavailable right now (' + (err && err.message ? err.message : 'fetch failed') + '). No lesson is guessed. Tap Try again above, or open Onyxx Command for teacher receipts.';
     } finally { learningBusy = false; }
   }
@@ -410,6 +445,9 @@
         + (snapshotAge ? ' This status snapshot was ' + snapshotAge + '.' : '')
         + (snapshotElapsed !== null && snapshotElapsed > 900 ? ' STALE snapshot: the refresh job has not published a newer one yet.' : '');
       setChip('chip-pin', 'Pin ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)));
+      paintChatStatus();
+      setChip('daily-growth-diary', 'Diary tick ' + v(di.tick) + ' · RECORDED' + (diaryAge ? ', ' + diaryAge : ', age unavailable') + (diaryStale ? ' · STALE' : ''));
+      document.dispatchEvent(new CustomEvent('zeref-avatar-public-receipt', { detail: { liveCard: d, diary: di } }));
       setGrow('grow-memory', 'Memory: diary tick ' + v(di.tick) + (diaryAge ? ' (' + diaryAge + (diaryStale ? ', STALE' : '') + ', source: diary feed)' : ' (source: diary feed, age unavailable)'));
       setGrow('grow-weights', 'Weights: pin step ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)) + (snapshotAge ? ' (snapshot ' + snapshotAge + (snapshotElapsed !== null && snapshotElapsed > 900 ? ', STALE' : '') + ')' : ' (snapshot age unavailable)'));
       setChip('summary-pinned', 'step ' + (Number.isInteger(br.pin_step) ? br.pin_step.toLocaleString('en-US') : v(br.pin_step)) + (snapshotElapsed !== null && snapshotElapsed > 900 ? ', snapshot STALE' : ''));
@@ -429,6 +467,7 @@
       $('status').textContent = 'Live status is unavailable right now (' + (err && err.message ? err.message : 'fetch failed') + '). The cards keep their last honest labels; nothing is invented to fill the gap.';
       const chips = $('status-chips'); if (chips) { chips.classList.remove('is-loading'); chips.setAttribute('aria-busy', 'false'); }
       const retry = $('status-retry'); if (retry) retry.hidden = false;
+      paintChatStatus();
     } finally { statusBusy = false; }
   }
 
@@ -506,7 +545,7 @@
     return Math.floor(s / 86400) + 'd' + Math.floor((s % 86400) / 3600) + 'h';
   }
   let chipEvalFlight=null;
-  function paintDiaryChip(){if(!lastDiaryChip)return;const age=shortAge(lastDiaryChip.at);const at=Date.parse(lastDiaryChip.at||'');setChip('chip-diary','Diary '+v(lastDiaryChip.tick)+(age?' · '+age:' · age unavailable')+(Number.isFinite(at)&&Date.now()-at>5400000?' STALE':''))}
+  function paintDiaryChip(){paintChatStatus();if(!lastDiaryChip)return;const age=shortAge(lastDiaryChip.at);const at=Date.parse(lastDiaryChip.at||'');setChip('chip-diary','Diary '+v(lastDiaryChip.tick)+(age?' · '+age:' · age unavailable')+(Number.isFinite(at)&&Date.now()-at>5400000?' STALE':''))}
   function paintSignalChips(){
     paintDiaryChip();
     if(chipEvalFlight)return;
@@ -582,6 +621,7 @@
         throw new Error('latest cycle metadata mismatch');
       }
       sparkLast = {step: info.steps, at, gain: info.p};
+      document.dispatchEvent(new CustomEvent('zeref-avatar-public-receipt', { detail: { meta, cycle } }));
       const module = (await signalModules()).spark;
       const transport = await module.resolveSparkTransport(
         (meta && meta.spark_signal) || (cycle && cycle.spark_signal) || null,
@@ -659,6 +699,8 @@
     } catch { return ''; }
   }
   function freshSensorSummary() {
+    // The common host validates opt-in and freshness for both Talk and Call.
+    if (typeof window.__onyxxPhysicsRuntime?.freshSenses === 'function') return window.__onyxxPhysicsRuntime.freshSenses();
     const box = window.__zerefOnyxx;
     if (!box || !box.summary) return null;
     const age = Date.now() - (box.updatedAt || 0);
@@ -679,7 +721,7 @@
       if (s.sight) parts.push('sight MEASURED brightness ' + s.sight.brightness + ', hue ' + s.sight.hue + ', motion ' + s.sight.motion + ', gaze ' + s.sight.gazeX + ', ' + s.sight.gazeY);
       if (s.sound) parts.push('sound MEASURED loudness ' + s.sound.loudness + ', pitch ' + s.sound.pitchHz + ' Hz');
       if (!parts.length) return 'text-only session; no live device sensors supplied' + simulatedText;
-      const n = window.__zerefOnyxx.notice;
+      const n = window.__zerefOnyxx?.notice;
       return 'live device senses on: ' + parts.join('; ') + simulatedText + (n ? '. Latest notice: ' + n : '');
     } catch { return 'text-only session; no live device sensors supplied'; }
   }
@@ -861,6 +903,29 @@
   // ---- her brain, in this browser ----
   const bLine = $('brain-line'), bBar = $('brain-bar'), bWarn = $('brain-warn'), bGo = $('brain-go');
   const mb = (n) => (n / 1e6).toFixed(1) + ' MB';
+  let mouthCached = null, wakeCompleted = readUI(uiWakeKey) === '1';
+  function paintMouthChip() {
+    const chip = $('mouth-chip'), intro = $('first-wake-banner'), detail = $('mouth-details');
+    const bytes = manifest?.onnx?.bytes;
+    const size = Number.isFinite(bytes) ? mb(bytes) : 'size unavailable';
+    const failure = /could not start|could not be read|release unverified|verification failed/i.test(bLine.textContent || '');
+    const planTrouble = lastDevicePlan && lastDevicePlan.status !== 'fits';
+    const compact = failure ? 'Mouth: unavailable · details'
+      : pendingCandidate ? 'Mouth: new verified pin available'
+      : brain ? 'Mouth: ready on this device'
+      : loading ? 'Mouth: loading' + (!bBar.hidden && bBar.value > 0 ? ' ' + Math.round(bBar.value * 100) + '%' : '')
+      : planTrouble ? 'Mouth: ' + lastDevicePlan.status + ' · check smaller helper'
+      : mouthCached === true ? 'Mouth: saved on device'
+      : mouthCached === false ? 'Mouth: ' + size + ' download' : 'Mouth: checking saved copy';
+    if (chip) chip.textContent = compact;
+    if (intro) {
+      intro.hidden = wakeCompleted || mouthCached !== false || !Number.isFinite(bytes);
+      intro.textContent = 'First wake downloads her mouth once, ' + size + ', then checks and saves it if this browser allows.';
+    }
+    const smaller = !!planTrouble || failure || window.__zerefSafeMode;
+    for (const id of ['mouth-smaller', 'mouth-smaller-note']) if ($(id)) $(id).hidden = !smaller;
+    if (failure && detail && !detail.open) detail.open = true;
+  }
   async function hasCached(man) {
     try { return 'caches' in window && !!(await (await caches.open('zeref-brain-v1')).match(new URL('zeref-brain/zeref-step.onnx?sha256=' + man.onnx.sha256, location.href).href)); } catch { return false; }
   }
@@ -879,6 +944,13 @@
   // brain while the first session is still alive doubles peak memory on a phone.
   let pendingCandidate = null, brainIdleTimer=null, brainLoadAbort=null, deviceStopPending=false, lastDevicePlan=null;
   const bStop=$('brain-stop');
+  // A bounded UI observer follows the existing loader's real receipts.
+  // It never begins a download or touches its model allocation.
+  const mouthObserver = new MutationObserver(paintMouthChip);
+  mouthObserver.observe(bLine, { childList: true, characterData: true, subtree: true });
+  mouthObserver.observe(bBar, { attributes: true, attributeFilter: ['value', 'hidden'] });
+  mouthObserver.observe(bGo, { attributes: true, attributeFilter: ['hidden'] });
+  paintMouthChip();
   if(bStop)bStop.addEventListener('click',async()=>{if(loading){brainLoadAbort?.abort();bLine.textContent='Stopping model load…';return}if(busy){deviceStopPending=true;bLine.textContent='Current reply or study will finish, then the model will release.';return}await window.__zerefUnloadBrain()});
   function armBrainIdle(){clearTimeout(brainIdleTimer);
     if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();return;}
@@ -936,7 +1008,7 @@
     send.disabled = true;
     if (manifest && manifest.onnx) {
       bLine.textContent = "Her brain is resting to free device memory. Tap Wake to bring her pinned mouth back.";
-      bGo.textContent = 'Wake on-device mouth (' + mb(manifest.onnx.bytes) + ')';
+      bGo.textContent = 'Wake';
       bGo.hidden = false;if(bStop)bStop.hidden=true;
     }
     await sleep(BRAIN_TEARDOWN_MS);
@@ -1005,14 +1077,14 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
     }, { skipDiceTable: LIGHT_TALK && !dice, signal: brainLoadAbort.signal })).then(async (b) => {
       if(brainLoadAbort.signal.aborted||document.hidden){await b.release();throw new Error('Model stopped and released')}
-      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; setResident(true, 'brain');window.__zerefRecordModelProfile?.('resident','brain',{seconds:b.seconds});armBrainIdle();
+      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; mouthCached = b.from === 'cache' || b.cached === true; wakeCompleted = true; saveUI(uiWakeKey, '1'); rememberVisit(); setResident(true, 'brain');window.__zerefRecordModelProfile?.('resident','brain',{seconds:b.seconds});armBrainIdle();
       bLine.textContent = 'Pinned mouth loaded in this browser · step ' + manifest.provenance.training_steps.toLocaleString('en-US') +
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
         ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser would not keep a saved copy, so the next wake downloads again.' : '.');
@@ -1029,7 +1101,7 @@
       throw err;
     }).finally(() => {
       // A completed load must not be reused after a guest unloads the resident brain.
-      loading = null;brainLoadAbort=null;setPeak(false);
+      loading = null;brainLoadAbort=null;setPeak(false);paintMouthChip();
     });
     return loading;
   }
@@ -1050,16 +1122,19 @@
     // loop. The page must be alive and usable before the brain wakes, so the
     // brain starts only on a tap, cached or not.
     const cached = await hasCached(manifest);
+    mouthCached = cached;
+    if (cached) wakeCompleted = true;
+    paintChatStatus();
     const cell = navigator.connection && (navigator.connection.type === 'cellular' || navigator.connection.saveData);
     bLine.textContent = cached
       ? 'Saved on this device: ' + mb(size) + ', pinned checkpoint step ' + manifest.provenance.training_steps.toLocaleString('en-US') + '. Tap Wake and she opens from the saved copy. Nothing downloads, and the page stays light until you tap.'
       : 'Not saved on this device yet. First wake is a one-time ' + mb(size) + ' download from this site (pinned checkpoint step ' + manifest.provenance.training_steps.toLocaleString('en-US') + '), checked before it runs, then saved here so later wakes open the saved copy.';
     bWarn.textContent = (cell ? 'You seem to be on cellular data. ' : '') + (cached ? '' : 'On cellular data the first download uses about ' + mb(size) + ' of your plan. Wi-Fi is best.');
     bWarn.hidden = !cell && cached;
-    bGo.textContent = cached ? 'Wake on-device mouth (saved, ' + mb(size) + ')' : 'Download on-device mouth (' + mb(size) + ' once)';
+    bGo.textContent = 'Wake';
     bLine.classList.remove('is-loading'); bLine.setAttribute('aria-busy', 'false');
     bGo.hidden = false;
-    try { const {plan,text}=await pinnedPreflight(manifest);if(!brain&&!loading){bWarn.hidden=false;bWarn.textContent='Preflight: '+text(plan);} } catch {}
+    try { const {plan,text}=await pinnedPreflight(manifest);if(!brain&&!loading){lastDevicePlan=plan;bWarn.hidden=false;bWarn.textContent='Preflight: '+text(plan);paintMouthChip();} } catch {}
   }
   const exportMemoryButton = $('export-git-memory');
   const importMemoryButton = $('import-git-memory');
@@ -1147,7 +1222,7 @@
       }
       pendingCandidate = candidate;
       bLine.textContent = 'A newer approved checkpoint is available (step ' + nextStep + '). Tap the button to switch; Zeref keeps running step ' + oldStep + ' until then.';
-      bGo.textContent = 'Switch to checkpoint step ' + nextStep;
+      bGo.textContent = 'Switch';
       bGo.hidden = false;
     } catch (err) {
       // Keep the old, working brain. Never label a failed candidate as live.
@@ -1329,7 +1404,7 @@
           contextInfo.error = 'persistent memory retrieval unavailable (' + (err && err.message ? err.message : 'unknown error') + ')';
         }
         try {
-          const light = await import('./zeref-brain/light-context.mjs?v=fold1');
+          const light = await import('./zeref-brain/light-context.mjs?v=fold1-repair1');
           const pack = await light.buildLightContextPack(text, { memoryText, memoryReceipt });
           contextInfo.text = pack.text;
           contextInfo.sources = pack.sources;
@@ -1514,6 +1589,7 @@
       const primaryFeedback = { advanced: false };
       const diagnostics = new URLSearchParams(location.search).get('her54-diagnostics') === '1';
       const r = await brain.talk(h, text, {
+        repeatRepairEnabled: true,
         turnEvidence: { declaration:archive.declaration, device: freshSensorSummary(), spark: sparkEvaluation,
           derived: !!condition54 },
         onPiece: (t, gen) => { made = gen.length; },
@@ -1539,7 +1615,7 @@
       // heartbeat writes beside a resident brain, so a tab reclaim in
       // that window looked like a refresh that ate her answer.
       const step = manifest.provenance.training_steps;
-      const b = bubble('him', 'Zeref · step ' + step + ' · ' + hhmm(new Date()), r.text);
+      const b = bubble('him', 'Zeref · ' + hhmm(new Date()), r.text);
       let replyPhysicsContext = '';
       try {
         if (!primaryFeedback.advanced && physicsRuntime && typeof physicsRuntime.feedback === 'function')
@@ -1643,6 +1719,18 @@
             checkpointStep: step,
           });
         }
+        const normalizeReply = value => (String(value).toLocaleLowerCase().match(/[\p{L}\p{N}_]+/gu) || []).join(' ');
+        const normalizedReply = normalizeReply(r.text);
+        const priorReplies = h.filter(m => m.role === 'assistant').slice(-3).map(m => normalizeReply(m.content));
+        const exactRecentRepeat = !!normalizedReply && priorReplies.includes(normalizedReply);
+        const thirdIdentical = exactRecentRepeat && priorReplies.length >= 2 && priorReplies.slice(-2).every(value => value === normalizedReply);
+        const repetitionReceipt = { label: 'DERIVED', exact_recent_repeat: exactRecentRepeat,
+          third_identical: thirdIdentical, previous_reply_count: priorReplies.length, lexical_only: true };
+        if (exactRecentRepeat || r.servingReceipt?.repeatRepair?.attempted === true) {
+          liveSignals = { ...liveSignals, repeated: true, needsStudy: true,
+            correctiveEducation: 'queue dialogue corrective curriculum: exact recent repeated form' };
+        }
+        liveSignals.repetitionReceipt = repetitionReceipt;
         if (liveCorrection || liveSignals.needsStudy) {
           await recordMemoryEvent('live_learning_event', {
             schema: live.LIVE_LEARNING_SCHEMA,
@@ -1652,13 +1740,16 @@
             prompt: text,
             response: r.text,
             trainingStatus: liveCorrection ? 'queued_training_pool' : 'corrective_education_queued',
-          }, { source: 'zeref-live-learning', checkpointStep: step });
+            repetitionReceipt,
+            sourceTurnHash: memoryReceipt?.hash || null,
+          }, { source: 'zeref-live-learning', checkpointStep: step, parentTurnHash: memoryReceipt?.hash || null });
           liveStudyPlan = live.planAutonomousStudy({
             signals: liveSignals,
             correction: liveCorrection,
             memoryTopic: text,
             her54Tick: physicsSnapshot && Number.isInteger(physicsSnapshot.tick) ? physicsSnapshot.tick : null,
-            cond62Present: Array.isArray(conditionForBrain) ? conditionForBrain.filter((v) => v !== 0).length : null,
+            cond62Present: conditionDimensions === 62 && condition54 && sparkTurn.conditioningModule
+              ? sparkTurn.conditioningModule.assembleCondition62({ her54: condition54, sparkEvaluation, stepEvaluation }).presentMask.filter(Boolean).length : null,
           });
         }
         window.__zerefLastLiveLearning = {
@@ -1753,15 +1844,31 @@
       if (serving?.groundingSources?.length) {
         receiptLines.push('Grounding in prompt only · ' + serving.groundingSources.join(', '));
       }
+      if (typeof window.__onyxxPhysicsRuntime?.sensorReceipt === 'function') receiptLines.push('Device sensing receipt · DERIVED · ' + JSON.stringify(window.__onyxxPhysicsRuntime.sensorReceipt()));
+      if (serving?.repeatRepair) receiptLines.push('DERIVED · native repeat repair · ' + JSON.stringify(serving.repeatRepair));
+      let avatarCond;
       if (conditionDimensions === 62 && condition54 && sparkTurn.conditioningModule) {
         const built = sparkTurn.conditioningModule.assembleCondition62({
           her54: condition54, sparkEvaluation, stepEvaluation });
         if (sparkTurn.pair) receiptLines.push(sparkTurn.pair);
+        const frozenVector = Array.from(conditionForBrain || []);
+        const sameVector = frozenVector.length === 62 && frozenVector.every((value, i) => value === built.vector62[i]);
+        if (sameVector) {
+          receiptLines.push('cond62 frozen vector sha256 ' + built.receipt.vector_sha256
+            + ' · mask ' + built.presentMask.map(Boolean).map(Number).join('')
+            + ' · each source freshness ' + Object.entries(built.receipt.blocks).map(([key, block]) => key + ' ' + block.label + ' ' + block.presence + ' age ' + v(block.age_seconds)).join(' ; '));
+        } else receiptLines.push('cond62 receipt vector mismatch: final reconstruction is not the frozen input; no hash claim.');
+        if (sameVector) avatarCond = { presentMask: built.presentMask, vector62: frozenVector, vector_sha256: built.receipt.vector_sha256 };
         receiptLines.push('cond62 · width ' + built.vector62.length + ' · present '
           + built.presentMask.filter(Boolean).length + '/62 · spark '
           + built.presentMask.slice(18,54).filter(Boolean).length + '/36 · step '
           + built.presentMask.slice(54).filter(Boolean).length + '/8');
       }
+      document.dispatchEvent(new CustomEvent('zeref-avatar-receipt', { detail: {
+        atMs: Date.now(), her54: physicsSnapshot, cond62: avatarCond, hebbian: r.adaptiveState,
+        heartbeat: { sequence: heartbeatReceipt?.sequence, hash: heartbeatReceipt?.hash },
+      } }));
+      if (window.__zerefAvatarReceipt) receiptLines.push('Avatar state mapping · ' + JSON.stringify(window.__zerefAvatarReceipt));
       if (serving && Array.isArray(serving.contextSections)) {
         receiptLines.push('serving prompt kept: ' + (serving.contextSections.length
           ? serving.contextSections.map((s) => s.kind + ' ' + s.chars + ' chars' + (s.truncated ? ' truncated' : '')).join(', ')
@@ -1808,9 +1915,11 @@
         const live = await loadLiveLearning();
         const liveLine = live.liveLearningReceipt({ correction: liveCorrection, signals: liveSignals });
         if (liveLine) receiptLines.push(liveLine);
+        if (liveSignals?.repetitionReceipt) receiptLines.push('Intent ' + liveSignals.intent + ' · DERIVED lexical repetition check ' + JSON.stringify(liveSignals.repetitionReceipt) + ' · not a semantic pass score');
         if (liveStudyPlan) receiptLines.push('autonomous study scheduled between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
       } catch { /* receipt only */ }
-      b.append(receiptDetails('Receipts · step ' + step + kept + ' · tap to expand', receiptLines));
+      if (kept) receiptLines.push(kept.slice(3));
+      b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts', receiptLines));
       if (liveStudyPlan) scheduleAutonomousStudy(liveStudyPlan, b);
       if (r.text.trim() === '') note('She produced no words this turn (an empty reply). Nothing was put in her place.');
       signal('reply');
@@ -1832,12 +1941,21 @@
     if (!brain && !guestMouth()) { note(loading ? 'Her brain is still loading. Your message is still in the box; send it once she\'s ready.' : 'Load her brain first (the button above). Your message is still in the box.'); return; }
     clearTimeout(composerSaveTimer);
     savePending(text, true);
+    dismissStarters(); rememberVisit();
     msg.value = ''; msg.style.height = '';
     talk(text);
   }
   send.addEventListener('click', submitMessage);
   msg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submitMessage(); } });
   let composerSaveTimer = null;
+  function syncTalkViewport() {
+    if (window.visualViewport && document.activeElement === msg)
+      document.documentElement.style.setProperty('--talk-vh', Math.round(window.visualViewport.height) + 'px');
+    else document.documentElement.style.removeProperty('--talk-vh');
+  }
+  window.visualViewport?.addEventListener('resize', syncTalkViewport, { passive: true });
+  msg.addEventListener('focus', syncTalkViewport);
+  msg.addEventListener('blur', syncTalkViewport);
   let composerMeasureKey = '';
   msg.addEventListener('input', () => {
     // Typing beside a resident model does near-zero work: no forced
@@ -1877,6 +1995,11 @@
       transcriptVerifiedRoot = receipt.rootHash;
       transcriptVerifiedPages = 0;
       window.__zerefTranscriptStats = receipt;
+      const empty = document.createElement('div'); empty.id = 'chat-empty'; empty.className = 'chat-empty';
+      const title = document.createElement('b'); title.textContent = 'Say hello.';
+      const intro = document.createElement('p'); intro.append(title, document.createElement('br'), 'Your earlier immutable pages stay archived on this device.'); empty.append(intro);
+      log.replaceChildren(empty);
+      window.__zerefOpenSection?.('talk', false);
       note('Started a new conversation. Earlier immutable archive pages remain stored but are not included in this thread.');
     } catch (err) { note('Could not start a fresh conversation: ' + (err && err.message ? err.message : 'storage unavailable')); }
   });
@@ -1976,7 +2099,23 @@
   (function () {
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
     if (!tabs.length) return;
+    var sheet = $('settings-sheet'), settingsPanel = $('panel-settings');
+    var activeRoute = 'tab-talk';
     function activate(id, focusTab) {
+      if (id === 'tab-settings' && sheet && settingsPanel) {
+        settingsPanel.hidden = false;
+        if (!sheet.open) sheet.showModal();
+        return;
+      }
+      if (settingsPanel) settingsPanel.hidden = true;
+      if (sheet && sheet.open) sheet.close();
+      activeRoute = id;
+      document.body.classList.toggle('talk-active', id === 'tab-talk');
+      var navCurrent = id === 'tab-talk' ? 'habit-talk' : id === 'tab-create' ? 'habit-create' : 'habit-explore';
+      document.querySelectorAll('.habit-nav button').forEach((button) => {
+        if (button.id === navCurrent) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
       var next = null;
       tabs.forEach(function (b) {
         var on = b.id === id;
@@ -1987,8 +2126,17 @@
         if (panel) panel.hidden = !on;
       });
       if (!next) return;
-      if (focusTab) next.focus();
+      if (focusTab && !next.closest('[hidden]')) next.focus();
+      if (id !== 'tab-talk') window.scrollTo(0, 0);
     }
+    $('settings-close')?.addEventListener('click', () => sheet?.close());
+    sheet?.addEventListener('close', () => {
+      if (settingsPanel.hidden) return;
+      settingsPanel.hidden = true;
+      const route = { 'tab-talk': 'talk', 'tab-create': 'create', 'tab-info': 'guide', 'tab-zeref': 'senses', 'tab-growth': 'growth', 'tab-math': 'eternity', 'tab-receipts': 'receipts' }[activeRoute] || 'talk';
+      try { window.history.replaceState(null, '', '#' + route); } catch {}
+      $('settings-open')?.focus({preventScroll: true});
+    });
     tabs.forEach(function (b, i) {
       b.addEventListener('click', function () { activate(b.id, false); });
       b.addEventListener('keydown', function (e) {
@@ -2018,6 +2166,10 @@
       }
     }
     activate(start, false);
+    if (hash && start !== 'tab-talk') {
+      const target = $(hash);
+      if (target) { const detail = target.closest('details'); if (detail) detail.open = true; }
+    }
   })();
 
   // Cosmic sections, bit by bit: nine plain sections over the same
@@ -2031,13 +2183,15 @@
       guide: ['info', 'info'], talk: ['talk', 'panel-talk'], call: ['talk', 'panel-talk'],
       create: ['create', 'create-continuant'], senses: ['zeref', 'senses'],
       growth: ['growth', 'panel-growth'], eternity: ['math', 'math'],
-      planetary: ['planetary', 'panel-planetary'], receipts: ['receipts', 'receipts-index'],
-      settings: ['settings', 'settings'], models: ['settings', 'panel-models']
+      planetary: ['settings', 'panel-planetary'], receipts: ['receipts', 'receipts-index'],
+      settings: ['settings', 'settings'], models: ['settings', 'panel-models'],
+      math: ['math', 'math'], info: ['info', 'info'], zeref: ['zeref', 'senses']
     };
     var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-section]'));
     var routing=false;
     function open(name, scroll, activated=false) {
       var route = aliases[name]; if (!route) return false;
+      const explore = $('explore-sheet'); if (explore?.open) explore.close();
       var tab = $('tab-' + route[0]); if(tab&&!activated){routing=true;try{tab.click()}finally{routing=false}}
       buttons.forEach(function (b) {
         if (b.getAttribute('data-section') === (name==='models'?'settings':name)) b.setAttribute('aria-current', 'true');
@@ -2045,12 +2199,13 @@
       });
       var note = $('section-note');
       if (note) note.textContent = name.charAt(0).toUpperCase() + name.slice(1) + ' · Open a section when you need it.';
-      try { history.replaceState(null, '', '#' + name); } catch (e) { /* hash is a courtesy */ }
+      try { window.history.replaceState(null, '', '#' + name); } catch (e) { /* hash is a courtesy */ }
       if (name === 'create') her54ReceiptPoll();
       if(name==='models'){const shelf=$('model-shelf-settings');if(shelf)shelf.open=true;window.__zerefLoadGroup?.('models');}
-      if (name === 'settings') { const n=$('settings-storage-meter'); if(n)navigator.storage?.estimate?.().then(e=>{n.textContent=Number.isFinite(e?.quota)&&Number.isFinite(e?.usage)?Math.round(e.usage/1048576)+' MiB used / '+Math.round(e.quota/1048576)+' MiB browser quota':'Browser storage quota unavailable'}).catch(()=>{n.textContent='Browser storage quota unavailable'}); }
+      if (name === 'planetary') $('panel-planetary').open = true;
+      if (name === 'settings' || name === 'planetary') { const n=$('settings-storage-meter'); if(n)navigator.storage?.estimate?.().then(e=>{n.textContent=Number.isFinite(e?.quota)&&Number.isFinite(e?.usage)?Math.round(e.usage/1048576)+' MiB used / '+Math.round(e.quota/1048576)+' MiB browser quota':'Browser storage quota unavailable'}).catch(()=>{n.textContent='Browser storage quota unavailable'}); }
       if (name === 'call' && scroll) { $('call-open').click(); return true; }
-      if (scroll) {
+      if (scroll && name !== 'talk' && name !== 'settings') {
         var target = $(route[1]);
         if (target) setTimeout(function () { target.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60);
       }
@@ -2061,13 +2216,15 @@
     });
     document.querySelectorAll('[data-open-section]').forEach(b=>b.addEventListener('click',()=>open(b.getAttribute('data-open-section'),true)));
     $('settings-models-link')?.addEventListener('click',()=>open('models',true));
+    $('habit-explore')?.addEventListener('click', () => $('explore-sheet')?.showModal());
+    $('explore-close')?.addEventListener('click', () => $('explore-sheet')?.close());
     $('settings-evict-models')?.addEventListener('click',async ()=>{
       if(peakBusy()||modelResident()){alert('Stop the active model first.');return}
       if(!confirm('Delete older saved model downloads and helper copies? Zeref’s current pinned copy and conversations stay untouched.'))return;
       try{const m=await import('./model-preflight.mjs?v=profile2');const r=await m.evictStaleModelCaches({keepBrainSha:manifest?.onnx?.sha256,teacherMode:'all'});$('settings-storage-meter').textContent=m.evictReceiptText(r)||'No matching saved files found.'}catch{$('settings-storage-meter').textContent='Storage cleanup unavailable.'}
     });
     var hash = (location.hash || '').slice(1);
-    if (aliases[hash]) open(hash, false);else if(hash==='panel-models')open('models',false);
+    if (aliases[hash]) open(hash, false);else if(hash==='panel-models')open('models',false);else if(hash==='panel-planetary')open('planetary',false);
     window.__zerefOpenSection = open;
   })();
 
@@ -2081,7 +2238,7 @@
         if (step === 'call') { e.preventDefault(); var c = $('call-open'); if (c) c.click(); }
         else if (step === 'create') { e.preventDefault(); if (window.__zerefOpenSection) window.__zerefOpenSection('create', true); }
         else if (step === 'senses') { e.preventDefault(); if (window.__zerefOpenSection) window.__zerefOpenSection('senses', true); }
-        else if (step === 'talk') { e.preventDefault(); var m = $('msg'); if (m) m.focus(); }
+        else if (step === 'talk') { e.preventDefault(); window.__zerefOpenSection?.('talk', false); var m = $('msg'); if (m) m.focus(); }
       });
     });
   })();
@@ -2239,7 +2396,7 @@
     function loadCallUi() {
       if (callUi) return Promise.resolve(callUi);
       if (!callLoadPromise) {
-        callLoadPromise = import('./zeref-call.mjs?v=call1').then(function (mod) {
+        callLoadPromise = import('./zeref-call.mjs?v=permissions1').then(function (mod) {
           callUi = mod.initCallExperience({ bargeIn: function () { bargeIn(); } });
           return callUi;
         }).catch(function () { callLoadPromise = null; return null; });
@@ -2258,7 +2415,7 @@
       else if (callOpen) setCallState('Interrupted. Tap Listen and talk, she stopped.', 'interrupted');
       return wasSpeaking;
     }
-    var cameraStream = null, cameraTimer = null, lastBrightness = null;
+    var cameraStream = null, cameraTimer = null, callSightGray = null, callSightSummary = null, cameraPending = false, cameraEpoch = 0;
     function save() { try { localStorage.setItem(KEY, JSON.stringify(voice)); } catch (e) { /* visit only */ } }
     function setCallState(text, mode) {
       var n = $('call-state'); if (n) n.textContent = text;
@@ -2342,15 +2499,20 @@
       listening = false;
       var mic = $('mic'); if (mic) mic.setAttribute('aria-pressed', 'false');
       var listen = $('call-listen'); if (listen) { listen.setAttribute('aria-pressed', 'false'); listen.textContent = 'Listen'; }
-      if (recognition) { try { recognition.stop(); } catch (e) { /* already stopped */ } recognition = null; }
+      if (recognition) {
+        var previous = recognition; recognition = null;
+        try { previous.onresult = null; previous.onend = null; previous.onerror = null; if (previous.abort) previous.abort(); else previous.stop(); } catch (e) { /* already stopped */ }
+      }
     }
     function startListening() {
       if (!SR) { setCallState('Mic dictation is Unavailable in this browser. Type in Talk instead.', ''); if (micStatus) micStatus.textContent = 'Mic dictation is Unavailable in this browser. Nothing is listening.'; return; }
       if (listening) { stopListening(); if (callUi) callUi.dispatch('stop_listening', 'Listening stopped. Feed off means silence.'); else if (callOpen) setCallState('Listening stopped. Feed off means silence.', ''); return; }
       if (speakingNow || ('speechSynthesis' in window && speechSynthesis.speaking)) bargeIn();
       recognition = new SR();
+      var thisRecognition = recognition;
       recognition.lang = 'en-US'; recognition.interimResults = true; recognition.continuous = false;
       recognition.onresult = function (e) {
+        if (!listening || recognition !== thisRecognition) return;
         var text = '';
         for (var i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
         msg.value = text; msg.dispatchEvent(new Event('input', { bubbles: true }));
@@ -2362,8 +2524,8 @@
           submitMessage();
         }
       };
-      recognition.onerror = function (e) { stopListening(); setCallState('Mic stopped: ' + (e && e.error ? e.error : 'unavailable') + '. Nothing was sent.', ''); };
-      recognition.onend = function () { if (listening) stopListening(); };
+      recognition.onerror = function (e) { if (recognition !== thisRecognition) return; stopListening(); setCallState('Mic stopped: ' + (e && e.error ? e.error : 'unavailable') + '. Nothing was sent.', ''); };
+      recognition.onend = function () { if (recognition === thisRecognition && listening) stopListening(); };
       try {
         recognition.start(); listening = true;
         if (callUi) callUi.dispatch('listen', 'Listening. Speak now. Dictation on this device, tap Listen again to stop.');
@@ -2375,45 +2537,79 @@
     var micBtn = $('mic'); if (micBtn) micBtn.addEventListener('click', startListening);
     var listenBtn = $('call-listen'); if (listenBtn) listenBtn.addEventListener('click', startListening);
     function stopCamera() {
+      cameraEpoch++; cameraPending = false;
       if (cameraTimer) { clearInterval(cameraTimer); cameraTimer = null; }
       if (cameraStream) { cameraStream.getTracks().forEach(function (t) { t.stop(); }); cameraStream = null; }
-      lastBrightness = null;
+      callSightGray = null; callSightSummary = null;
       var v = $('call-preview'); if (v) { v.hidden = true; v.srcObject = null; }
       var b = $('call-camera'); if (b) { b.setAttribute('aria-pressed', 'false'); b.textContent = 'Camera numbers: off'; }
       var m = $('call-measured'); if (m) m.textContent = 'Camera and mic numbers: off. Feed off means silence, no numbers are made.';
     }
+    function callSightActive() {
+      return !!(callOpen && !document.hidden && cameraStream
+        && $('call-camera')?.getAttribute('aria-pressed') === 'true'
+        && cameraStream.getVideoTracks().some(track => track.readyState === 'live' && track.enabled && !track.muted));
+    }
+    window.__zerefFreshCallSight = () => {
+      if (!callSightActive() || !callSightSummary) return null;
+      const age = Date.now() - callSightSummary.updatedAt;
+      return age >= 0 && age <= 3000 ? { ...callSightSummary } : null;
+    };
+    window.__zerefStopCallMedia = kind => {
+      if (kind === 'camera' || kind === 'all') stopCamera();
+      if (kind === 'microphone' || kind === 'all') {
+        stopListening(); callUi?.stopMicNumbers?.('Turned off in Permissions.');
+      }
+    };
+    window.addEventListener('pagehide', () => window.__zerefStopCallMedia('all'));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) window.__zerefStopCallMedia('all'); });
     var cameraBtn = $('call-camera');
     if (cameraBtn) cameraBtn.addEventListener('click', async function () {
-      if (cameraStream) { stopCamera(); return; }
+      if (cameraStream || cameraPending) { stopCamera(); return; }
       if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
         var m0 = $('call-measured'); if (m0) m0.textContent = 'Camera is Unavailable in this browser. Sight stays off and labelled. Nothing was captured.';
         return;
       }
+      const epoch = ++cameraEpoch; cameraPending = true;
+      cameraBtn.textContent = 'Cancel camera request';
       try {
-        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        if (epoch !== cameraEpoch || !callOpen || document.hidden) {
+          stream.getTracks().forEach(track => track.stop()); return;
+        }
+        cameraPending = false; cameraStream = stream;
+        stream.getTracks().forEach(track => track.addEventListener('ended', () => { if (cameraStream === stream) stopCamera(); }, { once: true }));
         var v = $('call-preview'); v.srcObject = cameraStream; v.hidden = false; await v.play();
+        if (epoch !== cameraEpoch || cameraStream !== stream) return;
+        const { analyzeFrame } = await import('./field-perception.mjs');
+        if (epoch !== cameraEpoch || cameraStream !== stream) return;
         cameraBtn.setAttribute('aria-pressed', 'true'); cameraBtn.textContent = 'Camera numbers: on';
-        var canvas = document.createElement('canvas'); canvas.width = 32; canvas.height = 24;
+        var canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 48;
         var ctx = canvas.getContext('2d', { willReadFrequently: true });
         var sample = function () {
-          if (!cameraStream || !ctx || v.readyState < 2) return;
-          ctx.drawImage(v, 0, 0, 32, 24);
-          var data = ctx.getImageData(0, 0, 32, 24).data, sum = 0, n = 0;
-          for (var i = 0; i < data.length; i += 16) { sum += (data[i] + data[i + 1] + data[i + 2]) / 765; n++; }
-          var brightness = n ? sum / n : 0;
-          var motion = lastBrightness === null ? 0 : Math.min(1, Math.abs(brightness - lastBrightness) * 4);
-          lastBrightness = brightness;
-          var m = $('call-measured');
-          if (m) m.textContent = 'MEASURED on this device: light ' + brightness.toFixed(3) + ', motion ' + motion.toFixed(3) + '. Numbers only, no image saved or sent.';
+          if (!callSightActive() || !ctx || v.readyState < 2) { callSightSummary = null; callSightGray = null; return; }
+          try {
+            ctx.drawImage(v, 0, 0, 64, 48);
+            const data = ctx.getImageData(0, 0, 64, 48).data;
+            const a = analyzeFrame(data, callSightGray, 64, 48);
+            callSightGray = a.gray;
+            callSightSummary = { label: 'MEASURED', brightness: a.brightness, hue: a.hue,
+              motion: a.motion, gazeX: a.gazeX, gazeY: a.gazeY, updatedAt: Date.now() };
+            const m = $('call-measured');
+            if (m) m.textContent = 'MEASURED on this device: light ' + a.brightness.toFixed(3)
+              + ', motion ' + a.motion.toFixed(3) + '. Numbers only, no image saved or sent.';
+          } catch { callSightGray = null; callSightSummary = null; }
         };
         sample(); cameraTimer = setInterval(sample, 1000);
       } catch (e) {
+        if (epoch !== cameraEpoch) return;
         stopCamera();
         var m1 = $('call-measured'); if (m1) m1.textContent = 'Camera permission was not given. Sight stays off. Nothing was captured.';
       }
     });
     var openBtn = $('call-open'), screen = $('call-screen'), endBtn = $('call-end');
     if (openBtn && screen) openBtn.addEventListener('click', function () {
+      window.__zerefOpenSection?.('talk', false);
       callOpen = true; screen.hidden = false;
       try {
         var AC = window.AudioContext || window.webkitAudioContext;

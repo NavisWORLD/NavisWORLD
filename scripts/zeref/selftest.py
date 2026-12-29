@@ -357,9 +357,10 @@ check(all(x in html for x in ('id="status-chips"', 'id="chip-diary"', 'id="chip-
       and html.count('class="status-card" id="card-') == 5 and 'hidden>' in html
       and "zeref-status-cards-v1" in js and "DIARY_URL" in js and "PIN_URL" in js
       and ".top{position:static" in css and ".tabs{position:sticky" in css
-      and html.index('id="status-chips"') < html.index('id="panel-talk"'),
-      "compact cosmic header: chips by default, diary/pinned/spark cards are collapsed details with their own Settings toggles persisted on device, header never sticky over Talk, diary and pin read direct fresher sources")
-check(all(x in html for x in ('class="skip-link"', 'class="avatar-ring"', 'data-focus-msg', 'id="chat-empty"',
+      and html.index('id="status-chips"') > html.index('id="panel-growth"')
+      and 'id="chat-status"' in html and 'class="habit-nav"' in html,
+      "compact cosmic header: one status line; detailed chips and diary/pinned/spark cards in Growth, settings toggles persisted on device, diary and pin read direct fresher sources")
+check(all(x in html for x in ('class="skip-link"', 'class="avatar-ring"', 'id="habit-talk"', 'id="chat-empty"',
       'class="wake-steps"', 'class="mode-legend"', 'id="status-retry"', 'id="settings-help"'))
       and "LESSON_URL" in js and "evidence/zeref-talk-lessons/dialogue.jsonl" in js
       and "Lessons: unavailable" in js and "status-retry-button" in js

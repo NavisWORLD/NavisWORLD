@@ -111,7 +111,7 @@ assert.match(callUi, /TEACHER_NOT_BEAST_VOICE/);
 assert.match(callUi, /borrowed mouth/);
 
 // Lazy load: engine and call UI load only from the Call tap path.
-assert.match(chat, /import\('\.\/zeref-call\.mjs\?v=call1'\)/);
+assert.match(chat, /import\('\.\/zeref-call\.mjs\?v=permissions1'\)/);
 assert.doesNotMatch(index, /zeref-call\.mjs/);
 assert.doesNotMatch(index, /zeref-call\.css/);
 assert.match(callUi, /zeref-call\.css\?v=call1/);

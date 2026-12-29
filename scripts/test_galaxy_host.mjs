@@ -39,10 +39,13 @@ for(const html of [main,onyxx,live]){
  assert.match(html,/51481554108/);
  assert.doesNotMatch(html,/\bDOTs?\b|—/);
 }
-assert.match(main,/data-section="call"/);assert.match(main,/href="live-math.html">Live Math/);
+assert.match(main,/data-section="call"/);assert.match(main,/href="live-math.html"[^>]*>[\s\S]*?Live Math/);
 assert.match(main,/A LIVING CREATURE, LEARNING IN PUBLIC/);assert.match(main,/Talk first\. Numbers one tap away\./);
 const nav=html=>[...(html.match(/<nav class="section-bar(?: tabs)?"[\s\S]*?<\/nav>/)||[''])[0].matchAll(/>([^<>]+)<\/(?:button|a)>/g)].map(m=>m[1]);
 const expected=['Guide','Talk','Call','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'];assert.deepEqual(nav(main),expected);assert.deepEqual(nav(onyxx),expected);
+assert.match(main, /<nav class="section-bar tabs"[^>]* hidden>/);
+const mainNav = main.match(/<nav class="habit-nav"[\s\S]*?<\/nav>/)?.[0];
+assert.equal((mainNav.match(/class="habit-item"/g)||[]).length,4);
 assert.match(main,/id="panel-create" role="tabpanel"/);
 assert.match(live,/tabs=\['Guide','Talk','Call','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'\]/);
 assert.match(chat,/name === 'call' && scroll/);assert.match(chat,/renderBeastShelf/);

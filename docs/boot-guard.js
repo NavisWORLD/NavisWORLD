@@ -163,9 +163,9 @@
     settings: ['onyxx-device-compute.mjs?v=devicewire1'],
     providers: ['onyxx-providers.mjs?v=talkfix1'],
     memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],
-    math: ['onyxx-sender.mjs?v=talkfix1', 'onyxx-ledger.js?v=sections1'],
+    math: ['onyxx-sender.mjs?v=permissions1', 'onyxx-ledger.js?v=sections1'],
     ledger: ['onyxx-ledger.js?v=sections1'],
-    zeref: ['moonwraith/lazy-panel.mjs?v=talkfix1']
+    zeref: ['onyxx-sender.mjs?v=permissions1', 'moonwraith/lazy-panel.mjs?v=talkfix1']
   };
   var loaded = {};
   function loadGroup(name) {

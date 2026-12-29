@@ -7,6 +7,10 @@ const index = read('docs/index.html');
 const onyxx = read('docs/onyxx-console.html');
 const live = read('docs/live-math.html');
 const shell = read('docs/galaxy-shell.css');
+const habit = read('docs/chat-first.css');
+assert.match(habit, /#panel-talk \.log\{flex:1 1 0;min-height:0;overflow:auto/);
+assert.match(habit, /talk-active \.app\{height:var\(--talk-vh,100dvh\)/);
+assert.match(index, /id="zeref-permissions-open"/);
 const pages = { index, onyxx, live };
 
 // No em dashes, shared shell cache version, DOM budget preserved.
@@ -16,7 +20,7 @@ for (const [name, html] of Object.entries(pages)) {
 }
 assert.ok(!shell.includes('\u2014'), 'shell has no em dash');
 const tags = html => (html.match(/<[a-zA-Z]/g) || []).length;
-assert.ok(tags(index) <= 680, 'index DOM budget ' + tags(index));
+assert.ok(tags(index) <= 750, 'index DOM budget ' + tags(index));
 assert.ok(tags(onyxx) <= 900, 'onyxx DOM budget ' + tags(onyxx));
 
 // Talk first on main and live-math: Talk panel and composer come before
@@ -29,6 +33,8 @@ assert.ok(live.indexOf('id="draft"') > live.indexOf('id="talk"'));
 
 // One public nav row and one Settings and one Planetary entry per page.
 assert.strictEqual((index.match(/class="section-bar/g) || []).length, 1);
+assert.match(index, /<nav class="section-bar tabs"[^>]* hidden>/);
+assert.strictEqual((index.match(/class="habit-item"/g)||[]).length,4);
 assert.strictEqual((onyxx.match(/class="section-bar"/g) || []).length, 1);
 assert.strictEqual((live.match(/id="nav"/g) || []).length, 1);
 for (const id of ['tab-settings', 'tab-planetary', 'panel-settings', 'panel-planetary']) {
