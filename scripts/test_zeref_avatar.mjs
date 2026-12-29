@@ -71,6 +71,18 @@ assert.equal(local.sources.verifiedFastDelta,.04);
 assert.ok(local.motion.glowOpacity>.12);
 assert.ok(Object.values(local.sources).every(v=>v===null || ['string','number','boolean'].includes(typeof v))); // scalar-only receipt
 assert.equal(buildAvatarReceipt({turn,nowMs:nowMs+120001}).status,'STALE');
+const sparseState = [null,...Array(53).fill(.6)];
+const sparseTurn = {...turn,her54:{state:sparseState,tick:3,observed:53}};
+const sparse = buildAvatarReceipt({turn:sparseTurn,nowMs});
+assert.equal(sparse.status,'FRESH');
+assert.equal(sparse.sources.stateObservedCount,53);
+assert.equal(sparse.sources.localStateObservedMask,'0'+'1'.repeat(53));
+assert.ok(Math.abs(sparse.sources.stateRms - Math.sqrt(53*.36/54))<1e-12);
+assert.equal(sparse.sources.verifiedFastDelta,.04);
+assert.equal(buildAvatarReceipt({turn:{...sparseTurn,her54:{...sparseTurn.her54,observed:54}},nowMs}).status,'ABSENT');
+assert.equal(buildAvatarReceipt({turn:{...sparseTurn,her54:{...sparseTurn.her54,state:Array(54).fill(null),observed:0}},nowMs}).status,'ABSENT');
+assert.equal(buildAvatarReceipt({turn:sparseTurn,nowMs:nowMs+120001}).status,'STALE');
+
 const unverified=buildAvatarReceipt({turn:{...turn,hebbian:{...turn.hebbian,readback_verified:false}},nowMs});
 assert.equal(unverified.sources.verifiedFastDelta,null);
 assert.equal(unverified.motion.glowOpacity,0);
