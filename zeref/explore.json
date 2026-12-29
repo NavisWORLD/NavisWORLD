@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-explore/v1",
- "explored_at": "2026-12-29T00:17:39Z",
+ "explored_at": "2026-12-29T21:55:15Z",
  "source": "GitHub REST API /users/NavisWORLD/repos (public only)",
  "repo_count": 31,
  "repos": [
@@ -11,7 +11,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-29T00:17:20Z",
+   "pushed_at": "2026-12-29T21:55:14Z",
    "fork": false,
    "archived": false
   },
@@ -22,7 +22,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-29T00:10:02Z",
+   "pushed_at": "2026-12-29T21:48:16Z",
    "fork": false,
    "archived": false
   },
@@ -352,7 +352,7 @@
   "status": 402,
   "reply": null,
   "step": null,
-  "at": "2026-12-29T00:17:40Z",
+  "at": "2026-12-29T21:55:16Z",
   "training_eligible": null
  }
 }
