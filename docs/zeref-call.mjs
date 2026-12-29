@@ -29,6 +29,7 @@ export function initCallExperience(hooks) {
   let lastReceipt = null;
   let audioCtx = null;
   let micStream = null;
+  let micPending = false, micEpoch = 0;
   let micTimer = null;
   let analyser = null;
 
@@ -171,10 +172,14 @@ export function initCallExperience(hooks) {
   }
 
   function stopMicNumbers(reason) {
+    micEpoch++; micPending = false;
     if (micTimer) { clearInterval(micTimer); micTimer = null; }
     if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
     analyser = null;
     ring.clear();
+    lastSummary = null; lastSummaryAt = 0;
+    const mimic = $('call-mimic'); if (mimic) mimic.disabled = true;
+    window.dispatchEvent(new Event('zeref-call-media-state'));
     const btn = $('call-mic-numbers');
     if (btn) { btn.setAttribute('aria-pressed', 'false'); btn.textContent = 'Mic numbers: off'; }
     const sense = $('call-sense');
@@ -182,16 +187,32 @@ export function initCallExperience(hooks) {
   }
 
   async function toggleMicNumbers() {
-    if (micStream) { stopMicNumbers('Feed off means silence.'); return; }
+    if (micStream || micPending) { stopMicNumbers('Feed off means silence.'); return; }
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
       const sense = $('call-sense');
       if (sense) sense.textContent = 'Audio senses: Unavailable in this browser. Nothing is listening, no numbers are made.';
       return;
     }
+    const epoch = ++micEpoch;
+    micPending = true;
+    const pendingBtn = $('call-mic-numbers'); if (pendingBtn) pendingBtn.textContent = 'Cancel mic request';
+    window.dispatchEvent(new Event('zeref-call-media-state'));
     try {
-      await unlockAudio();
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      // Both calls begin on the same explicit tap, not on load or after a
+      // permission query. Off/hidden/call-end cancels a pending acquisition.
+      const unlocking = unlockAudio();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (epoch !== micEpoch || !micPending || document.hidden) {
+        stream.getTracks().forEach(t => t.stop()); return;
+      }
+      micStream = stream;
+      stream.getTracks().forEach(t => t.addEventListener('ended', () => {
+        if (epoch === micEpoch) stopMicNumbers('Microphone access ended.');
+      }, { once: true }));
+      await unlocking;
+      if (epoch !== micEpoch || !micPending) return;
       if (!audioCtx) throw new Error('AudioContext unavailable');
+      micPending = false;
       const source = audioCtx.createMediaStreamSource(micStream);
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 2048;
@@ -199,6 +220,7 @@ export function initCallExperience(hooks) {
       const buf = new Float32Array(analyser.fftSize);
       const btn = $('call-mic-numbers');
       if (btn) { btn.setAttribute('aria-pressed', 'true'); btn.textContent = 'Mic numbers: on'; }
+      window.dispatchEvent(new Event('zeref-call-media-state'));
       micTimer = setInterval(() => {
         if (!analyser) return;
         analyser.getFloatTimeDomainData(buf);
@@ -217,7 +239,7 @@ export function initCallExperience(hooks) {
         if (mimic) mimic.disabled = !lastSummary;
       }, 250);
     } catch {
-      stopMicNumbers('Mic permission was not given. Nothing was captured.');
+      if (epoch === micEpoch) stopMicNumbers('Mic permission was not given. Nothing was captured.');
     }
   }
 
@@ -270,6 +292,7 @@ export function initCallExperience(hooks) {
       });
     }
     window.addEventListener('pagehide', () => stopMicNumbers('Page hidden, mic numbers off.'));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stopMicNumbers('Page hidden, mic numbers off.'); });
   }
 
   const api = {
@@ -279,6 +302,7 @@ export function initCallExperience(hooks) {
     dispatch,
     prosodyFor,
     stopMicNumbers,
+    mediaStatus: () => ({ active: !!micStream && !micPending && micStream.getTracks().some(t => t.readyState === 'live'), pending: micPending }),
     get state() { return machine.state; },
     get profile() { return profile; },
     end() {

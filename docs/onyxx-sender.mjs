@@ -39,13 +39,12 @@ import {
   buildOnyxxSummary,
   isNumericOnyxxSummary,
   getOptIn,
-  optInReceipt,
+  setSightOptIn,
+  setSoundOptIn,
+  OPTIN_KEY,
   ONYXX_SCHEMA,
 } from './onyxx-sensors.mjs';
 import {
-  loadOnyxxToggles,
-  tapSightToggle,
-  tapSoundToggle,
   onyxxNote,
   announceOnyxxOptIn,
 } from './onyxx-toggles.mjs';
@@ -73,6 +72,10 @@ const sight = {
   timer: null,
   analysis: null,
   running: false,
+  pending: false,
+  epoch: 0,
+  analysisAt: 0,
+  lastResult: null,
 };
 const sound = {
   stream: null,
@@ -82,26 +85,47 @@ const sound = {
   timer: null,
   analysis: null,
   running: false,
+  pending: false,
+  epoch: 0,
+  analysisAt: 0,
+  lastResult: null,
 };
 
 let latestSummary = null;
 let latestSummaryAt = 0;
 let latestNotice = '';
+let latestNoticeAt = 0;
 let prevPerception = null;
-// The opt-in receipt the feeds are actually following right now. It is
-// set by applyOptIn from the announced receipt, so the summaries never
-// disagree with the feed that produced them. Falls back to storage.
-let appliedOptIn = null;
+// The stored choice is a preference, never an OS grant or an active feed.
+// On load/reload and after hiding the page all capture is off until a new
+// contextual tap. Only channels with an actual live track may be sampled.
+const channels = { sight, sound };
+const FRESH_MS = 5000;
 
-function optIn() {
-  if (appliedOptIn) return appliedOptIn;
-  try { return getOptIn(); } catch { return { sight: false, sound: false }; }
+function live(channel) {
+  return channel.running && !!channel.stream &&
+    channel.stream.getTracks().some(track => track.readyState === 'live');
 }
-
+function freshAnalysis(channel) {
+  return live(channel) && channel.analysis && Date.now() - channel.analysisAt <= FRESH_MS
+    ? channel.analysis : null;
+}
+function optIn() {
+  return { sight: live(sight), sound: live(sound) };
+}
+export function getLocalSenseStatus() {
+  return Object.fromEntries(Object.entries(channels).map(([key, channel]) => [key, {
+    active: live(channel), pending: channel.pending, lastResult: channel.lastResult,
+    fresh: !!freshAnalysis(channel), preferred: getOptIn()[key] === true,
+  }]));
+}
+function notify() {
+  window.dispatchEvent(new CustomEvent('zeref-senses-state', { detail: getLocalSenseStatus() }));
+}
 function publish() {
   const summary = buildOnyxxSummary({
-    sightAnalysis: sight.analysis,
-    soundAnalysis: sound.analysis,
+    sightAnalysis: freshAnalysis(sight),
+    soundAnalysis: freshAnalysis(sound),
     worldLight: null,
     optIn: optIn(),
   });
@@ -109,7 +133,7 @@ function publish() {
   latestSummary = summary;
   latestSummaryAt = Date.now();
   try {
-    window.__zerefOnyxx = { summary, notice: latestNotice, updatedAt: Date.now() };
+    window.__zerefOnyxx = { summary, notice: Date.now() - latestNoticeAt <= FRESH_MS ? latestNotice : '', updatedAt: Date.now() };
     window.dispatchEvent(new CustomEvent('zeref-onyxx-summary', { detail: summary }));
   } catch { /* no window event path: the panel readout below still updates */ }
   renderReadout();
@@ -118,13 +142,15 @@ function publish() {
 
 function checkNotice() {
   const p = {};
-  if (sight.analysis) Object.assign(p, sight.analysis);
-  if (sound.analysis) Object.assign(p, sound.analysis);
-  if (!sight.analysis && !sound.analysis) return;
+  const sightNow = freshAnalysis(sight), soundNow = freshAnalysis(sound);
+  if (sightNow) Object.assign(p, sightNow);
+  if (soundNow) Object.assign(p, soundNow);
+  if (!sightNow && !soundNow) return;
   const n = notice(p, prevPerception);
   prevPerception = p;
   if (!n) return;
   latestNotice = noticePrompt(n);
+  latestNoticeAt = Date.now();
   try {
     if (window.__zerefOnyxx) window.__zerefOnyxx.notice = latestNotice;
     window.dispatchEvent(new CustomEvent('zeref-onyxx-notice', { detail: { notice: n, text: latestNotice } }));
@@ -134,9 +160,9 @@ function checkNotice() {
 }
 
 function sightTick() {
-  if (!sight.running || !sight.video || !sight.ctx) return;
+  if (!live(sight) || !sight.video || !sight.ctx) { publish(); return; }
   try {
-    if (sight.video.readyState < 2) return;
+    if (sight.video.readyState < 2) { publish(); return; }
     sight.ctx.drawImage(sight.video, 0, 0, SAMPLE_W, SAMPLE_H);
     const data = sight.ctx.getImageData(0, 0, SAMPLE_W, SAMPLE_H).data;
     const a = analyzeFrame(data, sight.prevGray, SAMPLE_W, SAMPLE_H);
@@ -148,35 +174,56 @@ function sightTick() {
       gazeX: a.gazeX,
       gazeY: a.gazeY,
     };
+    sight.analysisAt = Date.now();
     publish();
     checkNotice();
-  } catch { /* one bad frame never kills the feed */ }
+  } catch { publish(); /* invalid frame is not a new measurement */ }
 }
 
 function soundTick() {
-  if (!sound.running || !sound.analyser || !sound.buf) return;
+  if (!live(sound) || !sound.analyser || !sound.buf || sound.audioCtx?.state !== 'running') { publish(); return; }
   try {
     sound.analyser.getFloatTimeDomainData(sound.buf);
     const a = analyzeAudio(sound.buf, sound.audioCtx.sampleRate);
     sound.analysis = { loudness: a.loudness, pitchHz: a.pitchHz };
+    sound.analysisAt = Date.now();
     publish();
     checkNotice();
-  } catch { /* one bad sample never kills the feed */ }
+  } catch { publish(); /* invalid sample is not a new measurement */ }
 }
 
-async function startSight() {
-  if (sight.running) return true;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    throw new Error('Camera is not available in this browser.');
-  }
+function persistChoice(name, on) {
+  const receipt = name === 'sight' ? setSightOptIn(on) : setSoundOptIn(on);
+  announceOnyxxOptIn(receipt);
+  return receipt;
+}
+function stopTracks(stream) {
+  stream?.getTracks().forEach(track => track.stop());
+}
+function stillWanted(channel, epoch) {
+  return channel.epoch === epoch && channel.pending && !document.hidden;
+}
+function listenForEnd(channel, name, epoch) {
+  channel.stream.getTracks().forEach(track => track.addEventListener('ended', () => {
+    if (channel.epoch === epoch) {
+      setLocalSense(name, false);
+      channel.lastResult = 'ended';
+      notify();
+    }
+  }, { once: true }));
+}
+async function startSight(epoch) {
   const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  if (!stillWanted(sight, epoch)) { stopTracks(stream); return false; }
   const video = $('senses-preview');
-  if (!video) { stream.getTracks().forEach((t) => t.stop()); throw new Error('Senses panel is missing.'); }
+  if (!video) { stopTracks(stream); throw new Error('Senses panel is missing.'); }
   sight.stream = stream;
+  listenForEnd(sight, 'sight', epoch);
   sight.video = video;
   video.srcObject = stream;
   video.hidden = false;
-  try { await video.play(); } catch { /* preview play is best effort; sampling still runs */ }
+  try { await video.play(); } catch { /* preview best effort */ }
+  if (!stillWanted(sight, epoch)) { stopTracks(stream); return false; }
   sight.canvas = sight.canvas || document.createElement('canvas');
   sight.canvas.width = SAMPLE_W;
   sight.canvas.height = SAMPLE_H;
@@ -188,22 +235,22 @@ async function startSight() {
   return true;
 }
 
-async function startSound() {
-  if (sound.running) return true;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    throw new Error('Microphone is not available in this browser.');
-  }
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+async function startSound(epoch) {
   const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) { stream.getTracks().forEach((t) => t.stop()); throw new Error('Audio is not available in this browser.'); }
+  if (!AC) throw new Error('Audio is unavailable in this browser.');
+  // Construct and resume on the original user tap, as required by Safari.
+  // Do not await resume before invoking the media permission request.
   const audioCtx = new AC();
-  try { if (audioCtx.state === 'suspended') await audioCtx.resume(); } catch { /* resume is best effort */ }
+  sound.audioCtx = audioCtx;
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+  if (!stillWanted(sound, epoch)) { stopTracks(stream); if (audioCtx.state !== 'closed') audioCtx.close().catch(() => {}); return false; }
+  sound.stream = stream;
+  listenForEnd(sound, 'sound', epoch);
   const source = audioCtx.createMediaStreamSource(stream);
   const analyser = audioCtx.createAnalyser();
   analyser.fftSize = 2048;
   source.connect(analyser);
-  sound.stream = stream;
-  sound.audioCtx = audioCtx;
   sound.analyser = analyser;
   sound.buf = new Float32Array(analyser.fftSize);
   sound.analysis = null;
@@ -214,53 +261,71 @@ async function startSound() {
 
 function stopSight() {
   if (sight.timer) { clearInterval(sight.timer); sight.timer = null; }
-  if (sight.stream) { sight.stream.getTracks().forEach((t) => t.stop()); sight.stream = null; }
+  stopTracks(sight.stream); sight.stream = null;
   const video = $('senses-preview');
   if (video) { video.pause(); video.removeAttribute('src'); video.srcObject = null; video.hidden = true; }
   sight.video = null;
+  if (sight.canvas) { sight.canvas.width = 0; sight.canvas.height = 0; }
+  sight.canvas = null;
   sight.ctx = null;
   sight.prevGray = null;
-  sight.analysis = null;
-  sight.running = false;
 }
-
 function stopSound() {
   if (sound.timer) { clearInterval(sound.timer); sound.timer = null; }
-  if (sound.stream) { sound.stream.getTracks().forEach((t) => t.stop()); sound.stream = null; }
-  if (sound.audioCtx) { const ctx = sound.audioCtx; sound.audioCtx = null; ctx.close().catch(() => {}); }
+  stopTracks(sound.stream); sound.stream = null;
+  if (sound.audioCtx) { const ctx = sound.audioCtx; sound.audioCtx = null; if (ctx.state !== 'closed') ctx.close().catch(() => {}); }
   sound.analyser = null;
   sound.buf = null;
-  sound.analysis = null;
-  sound.running = false;
+}
+function stopChannel(name, preservePreference = false) {
+  const channel = channels[name];
+  channel.epoch++;
+  channel.pending = false;
+  channel.running = false;
+  channel.analysis = null;
+  channel.analysisAt = 0;
+  if (name === 'sight') stopSight(); else stopSound();
+  if (!preservePreference) persistChoice(name, false);
+  prevPerception = null; latestNotice = ''; latestNoticeAt = 0;
+  const note = $('senses-notice'); if (note) note.textContent = '';
+  renderButtons(); renderStatus(); publish(); notify();
 }
 
-// The listener that was missing: every opt-in change, from any tap,
-// lands here, and the feeds follow it. Consent wins on both sides:
-// a channel the receipt says is off is stopped, never sampled.
-async function applyOptIn(receipt) {
-  const want = receipt && typeof receipt === 'object' ? receipt : optIn();
-  appliedOptIn = { sight: want.sight === true, sound: want.sound === true };
+// Explicit contextual permission action. Turning a channel off cancels a
+// pending request as well as live media; a late grant cannot restart it.
+export async function setLocalSense(name, on) {
+  const channel = channels[name];
+  if (!channel) throw new TypeError('Unknown local sense');
+  if (!on) { stopChannel(name); return getLocalSenseStatus()[name]; }
+  if (live(channel) || channel.pending) return getLocalSenseStatus()[name];
+  if (document.hidden || navigator.userActivation?.isActive === false) return getLocalSenseStatus()[name];
+  if (!navigator.mediaDevices?.getUserMedia) {
+    channel.lastResult = 'unavailable'; notify(); return getLocalSenseStatus()[name];
+  }
+  const epoch = ++channel.epoch;
+  channel.pending = true;
+  channel.lastResult = null;
+  renderButtons(); notify();
   const errEl = $('senses-error');
   if (errEl) errEl.hidden = true;
-  if (want.sight === true && !sight.running) {
-    try { await startSight(); } catch (err) {
-      const back = tapSightToggle({ sight: true });
-      announceOnyxxOptIn(back);
-      if (errEl) { errEl.hidden = false; errEl.textContent = 'The camera could not start (' + (err && err.message ? err.message : 'permission was not given') + '). Sight is off.'; }
+  try {
+    const active = await (name === 'sight' ? startSight(epoch) : startSound(epoch));
+    if (channel.epoch !== epoch) return getLocalSenseStatus()[name];
+    if (!active) { stopChannel(name, true); return getLocalSenseStatus()[name]; }
+    channel.pending = false;
+    channel.lastResult = 'granted';
+    persistChoice(name, true);
+  } catch (err) {
+    if (channel.epoch !== epoch) return getLocalSenseStatus()[name];
+    channel.lastResult = err?.name === 'NotAllowedError' || err?.name === 'SecurityError' ? 'denied' : 'unavailable';
+    stopChannel(name);
+    if (errEl) {
+      errEl.hidden = false;
+      errEl.textContent = name === 'sight' ? 'The camera could not start. Sight is off.' : 'The microphone could not start. Sound is off.';
     }
   }
-  if (want.sight !== true && sight.running) stopSight();
-  if (want.sound === true && !sound.running) {
-    try { await startSound(); } catch (err) {
-      const back = tapSoundToggle({ sound: true });
-      announceOnyxxOptIn(back);
-      if (errEl) { errEl.hidden = false; errEl.textContent = 'The microphone could not start (' + (err && err.message ? err.message : 'permission was not given') + '). Sound is off.'; }
-    }
-  }
-  if (want.sound !== true && sound.running) stopSound();
-  renderButtons();
-  renderStatus();
-  publish();
+  renderButtons(); renderStatus(); publish(); notify();
+  return getLocalSenseStatus()[name];
 }
 
 function renderButtons() {
@@ -269,11 +334,11 @@ function renderButtons() {
   const so = $('sound-toggle');
   if (st) {
     st.setAttribute('aria-pressed', String(o.sight === true));
-    st.textContent = 'Sight: ' + (o.sight === true ? 'on' : 'off');
+    st.textContent = sight.pending ? 'Cancel camera request' : 'Sight: ' + (o.sight === true ? 'on' : 'off');
   }
   if (so) {
     so.setAttribute('aria-pressed', String(o.sound === true));
-    so.textContent = 'Sound: ' + (o.sound === true ? 'on' : 'off');
+    so.textContent = sound.pending ? 'Cancel microphone request' : 'Sound: ' + (o.sound === true ? 'on' : 'off');
   }
   const sn = $('sight-note');
   const on = $('sound-note');
@@ -286,17 +351,18 @@ function renderStatus() {
   if (!el) return;
   const o = optIn();
   const live = [];
-  if (sight.running) live.push('sight is live');
-  if (sound.running) live.push('sound is live');
+  if (o.sight) live.push('sight capture is on');
+  if (o.sound) live.push('sound capture is on');
   if (live.length) {
     el.textContent = 'Her senses: ' + live.join(', ') + '. Only numbers leave this device, never images or audio.';
     return;
   }
   const wanted = [];
-  if (o.sight === true) wanted.push('sight');
-  if (o.sound === true) wanted.push('sound');
+  const previous = getOptIn();
+  if (previous.sight === true) wanted.push('sight');
+  if (previous.sound === true) wanted.push('sound');
   if (wanted.length) {
-    el.textContent = wanted.join(' and ') + ' was on last time. Tap the eye to start it again.';
+    el.textContent = wanted.join(' and ') + ' was on last time. Tap its switch if you want to restart it.';
     return;
   }
   el.textContent = 'Her senses are off. Tap the eye to let her see and hear, only if you choose.';
@@ -327,6 +393,7 @@ function renderExport() {
 const INBOX_ISSUE_URL = 'https://github.com/NavisWORLD/The-beast-box-/issues/new';
 
 function sendSummary() {
+  publish();
   if (!latestSummary || (!latestSummary.sight && !latestSummary.sound)) return;
   const note0 = $('senses-export-note');
   if (Date.now() - latestSummaryAt > 15000) {
@@ -349,6 +416,7 @@ function sendSummary() {
 }
 
 function exportSummary() {
+  publish();
   if (!latestSummary || (!latestSummary.sight && !latestSummary.sound)) return;
   if (!isNumericOnyxxSummary(latestSummary)) return;
   const blob = new Blob([JSON.stringify(latestSummary, null, 1) + '\n'], { type: 'application/json' });
@@ -377,8 +445,8 @@ function init() {
     if (el) el.textContent = 'Camera and microphone are unavailable here, so no local device readings are sent. The backend heartbeat sensorium continues its simulated channels.';
     return;
   }
-  // The feeds never start on load. The stored choice only decides what the
-  // eye starts when tapped, and what the toggle buttons show.
+  // Feeds are off on load. Opening the eye never restarts a stored choice;
+  // the individual contextual switch must be tapped.
   renderButtons();
   renderStatus();
   renderReadout();
@@ -390,26 +458,19 @@ function init() {
     panel.hidden = !open;
     eye.setAttribute('aria-expanded', String(open));
     if (!open) return;
-    // In the same tap, start whatever the stored choice says is on.
-    // A fresh visitor has both off, so this starts nothing.
-    const receipt = optInReceipt();
-    if (receipt.sight === true || receipt.sound === true) applyOptIn(receipt);
+    // Opening a panel does not request a device or restart an old choice.
   });
 
   const sightBtn = $('sight-toggle');
   if (sightBtn) {
     sightBtn.addEventListener('click', () => {
-      const receipt = tapSightToggle(optIn());
-      renderButtons();
-      announceOnyxxOptIn(receipt);
+      setLocalSense('sight', !(live(sight) || sight.pending));
     });
   }
   const soundBtn = $('sound-toggle');
   if (soundBtn) {
     soundBtn.addEventListener('click', () => {
-      const receipt = tapSoundToggle(optIn());
-      renderButtons();
-      announceOnyxxOptIn(receipt);
+      setLocalSense('sound', !(live(sound) || sound.pending));
     });
   }
   const exportBtn = $('senses-export');
@@ -425,8 +486,21 @@ function init() {
   }
 
   window.addEventListener('beastbox:onyxx-optin', (e) => {
-    applyOptIn(e && e.detail ? e.detail : optIn());
+    // Unsolicited or restored opt-in receipts may stop capture but never start it.
+    const receipt = e?.detail || getOptIn();
+    for (const name of Object.keys(channels)) if (receipt[name] !== true && (live(channels[name]) || channels[name].pending)) stopChannel(name);
   });
+  window.addEventListener('storage', e => {
+    if (e.key === OPTIN_KEY || e.key === null) {
+      const receipt = getOptIn();
+      for (const name of Object.keys(channels)) if (receipt[name] !== true && (live(channels[name]) || channels[name].pending)) stopChannel(name, true);
+    }
+  });
+  const suspend = () => {
+    for (const name of Object.keys(channels)) if (live(channels[name]) || channels[name].pending) stopChannel(name, true);
+  };
+  window.addEventListener('pagehide', suspend);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
 }
 
-init();
+if (typeof document !== 'undefined') init();
