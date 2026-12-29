@@ -2,10 +2,10 @@
  "schema": "zeref-browser-brain-v1",
  "provenance": {
   "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-  "training_steps": 58544,
-  "checkpoint_sha256": "d72736d01d699b039d096a9972175c8a7381c4cdefb6d0e63238e184473c5508",
-  "release_tag": "zeref-006-cycle-126-d72736d01d69",
-  "release_asset_sha256": "b93908458c9812efc5b0685e4b66e7352947cc271436d17d88cd56650e1a14c6",
+  "training_steps": 58864,
+  "checkpoint_sha256": "af4ce18992e93b500638c2baabd35eff27aa3222d058876bb026cc640464dbf4",
+  "release_tag": "zeref-006-cycle-127-af4ce18992e9",
+  "release_asset_sha256": "4661be766601fa20a728ad1778bac31b70c9b6d221a2aea7ef72d94c9facf0fa",
   "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
   "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
   "torch": "2.6.0+cpu",
@@ -13,29 +13,29 @@
   "onnx": "1.24.0",
   "onnxslim": "0.1.101",
   "python": "3.11.18",
-  "exported_at": "2026-12-28T08:36:07+0000"
+  "exported_at": "2026-12-29T00:45:30+0000"
  },
  "onnx": {
   "file": "zeref-step.onnx",
-  "bytes": 100849402,
-  "sha256": "91f6a54e3ab4f7244a782ba7c9ffbca02ed09ea7f08716dced00b40b77de8096",
+  "bytes": 100849312,
+  "sha256": "049d04b63741fe4c7c27f5aade5f305a34b41cb252d6e2be5793ed2731cb6040",
   "dtype": "float32",
   "opset": 17,
   "chunks": [
    {
     "file": "zeref-step.onnx.part00",
     "bytes": 47185920,
-    "sha256": "7e07a4e32226d9cd59e7c6820c74e2363ffd5f8d9e12bf963c1d13c655fec8ba"
+    "sha256": "554c22b7884eee5f252b5cdd3f2527eccaaf758b9ab2f36e85caa23d7cfffac7"
    },
    {
     "file": "zeref-step.onnx.part01",
     "bytes": 47185920,
-    "sha256": "7b214f0f86d77f8aa812069cbf28c7ead68ce7fa5f0df5d90e8aa1e063e79cd1"
+    "sha256": "5678e861e88e104a34e4489aa04d2e65d2a40bf6b9414fd2ad8392c8cedda996"
    },
    {
     "file": "zeref-step.onnx.part02",
-    "bytes": 6477562,
-    "sha256": "c07e1f9c68c2062497d20aa72ec1fd48b9df637aaf5f8fb5aa1aca28abab2e68"
+    "bytes": 6477472,
+    "sha256": "0c738179674009ee33dca7fa136c40f45a6779e84a8f57e1f16fb46e25aaf857"
    }
   ]
  },
@@ -71,54 +71,54 @@
   "cond_width": 62,
   "cond_extra_dim": 8,
   "cond_in_column_norms": {
-   "slots_0_11": 0.2462090104818344,
-   "slots_12_17": 0.056237492710351944,
-   "slots_18_53": 0.0488971509039402,
-   "slots_54_61": 0.02859395556151867
+   "slots_0_11": 0.24609974026679993,
+   "slots_12_17": 0.057056643068790436,
+   "slots_18_53": 0.046005893498659134,
+   "slots_54_61": 0.029036104679107666
   },
   "cond_gain_abs_sums": {
-   "slots_0_11": 4.1064558029174805,
-   "slots_12_17": 0.5501919388771057,
-   "slots_18_53": 0.09303798526525497
+   "slots_0_11": 4.110923767089844,
+   "slots_12_17": 0.5468818545341492,
+   "slots_18_53": 0.0929574966430664
   },
   "spark_slots_18_53_live": true,
   "step_slots_54_61_live": true,
   "step_signal_trained": true,
   "tick_synapse": {
-   "absent_updates": 175,
+   "absent_updates": 5,
    "applied_threshold": 1e-09,
-   "applied_updates": 142,
-   "attempted_updates": 317,
+   "applied_updates": 154,
+   "attempted_updates": 159,
    "block_norm_caps": [
     0.25,
     0.15
    ],
    "decay": 0.001,
    "delta_norm_cap": 0.002,
-   "dropped_rows": 2558,
+   "dropped_rows": 1301,
    "enabled": true,
    "eta": 0.0002,
-   "kappa_mean_total": 156.34318906068802,
+   "kappa_mean_total": 78.86570829153061,
    "kept_checkpoint": {
-    "applied_optimizer_steps": 317,
+    "applied_optimizer_steps": 159,
     "displacement_semantics": "actual_kept_weights_minus_round_start_includes_optimizer_and_ema",
     "kind": "raw",
     "schema": "zeref-tick-synapse-checkpoint/v1",
-    "spark_block_norm": 0.048897185037013964,
-    "spark_total_displacement_from_round_start": 0.03615705471539994,
-    "step_block_norm": 0.028593942376591568,
-    "step_total_displacement_from_round_start": 0.013930963343501334,
+    "spark_block_norm": 0.04600590626710634,
+    "spark_total_displacement_from_round_start": 0.03573987898142737,
+    "step_block_norm": 0.029036118343163057,
+    "step_total_displacement_from_round_start": 0.01197370720288819,
     "tick_history_semantics": "actual_raw_updates_through_kept_step_not_isolated_ema_contribution",
-    "weights_sha256": "446758c52746584512d7e2b7364f5fd8929182cd4f5578ff399b64ad452867ef"
+    "weights_sha256": "2389083c5ffb5813e59e706967e7ae833ee163356658fa22e73d8b5973e8d925"
    },
    "kept_checkpoint_restore": {
     "displacement_semantics": "actual_kept_weights_minus_round_start_includes_optimizer_and_ema",
-    "expected_weights_sha256": "446758c52746584512d7e2b7364f5fd8929182cd4f5578ff399b64ad452867ef",
+    "expected_weights_sha256": "2389083c5ffb5813e59e706967e7ae833ee163356658fa22e73d8b5973e8d925",
     "hash_verified": true,
     "schema": "zeref-tick-synapse-checkpoint/v1",
-    "spark_block_norm": 0.048897185037013964,
-    "step_block_norm": 0.028593942376591568,
-    "weights_sha256": "446758c52746584512d7e2b7364f5fd8929182cd4f5578ff399b64ad452867ef"
+    "spark_block_norm": 0.04600590626710634,
+    "step_block_norm": 0.029036118343163057,
+    "weights_sha256": "2389083c5ffb5813e59e706967e7ae833ee163356658fa22e73d8b5973e8d925"
    },
    "label": "Hebbian per-row covariance plus eligibility trace delta, spark SIMULATED plus respark RECORDED-derived pre, step DERIVED and RECORDED-derived pre, post is hidden at cond_in injection centered unit-normalized",
    "last_receipt": {
@@ -136,13 +136,13 @@
     "clip_factor": 1.0,
     "decay": 0.001,
     "delta_norm_cap": 0.002,
-    "dropped_rows": 9,
+    "dropped_rows": 10,
     "eta": 0.0002,
-    "kappa_mean": 0.528245747089386,
+    "kappa_mean": 0.6142639517784119,
     "label": "ABSENT",
-    "post_norm": 0.3434832990169525,
-    "pre_norm": 0.6829664707183838,
-    "read_path_drive_norm": 0.012456199154257774,
+    "post_norm": 0.179278165102005,
+    "pre_norm": 0.5176318883895874,
+    "read_path_drive_norm": 0.008367090485990047,
     "round_displacement_semantics": "signed_sum_of_actual_tick_deltas_from_round_start_excluding_optimizer",
     "round_net_cap": 0.02,
     "round_path_cap": 0.02,
@@ -152,74 +152,74 @@
     "schema": "zeref-tick-synapse/v1",
     "spark_age_seconds": null,
     "spark_baseline_exceeds_block_cap": false,
-    "spark_block_norm_after": 0.0488971509039402,
-    "spark_block_norm_before": 0.0488971509039402,
+    "spark_block_norm_after": 0.046005893498659134,
+    "spark_block_norm_before": 0.046005893498659134,
     "spark_columns_18_53_delta_norm": 0.0,
-    "spark_columns_18_53_intended_delta_norm": 0.00018229440320283175,
+    "spark_columns_18_53_intended_delta_norm": 9.423188748769462e-05,
     "spark_effective_block_norm_cap": 0.25,
     "spark_intended_applied_cosine": null,
     "spark_intended_applied_dot": 0.0,
     "spark_label": "SIMULATED state/derivative, RECORDED-derived respark",
-    "spark_round_displacement_after": 0.0064126994070747715,
-    "spark_round_displacement_before": 0.0064126994070747715,
+    "spark_round_displacement_after": 0.006816464925435881,
+    "spark_round_displacement_before": 0.006816464925435881,
     "spark_round_displacement_complete": true,
-    "spark_round_path_after": 0.019999999977226277,
-    "spark_round_path_before": 0.019999999977226277,
+    "spark_round_path_after": 0.01999999989138739,
+    "spark_round_path_before": 0.01999999989138739,
     "step_baseline_exceeds_block_cap": false,
-    "step_block_norm_after": 0.02859395556151867,
-    "step_block_norm_before": 0.02859395556151867,
+    "step_block_norm_after": 0.029036104679107666,
+    "step_block_norm_before": 0.029036104679107666,
     "step_columns_54_61_delta_norm": 0.0,
-    "step_columns_54_61_intended_delta_norm": 0.00018380045366939157,
+    "step_columns_54_61_intended_delta_norm": 0.00019490148406475782,
     "step_effective_block_norm_cap": 0.15,
     "step_intended_applied_cosine": null,
     "step_intended_applied_dot": 0.0,
     "step_label": "DERIVED pin/cycle/round/lessons, RECORDED-derived runner",
-    "step_round_displacement_after": 0.0036980593141643257,
-    "step_round_displacement_before": 0.0036980593141643257,
+    "step_round_displacement_after": 0.002937810525468166,
+    "step_round_displacement_before": 0.002937810525468166,
     "step_round_displacement_complete": true,
-    "step_round_path_after": 0.019999999975712026,
-    "step_round_path_before": 0.019999999975712026,
-    "tick_id": "applied-317",
-    "trace_norm_after": 0.5,
+    "step_round_path_after": 0.019999999999360793,
+    "step_round_path_before": 0.019999999999360793,
+    "tick_id": "applied-159",
+    "trace_norm_after": 0.49052226543426514,
     "trace_norm_before": 0.5,
-    "zero_reason": "spark_below_applied_threshold;step_below_applied_threshold"
+    "zero_reason": "spark_below_applied_threshold"
    },
-   "last_tick_id": "applied-317",
-   "last_zero_reason": "spark_below_applied_threshold;step_below_applied_threshold",
+   "last_tick_id": "applied-159",
+   "last_zero_reason": "spark_below_applied_threshold",
    "round_net_cap": 0.02,
    "round_start_weights": {
     "displacement_semantics": "actual_kept_weights_minus_round_start_includes_optimizer_and_ema",
-    "schema": "zeref-tick-synapse-checkpoint/v1",
-    "spark_block_norm": 0.04882687490273829,
-    "step_block_norm": 0.029560357973331737,
-    "weights_sha256": "d24d0f74763a2b42d3c55ef524acb7b4a48b675e9443725e8fff7bb4b63f37cd"
-   },
-   "spark_columns_18_53_delta_norm_max": 0.00044040901702855603,
-   "spark_columns_18_53_delta_norm_total": 0.019999999977226277,
-   "spark_columns_18_53_intended_delta_norm_total": 0.04577318421797827,
-   "spark_last_intended_applied_cosine": null,
-   "spark_round_tick_displacement_norm": 0.0064126994070747715,
-   "split_checkpoint_restore": {
-    "displacement_semantics": "actual_kept_weights_minus_round_start_includes_optimizer_and_ema",
-    "expected_weights_sha256": "446758c52746584512d7e2b7364f5fd8929182cd4f5578ff399b64ad452867ef",
-    "hash_verified": true,
     "schema": "zeref-tick-synapse-checkpoint/v1",
     "spark_block_norm": 0.048897185037013964,
     "step_block_norm": 0.028593942376591568,
     "weights_sha256": "446758c52746584512d7e2b7364f5fd8929182cd4f5578ff399b64ad452867ef"
    },
-   "step_columns_54_61_delta_norm_max": 0.0003032824147524345,
-   "step_columns_54_61_delta_norm_total": 0.019999999975712026,
-   "step_columns_54_61_intended_delta_norm_total": 0.060314808804832865,
+   "spark_columns_18_53_delta_norm_max": 0.00032526383200230164,
+   "spark_columns_18_53_delta_norm_total": 0.01999999989138739,
+   "spark_columns_18_53_intended_delta_norm_total": 0.020907266676658764,
+   "spark_last_intended_applied_cosine": null,
+   "spark_round_tick_displacement_norm": 0.006816464925435881,
+   "split_checkpoint_restore": {
+    "displacement_semantics": "actual_kept_weights_minus_round_start_includes_optimizer_and_ema",
+    "expected_weights_sha256": "2389083c5ffb5813e59e706967e7ae833ee163356658fa22e73d8b5973e8d925",
+    "hash_verified": true,
+    "schema": "zeref-tick-synapse-checkpoint/v1",
+    "spark_block_norm": 0.04600590626710634,
+    "step_block_norm": 0.029036118343163057,
+    "weights_sha256": "2389083c5ffb5813e59e706967e7ae833ee163356658fa22e73d8b5973e8d925"
+   },
+   "step_columns_54_61_delta_norm_max": 0.00026811722072309194,
+   "step_columns_54_61_delta_norm_total": 0.019999999999360793,
+   "step_columns_54_61_intended_delta_norm_total": 0.030245006149925757,
    "step_last_intended_applied_cosine": null,
-   "step_round_tick_displacement_norm": 0.0036980593141643257,
+   "step_round_tick_displacement_norm": 0.002937810525468166,
    "terminal_round_accounting": {
-    "absent_updates": 175,
-    "applied_updates": 142,
+    "absent_updates": 163,
+    "applied_updates": 154,
     "attempted_updates": 317
    },
-   "trace_norm_after": 0.5,
-   "updates": 142,
+   "trace_norm_after": 0.49052226543426514,
+   "updates": 154,
    "updates_semantics": "applied_delta_norm_strictly_above_threshold"
   },
   "step_slot_map": [
@@ -272,27 +272,27 @@
     "transform": "tanh(log10(max(lessons,1)/1000))"
    }
   ],
-  "trained_steps": 58544,
+  "trained_steps": 58864,
   "direct_optimizer_member": "cond_in.weight",
   "direct_cycle_optimizer_updates": 317,
-  "direct_kept_training_steps_total": 8335,
+  "direct_kept_training_steps_total": 8494,
   "direct_optimizer_provenance": "passed",
-  "direct_weight_l2": 0.2588244080543518,
-  "direct_weight_std": 0.002054404467344284,
-  "direct_weight_spectral_norm": 0.15314993262290955,
+  "direct_weight_l2": 0.25841864943504333,
+  "direct_weight_std": 0.002051184419542551,
+  "direct_weight_spectral_norm": 0.15240737795829773,
   "weight_gate": "passed",
-  "nonzero_input_logit_max_abs_delta": 1.9677551984786987,
-  "onnx_vs_torch_nonzero_input_max_abs_diff": 7.62939453125e-06,
+  "nonzero_input_logit_max_abs_delta": 1.885790228843689,
+  "onnx_vs_torch_nonzero_input_max_abs_diff": 5.7220458984375e-06,
   "step_receipts": [
    {
     "stage": "prefill_seq_gt_1",
     "c54_hash": "1d6660162a6bdfc5d5804bb8972852d0b5b402c5ef8211e1156c7f3ee4dd141f",
-    "max_logit_shift": 1.967752456665039
+    "max_logit_shift": 1.885786771774292
    },
    {
     "stage": "decode_step_1",
     "c54_hash": "1d6660162a6bdfc5d5804bb8972852d0b5b402c5ef8211e1156c7f3ee4dd141f",
-    "max_logit_shift": 0.9665803909301758
+    "max_logit_shift": 1.2139816284179688
    }
   ],
   "step_receipt_mode": "fixed nonzero probe repeated at prefill and decode; live adapter must supply current state",
@@ -328,9 +328,9 @@
   "S_lived": 1603,
   "S_taught_lessons": 6690,
   "S_taught_self_study": 2,
-  "R_pin": 58544,
-  "S_world_ticks": 655,
-  "world_chain_tail_sha256": "591b5c513fe8933c3e2f3f385dba78c77926f3d5afc27942acb073ab85cd5709"
+  "R_pin": 58864,
+  "S_world_ticks": 809,
+  "world_chain_tail_sha256": "10dc326c3d71263d3720b16da7064494ba4f295dee6ad1ab99795289f123929d"
  },
- "ledger_sha256": "07429b207e77c3177c5c809b03a3e1455244c710f67a253c5f73919834ba4858"
+ "ledger_sha256": "17bc5bf2af54329f821cf20258a241185b2503771f0c45cb6388d6fbde14506e"
 }
