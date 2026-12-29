@@ -2052,28 +2052,6 @@
   send.disabled = true;
   brainSetup();
 
-  // Cory's song: starts only after a tap (phones block autoplay with sound). Loops while playing. No fetch.
-  const audio = $('song'), playBtn = $('play-song'), prompt = $('music-prompt'), player = $('music');
-  const icon = playBtn.querySelector('.play-icon');
-  function setPlaying(on) {
-    player.classList.toggle('playing', on);
-    playBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    playBtn.setAttribute('aria-label', on ? 'Pause Cory\'s song' : 'Tap to play Cory\'s song');
-    prompt.textContent = on ? 'Now playing · tap to pause' : 'Tap to play Cory\'s song';
-    if (icon) icon.textContent = on ? '❚❚' : '▶';
-  }
-  playBtn.addEventListener('click', () => {
-    // Resume the dance AudioContext in this same tap so iPhone Safari allows it.
-    try { window.dispatchEvent(new CustomEvent('zeref-song-tap', { detail: { audio } })); } catch { /* no stage */ }
-    if (audio.paused) {
-      const p = audio.play();
-      if (p && typeof p.then === 'function') p.catch(() => { prompt.textContent = 'The song couldn\'t start in this browser. Tap play again.'; setPlaying(false); });
-    } else {
-      audio.pause();
-    }
-  });
-  audio.addEventListener('play', () => setPlaying(true));
-  audio.addEventListener('pause', () => setPlaying(false));
   // Settings: calm motion. Stored on this device; the page CSS stills the
   // animation at once, and the 3D mount reads the same choice (panel.mjs)
   // the next time her body starts. Off by default.
@@ -2099,7 +2077,7 @@
   // Tabs: Talk, Zeref, Math, Models, Settings. One panel shows at a time;
   // the header and footer stay put, so the live status lines and the
   // honesty labels are always on screen. A link to an anchor inside a
-  // hidden panel (like #music) opens that panel first. The choice lasts
+  // hidden panel (like #senses) opens that panel first. The choice lasts
   // for this visit only; tabs write nothing to this device, so the page
   // keeps its rule of leaving localStorage empty.
   (function () {
