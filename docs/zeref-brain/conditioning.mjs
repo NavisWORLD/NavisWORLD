@@ -316,6 +316,15 @@ export function assembleCondition62({ her54, sparkEvaluation = null,
   });
 }
 
+// Capture exactly what was assembled at prefill, not a later-aged
+// reconstruction. Freshness here is explicitly historical, at capturedAtMs.
+export function capturePrefillCondition62(options = {}) {
+  const capturedAtMs = options.nowMs ?? Date.now();
+  const built = assembleCondition62({ ...options, nowMs: capturedAtMs });
+  return Object.freeze({ capturedAtMs, vector62: Object.freeze([...built.vector62]),
+    presentMask: Object.freeze([...built.presentMask]), receipt: built.receipt });
+}
+
 export function assembleConditionVector({ dimensions, her54, sparkEvaluation = null, stepEvaluation = null, nowMs = Date.now() } = {}) {
   if (dimensions !== 54 && dimensions !== 62) {
     throw new Error('conditioning dimensions must be 54 or 62, got '

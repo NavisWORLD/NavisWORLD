@@ -18,12 +18,27 @@ try:
         # External feeds are unavailable for this local, offline device test.
         page.route("https://**/*", lambda route: route.fulfill(status=503, body=""))
         page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
+        # The old Talk and Growth duplicate policy cards are compressed into
+        # one canonical disclosure. Prove the actual route, its labels, and
+        # that returning to Talk did not reload before model testing.
+        page.evaluate("window.__policySameDocument = true")
+        expect(page.locator("[data-growth-policy]")).to_have_count(1)
+        assert not page.locator("[data-growth-policy]").is_visible()
+        page.click("#habit-explore")
+        page.click('#explore-sheet [data-open-section="growth"]')
+        policy = page.locator("[data-growth-policy]")
+        expect(policy).to_be_visible()
+        assert page.locator("[data-growth-policy][open]").count() == 0
+        assert "Wake authorization · ENABLED" in policy.text_content()
+        assert "Misses trigger corrective education. Authorization does not certify behavior." in policy.text_content()
+        policy.locator("summary").click()
+        expect(policy.locator("a",has_text="Training reports")).to_be_visible()
+        policy.locator("summary").click()
+        page.click("#habit-talk")
+        assert page.evaluate("window.__policySameDocument") is True
         navigations, crashes = [], []
         page.on("framenavigated", lambda f: navigations.append(f.url) if f == page.main_frame else None)
         page.on("crash", lambda p: crashes.append(True))
-        expect(page.locator("[data-growth-policy]")).to_have_count(2)
-        assert page.locator("[data-growth-policy][open]").count() == 0
-        assert "Wake authorization · ENABLED" in page.locator("[data-growth-policy]").first.text_content()
         stats = page.evaluate("""async () => {
           const a = await import('./zeref-brain/token-infinity.mjs?v=fold2');
           const sessionKey = 'isolated-mobile-test';
@@ -41,24 +56,31 @@ try:
             try:
                 expect(page.locator("#send")).to_be_enabled(timeout=120000)
             except AssertionError:
-                print(page.locator("#brain-line").inner_text())
+                print(page.locator("#brain-line").text_content())
                 raise
-            loaded = page.locator("#brain-line").inner_text()
+            loaded = page.locator("#brain-line").text_content()
+            assert "checked (sha256 " in loaded, loaded
+            if n: assert "opened from the copy saved on this device" in loaded, loaded
             assert page.locator("#send").is_enabled(), loaded
             seconds = monotonic() - start
             page.locator("#msg").fill("My secret word is marigold." if not n else "What is our secret word?")
             page.locator("#send").click()
             expect(page.locator("#log details").nth(n)).to_be_attached(timeout=120000)
             expect(page.locator("#send")).to_be_enabled(timeout=30000)
+            avatar = page.evaluate("window.__zerefAvatarReceipt")
+            assert avatar["status"] == "FRESH" and avatar["source"] == "local completed native Talk turn", avatar
+            observed = avatar["sources"]["stateObservedCount"]
+            assert 0 < observed <= 54 and avatar["sources"]["localStateObservedMask"].count("1") == observed
+            assert avatar["sources"]["verifiedFastDelta"] is not None
             print("MOBILE_ONNX", json.dumps({"iteration": n, "load_s": seconds, "receipt": loaded,
                   "nodes": page.locator("*").count(), "heap_bytes": page.evaluate("performance.memory?.usedJSHeapSize ?? null"),
-                  "archive": stats, "refreshes": len(navigations), "crashes": len(crashes)}))
+                  "archive": stats, "avatar": avatar, "refreshes": len(navigations), "crashes": len(crashes)}))
             if n:
                 page.evaluate("dispatchEvent(new Event('memorypressure'))")
             else:
                 assert page.evaluate("window.__zerefUnloadBrain()")
             expect(page.locator("#send")).to_be_disabled(timeout=15000)
-        page.wait_for_function("window.__zerefReadDeviceProfile().events.filter(e=>e.stage==='allocation_released').length >= 2")
+        page.wait_for_function("() => window.__zerefReadDeviceProfile().events.filter(e=>e.stage==='allocation_released').length >= 2")
         profile = page.evaluate("window.__zerefReadDeviceProfile()")
         assert profile["schema"] == "zeref-device-profile/v1"
         stages = [e["stage"] for e in profile["events"]]

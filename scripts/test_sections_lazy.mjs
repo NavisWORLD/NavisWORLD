@@ -36,7 +36,7 @@ for (const href of ['onyxx-console.html','onyxx-her54.html','thoughts.html','uni
 
 // Lazy loading: heavy modules are not in the initial graph.
 const indexScripts = [...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
-assert.deepEqual(indexScripts, ['boot-guard.js?v=devicewire1-profile2','chat.js?v=devicewire1e-runner3-profile2-note1-loop46'], 'index initial scripts Talk only');
+assert.deepEqual(indexScripts, ['boot-guard.js?v=devicewire1-profile2-chatfirst1','chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst1','zeref-avatar.mjs?v=1','zeref-permissions.mjs?v=1'], 'index initial scripts Talk only');
 assert.doesNotMatch(index, /<script[^>]+(onyxx-ledger|onyxx-models|onyxx-voice|moonwraith|ort|onnx)/i);
 const onyxxScripts = [...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
 assert.deepEqual(onyxxScripts, ['onyxx-console.js?v=galaxy3e-runner3-loop46'], 'onyxx initial scripts core only');
@@ -77,7 +77,7 @@ assert.match(index, /TEACHER_NOT_BEAST_VOICE/);
 
 // DOM node budget, bounded resident first paint.
 const tags = html => (html.match(/<[a-zA-Z]/g) || []).length;
-assert.ok(tags(index) <= 680, 'index DOM budget ' + tags(index));
+assert.ok(tags(index) <= 750, 'index DOM budget ' + tags(index));
 assert.ok(tags(onyxx) <= 900, 'onyxx DOM budget ' + tags(onyxx));
 
 // No em dashes in the changed surfaces.

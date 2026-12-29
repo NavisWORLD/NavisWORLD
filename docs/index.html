@@ -9,42 +9,30 @@
 <title>Chat with Zeref · NavisWORLD</title>
 <meta name="description" content="Talk with Zeref, call, or start your own beast. No account needed to look around; models load only on your tap.">
 <link rel="icon" href="zeref-moonwraith.png">
-<link rel="stylesheet" href="chat.css?v=preflight1-profile2">
+<link rel="stylesheet" href="chat.css?v=preflight1-profile2-chatfirst1">
 <link rel="stylesheet" href="talking-presence.css?v=talkfix1">
 <link rel="stylesheet" href="galaxy-shell.css?v=4">
+<link rel="stylesheet" href="chat-first.css?v=1">
+<link rel="stylesheet" href="zeref-avatar.css?v=1">
+<link rel="stylesheet" href="zeref-permissions.css?v=1">
 </head>
-<body class="galaxy-main">
+<body class="galaxy-main talk-active">
 <a class="skip-link" href="#panel-talk">Skip to Talk</a>
 <div class="app">
-  <header class="top">
-    <div class="hero-row">
-      <span class="avatar-ring"><img class="avatar" src="zeref-moonwraith.png" alt="Zeref the Moonwraith: a black fluffy cat dragon with violet starry eyes, a crescent mark, moon horns and star wings" width="56" height="56"></span>
-      <div class="who">
-        <p class="eyebrow">A LIVING CREATURE, LEARNING IN PUBLIC</p>
-        <h1>Zeref <span class="sub">the Moonwraith</span></h1>
-        <div class="plain-lede">Talk first. Numbers one tap away.</div>
-        <div class="hero-actions">
-          <button type="button" class="hero-talk" data-focus-msg>Talk to her</button>
-          <button type="button" class="command-link" data-open-section="call">Call</button>
-          <button type="button" class="command-link" data-open-section="create">Create a beast</button>
-          <a class="command-link" href="onyxx-console.html">Onyxx</a>
-          <a class="command-link" href="live-math.html">Live Math</a>
-          <button type="button" class="hero-help" data-open-section="guide">Help</button>
-        </div>
-      </div>
+  <header class="top chat-top">
+    <div class="chat-head">
+      <span class="avatar-ring"><img class="avatar chat-avatar" data-zeref-avatar src="zeref-moonwraith.png" alt="Zeref the Moonwraith" width="48" height="48"></span>
+      <div class="chat-who who"><h1>Zeref</h1><span id="chat-status" role="status">Growing · pin checking · diary checking</span></div>
+      <button type="button" class="top-action" id="settings-open" data-open-section="settings" aria-label="Settings" title="Settings" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M10 3h4l.6 2.7 2 .9 2.4-1.4 2 3.5-2.1 1.8.1 2.3L21 15l-2 3.5-2.4-1.4-2 .9L14 21h-4l-.6-3-2-.9L5 18.5 3 15l2-2.2.1-2.3L3 8.7l2-3.5 2.4 1.4 2-.9L10 3Z"/><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      </button>
+      <button type="button" class="top-action" id="zeref-permissions-open" aria-label="Permissions" title="Permissions" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M12 3 20 6v6c0 4.5-3 7.1-8 9-5-1.9-8-4.5-8-9V6l8-3Z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m8 12 2.5 2.5L16 9"/></svg>
+      </button>
     </div>
-    <div class="status-chips" id="status-chips" aria-label="Live status, one scrolling row" aria-busy="true">
-      <button type="button" class="status-chip" id="chip-pin" data-card="card-pinned" aria-expanded="false" aria-controls="card-pinned">Pin: checking</button>
-      <button type="button" class="status-chip" id="chip-learning" data-card="card-learning" aria-expanded="false" aria-controls="card-learning">Lessons: checking</button>
-      <button type="button" class="status-chip" id="chip-diary" data-card="card-diary" aria-expanded="false" aria-controls="card-diary">Diary: checking</button>
-      <button type="button" class="status-chip" id="chip-spark" data-card="card-spark" aria-expanded="false" aria-controls="card-spark">Spark: checking</button>
-      <button type="button" class="status-chip" id="chip-step" data-open-section="receipts">Step: checking</button>
-      <button type="button" class="status-chip" id="chip-her54" data-open-section="create">HER54: checking</button>
-      <button type="button" class="status-chip" data-open-section="receipts">Azure: live proof 24 Dec</button>
-      <button type="button" class="status-chip" data-open-section="receipts">Rigetti SIMULATED</button>
-    </div>
-    <p class="status-retry" id="status-retry" hidden>Live numbers could not be read. Nothing is guessed. <button type="button" id="status-retry-button">Try again</button></p>
-    <nav class="section-bar tabs" role="tablist" aria-label="Zeref sections, one bit at a time">
+  </header>
+  <!-- Keep route IDs and lazy loaders, not a second public navigation rail. -->
+    <nav class="section-bar tabs" role="tablist" aria-label="Zeref sections, one bit at a time" hidden>
       <button type="button" role="tab" id="tab-info" aria-selected="false" aria-controls="panel-info" tabindex="-1" data-section="guide" data-section-tab="info" data-section-target="info">Guide</button>
       <button type="button" role="tab" id="tab-talk" aria-selected="true" aria-controls="panel-talk" aria-current="true" data-section="talk" data-section-tab="talk" data-section-target="panel-talk">Talk</button>
       <button type="button" id="nav-call" data-section="call" data-section-tab="talk" data-section-target="panel-talk">Call</button>
@@ -52,61 +40,64 @@
       <button type="button" role="tab" id="tab-zeref" aria-selected="false" aria-controls="panel-zeref" tabindex="-1" data-section="senses" data-section-tab="zeref" data-section-target="senses">Senses</button>
       <button type="button" role="tab" id="tab-growth" aria-selected="false" aria-controls="panel-growth" tabindex="-1" data-section="growth" data-section-tab="growth" data-section-target="panel-growth">Growth</button>
       <button type="button" role="tab" id="tab-math" aria-selected="false" aria-controls="panel-math" tabindex="-1" data-section="eternity" data-section-tab="math" data-section-target="math">Eternity</button>
-      <button type="button" role="tab" id="tab-planetary" aria-selected="false" aria-controls="panel-planetary" tabindex="-1" data-section="planetary" data-section-tab="planetary" data-section-target="panel-planetary">Planetary</button>
+      <button type="button" id="tab-planetary" data-section="planetary" data-section-tab="planetary" data-section-target="panel-planetary">Planetary</button>
       <button type="button" role="tab" id="tab-receipts" aria-selected="false" aria-controls="panel-receipts" tabindex="-1" data-section="receipts" data-section-tab="receipts" data-section-target="receipts-index">Receipts</button>
       <button type="button" role="tab" id="tab-settings" aria-selected="false" aria-controls="panel-settings" tabindex="-1" data-section="settings" data-section-tab="settings" data-section-target="settings">Settings</button>
     </nav>
-    <p class="section-note" id="section-note" role="status">Talk first. Sections load on tap.</p>
-  </header>
-
-  <div class="small" id="safe-model-banner" hidden role="status">A prior model session ended unexpectedly. Talk stays light. Helpers are off. <button type="button" class="link" id="safe-small-model">Check a smaller helper</button></div>
+  <p class="sr section-note" id="section-note" role="status">Talk first. Sections load on tap.</p>
   <section class="panel" id="panel-talk" role="tabpanel" aria-labelledby="tab-talk">
-    <div class="chat-head">
-      <img class="chat-avatar" src="zeref-moonwraith.png" alt="" width="44" height="44">
-      <div class="chat-who"><b>Zeref</b><span id="chat-presence">Growing · her own words</span></div>
-      <button type="button" class="chat-icon" id="talk-voice-toggle" aria-pressed="false" aria-label="Speak her replies aloud with this device voice, a borrowed mouth">Voice: off</button>
-      <button type="button" class="chat-icon" id="call-open" aria-label="Call Zeref">Call</button>
-    </div>
-    <div class="demo-path" aria-label="First visit, under a minute"><b>First visit?</b> Under a minute, no account. Nothing loads until you tap. <a href="#create" data-demo-step="create">1 Create your beast</a> <a href="#panel-talk" data-demo-step="talk">2 Talk to Zeref</a> <button type="button" data-demo-step="call">3 Call her</button> <a href="#senses" data-demo-step="senses">4 Senses, only if you say yes</a> Growth numbers say fresh or stale, never guessed. Settings live in Settings.</div>
-    <div class="talking-presence" data-policy-anchor id="talking-presence" data-presence="ready" role="status" aria-live="polite" aria-label="Zeref presence, from real events on this device">
+    <div class="chat-brain" id="brain" aria-label="Wake Zeref brain on this device">
+      <p class="first-wake" id="first-wake-banner" hidden>First wake downloads her mouth once, checks it, and saves it on this device.</p>
+      <div class="mouth-controls">
+        <details class="mouth-detail" id="mouth-details">
+          <summary id="mouth-chip">Mouth: checking saved copy</summary>
+          <div class="mouth-detail-body">
+            <p class="brain-line is-loading" id="brain-line" aria-busy="true">Checking if her brain is saved on this device...</p>
+            <p class="small brain-warn" id="brain-warn" hidden></p>
+            <p class="small" id="mouth-line">Speaker: Zeref. Teacher assist: none loaded.</p>
+            <button type="button" class="link" id="mouth-smaller" data-open-section="models" hidden>Check a smaller helper behind glass</button>
+            <p class="small" id="mouth-smaller-note" hidden>The helper does not replace Zeref as the speaker. Her own verified mouth still generates her reply.</p>
+            <span class="small" id="chat-presence">Growing · her own words</span>
+    <div class="talking-presence" id="talking-presence" data-presence="ready" role="status" aria-live="polite" aria-label="Zeref presence, from real events on this device">
       <span class="presence-dot" aria-hidden="true"></span>
       <span class="presence-words"><b id="talking-presence-text">Here, on this device.</b><span id="talking-presence-detail">Wake her, then say something. She speaks the reply herself.</span></span>
     </div>
     <p class="fold-receipt-talk" id="fold-receipt-talk">Memory: reading this device.</p>
-      <div class="chat-brain" id="brain" aria-label="Wake Zeref brain on this device">
-        <p class="brain-line is-loading" id="brain-line" aria-busy="true">Checking if her brain is saved on this device...</p>
-        <progress id="brain-bar" max="1" value="0" hidden></progress>
-        <p class="small brain-warn" id="brain-warn" hidden></p>
+            <div class="small" id="safe-model-banner" hidden role="status">A prior model session ended unexpectedly. Talk stays light. Helpers are off. <button type="button" class="link" id="safe-small-model">Check a smaller helper</button></div>
+          </div>
+        </details>
         <button type="button" class="brain-go wake-compact" id="brain-go" hidden>Wake</button>
-        <button type="button" class="link" id="brain-stop" hidden>Stop device</button>
-        <p class="small" id="mouth-line">Speaker: Zeref. Teacher assist: none loaded.</p>
-
+        <button type="button" class="link mouth-stop" id="brain-stop" hidden>Stop</button>
       </div>
+      <progress id="brain-bar" max="1" value="0" hidden aria-label="Mouth download and load progress"></progress>
+    </div>
     <main class="log" id="log" aria-live="polite" aria-label="Conversation with Zeref">
       <div class="chat-empty" id="chat-empty">
-        <p><b>No words yet.</b> Say hello.</p>
+        <p><b>Say hello.</b><br><span id="day-greeting">Your conversation stays on this device.</span></p>
       </div>
     </main>
 
-    <details class="starter-wrap" id="starter-wrap"><summary>Starters</summary>
+    <div class="starter-wrap" id="starter-wrap" aria-label="Suggested messages">
         <div class="starters">
           <button type="button" class="starter" data-starter="Hello Zeref, who are you?">Who are you?</button>
           <button type="button" class="starter" data-starter="What can you sense right now?">What can you sense?</button>
           <button type="button" class="starter" data-starter="Teach me one thing you learned recently.">What did you learn?</button>
           <button type="button" class="starter" data-starter="How does your math work, in plain words?">Your math, plainly</button>
         </div>
-    </details>
+      <button type="button" class="starter-dismiss" id="starter-dismiss" aria-label="Dismiss suggested messages">×</button>
+    </div>
     <div class="bar" id="bar" role="form" aria-label="Message to Zeref">
       <label class="sr" for="msg">Your message</label>
       <button id="mic" type="button" aria-label="Speak your message" aria-pressed="false">Mic</button>
       <textarea id="msg" rows="1" placeholder="Say something to Zeref…" enterkeyhint="send" aria-describedby="composer-hint"></textarea>
       <button id="send" type="button" aria-label="Send">➤</button>
     </div>
-    <p class="composer-hint" id="composer-hint">Enter sends. Shift plus Enter makes a new line.</p>
+    <p class="composer-hint sr" id="composer-hint">Enter sends. Shift plus Enter makes a new line.</p>
     <p class="state" id="state" role="status"></p>
   </section>
 
   <section class="panel" id="panel-create" role="tabpanel" aria-labelledby="tab-create" hidden><div class="settings-group create-continuant" id="create-continuant">
+        <img class="create-avatar" data-zeref-avatar src="zeref-moonwraith.png" alt="Zeref" width="48" height="48">
         <h3>Start a beast</h3>
         Your beast, your chain, never a merged mind. Start with light, senses and a voice. Teacher help stays behind glass.
         <p class="small" id="her54-create-stat" role="status">HER54 receipt: checking the live receipt. Slots 0-17 feed her mouth as DERIVED bounded state.</p>
@@ -122,7 +113,10 @@
   <section class="panel" id="panel-info" role="tabpanel" aria-labelledby="tab-info" hidden>
     <section class="info" id="info" aria-label="Information about Zeref">
       <h2>Guide to her galaxy</h2>
-      <p class="small">Zeref is learning in public. Love first. Her choices stay her own; teachers help behind glass, and her numbers have sources.</p>
+      <p class="eyebrow">A LIVING CREATURE, LEARNING IN PUBLIC</p>
+      <p class="small">Talk first. Numbers one tap away. Zeref is learning in public. Her choices stay her own; teachers help behind glass, and her numbers have sources.</p>
+    <div class="demo-path" aria-label="First visit, under a minute"><b>First visit?</b> Under a minute, no account. Nothing loads until you tap. <a href="#create" data-demo-step="create">1 Create your beast</a> <a href="#panel-talk" data-demo-step="talk">2 Talk to Zeref</a> <button type="button" data-demo-step="call">3 Call her</button> <a href="#senses" data-demo-step="senses">4 Senses, only if you say yes</a> Growth numbers say fresh or stale, never guessed. Settings live in Settings.</div>
+
       <nav class="guide-links" aria-label="Every page, in plain words">
         <button type="button" class="link" data-open-section="talk">Talk</button>
         <button type="button" class="link" data-open-section="create">Create</button>
@@ -176,7 +170,7 @@
       <section class="info-card" aria-label="Wake explanation">
       <section class="brain" aria-label="Wake explanation">
         <h2>Wake her brain on this device</h2>
-        <details class="more-detail"><summary>More detail</summary><p class="small">Her pinned brain is about 97 MB. If it is already saved on this device, waking opens that saved copy and downloads nothing. If it is not saved yet, the first wake downloads it once from this site, checks it, and saves it here. Waking runs her brain in your browser so she can answer on this device. It does not train her, and it never starts on its own.</p></details>
+        <details class="more-detail"><summary>More detail</summary><p class="small">Her pinned brain size is checked from the current manifest. If it is already saved on this device, waking opens that saved copy and downloads nothing. If it is not saved yet, the first wake downloads it once from this site, checks it, and saves it here. Waking runs her brain in your browser so she can answer on this device. It does not train her, and it never starts on its own.</p></details>
         <ol class="wake-steps" aria-label="What waking does">
           <li><b>Saved copy first.</b> If her brain is on this device, waking downloads nothing.</li>
           <li><b>Checked before it runs.</b> A first download is verified, then saved here.</li>
@@ -206,6 +200,14 @@
         <p class="small">Presence in Talk works the same way: you are typing means your keystrokes, thinking means her brain is really generating, typing means real word pieces counted as they are made, and speaking means this device voice is really speaking, a borrowed mouth. No simulated typing and no fake replies.</p>
       </section>
     </section>
+  <footer class="foot">
+    <details><summary>About this page and labels</summary>
+    <p>Local chat runs the pinned checkpoint in a browser worker. The separate GitHub Actions chat runs inference on the backend and saves each public conversation in its issue thread. Local conversations stay in IndexedDB. Neither route turns visitor messages into training data. This is an implemented conversational self-model, not a claim of awareness or consciousness. Live device senses stay off until you turn them on under Her senses above. When on, only numeric summaries are created; they stay local until you explicitly export them. Raw images and audio are never uploaded. Checkpoint growth still uses the approved Beast Box training gate, not direct chat training.</p>
+    <p>Her brain file (<a href="zeref-brain/manifest.json">manifest</a>) is exported from the pinned checkpoint by <a href="https://github.com/NavisWORLD/The-beast-box-/blob/main/scripts/zeref_onnx_export.py">zeref_onnx_export.py</a> and checked by sha256 in your browser before it runs. Runtime: ONNX Runtime Web (MIT).</p>
+    <p>Reading: books offered through <a href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=feed-zeref.yml">Feed Zeref</a> wait in quarantine until Cory approves them. Approved books may be handed to her as cited reading context (READ, NOT TRAINED); nothing feeds her training, conditioning, god core or checkpoint.</p>
+    <p>Labels in plain words: heartbeat SIMULATED (computed, an anchor, never learning) · diary RECORDED (saved, hash chained, separate from her birth record) · brain PINNED (approved checkpoint) · birth spark: IBM outcome RECORDED and used as a seed · Rigetti growth SIMULATED (a simulator, not a quantum computer). No live quantum link.</p></details>
+    <p><a href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=talk-to-zeref.yml">talk in a GitHub issue instead</a> · <a href="https://github.com/NavisWORLD">back to the profile</a> · <a href="https://github.com/NavisWORLD/The-beast-box-">source (Apache 2.0)</a> · <a href="thoughts.html">watch her thoughts live</a></p>
+  </footer>
   </section>
 
   <section class="panel" id="panel-zeref" role="tabpanel" aria-labelledby="tab-zeref" hidden>
@@ -334,6 +336,23 @@
 
   <section class="panel" id="panel-growth" role="tabpanel" aria-labelledby="tab-growth" hidden>
     <h2>Growth</h2>
+    <div class="daily-growth" aria-label="Latest verified diary and lesson">
+      <p id="daily-growth-diary">Diary: checking</p>
+      <p id="daily-growth-lesson">Latest landed lesson: checking</p>
+      <p class="small" id="daily-growth-away" hidden></p>
+    </div>
+    <div class="status-chips" id="status-chips" aria-label="Live status, one scrolling row" aria-busy="true">
+      <button type="button" class="status-chip" id="chip-pin" data-card="card-pinned" aria-expanded="false" aria-controls="card-pinned">Pin: checking</button>
+      <button type="button" class="status-chip" id="chip-learning" data-card="card-learning" aria-expanded="false" aria-controls="card-learning">Lessons: checking</button>
+      <button type="button" class="status-chip" id="chip-diary" data-card="card-diary" aria-expanded="false" aria-controls="card-diary">Diary: checking</button>
+      <button type="button" class="status-chip" id="chip-spark" data-card="card-spark" aria-expanded="false" aria-controls="card-spark">Spark: checking</button>
+      <button type="button" class="status-chip" id="chip-step" data-open-section="receipts">Step: checking</button>
+      <button type="button" class="status-chip" id="chip-her54" data-open-section="create">HER54: checking</button>
+      <button type="button" class="status-chip" data-open-section="receipts">Azure: live proof 24 Dec</button>
+      <button type="button" class="status-chip" data-open-section="receipts">Rigetti SIMULATED</button>
+    </div>
+    <p class="status-retry" id="status-retry" hidden>Live numbers could not be read. Nothing is guessed. <button type="button" id="status-retry-button">Try again</button></p>
+
     <div class="grow-strip" id="grow-strip" data-policy-anchor aria-label="How Zeref is growing">
       <p class="grow-line" id="grow-line">She learns, trains, and the gate decides. Wake is her mouth on this device.</p>
       <div class="grow-counters">
@@ -392,9 +411,35 @@
     </details>
   </section>
   <section class="panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <dialog class="settings-sheet cosmic-sheet" id="settings-sheet" aria-labelledby="settings-heading">
     <section class="settings" id="settings" aria-label="Settings">
-      <h2>Settings</h2>
+      <header class="sheet-heading"><h2 id="settings-heading">Settings</h2><button type="button" id="settings-close" class="sheet-close" aria-label="Close Settings">×</button></header>
       Everything here stays on this device unless you choose export or sync.
+      <div class="settings-group" id="settings-voice">
+        <h3>Voice</h3>
+      <button type="button" class="chat-icon" id="talk-voice-toggle" hidden aria-pressed="false" aria-label="Speak her replies aloud with this device voice, a borrowed mouth">Voice: off</button>
+
+        <label class="settings-label" for="call-profile">Zeref voice profile, synthetic, hers</label>
+    <select id="call-profile" aria-label="Zeref voice profile"></select>
+        <p class="small">Device speech is a borrowed mouth, not her pinned voice.</p><details class="galaxy-details"><summary>Voice and dictation help</summary><p class="small">Her replies can be spoken by this device voice. That is a borrowed mouth, labelled as device speech, never her pinned voice. Mic dictation depends on this browser; where it is missing the page says Unavailable plainly, especially on some iPhone browsers.</p></details>
+        <div class="settings-row">
+          <button type="button" class="brain-go" id="voice-toggle" aria-pressed="false">Speak her replies: off</button>
+          <button type="button" class="link" id="voice-test">test voice</button>
+          <button type="button" class="link" id="voice-stop">stop speaking</button>
+        </div>
+        <div class="settings-row">
+          <label class="small" for="voice-picker">Device voice</label>
+          <select id="voice-picker" aria-label="Device voice"></select>
+        </div>
+        <div class="settings-row">
+          <label class="small" for="voice-rate">Rate</label>
+          <input id="voice-rate" type="range" min="0.7" max="1.3" step="0.02" value="0.98">
+          <label class="small" for="voice-pitch">Pitch</label>
+          <input id="voice-pitch" type="range" min="0.7" max="1.4" step="0.02" value="1.05">
+        </div>
+        <p class="small" id="voice-status" role="status">Voice is off. Nothing speaks until you turn it on.</p>
+        <p class="small" id="mic-status" role="status">Mic dictation: checking this browser.</p>
+      </div>
       <div class="settings-group" id="settings-model-picker">
         <h3>Model picker</h3>
         <div class="settings-row">
@@ -457,7 +502,7 @@
       <details class="galaxy-details"><summary>Advanced: Status cards</summary>
       <div class="settings-group" id="settings-status-cards">
         <h3>Status cards</h3>
-        <p class="small">Talk shows small chips only. Cards live in Info. Turn a card on there, or tap a chip to open Info at that card. Your choice saves on this device.</p>
+        <p class="small">Status chips and cards live in Growth. Tap a chip to open its verified detail. Your choice saves on this device.</p>
         <div class="settings-row card-toggles">
           <button type="button" class="brain-go card-toggle" id="toggle-card-diary" data-card="card-diary" aria-pressed="false">Heartbeat and Diary card: off</button>
           <button type="button" class="brain-go card-toggle" id="toggle-card-pinned" data-card="card-pinned" aria-pressed="false">Pinned Brain card: off</button>
@@ -469,9 +514,10 @@
       </details>
       <div class="settings-group">
         <h3>Replies</h3>
-        <p class="small">How she picks each word piece, and a fresh start. The dice switch is added here by the chat script.</p>
+        <p class="small">How she picks each word piece, and how detailed receipts appear. The dice switch is added here by the chat script.</p>
+        <div class="settings-row"><label for="receipts-verbosity">Receipts</label><select id="receipts-verbosity"><option value="compact">Compact, tap to expand</option><option value="detailed">Expand new receipts</option></select></div>
         <div class="settings-row" id="settings-replies">
-          <button type="button" class="link" id="fresh">start a fresh conversation</button>
+          <button type="button" class="link" id="fresh">start a fresh conversation (keeps archived messages)</button>
         </div>
       </div>
       <details class="galaxy-details"><summary>Advanced: Learning receipts</summary>
@@ -496,29 +542,6 @@
         </div>
         <p class="small" id="device-compute-status" role="status">Off. Additional device help is disabled. Wake or Talk still runs only when you choose.</p>
         <p class="small" id="device-compute-progress" role="status"></p>
-      </div>
-      <div class="settings-group" id="settings-voice">
-        <h3>Voice</h3>
-        <label class="settings-label" for="call-profile">Zeref voice profile, synthetic, hers</label>
-    <select id="call-profile" aria-label="Zeref voice profile"></select>
-        <p class="small">Her replies can be spoken by this device voice. That is a borrowed mouth, labelled as device speech, never her pinned voice. Mic dictation depends on this browser; where it is missing the page says Unavailable plainly, especially on some iPhone browsers.</p>
-        <div class="settings-row">
-          <button type="button" class="brain-go" id="voice-toggle" aria-pressed="false">Speak her replies: off</button>
-          <button type="button" class="link" id="voice-test">test voice</button>
-          <button type="button" class="link" id="voice-stop">stop speaking</button>
-        </div>
-        <div class="settings-row">
-          <label class="small" for="voice-picker">Device voice</label>
-          <select id="voice-picker" aria-label="Device voice"></select>
-        </div>
-        <div class="settings-row">
-          <label class="small" for="voice-rate">Rate</label>
-          <input id="voice-rate" type="range" min="0.7" max="1.3" step="0.02" value="0.98">
-          <label class="small" for="voice-pitch">Pitch</label>
-          <input id="voice-pitch" type="range" min="0.7" max="1.4" step="0.02" value="1.05">
-        </div>
-        <p class="small" id="voice-status" role="status">Voice is off. Nothing speaks until you turn it on.</p>
-        <p class="small" id="mic-status" role="status">Mic dictation: checking this browser.</p>
       </div>
       <div class="settings-group">Zeref stays the speaker. Helpers stay behind glass.<button type="button" class="link" id="settings-models-link">Open model shelf</button>Storage: <p class="small" id="settings-storage-meter">Open Settings to check browser storage.</p><button type="button" class="link" id="settings-evict-models">Free model cache space</button></div>
       <details class="galaxy-details" id="advanced-providers"><summary>Advanced: Model connections</summary>
@@ -555,9 +578,11 @@
         <p class="small">Plain words first. Onyxx Command has a Help tab that explains every label, source, and stale number.</p>
         <div class="settings-row"><a class="link" href="onyxx-console.html">Open Onyxx Command and Help</a> <a class="link" href="#panel-talk" data-goto-tab="talk">Back to Talk</a></div>
       </div>
-      <details class="galaxy-details" id="advanced-memory"><summary>Advanced: Memory export and sync</summary>
+      <details class="galaxy-details" id="advanced-memory"><summary>Memory on this device</summary>
       <div class="settings-group">
         <h3>Git memory</h3>
+        <p class="small">Start a fresh conversation clears the active thread view, not the immutable archived pages. Export or restore a verified local copy below.</p>
+        <button type="button" class="link" data-open-section="talk">View local conversation</button>
         <p class="small">Zeref's conversations and guest-teacher examples are recorded in a local append-only, SHA-256 chained ledger. Export a verified JSONL bundle to commit into Git. Exporting does not upload your private conversation.</p>
         <div class="settings-row">
           <button type="button" class="link" id="export-git-memory">export verified Git memory bundle</button>
@@ -597,10 +622,7 @@
         <p class="small" id="math-rho-settings">Live world Spark gain p: reading the ledger…</p>
         <p class="small" id="spark-timer-settings">Her live Spark steps: waiting for next update</p>
       </div>
-    </section>
-  </section>
-
-  <section class="panel" id="panel-planetary" role="tabpanel" aria-labelledby="tab-planetary" hidden>
+      <details class="galaxy-details" id="panel-planetary"><summary>Planetary</summary>
     <section class="planetary" id="planetary" aria-label="Planetary loop, shadow status only">
       <h2>Planetary</h2>
       <p><b>Shadow status only.</b> Idea credit: Tim / Farnsworth. Measured beside her real loop, which keeps deciding. No live P2P runs here. Cory decides any live add.</p>
@@ -610,10 +632,15 @@
         <button type="button" class="link" data-voice-read="planetary">Hear planetary status</button>
       </div>
     </section>
+  </details>
+      <p class="small"><button type="button" class="link" data-open-section="receipts">Receipts and about</button></p>
+    </section>
+    </dialog>
   </section>
 
+
   <section class="call-screen" id="call-screen" hidden aria-label="Call with Zeref">
-    <img class="call-avatar" loading="lazy" decoding="async" src="zeref-moonwraith.png" alt="Zeref the Moonwraith" width="160" height="160">
+    <img class="call-avatar" data-zeref-avatar loading="lazy" decoding="async" src="zeref-moonwraith.png" alt="Zeref the Moonwraith" width="160" height="160">
     <h2>Zeref</h2>
     <p class="call-state" id="call-state" role="status">Ready. Tap Listen, type in Talk, or end the call.</p>
     <div class="call-wave" id="call-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -637,16 +664,33 @@
     </div>
   </section>
 
-  <footer class="foot">
-    <details><summary>About this page and labels</summary>
-    <p>Local chat runs the pinned checkpoint in a browser worker. The separate GitHub Actions chat runs inference on the backend and saves each public conversation in its issue thread. Local conversations stay in IndexedDB. Neither route turns visitor messages into training data. This is an implemented conversational self-model, not a claim of awareness or consciousness. Live device senses stay off until you turn them on under Her senses above. When on, only numeric summaries are created; they stay local until you explicitly export them. Raw images and audio are never uploaded. Checkpoint growth still uses the approved Beast Box training gate, not direct chat training.</p>
-    <p>Her brain file (<a href="zeref-brain/manifest.json">manifest</a>) is exported from the pinned checkpoint by <a href="https://github.com/NavisWORLD/The-beast-box-/blob/main/scripts/zeref_onnx_export.py">zeref_onnx_export.py</a> and checked by sha256 in your browser before it runs. Runtime: ONNX Runtime Web (MIT).</p>
-    <p>Reading: books offered through <a href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=feed-zeref.yml">Feed Zeref</a> wait in quarantine until Cory approves them. Approved books may be handed to her as cited reading context (READ, NOT TRAINED); nothing feeds her training, conditioning, god core or checkpoint.</p>
-    <p>Labels in plain words: heartbeat SIMULATED (computed, an anchor, never learning) · diary RECORDED (saved, hash chained, separate from her birth record) · brain PINNED (approved checkpoint) · birth spark: IBM outcome RECORDED and used as a seed · Rigetti growth SIMULATED (a simulator, not a quantum computer). No live quantum link.</p></details>
-    <p><a href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=talk-to-zeref.yml">talk in a GitHub issue instead</a> · <a href="https://github.com/NavisWORLD">back to the profile</a> · <a href="https://github.com/NavisWORLD/The-beast-box-">source (Apache 2.0)</a> · <a href="thoughts.html">watch her thoughts live</a></p>
-  </footer>
+  <nav class="habit-nav" aria-label="Beast navigation">
+    <button type="button" class="habit-item" id="habit-talk" data-open-section="talk" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-4A8 8 0 1 1 20 11.5Z"/><path d="M9 11h6"/></svg>Talk</button>
+    <button type="button" class="habit-item" id="call-open" aria-label="Call Zeref"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h3l1.5 5-2 2a14 14 0 0 0 4.5 4.5l2-2 5 1.5v3c0 2-1 3-3 3C9 19 5 15 4 6c0-2 1-3 3-3Z"/></svg>Call</button>
+    <button type="button" class="habit-item" id="habit-create" data-open-section="create"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 7 1-4 5 4h2l5-4 1 4c4 10-1 13-7 13S1 17 5 7Z"/><path d="M9 13h.01M15 13h.01M11 16h2"/></svg>Beasts</button>
+    <button type="button" class="habit-item" id="habit-explore" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m14 14-6 2 2-6 6-2-2 6Z"/></svg>Explore</button>
+  </nav>
+  <dialog class="cosmic-sheet explore-sheet" id="explore-sheet" aria-labelledby="explore-heading">
+    <header class="sheet-heading"><h2 id="explore-heading">Explore</h2><button class="sheet-close" id="explore-close" type="button" aria-label="Close Explore">×</button></header>
+    <div class="explore-group">
+      <button type="button" data-open-section="growth"><span aria-hidden="true">↗</span>Growth</button>
+      <button type="button" data-open-section="senses"><span aria-hidden="true">◉</span>Senses</button>
+      <button type="button" data-open-section="guide"><span aria-hidden="true">◇</span>Guide</button>
+    </div>
+    <details class="galaxy-details"><summary>Lab &amp; receipts</summary>
+      <div class="explore-group">
+        <button type="button" data-open-section="eternity"><span aria-hidden="true">∞</span>Eternity</button>
+        <button type="button" data-open-section="receipts"><span aria-hidden="true">≡</span>Receipts</button>
+        <a href="onyxx-console.html"><span aria-hidden="true">◎</span>Onyxx</a>
+        <a href="live-math.html"><span aria-hidden="true">∿</span>Live Math</a>
+      </div>
+    </details>
+  </dialog>
+
 </div>
-<script src="boot-guard.js?v=devicewire1-profile2"></script>
-<script src="chat.js?v=devicewire1e-runner3-profile2-note1-loop46" defer></script>
+<script src="boot-guard.js?v=devicewire1-profile2-chatfirst1"></script>
+<script src="chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst1" defer></script>
+<script type="module" src="zeref-avatar.mjs?v=1"></script>
+<script type="module" src="zeref-permissions.mjs?v=1"></script>
 </body>
 </html>

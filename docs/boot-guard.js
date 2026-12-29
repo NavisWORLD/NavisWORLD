@@ -159,13 +159,13 @@
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
     presence: ['talking-presence.mjs?v=devicewire1'],
-    models: ['onyxx-models.mjs?v=devicewire1-profile2'],
+    models: ['onyxx-models.mjs?v=devicewire1-profile2-repair1'],
     settings: ['onyxx-device-compute.mjs?v=devicewire1'],
     providers: ['onyxx-providers.mjs?v=talkfix1'],
     memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],
-    math: ['onyxx-sender.mjs?v=talkfix1', 'onyxx-ledger.js?v=sections1'],
+    math: ['onyxx-sender.mjs?v=permissions1', 'onyxx-ledger.js?v=sections1'],
     ledger: ['onyxx-ledger.js?v=sections1'],
-    zeref: ['moonwraith/lazy-panel.mjs?v=talkfix1']
+    zeref: ['onyxx-sender.mjs?v=permissions1', 'moonwraith/lazy-panel.mjs?v=talkfix1']
   };
   var loaded = {};
   function loadGroup(name) {

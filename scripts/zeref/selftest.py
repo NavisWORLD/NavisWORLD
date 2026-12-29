@@ -357,9 +357,10 @@ check(all(x in html for x in ('id="status-chips"', 'id="chip-diary"', 'id="chip-
       and html.count('class="status-card" id="card-') == 5 and 'hidden>' in html
       and "zeref-status-cards-v1" in js and "DIARY_URL" in js and "PIN_URL" in js
       and ".top{position:static" in css and ".tabs{position:sticky" in css
-      and html.index('id="status-chips"') < html.index('id="panel-talk"'),
-      "compact cosmic header: chips by default, diary/pinned/spark cards are collapsed details with their own Settings toggles persisted on device, header never sticky over Talk, diary and pin read direct fresher sources")
-check(all(x in html for x in ('class="skip-link"', 'class="avatar-ring"', 'data-focus-msg', 'id="chat-empty"',
+      and html.index('id="status-chips"') > html.index('id="panel-growth"')
+      and 'id="chat-status"' in html and 'class="habit-nav"' in html,
+      "compact cosmic header: one status line; detailed chips and diary/pinned/spark cards in Growth, settings toggles persisted on device, diary and pin read direct fresher sources")
+check(all(x in html for x in ('class="skip-link"', 'class="avatar-ring"', 'id="habit-talk"', 'id="chat-empty"',
       'class="wake-steps"', 'class="mode-legend"', 'id="status-retry"', 'id="settings-help"'))
       and "LESSON_URL" in js and "evidence/zeref-talk-lessons/dialogue.jsonl" in js
       and "Lessons: unavailable" in js and "status-retry-button" in js
@@ -400,7 +401,7 @@ models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
 policy_js = (docs / "onyxx-model-policy.mjs").read_text(encoding="utf-8")
 worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
 boot_js = (docs / "boot-guard.js").read_text(encoding="utf-8")
-check("onyxx-models.mjs?v=devicewire1-profile2" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
+check("onyxx-models.mjs?v=devicewire1-profile2-repair1" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
 check("__zerefSafeMode" in boot_js and "requestIdleCallback" in boot_js, "crash guard safe mode and idle heavy load")
 check(models_js.count("{ id: '") == 36, "curated shelf carries 36 named guest voices")
 check("onnx-community/Qwen3-0.6B-Instruct-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "HuggingFaceTB/SmolLM3-3B-ONNX" in models_js and "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "HuggingFaceTB/SmolLM2-360M-Instruct" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
@@ -435,7 +436,7 @@ check("createOnyxxRuntime" in host_js and "physicsRuntime.observe" in host_js
       "guest model turns advance shared HER54 state and feed model output back through the runtime")
 check("__onyxxPhysicsRuntime" in host_js and "restorePhysicsRuntime" in host_js
       and "latestPhysicsSnapshotBounded" in host_js and "verifyMemoryLedger" not in host_js and "physicsRuntime" in js
-      and "her54-runtime-host.mjs?v=talkfix1" in js
+      and "her54-runtime-host.mjs?v=talkfix1-repair1" in js
       and "useChatTemplate = false" in models_js and "const useChatTemplate" not in models_js
       and "physicsRuntime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js
       and "physicsRuntime.feedback(answer)" in models_js and "latest.snapshot" in host_js

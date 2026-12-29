@@ -31,7 +31,8 @@ try:
         # Bit by bit: the models layer and HER54 runtime load on the
         # Models tap, never all at once at idle. Take the real user
         # path before asking for the runtime.
-        page.click('[data-section="settings"]')
+        page.click('#settings-open')
+        page.wait_for_selector('#settings-sheet[open]')
         page.click("#settings-models-link")
         page.wait_for_function("() => !!window.__onyxxPhysicsRuntime", timeout=60000)
         results = page.evaluate("""async (models) => {

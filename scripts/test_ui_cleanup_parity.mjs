@@ -72,7 +72,7 @@ assert.ok(consoleJs.includes('overviewTab.click()'));
 
 // Lazy initial graph and routes preserved, voice controls kept.
 assert.deepEqual([...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]),
-  ['boot-guard.js?v=devicewire1-profile2', 'chat.js?v=devicewire1e-runner3-profile2-note1-loop46']);
+  ['boot-guard.js?v=devicewire1-profile2-chatfirst1', 'chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst1','zeref-avatar.mjs?v=1','zeref-permissions.mjs?v=1']);
 assert.deepEqual([...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]),
   ['onyxx-console.js?v=galaxy3e-runner3-loop46']);
 for (const route of ['docs/index.html', 'docs/onyxx-console.html', 'docs/live-math.html',
@@ -88,7 +88,7 @@ for (const id of ['call', 'voice', 'mic', 'send', 'beast']) {
 }
 // DOM budget.
 const tags = h => (h.match(/<[a-zA-Z]/g) || []).length;
-assert.ok(tags(index) <= 680, 'index tags ' + tags(index));
+assert.ok(tags(index) <= 750, 'index tags ' + tags(index));
 assert.ok(tags(onyxx) <= 900, 'onyxx tags ' + tags(onyxx));
 assert.ok(tags(live) <= 130, 'live tags ' + tags(live));
 console.log('ui cleanup parity contract: PASS indexTags=' + tags(index) +

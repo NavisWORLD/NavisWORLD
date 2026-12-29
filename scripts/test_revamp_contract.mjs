@@ -38,10 +38,14 @@ assert.ok(index.indexOf('id="create-continuant"') > createAt &&
 assert.match(chat, /create: \['create', 'create-continuant'\]/);
 // Talk main flow: demo steps, call, composer. No settings selects.
 const talk = index.slice(index.indexOf('id="panel-talk"'), index.indexOf('id="panel-create"'));
+const guide = index.slice(index.indexOf('id="panel-info"'), index.indexOf('id="panel-zeref"'));
 for (const step of ['create','talk','call','senses']) {
-  assert.ok(talk.includes('data-demo-step="' + step + '"'), 'demo step ' + step);
+  assert.ok(guide.includes('data-demo-step="' + step + '"') && !talk.includes('data-demo-step="' + step + '"'), 'demo step survives in Guide, not Talk ' + step);
 }
-assert.match(talk, /First visit\?/); assert.match(talk, /no account/);
+assert.match(guide, /First visit\?/); assert.match(guide, /no account/);
+assert.match(talk, /id="first-wake-banner" hidden/);
+assert.match(talk, /id="mouth-details"/);
+assert.match(talk, /id="starter-dismiss"/);
 assert.ok(!/<select/.test(talk), 'no select setting in Talk');
 assert.ok(!/ONNX|WASM|WebGPU|quantization|IndexedDB/.test(talk), 'plain words in Talk');
 // Model picker labels exact, pinned default.
@@ -93,6 +97,11 @@ assert.deepStrictEqual(navLabels, ['Guide','Talk','Call','Create','Senses','Grow
 assert.strictEqual(new Set(navLabels).size, navLabels.length, 'unique nav labels');
 assert.strictEqual((index.match(/class="section-bar/g) || []).length, 1, 'one nav row');
 assert.ok(!index.includes('aria-label="Page sections"'), 'no second tab row');
+assert.match(navBlock, /hidden>/, 'old routing rail is not rendered');
+const visibleNav = index.match(/<nav class="habit-nav"[\s\S]*?<\/nav>/)[0];
+assert.strictEqual((visibleNav.match(/class="habit-item"/g) || []).length, 4);
+assert.match(index, /<dialog class="settings-sheet cosmic-sheet" id="settings-sheet"/);
+assert.match(index, /<details class="galaxy-details" id="panel-planetary"><summary>Planetary<\/summary>/);
 // Start a beast lives in Create, not under a Settings heading.
 assert.ok(index.indexOf('Start a beast') > createAt && index.indexOf('Start a beast') < settingsAt);
 // Diary freshness: ticks land about every 40 minutes, STALE at 90.

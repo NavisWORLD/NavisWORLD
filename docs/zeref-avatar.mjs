@@ -69,6 +69,19 @@ function turnCondition(turn) {
   return { atReceipt: count(m), current: null, derivative: null, derivativePresent: 0,
     sha256: hash(c.vectorSha256 ?? c.vector_sha256) };
 }
+function localTurnState(snapshot) {
+  const state = snapshot?.state;
+  if (!Array.isArray(state) || state.length !== 54 || !Number.isInteger(snapshot?.tick) || snapshot.tick < 0
+    || !state.every(value => value === null || bounded(value,-1,1))) return null;
+  const mask = state.map(value => value !== null);
+  const observed = count(mask);
+  if (!observed || (observed < 54 || snapshot.observed !== undefined) && snapshot.observed !== observed) return null;
+  // Match the browser mouth's bounded numerical representation. Unknown
+  // software coordinates remain absent in the mask; zero is visual math,
+  // not an invented sensor value or a claim of current device freshness.
+  return { vector: state.map(value => value === null ? 0 : value), observed,
+    mask: mask.map(Number).join('') };
+}
 const MOOD_COLOR = Object.freeze({
   curious: '#b8a2f8', calm: '#a5dcef', sleepy: '#8da5d1', playful: '#f3b3df',
   restless: '#f7c08b', focused: '#c5b5fa', quiet: '#a7b9d6',
@@ -80,9 +93,9 @@ export function buildAvatarReceipt({ meta, cycle, liveCard, diary, turn, previou
   const publicAge = age(publicAt,nowMs), publicFresh = paired && publicAge <= PUBLIC_MAX_MS;
   const turnAt = timestamp(turn?.atMs);
   const turnAge = age(turnAt,nowMs);
-  const turnState = validVec(turn?.her54?.state,54) && Number.isInteger(turn.her54.tick);
+  const turnState = localTurnState(turn?.her54);
   const turnFresh = turnState && turnAge <= TURN_MAX_MS;
-  const state = turnFresh ? turn.her54.state : publicFresh ? cycle.her54.output_condition54 : null;
+  const state = turnFresh ? turnState.vector : publicFresh ? cycle.her54.output_condition54 : null;
   const source = turnFresh ? 'local completed native Talk turn' : publicFresh ? 'verified public Onyxx cycle' : null;
   const sourceAgeMs = turnFresh ? turnAge : publicFresh ? publicAge : null;
   const fresh = Boolean(state);
@@ -154,7 +167,8 @@ export function buildAvatarReceipt({ meta, cycle, liveCard, diary, turn, previou
     schema:'zeref-avatar-motion/v1', label:'DERIVED', status, source,
     sourceAgeMs, nextExpiryAtMs:expiries.length ? Math.min(...expiries) : null,
     sources:{
-      stateWidth:state ? 54 : null, stateRms, stateHash:!turnFresh&&publicFresh?hash(cycle.her54.output_condition54_sha256):null,
+      stateWidth:state ? 54 : null, stateObservedCount:turnFresh?turnState.observed:publicFresh?54:null,
+      localStateObservedMask:turnFresh?turnState.mask:null, stateRms, stateHash:!turnFresh&&publicFresh?hash(cycle.her54.output_condition54_sha256):null,
       localTick:turnFresh?turn.her54.tick:null, publicTick:publicFresh?meta.tick:null,
       chainSeq:publicFresh?meta.chain_seq:null, chainHead:publicFresh?meta.chain_head:null,
       publicEnergy, energyUsed:energy, entropyNormalized:ent, entropyRise:heldEntropyRise,
@@ -173,7 +187,7 @@ export function buildAvatarReceipt({ meta, cycle, liveCard, diary, turn, previou
       blinkPeriodS:fresh && heartFresh?5+((heart.recorded_tick%5)*0.7):null,
       blinkDelayS:fresh && heartFresh?-(heart.recorded_tick%7)*0.31:0,
     },
-    notes:'Visual mapping only; body/signal values DERIVED from bounded software state. Heartbeat SIMULATED; diary RECORDED; Spark derivative SIMULATED. No biological heartbeat, protected warmth measurement, subjective feeling, or live quantum link. Historical/local turn counts are not current sensor freshness.',
+    notes:'Visual mapping only; body/signal values DERIVED from bounded software state. Heartbeat SIMULATED; diary RECORDED; Spark derivative SIMULATED. No biological heartbeat, protected warmth measurement, subjective feeling, or live quantum link. Historical/local turn counts are not current sensor freshness. Sparse local software coordinates are zero-masked for visual RMS only; observed mask identifies known coordinates.',
   };
 }
 

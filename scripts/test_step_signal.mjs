@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  resolveConditioningSpec, assembleConditionVector,
+  resolveConditioningSpec, assembleConditionVector, capturePrefillCondition62,
   sparkColumnsNote, stepColumnsNote,
 } from '../docs/zeref-brain/conditioning.mjs';
 import {
@@ -292,10 +292,24 @@ function stubSession(inputNames, seen) {
     },
   };
 }
+const frozenPrefill = capturePrefillCondition62({ her54, sparkEvaluation: sparkFresh,
+  stepEvaluation: fresh, nowMs });
+const afterExpiry = capturePrefillCondition62({ her54, sparkEvaluation: null,
+  stepEvaluation: stale, nowMs: nowMs + 600000 });
+assert.deepEqual(frozenPrefill.vector62, assembled62);
+assert.equal(frozenPrefill.capturedAtMs, nowMs);
+assert.notEqual(frozenPrefill.receipt.vector_sha256, afterExpiry.receipt.vector_sha256);
+assert.equal(frozenPrefill.presentMask.slice(18,54).filter(Boolean).length, 36);
+assert.equal(afterExpiry.presentMask.slice(18,54).filter(Boolean).length, 0);
+assert.throws(() => { frozenPrefill.vector62[18] = 0; }, TypeError);
 const seen62 = [];
 const gen62 = await generate(fakeOrt, stubSession(['ids', 'condition62'], seen62),
   DIMS, [1, 100], { maxNewTokens: 4, conditioning: spec62,
-    initialCondition: assembled62,
+    initialCondition: assembledStale,
+    conditionProvider: ({ stage }) => {
+      assert.equal(stage, 'prefill');
+      return frozenPrefill.vector62.slice();
+    },
     conditionSparkSignal: sparkFresh, conditionStepSignal: fresh });
 assert.equal(seen62.length, 2);
 for (const feed of seen62) {
@@ -312,6 +326,7 @@ assert.equal(gen62.conditionReceipts[0].step_signal.slots.length, 8);
 assert.ok(gen62.conditionReceipts[0].spark_signal.columns_note.includes('trained live'));
 assert.equal(gen62.conditionReceipts[0].condition_hash,
   gen62.conditionReceipts[1].condition_hash, 'frozen hash across the turn');
+assert.equal(gen62.conditionReceipts[0].condition_hash, frozenPrefill.receipt.vector_sha256, 'actual core hash matches historical prefill capture after expiry');
 
 const seen54 = [];
 const gen54 = await generate(fakeOrt, stubSession(['ids', 'condition54'], seen54),
@@ -344,6 +359,7 @@ const consoleHtml = readFileSync(new URL('../docs/onyxx-console.html', import.me
 const index = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
 assert.ok(chat.includes('meta.step_signal'), 'Talk reads step_signal from the meta poll');
 assert.ok(chat.includes('conditionStepSignal: stepEvaluation'));
+assert.ok(chat.includes('capturePrefillCondition62') && chat.includes("capturePrefill && stage === 'prefill'") && chat.includes('source age at prefill') && chat.includes('corePrefill?.condition_hash === built.receipt.vector_sha256'));
 assert.ok(chat.includes('stepSignalReceiptLine(stepEvaluation)'));
 assert.ok(chat.includes('shouldRefreshTurnSignals'), 'bounded refresh policy is wired');
 assert.ok(chat.includes('sparkPoll(true)'), 'bounded first-turn fetch bypasses governor once');

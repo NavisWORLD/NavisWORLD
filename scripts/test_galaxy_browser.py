@@ -1,6 +1,7 @@
 """Phone-sized public shell contracts on the real three entry points.
 
-No external networking, microphone, sensor permissions, or model inference.
+No external networking, real microphone/camera, or model inference.
+The explicit Call camera lifecycle uses Chromium fake-device fixtures only.
 The cache test operates on synthetic files in the test browser only.
 """
 import threading
@@ -19,9 +20,10 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{server.server_port}/"
 try:
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
         ctx = browser.new_context(viewport={"width": 390, "height": 844},
                                   user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1")
+        ctx.grant_permissions(["camera"], origin=base.rstrip("/"))
         ctx.route("https://**/*", lambda route: route.abort())
         page = ctx.new_page()
         errors = []
@@ -33,21 +35,38 @@ try:
         page.goto(base + "index.html")
         page.wait_for_function("Boolean(window.__zerefOpenSection)")
         assert page.locator("#panel-talk").is_visible()
-        assert page.locator("#status-chips").is_visible()
+        assert not page.locator("#status-chips").is_visible()
         assert page.locator("#status-chips button").count()==8
-        assert page.locator("nav.section-bar button").all_inner_texts()==["Guide","Talk","Call","Create","Senses","Growth","Eternity","Planetary","Receipts","Settings"]
+        assert page.locator("nav.habit-nav button").count()==4
+        assert page.locator("#log").bounding_box()["height"] > 220
+        assert page.locator("#msg").bounding_box()["y"] < 844
+        page.click("#habit-explore")
+        page.click('#explore-sheet [data-open-section="growth"]')
+        assert page.locator("#status-chips").is_visible()
+        page.click("#habit-talk")
+        page.click("#zeref-permissions-open")
+        page.wait_for_selector("#zeref-permissions-sheet[open]")
+        page.keyboard.press("Escape")
         assert page.locator("#tab-models").count() == 0
         assert not page.locator("#grow-strip").is_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.evaluate("window.__sameDocument=42")
         page.fill("#msg", "Typing without reload")
-        page.click('[data-section="call"]')
+        page.click('#call-open')
         assert page.locator("#call-screen").is_visible()
+        assert page.evaluate("window.__zerefFreshCallSight()") is None
+        page.click("#call-camera")
+        page.wait_for_function("() => window.__zerefFreshCallSight() !== null", timeout=15000)
+        sight = page.evaluate("window.__zerefFreshCallSight()")
+        assert sight["label"] == "MEASURED" and 0 <= sight["brightness"] <= 1 and 0 <= sight["hue"] <= 360
+        assert all(-1 <= sight[key] <= 1 for key in ("motion", "gazeX", "gazeY"))
+        page.click("#call-camera")
+        assert page.evaluate("window.__zerefFreshCallSight()") is None
         page.click("#call-end")
         assert not page.locator("#call-screen").is_visible()
         assert page.input_value("#msg") == "Typing without reload"
         assert page.evaluate("window.__sameDocument===42")
-        page.click('[data-section="create"]')
+        page.click('#habit-create')
         page.wait_for_selector("#main-beast-shelf a")
         assert not page.locator("#panel-settings").is_visible()
         assert page.locator("#create-continuant").is_visible()
@@ -66,7 +85,7 @@ try:
         assert result == {"r":{"matched":1,"deleted":1,"remaining":0},"other":True,"pin":True}, result
         # Actual consent is a saved choice read by model admission. Stop
         # goes through the real model controller, not only auxiliary work.
-        page.click('[data-section="settings"]')
+        page.click('#settings-open')
         page.wait_for_function("() => window.__zerefDeviceComputeWired === true")
         page.click("#device-compute-toggle")
         page.wait_for_function("() => JSON.parse(localStorage.getItem('zeref-device-compute-v1'))?.enabled === true")
