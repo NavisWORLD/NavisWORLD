@@ -17,7 +17,7 @@
   display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
   padding-bottom: .65rem; border-bottom: 1px solid #35405c;
 }
-.zeref-permissions-header h2, .zeref-permissions-row h3 { margin: 0; }
+.zeref-permissions-header h2, .zeref-permission-row h3 { margin: 0; }
 .zeref-permissions-header p { color: #adc5e8; font-size: .86rem; margin: .15rem 0 0; }
 .zeref-permissions h3 { font-size: .98rem; }
 .zeref-permission-row { padding: .85rem 0; border-bottom: 1px solid #35405c; }

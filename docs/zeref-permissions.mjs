@@ -46,7 +46,7 @@ export function makeMotionController(windowLike, documentLike, onUpdate, now = D
     sample = { magnitude: Number(Math.hypot(a.x,a.y,a.z).toFixed(2)), at: now() };
   }
   const status = () => ({ supported: typeof source !== 'undefined', active, pending, lastResult: result,
-    sample: active && !documentLike.hidden && sample && now() - sample.at <= FRESH_MS ? sample : null });
+    sample: active && !documentLike.hidden && sample && now() - sample.at >= 0 && now() - sample.at <= FRESH_MS ? sample : null });
   function stop() {
     epoch++;
     pending = false; active = false; sample = null;
@@ -187,6 +187,8 @@ function mountPermissions() {
   }
   function render() {
     const mediaSupported = !!navigator.mediaDevices?.getUserMedia;
+    const pendingAny = notificationPending || storage.pending || motion.status().pending ||
+      ['camera','microphone'].some(kind=>mediaSummary(kind).pending);
     for (const kind of ['microphone','camera']) {
       const item = mediaSummary(kind), row = rows[kind];
       const local = getLocalSenseStatus()[item.sense];
@@ -197,7 +199,7 @@ function mountPermissions() {
       row.button.textContent = item.pending ? 'Cancel request' : item.active ? 'Turn off capture'
         : osPermission === 'denied' ? 'Try after changing settings'
         : mediaSupported ? 'Allow & start numbers' : 'Unavailable';
-      row.button.disabled = !mediaSupported && !item.active && !item.pending;
+      row.button.disabled = (!mediaSupported || pendingAny) && !item.active && !item.pending;
       row.button.setAttribute('aria-pressed', String(item.active));
       if (kind === 'camera') {
         const light = rows.light;
@@ -207,7 +209,7 @@ function mountPermissions() {
           : 'No fresh device light sample · engine display DERIVED';
         light.button.textContent = item.pending ? 'Cancel camera request' : item.active ? 'Turn off camera senses' : 'Use camera control';
         // When off, focus camera instead of prompting twice.
-        light.button.disabled = !mediaSupported && !item.active && !item.pending;
+        light.button.disabled = (!mediaSupported || pendingAny) && !item.active && !item.pending;
       }
     }
     const ms = motion.status(), m = rows.motion;
@@ -215,7 +217,7 @@ function mountPermissions() {
       + (ms.pending ? ' · request pending' : ms.sample ? ' · MEASURED ' + ms.sample.magnitude + ' m/s²'
         : ms.active ? ' · waiting for fresh motion sample' : ' · sensing off');
     m.button.textContent = ms.pending ? 'Cancel request' : ms.active ? 'Turn off motion' : 'Allow motion';
-    m.button.disabled = !ms.supported;
+    m.button.disabled = !ms.supported || (pendingAny && !ms.active && !ms.pending);
     m.button.setAttribute('aria-pressed', String(ms.active));
 
     const notification = typeof window.Notification !== 'undefined';
@@ -225,7 +227,7 @@ function mountPermissions() {
     rows.notifications.button.textContent = notificationPending ? 'Request pending' : !notification ? 'Unavailable'
       : prefs.notifications && ns === 'granted' ? 'Turn off notifications'
       : ns === 'granted' ? 'Enable preference' : 'Request permission';
-    rows.notifications.button.disabled = !notification || notificationPending;
+    rows.notifications.button.disabled = !notification || notificationPending || pendingAny;
     rows.notifications.button.setAttribute('aria-pressed', String(prefs.notifications && ns === 'granted'));
 
     rows.storage.label.textContent = (storage.persistent === true ? 'Persistent browser storage granted'
@@ -233,7 +235,7 @@ function mountPermissions() {
       + (storage.remaining === null ? '' : ' · ' + Math.round(storage.remaining/1048576) + ' MiB estimated remaining');
     rows.storage.button.textContent = storage.pending ? 'Checking storage' : storage.persistent === true ? 'Check storage'
       : typeof navigator.storage?.persist === 'function' ? 'Request persistent storage' : 'Check available space';
-    rows.storage.button.disabled = storage.pending;
+    rows.storage.button.disabled = pendingAny;
   }
   function allowTap() {
     return !document.hidden && navigator.userActivation?.isActive !== false;

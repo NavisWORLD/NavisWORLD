@@ -106,8 +106,13 @@ function live(channel) {
   return channel.running && !!channel.stream &&
     channel.stream.getTracks().some(track => track.readyState === 'live');
 }
+function usableTrack(channel) {
+  return live(channel) && channel.stream.getTracks().some(track =>
+    track.readyState === 'live' && track.enabled !== false && track.muted !== true);
+}
 function freshAnalysis(channel) {
-  return live(channel) && channel.analysis && Date.now() - channel.analysisAt <= FRESH_MS
+  const age = Date.now() - channel.analysisAt;
+  return usableTrack(channel) && channel.analysis && age >= 0 && age <= FRESH_MS
     ? channel.analysis : null;
 }
 function optIn() {
@@ -160,7 +165,7 @@ function checkNotice() {
 }
 
 function sightTick() {
-  if (!live(sight) || !sight.video || !sight.ctx) { publish(); return; }
+  if (!usableTrack(sight) || !sight.video || !sight.ctx) { publish(); return; }
   try {
     if (sight.video.readyState < 2) { publish(); return; }
     sight.ctx.drawImage(sight.video, 0, 0, SAMPLE_W, SAMPLE_H);
@@ -181,7 +186,7 @@ function sightTick() {
 }
 
 function soundTick() {
-  if (!live(sound) || !sound.analyser || !sound.buf || sound.audioCtx?.state !== 'running') { publish(); return; }
+  if (!usableTrack(sound) || !sound.analyser || !sound.buf || sound.audioCtx?.state !== 'running') { publish(); return; }
   try {
     sound.analyser.getFloatTimeDomainData(sound.buf);
     const a = analyzeAudio(sound.buf, sound.audioCtx.sampleRate);
@@ -297,7 +302,7 @@ export async function setLocalSense(name, on) {
   const channel = channels[name];
   if (!channel) throw new TypeError('Unknown local sense');
   if (!on) { stopChannel(name); return getLocalSenseStatus()[name]; }
-  if (live(channel) || channel.pending) return getLocalSenseStatus()[name];
+  if (live(channel) || Object.values(channels).some(other => other.pending)) return getLocalSenseStatus()[name];
   if (document.hidden || navigator.userActivation?.isActive === false) return getLocalSenseStatus()[name];
   if (!navigator.mediaDevices?.getUserMedia) {
     channel.lastResult = 'unavailable'; notify(); return getLocalSenseStatus()[name];

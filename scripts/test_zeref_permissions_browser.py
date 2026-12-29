@@ -39,6 +39,11 @@ TRACK_REQUESTS = """
   const native = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   navigator.mediaDevices.getUserMedia = async constraints => {
     window.__permRequests.push(constraints.video ? 'camera' : 'microphone');
+    // Chromium's fake-UI flag bypasses its normal prompt UI. Honor the real
+    // isolated browser-context PermissionStatus in this fixture before making
+    // a fake-device stream, so refusal never acquires a live track.
+    const permission = await navigator.permissions.query({name:constraints.video ? 'camera' : 'microphone'});
+    if (permission.state === 'denied') throw new DOMException('Denied by test browser context','NotAllowedError');
     const stream = await native(constraints);
     window.__permTracks.push(...stream.getTracks());
     if (window.__permDelay) {
@@ -54,7 +59,7 @@ def check():
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT / "docs")))
     thread = Thread(target=server.serve_forever, daemon=True); thread.start()
     origin = f"http://127.0.0.1:{server.server_port}"
-    receipt = {"schema":"zeref-permissions-browser-test/v1", "environment":"Chromium phone-size, synthetic/fake test devices; not physical iPhone", "cases": []}
+    receipt = {"schema":"zeref-permissions-browser-test/v1", "environment":"Chromium phone-size; actual PermissionStatus transitions via CDP, fake-device streams and fixture honoring denied permission state; not physical iPhone", "cases": []}
     def case(name, **details):
         receipt["cases"].append({"case":name,**details})
     try:
@@ -76,7 +81,7 @@ def check():
             camera = page.locator('[data-permission-action="camera"]')
             camera_label = page.locator('[data-permission="camera"] .zeref-permission-status')
 
-            # Actual Chromium permission denial. Set via browser CDP in the isolated
+            # Actual Chromium permission-state denial with fixture refusing the request. Set via browser CDP in the isolated
             # test context, never on a user's real device.
             cdp = c.new_cdp_session(page)
             target = cdp.send("Target.getTargetInfo")["targetInfo"]
