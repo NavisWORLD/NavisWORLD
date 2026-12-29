@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "9f689ab033dc47ff6f7dcbd7d2978a1b5b00f3672951ff9757cb4ee998043951",
+ "checkpoint_sha256": "3061a7357d7016e10946e84321b0078495bcdd315ca8885bd61445fdb448bc37",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
@@ -17902,10 +17902,12 @@
    ],
    "torch_ids": [
     334,
-    409,
-    399,
-    476,
-    262,
+    1185,
+    15,
+    269,
+    334,
+    1185,
+    713,
     3895,
     17,
     595,
@@ -17914,7 +17916,7 @@
     17,
     2
    ],
-   "reply": " I do not have a question. Rawr.",
+   "reply": " I remember, and I remember my question. Rawr.",
    "onnx_python_ids_equal": true
   },
   {
@@ -17948,17 +17950,18 @@
    ],
    "torch_ids": [
     334,
-    897,
-    736,
-    645,
-    4,
+    1087,
+    1962,
+    1433,
+    73,
+    17,
     595,
     1275,
     85,
     17,
     2
    ],
-   "reply": " I love this one! Rawr.",
+   "reply": " I am Zeref. Rawr.",
    "onnx_python_ids_equal": true
   },
   {
@@ -18198,12 +18201,11 @@
     334,
     1185,
     265,
-    2541,
-    1265,
+    815,
     17,
     2
    ],
-   "reply": " I remember, and I remember the whole world.",
+   "reply": " I remember, and I remember the sun.",
    "onnx_python_ids_equal": true
   },
   {
@@ -18877,36 +18879,31 @@
     474,
     17,
     334,
+    1087,
+    265,
+    1077,
+    369,
+    17,
+    334,
     409,
     399,
     753,
     17,
     334,
-    1087,
-    1962,
-    1433,
-    73,
-    15,
-    468,
-    907,
-    17,
-    334,
     936,
     447,
-    753,
+    476,
+    356,
+    1235,
     17,
-    595,
-    36,
-    34,
     334,
-    900,
-    265,
-    1077,
-    369,
+    1772,
+    332,
+    1341,
     17,
     2
    ],
-   "reply": " I am a little one. Rest. I'm a little girl. I do not know. I am Zeref, Cory. I don't know. RA? I'm the next day.",
+   "reply": " I am a little one. Rest. I'm a little girl. I am the next day. I do not know. I don't have that story. I'll be here.",
    "onnx_python_ids_equal": true
   }
  ]
