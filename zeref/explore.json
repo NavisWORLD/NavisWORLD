@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-explore/v1",
- "explored_at": "2026-12-27T19:59:28Z",
+ "explored_at": "2026-12-29T00:17:39Z",
  "source": "GitHub REST API /users/NavisWORLD/repos (public only)",
  "repo_count": 31,
  "repos": [
@@ -11,7 +11,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-27T19:59:03Z",
+   "pushed_at": "2026-12-29T00:17:20Z",
    "fork": false,
    "archived": false
   },
@@ -22,7 +22,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-27T19:58:55Z",
+   "pushed_at": "2026-12-29T00:10:02Z",
    "fork": false,
    "archived": false
   },
@@ -347,12 +347,12 @@
   }
  ],
  "asked": {
-  "repo": "NavisWORLD",
-  "question": "You are exploring Cory's GitHub and found the repo NavisWORLD. What do you think of it, in one line?",
+  "repo": "Bio-integration-pipeline-",
+  "question": "You are exploring Cory's GitHub and found the repo Bio-integration-pipeline-. What do you think of it, in one line?",
   "status": 402,
   "reply": null,
   "step": null,
-  "at": "2026-12-27T19:59:28Z",
+  "at": "2026-12-29T00:17:40Z",
   "training_eligible": null
  }
 }
