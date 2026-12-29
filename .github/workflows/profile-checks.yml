@@ -93,6 +93,10 @@ jobs:
         run: |
           python -m pip install playwright
           python -m playwright install --with-deps chromium
+      - name: Zeref permission controls and browser revocation matrix
+        run: |
+          node scripts/test_zeref_permissions.mjs
+          python scripts/test_zeref_permissions_browser.py
       - name: Test Live Math in a phone-sized browser
         run: |
           python scripts/test_live_math_browser.py
