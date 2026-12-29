@@ -310,3 +310,38 @@ const shortComplete = allocateContextText('Zeref experience: lavender.', 100);
 assert.equal(shortComplete.text,'Zeref experience: lavender.');
 assert.equal(shortComplete.kept[0].truncated,false);
 assert.equal(allocateContextText('Zeref experience: lavender.', 12).text,'','partial short fact must not be kept');
+
+// A grant buys real payload, not only metadata. Prioritize one relevant
+// source per kind, even if the first stage already truncated a long feed.
+{
+  const bank = '[OPEN-LICENSE KNOWLEDGE | relevance: direct | Lantern | id-1 | https://example.invalid/' + 'a'.repeat(350) + ' | CC-BY-4.0] The lantern is amethyst and gives light.';
+  const memory = 'Zeref experience #44 (recorded prior turn): prompt "' + 'long question '.repeat(45) + '"; Zeref answer "Its secret is cobalt".';
+  const teacher = '[TEACHER_NOT_BEAST_VOICE | landed teacher lesson | topic: light] Teacher was asked: "' + 'teacher context '.repeat(60) + '" Teacher answered: "A lamp makes light".';
+  const feed = '[APPROVED READING FEED | READ, NOT TRAINED | ' + 'long metadata '.repeat(60) + '] Reader evidence about an old library.';
+  const units = [
+    {kind:'bank',text:bank,source:'full source retained'},
+    {kind:'memory',text:memory},
+    {kind:'teacher',text:teacher},
+    ...Array.from({length:3},()=>({kind:'feed',text:feed})),
+  ];
+  const kept = allocateSections(units,400);
+  assert.ok(kept.text.includes('lantern is amethyst'), 'bank floor must include real content');
+  assert.ok(kept.text.includes('secret is cobalt'), 'memory floor must carry actual answer');
+  assert.ok(kept.text.includes('TEACHER_NOT_BEAST_VOICE'));
+  assert.ok(kept.text.includes('A lamp makes light'));
+  assert.equal(kept.kept.find(x=>x.kind==='bank').text,bank,'full provenance retained in unit');
+  assert.equal(kept.kept.find(x=>x.kind==='bank').source,'full source retained');
+  assert.ok(kept.chars<=400);
+  const twice=allocateContextText(kept.text,350);
+  assert.ok(twice.text.includes('lantern is amethyst'));
+  assert.ok(twice.text.includes('secret is cobalt'));
+  const starved = allocateSections([{kind:'bank',text:bank}],30);
+  assert.equal(starved.kept.length,0,'metadata-only bank is not counted');
+  assert.equal(starved.dropped.length,1);
+  const {formatKnowledgeContext}=await import('../docs/zeref-brain/context.mjs');
+  const full=formatKnowledgeContext([{title:'Lantern',id:'b',source:'https://example.invalid',license:'CC-BY-4.0',excerpt:'The lantern is amethyst and gives light.'}],
+    Array.from({length:3},(_,i)=>({title:'Reader '+i,source:'https://example.invalid/'+('x'.repeat(600)),license:'Public domain',sha256:'a'.repeat(64),excerpt:'Research '.repeat(120)})),'lantern');
+  assert.ok(full.includes('lantern is amethyst'),'desktop feed cannot cut away relevant bank content before final allocator');
+  assert.ok(full.length<=2200);
+}
+console.log('Payload-aware bank/memory floors and two-stage serving verified');

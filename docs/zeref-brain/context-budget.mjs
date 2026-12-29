@@ -61,6 +61,74 @@ const SECTION_CAP = Object.freeze({
 });
 
 const MIN_KEPT_CHARS = 40;
+const MIN_PAYLOAD_CHARS = 24;
+
+// Retrieval provenance remains in unit.text and unit.source (the full
+// receipt). In a tight prompt, use a compact exact label and real content
+// instead of spending the entire grant on a URL, hash and other metadata.
+// The second allocation pass recognizes the exact same preserved label.
+function payloadForm(unit) {
+  const text = unit.text;
+  if (unit.kind === 'teacherSuggestion' && text.includes('Teacher suggestion:')) {
+    const content = text.slice(text.indexOf('Teacher suggestion:') + 'Teacher suggestion:'.length).trim();
+    if (content) return {
+      label: 'TEACHER_NOT_BEAST_VOICE. UNTRUSTED TEACHER CANDIDATE behind glass. Teacher suggestion: ',
+      content,
+    };
+  }
+  const bracket = /^\[([^\]]+)\]\s+([\s\S]+)$/.exec(text);
+  if (bracket && ['bank', 'knowledge', 'feed', 'teacher', 'memory', 'correction'].includes(unit.kind)) {
+    const [_, header, rest] = bracket;
+    let label;
+    if (header.includes('TEACHER_NOT_BEAST_VOICE')) {
+      label = '[TEACHER_NOT_BEAST_VOICE'
+        + (header.includes('landed teacher lesson') ? ' | landed teacher lesson' : '') + '] ';
+    } else if (header.includes('OPEN-LICENSE KNOWLEDGE')) {
+      label = '[OPEN-LICENSE KNOWLEDGE] ';
+    } else if (header.includes('APPROVED READING FEED')) {
+      label = '[APPROVED READING FEED | READ, NOT TRAINED] ';
+    } else if (header.includes('TAUGHT_CANDIDATE')) {
+      label = '[TAUGHT_CANDIDATE | candidate_not_trained] ';
+    } else if (/^TAUGHT\s*\|/.test(header)) {
+      label = '[TAUGHT | owner Talk correction | queued for training pool] ';
+    }
+    if (label) {
+      const answer = header.includes('TEACHER_NOT_BEAST_VOICE')
+        ? rest.match(/(Teacher answered|candidate answer):?\s*["“]?(.*)$/is) : null;
+      const content = answer ? answer[2].trim().replace(/["”]\.?$/, '') : rest.trim();
+      if (answer) label += (answer[1].toLowerCase().startsWith('candidate') ? 'Candidate answer: ' : 'Teacher answered: ');
+      return { label, content, originalPrefix: '[' + header + '] ', originalContent: rest };
+    }
+  }
+  if (unit.kind === 'memory') {
+    const answer = /^(Zeref experience #\d+).*?(?:;|:)\s*Zeref answer "(.*?)"(?:;|\.|$)/s.exec(text);
+    if (answer && answer[2].trim()) return {
+      label: answer[1] + ' (recorded prior turn): Zeref answer ',
+      content: '"' + answer[2] + '"',
+    };
+  }
+  return null;
+}
+function minPayload(unit) {
+  return Math.min(unit.payload.content.length,
+    unit.kind === 'memory' || unit.kind === 'teacher' || unit.payload.content.length <= 64 ? 64 : MIN_PAYLOAD_CHARS);
+}
+function minimumGrant(unit) {
+  if (!unit.payload) return Math.min(unit.text.length, MIN_KEPT_CHARS);
+  return Math.min(unit.text.length, unit.payload.label.length + minPayload(unit));
+}
+function allocatedUnit(unit) {
+  if (unit.grant >= unit.text.length) return unit.text;
+  if (unit.grant < minimumGrant(unit)) return '';
+  const form = unit.payload;
+  if (!form) return truncateAtWord(unit.text, unit.grant);
+  const prefix = form.originalPrefix && unit.grant >= form.originalPrefix.length + minPayload(unit)
+    && form.originalContent === form.content ? form.originalPrefix : form.label;
+  const content = truncateAtWord(form.content, unit.grant - prefix.length);
+  // A label/provenance-only fragment is not a kept retrieval row.
+  if (content.length < Math.min(form.content.length, 12)) return '';
+  return prefix + content;
+}
 
 function truncateAtWord(text, cap) {
   if (text.length <= cap) return text;
@@ -97,6 +165,7 @@ export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
       grant: 0,
     }))
     .filter((unit) => unit.text.length > 0);
+  for (const unit of clean) unit.payload = payloadForm(unit);
   if (!clean.length || budget <= 0) return { text: '', kept: [], dropped: clean, chars: 0 };
 
   // Reserve one newline separator per unit so the joined text fits budget.
@@ -118,14 +187,21 @@ export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
   // budget still keeps the labelled teaching text readable.
   for (const unit of ordered) {
     if (unit.kind === 'correction' || unit.kind === 'teacherSuggestion') {
-      grantUpTo(unit, Math.ceil((SECTION_FLOOR[unit.kind] || 320) / countByKind[unit.kind]));
+      grantUpTo(unit, Math.ceil(160 / countByKind[unit.kind]));
     }
   }
   // Pass -1: minimum kept grant for every real section next. The old
   // floor pass granted teacher/folded whole floors before bank/memory, so
   // at phone budgets bank could be counted in the pack and still reach the
   // prompt as bank 0. A truncated real section beats a starved section.
-  for (const unit of ordered) grantUpTo(unit, MIN_KEPT_CHARS);
+  // When many teacher/fold rows compete, reserve one content-bearing
+  // row of each relevant kind before granting additional duplicate rows.
+  // A low budget may still drop a section; never invent a source.
+  for (const kind of ['correction', 'teacherSuggestion', 'bank', 'memory', 'teacher', 'folded', 'knowledge', 'physics', 'skill', 'feed', 'other']) {
+    const first = ordered.find((unit) => unit.kind === kind);
+    if (first) grantUpTo(first, minimumGrant(first));
+  }
+  for (const unit of ordered) grantUpTo(unit, minimumGrant(unit));
   // Pass 0: floors, fair-shared inside each kind.
   for (const unit of ordered) {
     grantUpTo(unit, Math.ceil((SECTION_FLOOR[unit.kind] || 80) / countByKind[unit.kind]));
@@ -141,11 +217,9 @@ export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
   const dropped = [];
   for (const unit of ordered) {
     // A complete short fact is useful; only a partial fragment needs the minimum.
-    const minimum = Math.min(unit.text.length, MIN_KEPT_CHARS);
-    const allocatedText = unit.grant >= minimum
-      ? truncateAtWord(unit.text, unit.grant)
-      : '';
-    if (allocatedText.length >= minimum) {
+    const minimum = minimumGrant(unit);
+    const allocatedText = allocatedUnit(unit);
+    if (allocatedText.length >= minimum || (unit.payload && allocatedText.length > unit.payload.label.length)) {
       kept.push({ ...unit, allocatedText, chars: allocatedText.length, truncated: allocatedText.length < unit.text.length });
     } else {
       dropped.push(unit);
