@@ -1,3 +1,4 @@
+import { allocateContextText } from './context-budget.mjs?v=payload1';
 // Approved, provenance-labelled context for Zeref's local browser brain.
 // The neural checkpoint still advances only through the reviewed pin-promotion path.
 // Reading context is separate: open-license bank passages and owner-approved feed passages
@@ -143,7 +144,7 @@ export function formatKnowledgeContext(bankHits, feedHits, query = '') {
     : 'Conversation skill: answer the user\'s actual request directly, use the recent conversation for continuity, and distinguish sourced facts from uncertainty.';
   const feedNotes = feed.map(h => '[APPROVED READING FEED | READ, NOT TRAINED | ' + h.title + ' | ' + h.source + ' | ' + h.license + ' | sha256 ' + h.sha256 + '] ' + h.excerpt);
   const bankNotes = bank.map(h => '[OPEN-LICENSE KNOWLEDGE | ' + h.title + ' | ' + h.id + ' | ' + h.source + ' | ' + h.license + '] ' + h.excerpt);
-  return [guidance, ...feedNotes, ...bankNotes].join('\n').slice(0, 2200);
+  return allocateContextText([guidance, ...bankNotes, ...feedNotes].join('\n'), 2200).text;
 }
 export function knowledgeReceipt(bankHits, feedHits) {
   const feed = (Array.isArray(feedHits) ? feedHits : []).map(h => 'READ, NOT TRAINED · ' + h.title + ' · ' + h.source + ' · ' + h.license + ' · sha256 ' + h.sha256.slice(0, 12));

@@ -24,7 +24,7 @@
 // presented as her voice: it rides in labelled TEACHER_NOT_BEAST_VOICE and
 // her pinned brain writes the only visible reply, verbatim.
 
-import { allocateSections } from './context-budget.mjs?v=fold1-note1';
+import { allocateSections } from './context-budget.mjs?v=payload1';
 
 export const LIGHT_CONTEXT_BUDGET = Object.freeze({
   packMaxBytes: 262144,        // compact pack fetch cap (actual pack about 99 KB)
@@ -469,7 +469,11 @@ export async function buildLightContextPack(query, { fetchImpl = null, memoryTex
     errors.push('teacher shelf unavailable (' + (teacherResult.reason && teacherResult.reason.message ? teacherResult.reason.message : 'fetch failed') + ')');
   }
 
-  if (memoryText) units.push({ kind: 'memory', text: String(memoryText) });
+  if (memoryText) for (const line of String(memoryText).split('\n')) {
+    const text = line.trim();
+    if (!text || /^Retrieved persistent memory records/.test(text)) continue;
+    units.push({ kind: 'memory', text, teacherMemory: text.includes('TEACHER_NOT_BEAST_VOICE') });
+  }
 
   const allocation = allocateSections(units, LIGHT_CONTEXT_BUDGET.maxContextChars);
   const keptOf = (kind) => allocation.kept.filter((unit) => unit.kind === kind);
@@ -481,10 +485,8 @@ export async function buildLightContextPack(query, { fetchImpl = null, memoryTex
   counters.bankTruncated = keptOf('bank').filter((unit) => unit.truncated).length;
   counters.teacherTruncated = keptOf('teacher').filter((unit) => unit.truncated).length;
   counters.memoryTruncated = keptOf('memory').filter((unit) => unit.truncated).length;
-  if (!keptOf('memory').length) {
-    counters.memoryKept = 0;
-    counters.teacherMemoryKept = 0;
-  }
+  counters.memoryKept = keptOf('memory').length;
+  counters.teacherMemoryKept = keptOf('memory').filter((unit) => unit.teacherMemory).length;
   for (const unit of allocation.kept) if (unit.source) sources.push(unit.source);
   if (bankMeta) {
     sources.push('light context pack: ' + bankMeta.count.toLocaleString('en-US') + ' bank entries via ' + bankMeta.via + ', ' + bankMeta.bytes.toLocaleString('en-US') + ' bytes fetched, ' + counters.bankKept + ' kept');
