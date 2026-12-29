@@ -2325,9 +2325,17 @@
     if (bootCountersDone || window.__zerefSafeMode) return;
     if (peakBusy() || modelResident()) { setTimeout(bootCounters, 60000); return; }
     bootCountersDone = true;
-    shelf(); learning(); sparkPoll(); her54ReceiptPoll();
+    shelf(); learning();
+    if (!sparkFlight && Date.now() - lastSignalAttemptMs >= SPARK_POLL_MS) sparkPoll();
+    her54ReceiptPoll();
   };
   if (LIGHT_TALK) {
+    // The avatar uses the existing verified Onyxx pair. One small early
+    // read while quiet; the other counters keep their deferred boot.
+    setTimeout(() => {
+      if (!window.__zerefSafeMode && !document.hidden && !peakBusy() && !modelResident()
+          && !sparkFlight && !lastSignalAttemptMs) sparkPoll();
+    }, 1200);
     const infoTab = $('tab-info');
     if (infoTab) infoTab.addEventListener('click', bootCounters, { once: true });
     $('tab-growth')?.addEventListener('click',bootCounters,{once:true});
