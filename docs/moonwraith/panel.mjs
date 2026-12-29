@@ -1,8 +1,6 @@
 // The 3D Moonwraith on the chat page: loads only when the stage is on screen
 // and the device can run it; otherwise the canonical 2D portrait stays.
-// The play-button tap is forwarded here synchronously so iPhone Safari will
-// resume the AudioContext that drives his dance.
-import { attachDance, tickDance, applyDanceCSS, DANCE_CAPTION } from './dance.mjs';
+// The lightweight portrait uses the same verified motion receipt as Talk.
 import { ensureSignalReadout } from './particles.mjs';
 import { mapExpression, applyExpressionCSS, ensureExpressionLegend } from './expression.mjs';
 import { startLiveCard } from './live-card.mjs';
@@ -20,7 +18,7 @@ let starting = false;
 let view = null;
 let moonwraith3D = null;
 let stageVisible = false;
-let raf2d = 0;
+
 
 // The wake button is the visible way to wake her body on a tap-to-wake
 // device. The crash fix keeps the 3D scene from mounting on its own on
@@ -100,11 +98,6 @@ startLiveCard({
   },
 });
 
-window.addEventListener('zeref-song-tap', (e) => {
-  const audio = e && e.detail && e.detail.audio;
-  if (audio) attachDance(audio);
-});
-
 function withWorldCaption(s) {
   const t = String(s || '');
   return t.includes(WORLD_CAPTION) ? t : (t ? t + ' · ' + WORLD_CAPTION : WORLD_CAPTION);
@@ -112,11 +105,6 @@ function withWorldCaption(s) {
 
 function setStatus(s) {
   if (!st) return;
-  if (/dancing to Cory's song/.test(String(s))) {
-    st.textContent = withWorldCaption(s);
-    st.title = withWorldCaption(s);
-    return;
-  }
   const parts = String(s).split(' · ');
   const last = parts[parts.length - 1];
   const phase = ['listen', 'think', 'reply', 'error'].includes(last) ? last : '';
@@ -191,29 +179,20 @@ window.addEventListener('zeref-chat', (e) => {
   if (view && phase) view.setPhase(phase);
 });
 
+function updatePortrait(receipt=window.__zerefAvatarReceipt) {
+  const period=receipt?.motion?.periodS;
+  const fresh=stageVisible && !document.hidden && !view && receipt?.status==='FRESH' && Number.isFinite(period) && period>0;
+  el.dataset.receiptMotion=fresh?'fresh':'still';
+  if(fresh) el.style.setProperty('--receipt-period',period+'s');
+  else el.style.removeProperty('--receipt-period');
+}
+document.addEventListener('zeref-avatar-mapping',e=>updatePortrait(e.detail));
+document.addEventListener('visibilitychange',()=>updatePortrait());
 new IntersectionObserver((es) => {
   stageVisible = es.some((e) => e.isIntersecting);
   if (stageVisible) {
     if (needsTapFor3D()) armTapFor3D();
     else start();
-    if (!view && !raf2d) raf2d = requestAnimationFrame(loop2d);
-  } else if (raf2d) {
-    cancelAnimationFrame(raf2d);
-    raf2d = 0;
   }
+  updatePortrait();
 }).observe(el);
-
-// 2D fallback: still pulse the portrait from the live bands while the song plays,
-// and give her idle life (a slow recorded-energy sway) when it does not.
-function loop2d() {
-  raf2d = 0;
-  if (!stageVisible || view) return;
-  const sig = tickDance();
-  applyDanceCSS(el, sig);
-  el.classList.toggle('idle', !(sig && sig.active));
-  if (sig && sig.active && st && !/thinking|reply|listen/.test(st.textContent || '')) {
-    st.textContent = withWorldCaption(DANCE_CAPTION);
-    st.title = withWorldCaption(DANCE_CAPTION);
-  }
-  raf2d = requestAnimationFrame(loop2d);
-}
