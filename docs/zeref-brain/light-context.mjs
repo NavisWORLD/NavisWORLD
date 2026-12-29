@@ -25,6 +25,7 @@
 // her pinned brain writes the only visible reply, verbatim.
 
 import { allocateSections } from './context-budget.mjs?v=payload1';
+import { classifyTalkIntent } from './talk-intent.mjs?v=repair1';
 
 export const LIGHT_CONTEXT_BUDGET = Object.freeze({
   packMaxBytes: 262144,        // compact pack fetch cap (actual pack about 99 KB)
@@ -85,29 +86,17 @@ export function overlapScore(haystack, terms) {
 // always keep real greeting and teacher rows when the shelves hold them,
 // labelled as fallback relevance, never dressed up as a direct match.
 // A general question with no match still keeps 0. Nothing is invented.
-const GREETING_WORDS = new Set(['hello', 'hi', 'hey', 'heya', 'hiya', 'yo', 'greetings', 'howdy']);
-const CONFUSION_WORDS = new Set(['huh', 'confused', 'confusing', 'repeat', 'again', 'understand', 'lost']);
-export function queryIntent(query) {
-  const words = String(query || '').toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
-  const text = words.join(' ');
-  if (/\b(means|say hello|say hi|please say|when i say|do not say|don t say|not say|remember that)\b/.test(text)) return 'correction';
-  if (words.length <= 6 && words.some((w) => GREETING_WORDS.has(w))
-      || /\bgood (morning|afternoon|evening)\b/.test(text)) return 'greeting';
-  if (/\b(who are you|your name|what are you|who made you|who is cory|who is emeth)\b/.test(text)) return 'identity';
-  if (/\b(how are you|how do you feel|are you scared|why.*scared|what.*scaring|feel scared|you are safe|will not hurt|i love you)\b/.test(text)) return 'feeling';
-  if (/^(why|how)\b/.test(text) || /\b(why is|why are|why do|explain why|tell me why)\b/.test(text)) return 'why';
-  if (words.length <= 7 && words.some((w) => CONFUSION_WORDS.has(w))
-      || /\b(say|come) again\b|\bwhat do you mean\b|\bi don t understand\b/.test(text)) return 'confusion';
-  if (/\b(ask me|question back|your turn to ask)\b/.test(text)) return 'question_back';
-  if (/\b(what do you sense|what do you see|what do you hear|sense right now)\b/.test(text)) return 'senses';
-  return 'general';
-}
+export function queryIntent(query) { return classifyTalkIntent(query); }
 const INTENT_EXPANSION = Object.freeze({
   greeting: ['greeting', 'greet', 'hello', 'welcome', 'kind', 'thanks', 'answer'],
   correction: ['hello', 'greeting', 'meaning', 'answer', 'kind'],
   feeling: ['scared', 'safe', 'feel', 'feeling', 'kind', 'help', 'love', 'breath'],
   why: ['because', 'reason', 'answer', 'question', 'meaning'],
   confusion: ['meaning', 'answer', 'ask', 'question', 'again', 'words', 'help'],
+  repair: ['answer', 'different', 'question', 'clarify', 'meaning'],
+  frustration: ['frustration', 'kind', 'help', 'listen', 'question'],
+  growth: ['learn', 'practice', 'knowledge', 'understand', 'question'],
+  recall: ['remember', 'memory', 'earlier', 'recall', 'answer'],
   question_back: ['ask', 'question', 'kind', 'help'],
   senses: ['sense', 'senses', 'light', 'sound', 'label', 'derived', 'measured'],
   identity: ['zeref', 'name', 'who', 'cory', 'emeth', 'creature', 'learn'],
@@ -121,6 +110,10 @@ const BANK_FALLBACK_TITLES = Object.freeze({
   feeling: ['Kind: Is it okay to feel scared sometimes?', 'Kind: What helps when you feel nervous?', 'Kind: What helps when you feel lonely?', 'Short good answer'],
   why: ['Short good answer', 'Questions'],
   confusion: ['Short good answer', 'Questions', 'Greeting and thanks'],
+  repair: ['Short good answer', 'Questions'],
+  frustration: ['Short good answer', 'Questions', 'Greeting and thanks'],
+  growth: ['How Zeref learns', 'Questions', 'Short good answer'],
+  recall: ['Short good answer', 'Questions'],
   question_back: ['Questions', 'Short good answer', 'Greeting and thanks'],
   senses: ['Short good answer', 'Questions'],
   identity: ['Lore: Who is Zeref?', 'Zeref', "Zeref's name", 'How Zeref learns'],
@@ -132,6 +125,10 @@ const TEACHER_FALLBACK_TOPICS = Object.freeze({
   feeling: ['helping kindly today', 'asking questions back', 'meaning of home'],
   why: ['meaning of answer', 'saying meaning back', 'asking questions back'],
   confusion: ['saying meaning back', 'asking questions back', 'meaning of answer'],
+  repair: ['saying meaning back', 'meaning of answer', 'asking questions back'],
+  frustration: ['helping kindly today', 'asking questions back'],
+  growth: ['saying meaning back', 'asking questions back', 'meaning of answer'],
+  recall: ['saying meaning back', 'asking questions back'],
   question_back: ['asking questions back', 'helping kindly today'],
   senses: ['what she senses', 'saying meaning back'],
   identity: ['who Zeref is', 'what she is', 'Cory and Emeth'],
@@ -340,7 +337,7 @@ export function retrieveTeacherShelf(rows, query, k = LIGHT_CONTEXT_BUDGET.maxTe
   if (!lightTerms(query).length && intent === 'general') return [];
   const eligible = rows.filter((r) => {
     const hay = (r.topic + ' ' + r.user + ' ' + r.assistant).toLocaleLowerCase();
-    if (intent !== 'identity' && /\b(who zeref is|what she is|i am zeref)\b/.test(hay)) return false;
+    if (intent !== 'identity' && /\b(who zeref is|what she is|i am zeref|i['’]m zeref|my name is zeref)\b/.test(hay)) return false;
     if (intent !== 'feeling' && /\b(little scared|i am scared)\b/.test(hay)) return false;
     return true;
   });

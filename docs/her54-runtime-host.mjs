@@ -8,10 +8,29 @@
 // Values come from pollers the page already runs. A value the page does
 // not have stays unavailable; nothing here invents a number.
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
+import { selectFreshDeviceSenses } from './zeref-device-sense.mjs?v=repair1';
 
 export const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
 
 let physicsRestorePromise = null;
+let lastDeviceSenseReceipt = null;
+let senseStatusReader = null;
+let senseModulePromise = null;
+async function prepareSenseProvider() {
+  if (!senseModulePromise) senseModulePromise = import('./onyxx-sender.mjs?v=permissions1')
+    .then(module => { senseStatusReader = module.getLocalSenseStatus || null; })
+    .catch(() => { senseStatusReader = null; });
+  await senseModulePromise;
+}
+function currentSenses(now=Date.now()) {
+  let sender=null, call=null, status=null, callSight=null;
+  try { sender=window.__zerefOnyxx || null; } catch { /* absent */ }
+  try { call=window.__zerefCall?.freshAudioSummary?.() || null; } catch { /* absent */ }
+  try { callSight=window.__zerefFreshCallSight?.() || null; } catch { /* absent */ }
+  try { status=senseStatusReader?.() || null; } catch { /* absent */ }
+  return selectFreshDeviceSenses(sender,call,now,status,callSight);
+}
+export function freshSenses(now=Date.now()) { return currentSenses(now).summary; }
 
 async function restorePhysicsRuntime() {
   if (!physicsRestorePromise) {
@@ -29,13 +48,16 @@ async function restorePhysicsRuntime() {
 
 export async function prepareRuntimeTurn(text, messageBias) {
   await restorePhysicsRuntime();
+  await prepareSenseProvider();
+  const sensed=currentSenses();
+  lastDeviceSenseReceipt=sensed.receipt;
   const observation = {
     ledger: liveLedger(),
     receipt: liveReceipt(),
     card: liveCard(),
     rho: liveRho(),
     sparkStep: liveStep(),
-    senses: (() => { try { return window.__zerefOnyxx && window.__zerefOnyxx.summary || null; } catch { return null; } })(),
+    senses: sensed.summary,
     messageBias: Number.isFinite(messageBias) ? messageBias : null,
   };
   physicsRuntime.observe(observation, text);
@@ -96,4 +118,6 @@ window.__onyxxPhysicsRuntime = {
     return physicsRuntime.feedbackToken(tokenText);
   },
   snapshot() { return physicsRuntime.snapshot(); },
+  freshSenses,
+  sensorReceipt() { return lastDeviceSenseReceipt; },
 };
