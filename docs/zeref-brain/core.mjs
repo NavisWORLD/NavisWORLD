@@ -16,6 +16,7 @@
 // quantum-record dice (qrec.mjs, sha256 over RECORDED IBM shot records; default since Cory's 2026-11-21 7:00 PM CT
 // decision). There is no unseeded randomness anywhere: with the same thread and the same receipt, a reply replays exactly.
 import { allocateContextText, CONTEXT_CHAR_BUDGET } from './context-budget.mjs?v=payload1';
+import { selectRepeatRepair, repeatRepairPick } from './talk-intent.mjs?v=repair1';
 import { turnGrounding } from './turn-grounding.mjs?v=user2';
 import { foldConversation } from './folded-continuity.mjs?v=fold1';
 import {
@@ -563,9 +564,38 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
   });
   const promptIds = tokenizer.encode(formatPrompt(assembled.messages), true);
   const dice = opts.makePick ? await opts.makePick(promptIds) : null; // null = greedy
-  const generated = await generate(ort, session, dims, promptIds, {
-    ...opts, maxNewTokens, pick: dice ? dice.pick : null,
+  // Do not run a second resident model. A scratch retry is sequential,
+  // only after an exact repeat and after generate has disposed its cache.
+  // Both arms read the original fast state and one captured condition.
+  const repeatRepairEnabled = opts.repeatRepairEnabled === true
+    && !(opts.conditionDiagnostics ?? opts.condition54Diagnostics);
+  const provider = opts.conditionProvider ?? opts.condition54Provider ?? null;
+  let frozenInput = opts.initialCondition ?? opts.initialCondition54 ?? null;
+  const primaryOpts = { ...opts, maxNewTokens, pick: dice ? dice.pick : null };
+  if (repeatRepairEnabled) {
+    if (provider) primaryOpts.conditionProvider = async (request) => {
+      const value = await provider(request);
+      if (value != null) frozenInput = Array.from(value);
+      return value;
+    };
+    primaryOpts.onConditionReceipt = null;
+    primaryOpts.onCondition54Receipt = null;
+  }
+  const primary = await generate(ort, session, dims, promptIds, primaryOpts);
+  const repair = await selectRepeatRepair(primary, {
+    decode: (ids) => tokenizer.decode(ids), history, text, enabled: repeatRepairEnabled,
+    generateScratch: () => generate(ort, session, dims, promptIds, {
+      ...opts, maxNewTokens, conditionProvider: null, condition54Provider: null,
+      initialCondition: frozenInput, initialCondition54: frozenInput,
+      onPiece: null, onConditionReceipt: null, onCondition54Receipt: null,
+      pick: repeatRepairPick(promptIds),
+    }),
   });
+  const generated = repair.result;
+  if (repeatRepairEnabled) {
+    const onReceipt = opts.onConditionReceipt ?? opts.onCondition54Receipt;
+    if (typeof onReceipt === 'function') for (const row of generated.conditionReceipts) onReceipt(row);
+  }
   const sparkEval = opts.conditionSparkSignal ?? opts.condition54SparkSignal ?? null;
   const stepEval = opts.conditionStepSignal ?? null;
   const sparkLive = !!(sparkEval && sparkEval.applied === true && sparkEval.status === 'fresh');
@@ -583,6 +613,7 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
     conditioning: generated.conditioning,
     servingReceipt: {
       loop46: generated.loop46,
+      repeatRepair: repair.receipt,
       promptTokens: assembled.promptTokens,
       maxPromptTokens,
       historyKept: assembled.historyKept,
@@ -614,6 +645,8 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
       condition54FrozenPerTurn: true,
       perTokenDynamic: false,
     },
-    receipt: dice ? dice.receipt : { mode: 'greedy' },
+    receipt: repair.receipt.selected === 'alternate'
+      ? { mode: 'DERIVED classical native scratch retry', primary: dice ? dice.receipt : { mode: 'greedy' }, temperature: 0.6 }
+      : (dice ? dice.receipt : { mode: 'greedy' }),
   };
 }

@@ -67,3 +67,24 @@ assert.ok(Math.abs(projected[8]) < 0.06 && Math.abs(projected[10]) < 0.06,
 assert.equal(first.dimensions, 54, 'physics runtime stays HER54, no step slots');
 
 console.log('Onyxx physics runtime: 54D projection, bounded recurrence, deterministic replay, feedback, sparse inputs, and near-dead step slots documented passed.');
+
+const {selectFreshDeviceSenses}=await import('../docs/zeref-device-sense.mjs');
+const sensor={updatedAt:9000,summary:{optin:{sight:true,sound:true},sight:{label:'MEASURED',brightness:70,hue:120,motion:0.3,gazeX:0.1,gazeY:0.2},sound:{label:'MEASURED',loudness:0.4,pitchHz:250}}};
+const liveStatus={sight:{active:true,fresh:true},sound:{active:true,fresh:true}};
+let selected=selectFreshDeviceSenses(sensor,{label:'MEASURED',loudness:0.7,pitchHz:400,updatedAt:9500},10000,liveStatus);
+assert.equal(selected.summary.sound.loudness,0.7);
+assert.equal(selected.receipt.sound.source,'opted-in Call mic window');
+assert.equal(selected.summary.sight.hue,120);
+selected=selectFreshDeviceSenses(sensor,{label:'MEASURED',loudness:0.7,pitchHz:400,updatedAt:6000},10000,liveStatus);
+assert.equal(selected.summary.sound.loudness,0.4);
+assert.equal(selectFreshDeviceSenses(sensor,null,15001,liveStatus).summary,null);
+assert.equal(selectFreshDeviceSenses({updatedAt:9999,summary:{...sensor.summary,optin:{sight:false,sound:false}}},null,10000,liveStatus).summary,null);
+assert.equal(selectFreshDeviceSenses(null,{label:'DERIVED',loudness:1,pitchHz:100,updatedAt:9999},10000).summary,null);
+assert.equal(selectFreshDeviceSenses(sensor,null,10000,null).summary,null,'no fresh sensor status, no measured block');
+console.log('Fresh shared device and Call sense gating tested');
+
+const camera={label:'MEASURED',brightness:.32,hue:119,motion:0,gazeX:0,gazeY:0,updatedAt:9500};
+selected=selectFreshDeviceSenses(sensor,null,10000,liveStatus,camera);
+assert.equal(selected.summary.sight.hue,119);
+assert.equal(selected.receipt.sight.source,'opted-in Call camera');
+assert.equal(selectFreshDeviceSenses(null,null,13001,null,camera).summary,null);

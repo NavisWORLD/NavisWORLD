@@ -6,7 +6,7 @@ import * as ort from './ort/ort.wasm.min.mjs';
 import { verifyLoop46 } from './loop46.mjs';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46';
+import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from './adaptive-state.mjs?v=heb1';
 

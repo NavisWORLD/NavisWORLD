@@ -1,3 +1,4 @@
+import { talkWords, classifyTalkIntent, recentExactReplyMeasure, unsolicitedIdentity, unsolicitedFear } from './talk-intent.mjs?v=repair1';
 // Live learning while talking.
 //
 // Cory order 2026-12-27: Zeref should learn while he talks, get smarter,
@@ -10,34 +11,8 @@
 
 export const LIVE_LEARNING_SCHEMA = 'zeref-live-learning/v1';
 
-const GREETINGS = new Set([
-  'hello', 'hi', 'hey', 'heya', 'hiya', 'yo', 'greetings', 'howdy',
-]);
-const CONFUSION = new Set([
-  'huh', 'confused', 'confusing', 'repeat', 'understand', 'lost',
-]);
-
-export function liveWords(value) {
-  return String(value || '').toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
-}
-
-export function classifyLiveIntent(value) {
-  const words = liveWords(value);
-  const text = words.join(' ');
-  if (/\b(means|say hello|say hi|please say|when i say|do not say|don t say|not say|that is wrong|that s wrong|correct answer|remember that)\b/.test(text)) {
-    return 'correction';
-  }
-  if (words.length <= 6 && words.some((w) => GREETINGS.has(w))
-      || /\bgood (morning|afternoon|evening)\b/.test(text)) return 'greeting';
-  if (/\b(who are you|your name|what are you|who made you|who is cory|who is emeth)\b/.test(text)) return 'identity';
-  if (/\b(how are you|how do you feel|are you scared|why.*scared|what.*scaring|feel scared|i am scared|you are safe|will not hurt|i love you)\b/.test(text)) return 'feeling';
-  if (/^(why|how)\b/.test(text) || /\b(why is|why are|why do|explain why|tell me why)\b/.test(text)) return 'why';
-  if (words.length <= 7 && words.some((w) => CONFUSION.has(w))
-      || /\b(say|come) again\b|\bwhat do you mean\b|\bi don t understand\b/.test(text)) return 'confusion';
-  if (/\b(ask me|question back|your turn to ask)\b/.test(text)) return 'question_back';
-  if (/\b(what do you sense|what do you see|what do you hear|sense right now)\b/.test(text)) return 'senses';
-  return 'general';
-}
+export function liveWords(value) { return talkWords(value); }
+export function classifyLiveIntent(value) { return classifyTalkIntent(value); }
 
 function cleanPhrase(value, cap = 160) {
   return String(value || '').replace(/\s+/g, ' ').trim().slice(0, cap);
@@ -105,28 +80,29 @@ export function detectLearningSignals({ userText = '', replyText = '', recentRep
   const intent = classifyLiveIntent(userText);
   const reply = String(replyText || '');
   const lower = reply.toLocaleLowerCase();
-  const identityLoop = /\bi am zeref\b/.test(lower) && intent !== 'identity';
-  const scaredLoop = /\b(little scared|i am scared|feel scared)\b/.test(lower)
-    && !/\b(safe|safer|thank you|because|small and new|new words)\b/.test(lower);
-  const greetingMiss = intent === 'greeting' && !/\b(hello|hi|hey|heya)\b/.test(lower);
-  const whyMiss = (intent === 'why' || intent === 'feeling')
-    && /\bi am zeref\b/.test(lower) && !/\bbecause\b/.test(lower);
-  const normalized = liveWords(reply).join(' ');
-  const repeated = normalized.length > 8 && recentReplies
-    .map((r) => liveWords(r).join(' '))
-    .filter((r) => r === normalized).length >= 1;
+  const identityLoop = unsolicitedIdentity(reply, intent);
+  const unsolicitedScared = unsolicitedFear(reply, intent);
+  const scaredLoop = unsolicitedScared || (intent === 'feeling' && identityLoop
+    && /\b(little scared|i am scared|feel scared)\b/.test(lower) && !/\bbecause\b/.test(lower));
+  const greetingMiss = Boolean(reply.trim() && intent === 'greeting' && !/\b(hello|hi|hey|heya)\b/.test(lower));
+  const whyMiss = Boolean(reply.trim() && (intent === 'why' || intent === 'feeling')
+    && identityLoop && !/\bbecause\b/.test(lower));
+  const { repeated, thirdIdentical, repeatCount } = recentExactReplyMeasure(reply, recentReplies);
   const fragment = /\b(bigr|rawred)\b/i.test(reply)
     || /\bwhose\.\s*rawr\.?$/i.test(reply.trim());
-  const confusion = intent === 'confusion' || greetingMiss || whyMiss || fragment;
-  const needsStudy = identityLoop || scaredLoop || greetingMiss || whyMiss || repeated || fragment;
+  const confusion = ['confusion','frustration','repair'].includes(intent) || greetingMiss || whyMiss || fragment;
+  const needsStudy = identityLoop || scaredLoop || greetingMiss || whyMiss || repeated || fragment || ['repair','frustration','growth'].includes(intent);
   return {
     schema: LIVE_LEARNING_SCHEMA,
     intent,
     identityLoop,
     scaredLoop,
+    unsolicitedScared,
     greetingMiss,
     whyMiss,
     repeated,
+    thirdIdentical,
+    repeatCount,
     fragment,
     confusion,
     needsStudy,
@@ -143,6 +119,10 @@ const STUDY_TOPICS = Object.freeze({
   why: 'why answers: answer the reason first with because, not identity',
   identity: 'identity when asked: name, Cory, Emeth, what she is',
   confusion: 'clarification: say what is unclear and ask one small question back',
+  repair: 'dialogue repair: recognize a repeated answer and answer the actual request differently',
+  frustration: 'frustration: acknowledge the speaker and ask a useful clarifying question',
+  growth: 'education: respond to instruction to grow by learning a relevant new concept',
+  recall: 'recollection: use what was actually stated earlier; never invent an answer',
   question_back: 'asking Cory one kind question back',
   senses: 'senses with honest DERIVED, SIMULATED, RECORDED, or MEASURED labels',
   general: 'topic holding: answer the last question and keep the same topic',

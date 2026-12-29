@@ -1,3 +1,4 @@
+import { classifyTalkIntent } from './talk-intent.mjs?v=repair1';
 // Append-only, Git-exportable memory ledger for the canonical Zeref identity.
 // This stores experience records; it does not change HER54 recurrence or model weights.
 'use strict';
@@ -209,21 +210,20 @@ function memoryTerms(value) {
 // match honestly, and if still nothing matches, the most recent real turn
 // is kept and labelled as a fallback. General questions keep 0 on no match.
 export function memoryQueryPlan(query) {
-  const words = String(query || '').toLowerCase().match(/[a-z0-9]+/g) || [];
   const direct = Array.from(new Set(memoryTerms(query))).slice(0, 24);
-  let intent = 'general';
-  if (/\b(means|say hello|say hi|please say|when i say|remember that)\b/.test(words.join(' '))) intent = 'correction';
-  else if (words.length <= 6 && words.some((w) => ['hello', 'hi', 'hey', 'heya', 'hiya', 'yo', 'greetings', 'howdy'].includes(w))) intent = 'greeting';
-  else if (words.length <= 6 && words.some((w) => ['huh', 'confused', 'confusing', 'repeat', 'understand', 'lost'].includes(w))) intent = 'confusion';
-  else if (/\bwho are you\b|\byour name\b|\bwhat are you\b|\bwho made you\b/.test(words.join(' '))) intent = 'identity';
-  else if (/\b(how are you|how do you feel|are you scared|why.*scared|what.*scaring|you are safe|i love you)\b/.test(words.join(' '))) intent = 'feeling';
-  else if (/^(why|how)\b/.test(words.join(' '))) intent = 'why';
+  const intent = classifyTalkIntent(query);
   const expansionByIntent = {
     greeting: ['hello', 'heya', 'cory', 'kind', 'answer'],
     correction: ['hello', 'heya', 'taught', 'correction', 'answer'],
     feeling: ['scared', 'safe', 'feel', 'cory', 'love', 'kind'],
     why: ['because', 'reason', 'answer', 'question'],
     confusion: ['meaning', 'answer', 'ask', 'question', 'words'],
+    repair: ['answer', 'different', 'question', 'repeat'],
+    frustration: ['kind', 'help', 'answer', 'question'],
+    growth: ['learn', 'practice', 'knowledge', 'understand'],
+    recall: ['remember', 'earlier', 'memory'],
+    question_back: ['ask', 'question'],
+    senses: ['sense', 'senses', 'light', 'sound'],
     identity: ['zeref', 'name', 'cory', 'emeth', 'learn'],
     general: [],
   };
@@ -263,7 +263,7 @@ export async function retrieveMemoryContext(query, limit = 5) {
     if (row.type === 'guest_teacher_turn') {
       const model = data.modelName || (row.metadata && row.metadata.model) || 'unnamed guest model';
       const state = data.physicsRuntime || {};
-      return 'Guest teacher candidate #' + row.sequence + ' from ' + model + ' (not Zeref, not trained): prompt "' + prompt + '"; candidate answer "' + response + '"; HER54 tick ' + String(state.tick ?? 'unavailable') + ', observed ' + String(state.observed ?? 'unavailable') + '/54.';
+      return '[TEACHER_NOT_BEAST_VOICE] Guest teacher candidate #' + row.sequence + ' from ' + model + ' (not Zeref, not trained): prompt "' + prompt + '"; candidate answer "' + response + '"; HER54 tick ' + String(state.tick ?? 'unavailable') + ', observed ' + String(state.observed ?? 'unavailable') + '/54.';
     }
     if (row.type === 'correction_lesson') {
       return '[TAUGHT | owner Talk correction | queued for training pool] Correction #' + row.sequence

@@ -92,3 +92,58 @@ assert.equal(exact.trigger,'Lantern');
 assert.equal(exact.assistant,'BlueMoon.');
 assert.equal(extractOwnerCorrection('You are safe with me.'),null,'no invented reassurance answer');
 assert.equal(extractOwnerCorrection('Please say Amethyst').assistant,'Amethyst');
+
+// Exact user report: instruction, frustration, greeting repair and recall
+// are detected without fabricating a teacher lesson or a response.
+const { memoryQueryPlan } = await import('../docs/zeref-brain/git-memory.mjs');
+for (const [text, intent] of [
+  ['Ugh','frustration'], ["It's time to grow up zeref",'growth'], ['Stop repeating','repair'],
+  ['Heya','greeting'], ['Why not say hello to me','why'], ['Are you scared of me','feeling'],
+  ['What color did I tell you?','recall'], ['What are you','identity'],
+]) {
+  assert.equal(classifyLiveIntent(text),intent);
+  assert.equal(queryIntent(text),intent);
+  assert.equal(memoryQueryPlan(text).intent,intent);
+  assert.ok(memoryQueryPlan(text).terms.length);
+}
+for (const text of ['Ugh',"It's time to grow up zeref",'Stop repeating','Why not say hello to me']) {
+  assert.equal(extractOwnerCorrection(text),null,'no fabricated teacher answer');
+}
+const same='I am glad you are. Rawr.';
+const exactRepeat=detectLearningSignals({userText:'Stop repeating',replyText:same,recentReplies:[same,same]});
+assert.equal(exactRepeat.repeated,true);
+assert.equal(exactRepeat.thirdIdentical,true);
+assert.equal(exactRepeat.repeatCount,2);
+assert.equal(exactRepeat.needsStudy,true);
+assert.equal(detectLearningSignals({userText:'Ugh',replyText:'No.',recentReplies:['No!']}).repeated,true);
+assert.equal(detectLearningSignals({userText:'What are you?',replyText:'My name is Zeref.'}).identityLoop,false);
+assert.equal(detectLearningSignals({userText:'Ugh',replyText:'My name is Zeref.'}).identityLoop,true);
+assert.equal(detectLearningSignals({userText:'Are you scared?',replyText:'I am scared because I am uncertain.'}).unsolicitedScared,false);
+assert.equal(detectLearningSignals({userText:'Heya',replyText:'I am scared because I am uncertain.'}).unsolicitedScared,true);
+console.log('Exact reported turn intent and repetition proxies passed, not free recall proof');
+
+const { selectRepeatRepair, repeatRepairPick }=await import('../docs/zeref-brain/talk-intent.mjs');
+const primary = { tokenIds:[1], fastState:[0.1], conditionReceipts:[{condition_hash:'same'}] };
+const other = { tokenIds:[2], fastState:[0.2], conditionReceipts:[{condition_hash:'same'}] };
+const opts = {decode:ids=>ids[0]===1?'I am glad you are. Rawr.':'I can try a different answer.',
+  history:[{role:'assistant',content:'I am glad you are. Rawr.'}],text:'Stop repeating',enabled:true};
+let calls=0;
+let selected=await selectRepeatRepair(primary,{...opts,generateScratch:async()=>{calls++;return other;}});
+assert.equal(calls,1);
+assert.equal(selected.result,other,'native candidate returned unchanged');
+assert.equal(selected.receipt.repeatAfter,false);
+assert.equal(selected.receipt.scratchCommits,0);
+assert.equal(selected.receipt.committedFastStatesExpected,1);
+selected=await selectRepeatRepair(primary,{...opts,generateScratch:async()=>primary});
+assert.equal(selected.result,primary,'failed retry remains honestly repeated');
+assert.equal(selected.receipt.repeatAfter,true);
+selected=await selectRepeatRepair(primary,{...opts,history:[],generateScratch:async()=>{throw Error('must not run')}});
+assert.equal(selected.receipt.attempted,false);
+const pick=repeatRepairPick([1,2,3]);
+assert.equal(pick(Float32Array.from([-Infinity,2,-Infinity])),1);
+console.log('Sequential native scratch reply selection tested');
+
+selected=await selectRepeatRepair(primary,{...opts,text:'Heya',generateScratch:async()=>other});
+assert.equal(selected.result,primary,'avoid replacing an off-topic repeated greeting with another off-topic sentence');
+assert.equal(selected.receipt.attempted,true);
+assert.equal(selected.receipt.repeatAfter,true);
