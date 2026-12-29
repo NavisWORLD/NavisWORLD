@@ -500,7 +500,7 @@
       const loaded = await Promise.all([
         import('./zeref-brain/spark-signal.mjs?v=direct1'),
         import('./zeref-brain/step-signal.mjs?v=step3-clock'),
-        import('./zeref-brain/conditioning.mjs?v=step1c'),
+        import('./zeref-brain/conditioning.mjs?v=step1-prefill1c'),
       ]);
       sparkSignalModule = loaded[0];
       stepSignalModule = loaded[1];
@@ -1512,9 +1512,15 @@
       const conditionDimensions = brain.conditioning && brain.conditioning.dimensions
         ? brain.conditioning.dimensions
         : (manifest && manifest.conditioning && manifest.conditioning.dimensions === 62 ? 62 : 54);
-      const assembleForBrain = (her54) => {
+      let frozenPrefill62 = null;
+      const assembleForBrain = (her54, capturePrefill = false) => {
         if (!her54) return her54;
         if (sparkTurn.conditioningModule) {
+          if (capturePrefill && conditionDimensions === 62) {
+            frozenPrefill62 = sparkTurn.conditioningModule.capturePrefillCondition62({
+              her54, sparkEvaluation, stepEvaluation });
+            return frozenPrefill62.vector62.slice();
+          }
           return sparkTurn.conditioningModule.assembleConditionVector({
             dimensions: conditionDimensions, her54,
             sparkEvaluation, stepEvaluation });
@@ -1549,7 +1555,7 @@
           contextInfo.error = [contextInfo.error, 'experimental memory retrieval unavailable'].filter(Boolean).join('; ');
         }
       }
-      const makeTokenConditionProvider = (runtime, markAdvanced) => {
+      const makeTokenConditionProvider = (runtime, markAdvanced, capturePrefill = false) => {
         return ({ stage, tokenId, tokenIds }) => {
           if (!runtime || typeof runtime.snapshot !== 'function' || typeof runtime.feedbackToken !== 'function')
             throw new Error('HER54 token feedback runtime is unavailable');
@@ -1564,7 +1570,7 @@
             throw new Error('HER54 runtime returned an invalid 54D state');
           const her54 = snapshot.state.map((value) =>
             Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
-          return assembleForBrain(her54);
+          return assembleForBrain(her54, capturePrefill && stage === 'prefill');
         };
       };
       // Shared teacher memory flows back into Zeref's own pinned inference,
@@ -1584,7 +1590,7 @@
       sparkTurn = await sparkSignalForTurn();
       sparkEvaluation = sparkTurn.evaluation;
       stepEvaluation = sparkTurn.stepEvaluation;
-      const conditionForBrain = assembleForBrain(condition54);
+      const conditionForBrain = assembleForBrain(condition54, true);
       const condition54ForBrain = conditionForBrain;
       const primaryFeedback = { advanced: false };
       const diagnostics = new URLSearchParams(location.search).get('her54-diagnostics') === '1';
@@ -1600,8 +1606,8 @@
         conditionSparkSignal: sparkEvaluation,
         condition54SparkSignal: sparkEvaluation,
         conditionStepSignal: stepEvaluation,
-        conditionProvider: condition54 ? makeTokenConditionProvider(physicsRuntime, () => { primaryFeedback.advanced = true; }) : undefined,
-        condition54Provider: condition54 ? makeTokenConditionProvider(physicsRuntime, () => { primaryFeedback.advanced = true; }) : undefined,
+        conditionProvider: condition54 ? makeTokenConditionProvider(physicsRuntime, () => { primaryFeedback.advanced = true; }, true) : undefined,
+        condition54Provider: condition54 ? makeTokenConditionProvider(physicsRuntime, () => { primaryFeedback.advanced = true; }, true) : undefined,
         conditionDiagnostics: diagnostics,
         condition54Diagnostics: diagnostics,
         foldedDigestText: archive.digestText || '',
@@ -1748,8 +1754,7 @@
             correction: liveCorrection,
             memoryTopic: text,
             her54Tick: physicsSnapshot && Number.isInteger(physicsSnapshot.tick) ? physicsSnapshot.tick : null,
-            cond62Present: conditionDimensions === 62 && condition54 && sparkTurn.conditioningModule
-              ? sparkTurn.conditioningModule.assembleCondition62({ her54: condition54, sparkEvaluation, stepEvaluation }).presentMask.filter(Boolean).length : null,
+            cond62Present: frozenPrefill62?.presentMask.filter(Boolean).length ?? null,
           });
         }
         window.__zerefLastLiveLearning = {
@@ -1847,19 +1852,20 @@
       if (typeof window.__onyxxPhysicsRuntime?.sensorReceipt === 'function') receiptLines.push('Device sensing receipt · DERIVED · ' + JSON.stringify(window.__onyxxPhysicsRuntime.sensorReceipt()));
       if (serving?.repeatRepair) receiptLines.push('DERIVED · native repeat repair · ' + JSON.stringify(serving.repeatRepair));
       let avatarCond;
-      if (conditionDimensions === 62 && condition54 && sparkTurn.conditioningModule) {
-        const built = sparkTurn.conditioningModule.assembleCondition62({
-          her54: condition54, sparkEvaluation, stepEvaluation });
+      if (frozenPrefill62) {
+        const built = frozenPrefill62;
         if (sparkTurn.pair) receiptLines.push(sparkTurn.pair);
-        const frozenVector = Array.from(conditionForBrain || []);
-        const sameVector = frozenVector.length === 62 && frozenVector.every((value, i) => value === built.vector62[i]);
+        const corePrefill = r.conditionReceipts?.find(row => row.stage === 'prefill_seq_gt_1');
+        const sameVector = corePrefill?.condition_hash === built.receipt.vector_sha256;
         if (sameVector) {
           receiptLines.push('cond62 frozen vector sha256 ' + built.receipt.vector_sha256
+            + ' · prefill captured ' + new Date(built.capturedAtMs).toISOString()
             + ' · mask ' + built.presentMask.map(Boolean).map(Number).join('')
-            + ' · each source freshness ' + Object.entries(built.receipt.blocks).map(([key, block]) => key + ' ' + block.label + ' ' + block.presence + ' age ' + v(block.age_seconds)).join(' ; '));
-        } else receiptLines.push('cond62 receipt vector mismatch: final reconstruction is not the frozen input; no hash claim.');
-        if (sameVector) avatarCond = { presentMask: built.presentMask, vector62: frozenVector, vector_sha256: built.receipt.vector_sha256 };
-        receiptLines.push('cond62 · width ' + built.vector62.length + ' · present '
+            + ' · source age at prefill ' + Object.entries(built.receipt.blocks).map(([key, block]) => key + ' ' + block.label + ' ' + block.presence + ' age ' + v(block.age_seconds)).join(' ; '));
+          avatarCond = { presentMask: built.presentMask, vector62: built.vector62,
+            vector_sha256: built.receipt.vector_sha256, capturedAtMs: built.capturedAtMs };
+        } else receiptLines.push('cond62 receipt vector mismatch or core hash unavailable: prefill assembly not confirmed as actual model input; no hash claim.');
+        receiptLines.push('cond62 · prefill assembly width ' + built.vector62.length + ' · present '
           + built.presentMask.filter(Boolean).length + '/62 · spark '
           + built.presentMask.slice(18,54).filter(Boolean).length + '/36 · step '
           + built.presentMask.slice(54).filter(Boolean).length + '/8');
