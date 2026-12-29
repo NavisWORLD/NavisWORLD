@@ -165,7 +165,7 @@
     memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],
     math: ['onyxx-sender.mjs?v=permissions1', 'onyxx-ledger.js?v=sections1'],
     ledger: ['onyxx-ledger.js?v=sections1'],
-    zeref: ['onyxx-sender.mjs?v=permissions1', 'moonwraith/lazy-panel.mjs?v=talkfix1']
+    zeref: ['onyxx-sender.mjs?v=permissions1', 'moonwraith/lazy-panel.mjs?v=atlas2']
   };
   var loaded = {};
   function loadGroup(name) {
