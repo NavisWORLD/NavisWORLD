@@ -116,3 +116,17 @@ Object.defineProperty(globalThis,'navigator',originalNavigator);Date.now=origina
 globalThis.setInterval=originalSetInterval;globalThis.clearInterval=originalClearInterval;
 delete globalThis.document;delete globalThis.window;delete globalThis.localStorage;
 console.log('Real sender mocked-track matrix: denied, granted, re-ask, separate freshness, off, pending cancellation, hide, no auto restart PASS.');
+
+// Call's read-only bridge returns exactly the existing measured numbers,
+// never its separate 12-slot research receipt or an old/stopped frame.
+const {freshCallAudioSummary}=await import('../docs/zeref-call.mjs');
+const callTrack={kind:'audio',readyState:'live',muted:false,enabled:true};
+const callState={stream:{getTracks:()=>[callTrack]},audioCtx:{state:'running'},pending:false,hidden:false,summary:{level:.4,pitchHz:250},at:1000,now:1200};
+assert.deepEqual(freshCallAudioSummary(callState),{label:'MEASURED',loudness:.4,pitchHz:250,updatedAt:1000});
+for(const change of [{now:4001},{now:999},{hidden:true},{pending:true},{audioCtx:{state:'suspended'}},{summary:null},{stream:null},{summary:{level:Infinity,pitchHz:0}}])
+  assert.equal(freshCallAudioSummary({...callState,...change}),null);
+for(const change of [{muted:true},{enabled:false},{readyState:'ended'}]){
+  Object.assign(callTrack,change);assert.equal(freshCallAudioSummary(callState),null);
+  Object.assign(callTrack,{muted:false,enabled:true,readyState:'live'});
+}
+console.log('Call fresh audio adapter: existing measured units; age, off, muted, disabled, suspended, pending, hidden and invalid all null.');

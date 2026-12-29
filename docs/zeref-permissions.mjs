@@ -145,8 +145,8 @@ function mountPermissions() {
   function stopMedia(kind) {
     const sense = kind === 'camera' ? 'sight' : 'sound';
     setLocalSense(sense, false);
-    window.__zerefStopCallMedia?.(kind);
-    if (kind === 'microphone') window.__zerefCall?.stopMicNumbers?.('Turned off in Permissions.');
+    if (typeof window.__zerefStopCallMedia === 'function') window.__zerefStopCallMedia(kind);
+    else if (kind === 'microphone') window.__zerefCall?.stopMicNumbers?.('Turned off in Permissions.');
     render();
   }
   async function syncMedia() {

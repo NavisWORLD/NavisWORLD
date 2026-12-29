@@ -6,9 +6,9 @@
 //
 // What this module does, with no server anywhere (the site is a static
 // page; the bridge is down by Cory's word):
-//   1. It listens for beastbox:onyxx-optin. That event is the single
-//      control path: a toggle tap flips the stored choice and announces
-//      it, and this listener starts or stops the matching feed.
+//   1. A contextual switch tap calls setLocalSense to start or stop just
+//      one feed; successful choices are saved and announced. Restored or
+//      unsolicited opt-in events may stop capture but never start it.
 //   2. While a feed is on, it runs the live camera frames and mic samples
 //      through analyzeFrame / analyzeAudio and buildOnyxxSummary, on this
 //      device only. Only numbers leave this module, never an image or audio.
