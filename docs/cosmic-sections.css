@@ -37,3 +37,19 @@
 .galaxy-main #moonwraith .portrait{animation:none}
 .galaxy-main #moonwraith[data-receipt-motion="fresh"] .portrait{animation:breathe var(--receipt-period,6s) ease-in-out infinite}
 .reduced-motion .galaxy-main #moonwraith .portrait{animation:none!important}
+/* Mirrors use the same typography, spacing and palette without hiding numbers. */
+.galaxy-onyxx .hero{min-height:0;padding:18px 20px;border-radius:18px}
+.galaxy-onyxx .hero h1{letter-spacing:-.04em;line-height:1.05}
+.galaxy-onyxx .section-head{margin:20px 0 10px;padding-bottom:8px;border-bottom:1px solid #303956}
+.galaxy-onyxx .section-head h2{margin:4px 0 6px;font-size:clamp(20px,4vw,30px)}
+.galaxy-onyxx .metric-grid{gap:8px}
+.galaxy-onyxx .metric-card{border-radius:14px;background:#141e33;box-shadow:none;min-width:0;overflow-wrap:anywhere;padding:13px}
+.galaxy-onyxx .metric-card strong{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.galaxy-onyxx .metric-card.feature{background:linear-gradient(120deg,#1a2940,#29213e)}
+.galaxy-onyxx .more-detail,.galaxy-onyxx .galaxy-details{border-radius:12px}
+.galaxy-math .hero{min-height:0;padding:24px;border-radius:18px}
+.galaxy-math .hero h1{font-size:clamp(26px,5vw,42px);max-width:65%;line-height:1.1}
+.galaxy-math .card,.galaxy-math details{border-radius:14px;background:#141e33;padding:16px;box-shadow:none}
+.galaxy-math .tiles,.galaxy-math .grid{gap:10px}
+.galaxy-math .stat{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:700px){.galaxy-onyxx .hero,.galaxy-math .hero{padding:15px}.galaxy-onyxx .metric-grid{gap:6px}.galaxy-onyxx .metric-card{padding:10px}.galaxy-math .hero h1{font-size:25px}.galaxy-math .hero p{max-width:65%}.galaxy-math .card{padding:13px}}
