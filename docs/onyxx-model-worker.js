@@ -7,7 +7,7 @@
 // The worker probes each repository's published ONNX variants before loading.
 // HER54 coordinates the selected execution path, but it never fabricates a
 // quantized file that the repository does not actually publish.
-import {boundHelperInput} from './onyxx-helper-context.mjs?v=1';
+import {boundHelperInput,decodeTeacherBounded} from './onyxx-helper-context.mjs?v=2';
 let libPromise = null;
 let generator = null;
 let loadedId = null;
@@ -188,16 +188,15 @@ async function handleGenerate(msg) {
       const input=bound.input;
       await new Promise((r) => setTimeout(r, 0)); // chunk yield before generation
       const greedy = msg.greedy === true;
-      const out = await generator(input, {
-        max_new_tokens: bound.maxNew,
-        do_sample: !greedy,
-        temperature: greedy ? undefined : (Number.isFinite(msg.temperature) ? msg.temperature : 0.7),
-        top_p: greedy ? undefined : (Number.isFinite(msg.topP) ? msg.topP : 0.9),
-        repetition_penalty: 1.12,
-      });
-      const text = extractText(out, msg.isChat ? null : input);
+      const decoded=await decodeTeacherBounded(forceGreedy=>generator(input,{
+        max_new_tokens:bound.maxNew,do_sample:!forceGreedy,
+        temperature:forceGreedy?undefined:(Number.isFinite(msg.temperature)?msg.temperature:0.7),
+        top_p:forceGreedy?undefined:(Number.isFinite(msg.topP)?msg.topP:0.9),
+        repetition_penalty:1.12,
+      }),out=>extractText(out,msg.isChat?null:input),greedy);
+      const text=decoded.text,tokenBudget={...bound.receipt,teacherDecode:decoded.teacherDecode};
       await new Promise((r) => setTimeout(r, 0)); // yield so KV/output buffers can release
-      self.postMessage({ type: 'done', id: msg.id, text,tokenBudget:bound.receipt,stage:text.trim()?'first token / generation passed':'empty generation' });
+      self.postMessage({ type: 'done', id: msg.id, text,tokenBudget,stage:text.trim()?'first token / generation passed':'empty generation' });
     } catch (err) {
       self.postMessage({ type: 'error', id: msg.id, stage:'first token / generation',message: err && err.message ? err.message : 'generation failed' });
     }

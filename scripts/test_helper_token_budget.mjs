@@ -8,3 +8,15 @@ const c=boundHelperInput({tokenizer,config:{max_position_embeddings:2048},input:
 const small=boundHelperInput({tokenizer,input:'Hello?',maxNew:8,requested:2048});assert.equal(small.input,'Hello?');assert.equal(small.receipt.folded,false);
 assert.equal(helperContextLimit({}, {},2048),512);assert.equal(helperContextLimit({max_position_embeddings:1024},tokenizer,2048),1024);
 console.log(JSON.stringify({plain:p.receipt,chat:c.receipt,short:small.receipt}));
+
+const {decodeTeacherBounded}=await import('../docs/onyxx-helper-context.mjs');
+const choices=[];
+let retry=await decodeTeacherBounded(async greedy=>{choices.push(greedy);return greedy?'Real second decode':'';},x=>x,false);
+assert.deepEqual(choices,[false,true]);
+assert.equal(retry.text,'Real second decode');
+assert.deepEqual(retry.teacherDecode,{attempts:2,emptyFirst:true,emptyFinal:false,retryMode:'greedy'});
+retry=await decodeTeacherBounded(async()=>'',x=>x,false);
+assert.equal(retry.teacherDecode.attempts,2);
+assert.equal(retry.teacherDecode.emptyFinal,true);
+assert.equal(retry.text,'');
+console.log('Teacher sampled-empty recovery exactly one deterministic retry PASS');

@@ -239,7 +239,7 @@
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
     presence: ['talking-presence.mjs?v=devicewire1'],
-    models: ['onyxx-models.mjs?v=devicewire1-profile2-repair1-units3-micro1-budget1'],
+    models: ['onyxx-models.mjs?v=devicewire1-profile2-repair1-units3-micro1-budget1-empty1'],
     settings: ['onyxx-device-compute.mjs?v=devicewire1-study1'],
     providers: ['onyxx-providers.mjs?v=talkfix1-teacher1'],
     memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],
