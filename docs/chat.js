@@ -640,6 +640,7 @@
         throw new Error('latest cycle metadata mismatch');
       }
       sparkLast = {step: info.steps, at, gain: info.p};
+      window.__zerefVerifiedPublicPair = {meta,cycle};
       document.dispatchEvent(new CustomEvent('zeref-avatar-public-receipt', { detail: { meta, cycle, manifest } }));
       const module = (await signalModules()).spark;
       const transport = await module.resolveSparkTransport(
@@ -846,7 +847,7 @@
   async function history(queryText = '') {
     if (!transcriptMigration) {
       transcriptMigration = (async () => {
-        const tokenInfinity = await import('./zeref-brain/token-infinity.mjs?v=fold2');
+        const tokenInfinity = await import('./zeref-brain/token-infinity.mjs?v=fold3');
         let head = await tokenInfinity.readTranscriptHead({ sessionKey: IDENTITY_KEY });
         if (!head) {
           const existing = await readTranscript();
@@ -896,7 +897,7 @@
     return transcriptMigration;
   }
   async function rememberTurn(messages, condition54) {
-    const tokenInfinity = await import('./zeref-brain/token-infinity.mjs?v=fold2');
+    const tokenInfinity = await import('./zeref-brain/token-infinity.mjs?v=fold3');
     const clean = cleanHistory(messages);
     const receipt = await tokenInfinity.appendTurn({
       messages: clean,
@@ -942,7 +943,7 @@
     try { return 'caches' in window && !!(await (await caches.open('zeref-brain-v1')).match(new URL('zeref-brain/zeref-step.onnx?sha256=' + man.onnx.sha256, location.href).href)); } catch { return false; }
   }
   async function pinnedPreflight(man) {
-    const m = await import('./model-preflight.mjs?v=profile2');
+    const m = await import('./model-preflight.mjs?v=profile2-chunks1');
     // Stale saved copies go before the space check, with a plain
     // receipt. A fresh download needs the space, so saved teacher
     // copies go too; a saved brain only needs old pins cleaned.
@@ -1089,7 +1090,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1100,6 +1101,7 @@
       bLine.textContent = 'Pinned mouth loaded in this browser · step ' + manifest.provenance.training_steps.toLocaleString('en-US') +
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
         ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser would not keep a saved copy, so the next wake downloads again.' : '.');
+      if (b.from === 'download') bLine.textContent += ' Verified chunks: ' + b.resumedChunks + ' resumed, ' + b.downloadedChunks + ' downloaded.';
       const adaptive = b.adaptiveState || {};
       bLine.textContent += ' · Hebbian state ' + (adaptive.status === 'MIGRATED' ? 'migrated from pin ' + adaptive.previousPin + ', archived, turn ' + adaptive.turn : adaptive.restored ? 'restored, turn ' + adaptive.turn : 'new local state (' + (adaptive.status || 'not found') + (adaptive.archiveKey ? ', old state archived' : '') + ')');
       send.disabled = false;
@@ -1493,7 +1495,7 @@
         // The HER54 host is a small shared module. On iOS the guest shelf
         // (onyxx-models.mjs) loads only on a Models tab tap, so Talk must
         // load the host itself or the pinned brain gets no condition54.
-        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3');
+        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1');
         physicsRuntime = window.__onyxxPhysicsRuntime || null;
         if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
         if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
@@ -1851,6 +1853,8 @@
           + r.adaptiveState.turn + '. ' + (r.adaptiveState.readback_verified
             ? 'Saved and verified locally.' : 'Local save not verified.') + ' Separate from public training.';
       }
+      const tokenAccounting = r.adaptiveState?.tokenAccounting;
+      if (tokenAccounting) receiptLines.push('Native selected tokens '+tokenAccounting.evaluatedSelectedTokens+'/'+tokenAccounting.selectedTokens+' evaluated · graph positions confirmed '+tokenAccounting.confirmedGraphUpdates+' (includes prefill) · durable matrix writes '+(tokenAccounting.durableMatrixWrites??'unconfirmed')+' · discarded-branch durable writes '+tokenAccounting.counterfactualDurableWrites);
       if (memoryReceipt)
         receiptLines.push('Git-ready memory event persisted locally · sequence ' + memoryReceipt.sequence + ' · sha256 ' + memoryReceipt.hash);
       if (heartbeatReceipt)
@@ -2017,7 +2021,7 @@
   diceBtn.addEventListener('click', () => { dice = !dice; diceText(); note(dice ? 'Quantum-record dice on: each word piece is chosen with dice from RECORDED archive shots (every reply shows its receipt).' : 'Greedy on: she picks her single most likely word piece each time; the same thread gets the same reply.'); });
   $('fresh').addEventListener('click', async () => {
     try {
-      const tokenInfinity = await import('./zeref-brain/token-infinity.mjs?v=fold2');
+      const tokenInfinity = await import('./zeref-brain/token-infinity.mjs?v=fold3');
       const receipt = await tokenInfinity.resetTranscript({ sessionKey: IDENTITY_KEY });
       transcriptMigration = Promise.resolve({ messages: [], turnCount: 0, rootHash: receipt.rootHash, stats: receipt });
       transcriptVerifiedRoot = receipt.rootHash;
@@ -2227,7 +2231,7 @@
     $('settings-evict-models')?.addEventListener('click',async ()=>{
       if(peakBusy()||modelResident()){alert('Stop the active model first.');return}
       if(!confirm('Delete older saved model downloads and helper copies? Zeref’s current pinned copy and conversations stay untouched.'))return;
-      try{const m=await import('./model-preflight.mjs?v=profile2');const r=await m.evictStaleModelCaches({keepBrainSha:manifest?.onnx?.sha256,teacherMode:'all'});$('settings-storage-meter').textContent=m.evictReceiptText(r)||'No matching saved files found.'}catch{$('settings-storage-meter').textContent='Storage cleanup unavailable.'}
+      try{const m=await import('./model-preflight.mjs?v=profile2-chunks1');const r=await m.evictStaleModelCaches({keepBrainSha:manifest?.onnx?.sha256,teacherMode:'all'});$('settings-storage-meter').textContent=m.evictReceiptText(r)||'No matching saved files found.'}catch{$('settings-storage-meter').textContent='Storage cleanup unavailable.'}
     });
     var hash = (location.hash || '').slice(1);
     if (aliases[hash]) open(hash, false);else if(hash==='panel-models')open('models',false);else if(hash==='panel-planetary')open('planetary',false);

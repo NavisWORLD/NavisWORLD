@@ -126,7 +126,7 @@ window.__onyxxPhysicsRuntime = {
 // The visible document has one micro-continuity clock, independent of the
 // native mouth and existing study scheduler. Keep the latest verified pair
 // already delivered by Talk; there is no new network poll or sensor request.
-let microPair=null;
+let microPair=validateMicroPublicPair(window.__zerefVerifiedPublicPair?.meta,window.__zerefVerifiedPublicPair?.cycle);
 let microReceipt=null;
 export const microContinuityClock=createMicroContinuityClock({
   prepare:restorePhysicsRuntime,

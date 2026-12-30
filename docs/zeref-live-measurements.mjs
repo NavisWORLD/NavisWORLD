@@ -45,6 +45,20 @@ function scannerTiming(r){
   const publication=ci?.current_tick===r.tick&&count(ci?.previous_tick)&&ci.previous_tick<ci.current_tick&&ci.committed_chunk_bits===r.chunk_bits&&positive(seconds)&&positive(ci.elapsed_s)&&Math.abs(seconds-ci.elapsed_s)<.002&&finite(ci.counts_per_second)&&Math.abs(ci.counts_per_second-r.chunk_bits/ci.elapsed_s)<=Math.max(1e-6,ci.counts_per_second*1e-6)?ci.counts_per_second:null;
   return {scanner,table,shadow,publication};
 }
+// Rate is elapsed source-clock time between strictly advancing verified
+// runner samples, not the browser poll frequency or native language tokens.
+export function readRunnerMeasurement(meta,cycle,prior=null) {
+  const a=meta?.step_signal,b=cycle?.step_signal,t=a?.counters?.runner_t,at=Date.parse(a?.runner_step_at),published=Date.parse(meta?.generated_at_utc),transport=a?.runner_transport;
+  if(!count(t)||t===0||!finite(at)||!finite(published)||at>published||
+    t!==b?.counters?.runner_t||a.runner_step_at!==b?.runner_step_at||
+    a?.schema!=='beastbox-step-signal/v1'||!same(a.mask8,b.mask8)||
+    !a.mask8?.slice(2,5).every(x=>x===true)||a.mask8.length!==8||
+    transport?.method!=='github_checkpoint_blob_verified'||!hex(transport.source_bytes_sha256)||
+    !same(transport,b.runner_transport))return null;
+  if(prior&&t===prior.t)return {...prior,rate:prior.rate};
+  if(prior&&(t<prior.t||at<=prior.at))return null;
+  return {t,at,rate:prior?(t-prior.t)/((at-prior.at)/1000):null};
+}
 export function readPublicMeasurement(meta,cycle,manifest,prior=null) {
   if(meta?.schema!=='zeref-onyxx-live-meta/v1'||cycle?.schema!=='zeref-onyxx-layer-cycle/v1'||cycle.chain_verified!==true||meta.ledger?.verified!==true||meta.tick!==cycle.tick||meta.chain_seq!==cycle.chain_seq||meta.chain_head!==cycle.chain_head||!count(meta.tick)||!count(meta.chain_seq)||!hex(meta.chain_head))return null;
   const at=Date.parse(meta.generated_at_utc),r=meta.recorded_scan,c=meta.cond62;
@@ -56,7 +70,7 @@ export function readPublicMeasurement(meta,cycle,manifest,prior=null) {
   const vectors=c?.schema==='beastbox-cond62/v1'&&c.width===62&&vec(c.vector62,62)&&mask(c.present_mask,62)&&c.vector62.every((v,i)=>c.present_mask[i]||v===0)&&vectorSha256(c.vector62)===c.vector_sha256&&b&&same(b.vector62,c.vector62)&&same(b.presentMask,c.present_mask)&&b.receipt.vector_sha256===c.vector_sha256&&vec(h,54)&&vectorSha256(h)===c.blocks?.her54_body?.body_summary_state_sha256;
   const a=meta.tick_synapse?.archive_synapse,p=manifest?.provenance,t=a?.candidate_training_receipt;
   const pinMatch=a?.checkpoint_restore_verified===true&&a?.source_pin_step===p?.training_steps&&hex(p?.checkpoint_sha256)&&a?.source_checkpoint_sha256===p.checkpoint_sha256&&count(t?.applied)&&count(t?.attempted)&&t.applied<=t.attempted&&finite(t?.actual_archive_slot_delta_path)&&t.actual_archive_slot_delta_path>=0;
-  return {tick:meta.tick,at,total,table:scan?r.table_sha256:null,rate,scan:scan?r:null,timing:scan?scannerTiming(r):null,vectors:vectors?vectorSummary(b):null,archive:pinMatch?{applied:t.applied,attempted:t.attempted,delta:t.actual_archive_slot_delta_path,heartbeat:a.live_heartbeat_weight_write,pin:p.training_steps}:null};
+  return {runner:vectors?readRunnerMeasurement(meta,cycle,prior?.runner):null,tick:meta.tick,at,total,table:scan?r.table_sha256:null,rate,scan:scan?r:null,timing:scan?scannerTiming(r):null,vectors:vectors?vectorSummary(b):null,archive:pinMatch?{applied:t.applied,attempted:t.attempted,delta:t.actual_archive_slot_delta_path,heartbeat:a.live_heartbeat_weight_write,pin:p.training_steps}:null};
 }
 export function recollectionCounts(runs,pin){
   const eligible=runs.filter(r=>Array.isArray(r.checks)&&r.checks.some(c=>['recollection_taught','recollection_control'].includes(c.kind)&&c.verdict!=='not_run'));
@@ -85,8 +99,8 @@ export async function verifyRecollection(wrapper,provenance){
 if(typeof document!=='undefined'){
   let current=null,previous=null,turn=null,recall=null,manifest=null,lastPair=null,recallFlight=null,recallPin=null,lastRecallAttempt=0,lastSignalAttempt=0,panelTimer=null;
   const values=new Map(Object.entries({
-    'system-archive':'11,354,112 target counts; receipt pending','system-rate':'Awaiting backend scanner timing','system-archive-weight':'Checkpoint receipt pending','system-cond':'Vector receipt pending','system-prefill':'Send a native turn first','system-turn':'Send a native turn first','system-recall':'Waiting for current pin receipt','system-device':'Local profile pending'}));
-  const labels={'system-archive':'QC67 inventory and scan','system-rate':'Archive throughput','system-archive-weight':'Native archive synapses','system-cond':'Public HER54 / cond62','system-prefill':'Actual Talk prefill','system-turn':'Local Hebbian','system-recall':'Recollection','system-device':'This device'};
+    'system-archive':'11,354,112 target counts; receipt pending','system-rate':'Awaiting backend scanner timing','system-archive-weight':'Checkpoint receipt pending','system-cond':'Vector receipt pending','system-runner':'Awaiting verified runner samples','system-micro':'Awaiting local micro fold','system-prefill':'Send a native turn first','system-turn':'Send a native turn first','system-recall':'Waiting for current pin receipt','system-device':'Local profile pending'}));
+  const labels={'system-archive':'QC67 inventory and scan','system-rate':'Archive throughput','system-archive-weight':'Native archive synapses','system-cond':'Public HER54 / cond62','system-runner':'Backend numerical continuity','system-micro':'Local numerical continuity','system-prefill':'Actual Talk prefill','system-turn':'Local Hebbian','system-recall':'Recollection','system-device':'This device'};
   const put=(id,value)=>{if(values.has(id))values.set(id,value);else{const n=document.getElementById(id);if(n)n.textContent=value;}};
   const panel=()=>document.getElementById('system-measurements');
   function renderRows(){
@@ -110,10 +124,15 @@ if(typeof document!=='undefined'){
       put('system-rate','Scanner '+(finite(t?.scanner)?rateFmt(t.scanner)+' counts/s (measured backend wall time)':'pending timed backend receipt')+' · publication '+(finite(pub)?rateFmt(pub)+' counts/s between committed ticks':'awaiting verified interval'));
       put('system-archive-weight',d.archive?norm(d.archive.delta)+' path norm · '+fmt(d.archive.applied)+' / '+fmt(d.archive.attempted)+' accepted native writes · pin '+fmt(d.archive.pin)+' · '+(d.archive.heartbeat===true?'heartbeat writes reported':'training writes; heartbeat does not write native weights'):'Accepted checkpoint archive delta unavailable or pin mismatch');
       const f=ageOk?readFreshness(d,lastPair?.cycle):null;
+      const runner=d.runner,runnerAge=runner?(Date.now()-runner.at)/1000:null;
+      put('system-runner',runner?fmt(runner.t)+' numerical state steps · '+(finite(runner.rate)?rateFmt(runner.rate)+' steps/s over source interval':'awaiting second advancing sample')+' · '+(runnerAge>=0&&runnerAge<=480?'fresh':'STALE or invalid clock')+' · not language tokens or native weight writes':'Verified runner sample unavailable');
       put('system-cond',d.vectors&&f?d.vectors.present+'/62 publication vector parity · '+f.present+'/62 now present · Spark '+f.spark+'/36 · Step '+f.step+'/8 ('+(f.spark===36&&f.step===8?'fresh':'partial/stale')+') · '+d.vectors.hash.slice(0,12):'Public vector, source parity or clock not verified');
     }
+    const micro=window.__zerefMicroContinuityReceipt;
+    if(micro?.schema==='zeref-micro-continuity-status/v1')put('system-micro',fmt(micro.executed)+' numerical ticks · '+fmt(micro.persisted)+' durable · '+fmt(micro.pending)+' pending · '+(micro.active?'active':'paused')+' · last Δ '+norm(micro.last?.deltaL2)+' · '+rateFmt(micro.last?.computeMs)+' ms · DERIVED · '+fmt(micro.nativeTokensGenerated)+' extra native tokens / '+fmt(micro.committedHebbianTokenWrites)+' Hebbian commits');
     if(turn){
-      put('system-turn',turn.adaptive?.readback_verified===true?norm(turn.adaptive.growth?.applied_delta_norm)+' local fast-weight delta, readback verified · pin '+fmt(turn.pin):'Local fast-weight readback unavailable');
+      const a=turn.adaptive?.tokenAccounting;
+      put('system-turn',turn.adaptive?.readback_verified===true?norm(turn.adaptive.growth?.applied_delta_norm)+' local fast-weight delta, readback verified · pin '+fmt(turn.pin)+(a?' · '+fmt(a.evaluatedSelectedTokens)+'/'+fmt(a.selectedTokens)+' selected tokens evaluated · '+fmt(a.confirmedGraphUpdates)+' graph positions confirmed (includes prefill) · '+fmt(a.durableMatrixWrites)+' durable matrix writes · '+fmt(a.counterfactualDurableWrites)+' counterfactual durable writes':''):'Local fast-weight readback unavailable');
       put('system-prefill',turn.condition?turn.condition.presentMask.filter(Boolean).length+'/62 actual prefill hash matched · '+turn.condition.vector_sha256.slice(0,12):'Actual model prefill hash not verified');
     }
     if(recall)put('system-recall',recall.taught.pass+'/'+recall.taught.total+' taught · '+recall.control.pass+'/'+recall.control.total+' control · scored pin '+fmt(recall.pin)+(recall.pin===manifest?.provenance?.training_steps?' (current pin)':' (historical evaluation)')+' · '+recall.kind+' · not independent recollection proof');
@@ -133,12 +152,16 @@ if(typeof document!=='undefined'){
     if(current&&x.meta.tick<current.tick)return;
     if(current&&current.tick!==x.meta.tick)previous=current;
     const next=readPublicMeasurement(x.meta,x.cycle,manifest,previous);
-    if(next){current=next;lastPair=x;}
+    if(next){
+      if(next.runner&&current?.runner&&next.runner.t===current.runner.t)next.runner=current.runner;
+      current=next;lastPair=x;
+    }
     paint();if(panel()?.open)readRecall();
   }
   document.addEventListener('zeref-avatar-public-receipt',e=>acceptPair(e.detail));
   document.addEventListener('zeref-live-manifest',e=>{const old=manifest?.provenance?.checkpoint_sha256;manifest=e.detail;if(lastPair)acceptPair({...lastPair,manifest});if(old!==manifest?.provenance?.checkpoint_sha256){recall=null;recallPin=null;put('system-recall','Waiting for current pin receipt');if(panel()?.open)readRecall();}paint();});
   document.addEventListener('zeref-avatar-mapping',paint);
+  document.addEventListener('zeref-micro-continuity',()=>{if(panel()?.open)paint();});
   document.addEventListener('zeref-live-turn-measurement',e=>{turn=e.detail;paint();});
   window.addEventListener('zeref-device-profile-change',paint);
   async function smallText(url,maxBytes){

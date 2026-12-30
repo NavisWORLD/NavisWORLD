@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readPublicMeasurement,readFreshness,recollectionCounts,verifyRecollection} from '../docs/zeref-live-measurements.mjs';
+import {readPublicMeasurement,readRunnerMeasurement,readFreshness,recollectionCounts,verifyRecollection} from '../docs/zeref-live-measurements.mjs';
 import {buildCond62,her54BodySummary} from '../docs/zeref-brain/cond62.mjs';
 import {createHash} from 'node:crypto';
 const head='a'.repeat(64),vector=Array(54).fill(.1),dyn12=Array(12).fill(.2);
@@ -37,3 +37,14 @@ assert.equal(await verifyRecollection(pack({...raw,teacher:'on'}),manifest.prove
 assert.equal(await verifyRecollection(pack(raw),{training_steps:59505,checkpoint_sha256:head}),null);
 assert.equal(await verifyRecollection(pack({...raw,verbatim:{candidate:{taught:[],control:[{reply:'miss',hit:false}]}}}),manifest.provenance),null);
 console.log('Live measurement: exact HER54/cond62 source parity, actual freshness, sealed timing math, pin and archive fail-closed, scored recollection digest and denominators PASS');
+
+const runStep=(t,stamp)=>({schema:'beastbox-step-signal/v1',counters:{runner_t:t},runner_step_at:stamp,mask8:Array(8).fill(true),runner_transport:{method:'github_checkpoint_blob_verified',source_bytes_sha256:head}});
+const rstep=runStep(1200,new Date(at-5000).toISOString());
+const prev={t:1000,at:at-10000,rate:null};
+const curr=readRunnerMeasurement({...meta,step_signal:rstep},{...c,step_signal:rstep},prev);
+assert.deepEqual(curr,{t:1200,at:at-5000,rate:40});
+const equalLater=runStep(1200,new Date(at-1000).toISOString());
+assert.deepEqual(readRunnerMeasurement({...meta,step_signal:equalLater},{...c,step_signal:equalLater},curr),curr);
+assert.equal(readRunnerMeasurement({...meta,step_signal:rstep},{...c,step_signal:equalLater},prev),null);
+assert.equal(readRunnerMeasurement({...meta,step_signal:rstep},{...c,step_signal:rstep},{t:1200,at:at-1000,rate:40}).at,at-1000);
+assert.equal(readRunnerMeasurement({...meta,step_signal:rstep},{...c,step_signal:rstep},{t:1300,at:at-10000,rate:null}),null);
