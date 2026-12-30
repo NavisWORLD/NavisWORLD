@@ -6,7 +6,7 @@ import * as ort from './ort/ort.wasm.min.mjs';
 import { verifyLoop46 } from './loop46.mjs';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1';
+import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from './adaptive-state.mjs?v=heb1';
 
@@ -270,6 +270,10 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
             ? (opts.conditionStepSignal ?? null) : null,
           conditionDiagnostics: !!conditionSpec
             && (opts.conditionDiagnostics ?? opts.condition54Diagnostics) === true });
+      // Candidate study is read-only until a verified lesson is admitted.
+      if (opts.adaptiveCommit === false) return {...result, adaptiveState:{
+        persisted:false, readback_verified:false, scratch:true, committed:false,
+        turn:adaptiveStepCount, growth:measureFastTurn(adaptiveFastState,result.fastState)}};
       try {
         const nextStepCount = adaptiveStepCount + 1;
         const growth = measureFastTurn(adaptiveFastState, result.fastState);
