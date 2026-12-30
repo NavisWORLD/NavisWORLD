@@ -1090,7 +1090,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1732,7 +1732,7 @@
       } catch (err) {
         note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
       }
-      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null });
+      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null, planetarySkillContextDisplaced: r.servingReceipt?.planetarySkillContextDisplaced || [] });
       let correctionReceipt = null;
       let liveSignals = liveSignalsBefore;
       let liveStudyPlan = null;
@@ -1868,7 +1868,7 @@
       const serving = r.servingReceipt || null;
       if (planetaryModule && planetarySkill) {
         const skill = planetaryModule.skillReceipt(planetarySkill,serving?.planetarySkillPresent===true);
-        receiptLines.push('PLANETARY · local CST procedure · '+skill.status+(skill.skill?' · '+skill.skill:'')+' · '+(skill.signature_verified?'signature verified':'no attachment')+' · no external calls or separate writes · Tim / Farnsworth concept credit');
+        receiptLines.push('PLANETARY · local CST procedure · '+skill.status+(skill.skill?' · '+skill.skill:'')+' · '+(skill.signature_verified?'signature verified':'no attachment')+' · no external calls or separate writes · Tim / Farnsworth concept credit'+(serving?.planetarySkillContextDisplaced?.length?' · optional excerpts replaced: '+serving.planetarySkillContextDisplaced.join(', '):''));
       }
       if (serving?.loop46) {
         const row = serving.loop46;
@@ -2214,11 +2214,11 @@
       const explore = $('explore-sheet'); if (explore?.open) explore.close();
       var tab = $('tab-' + route[0]); if(tab&&!activated){routing=true;try{tab.click()}finally{routing=false}}
       buttons.forEach(function (b) {
-        if (b.getAttribute('data-section') === (name==='models'?'settings':name)) b.setAttribute('aria-current', 'true');
+        if (b.getAttribute('data-section') === ((name==='models'||name==='planetary')?'settings':name)) b.setAttribute('aria-current', 'true');
         else b.removeAttribute('aria-current');
       });
       var note = $('section-note');
-      if (note) note.textContent = name.charAt(0).toUpperCase() + name.slice(1) + ' · Open a section when you need it.';
+      if (note) note.textContent = (name === 'planetary' ? 'Local skills' : name.charAt(0).toUpperCase() + name.slice(1)) + ' · Open a section when you need it.';
       try { window.history.replaceState(null, '', '#' + name); } catch (e) { /* hash is a courtesy */ }
       if (name === 'create') her54ReceiptPoll();
       if(name==='models'){const shelf=$('model-shelf-settings');if(shelf)shelf.open=true;window.__zerefLoadGroup?.('models');}

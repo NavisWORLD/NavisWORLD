@@ -400,7 +400,7 @@ async function parity(){
 }
 // Same lean, verified pinned loader as Main. Custom adaptive hooks stage
 // only this beast's state; the parent atomically commits the turn and chain.
-import {loadBrain} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill1';
+import {loadBrain} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2';
 async function sha256Hex(buf){
  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',buf));
  return Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
@@ -471,7 +471,7 @@ self.onmessage=async({data:d})=>{
   postMessage({reply:result.text,x,labels,weights:saved,receipt:{pin:manifest.provenance.training_steps,checkpoint:manifest.provenance.checkpoint_sha256,
    width:result.conditioning?.dimensions,slots:sr.conditionLiveSlots,spark:spark.status,step:step.status,
    tick:live?.tick??null,sourceHead:live?.chain_head??null,labels,notes:notes.filter(n=>!n.startsWith('User')),
-   planetarySkill:skillReceipt(localSkill,sr.planetarySkillPresent===true),tokens:sr.promptTokens,shortened:sr.userShortened,historyKept:sr.historyKept,stop:sr.stopReason,fastDelta:saved.delta,fastStep:saved.stepCount,publicContext:{sources:context.sources,errors:context.errors,counters:context.counters,label:'TAUGHT / READ, NOT TRAINED; candidate context, not local lesson admission'}}});
+   planetarySkill:skillReceipt(localSkill,sr.planetarySkillPresent===true),planetarySkillContextDisplaced:sr.planetarySkillContextDisplaced,tokens:sr.promptTokens,shortened:sr.userShortened,historyKept:sr.historyKept,stop:sr.stopReason,fastDelta:saved.delta,fastStep:saved.stepCount,publicContext:{sources:context.sources,errors:context.errors,counters:context.counters,label:'TAUGHT / READ, NOT TRAINED; candidate context, not local lesson admission'}}});
   previous=saved
  }catch(e){postMessage({error:e.message||String(e)})}
 }
