@@ -6,6 +6,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; child-src 'self' blob:; manifest-src 'self'; connect-src 'self' blob: https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0e111c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zeref">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="zeref-app-192.png">
 <title>Chat with Zeref · NavisWORLD</title>
 <meta name="description" content="Talk with Zeref, call, or start your own beast. No account needed to look around; models load only on your tap.">
 <link rel="icon" href="zeref-moonwraith.png">
@@ -14,7 +20,7 @@
 <link rel="stylesheet" href="galaxy-shell.css?v=4">
 <link rel="stylesheet" href="chat-first.css?v=1">
 <link rel="stylesheet" href="zeref-avatar.css?v=2">
-<link rel="stylesheet" href="zeref-permissions.css?v=1">
+<link rel="stylesheet" href="zeref-permissions.css?v=2">
 <link rel="stylesheet" href="cosmic-sections.css?v=2">
 </head>
 <body class="galaxy-main talk-active">
@@ -99,7 +105,7 @@
   </section>
 
   <section class="panel" id="panel-create" role="tabpanel" aria-labelledby="tab-create" hidden>
-    <header class="section-intro"><span class="section-kicker">Your beasts</span><h2>Make a world</h2><p>Begin a separate beast with its own continuity and memory.</p></header><div class="settings-group create-continuant" id="create-continuant">
+    <header class="section-intro"><h2>Your beasts</h2><p>Make a world with a separate beast and its own continuity and memory.</p></header><div class="settings-group create-continuant" id="create-continuant">
         <img class="create-avatar" data-zeref-avatar src="zeref-moonwraith.png" alt="Zeref" width="48" height="48">
         <h3>Start a beast</h3>
         Your beast, your chain, never a merged mind. Start with light, senses and a voice. Teacher help stays behind glass.
@@ -214,7 +220,7 @@
   </section>
 
   <section class="panel" id="panel-zeref" role="tabpanel" aria-labelledby="tab-zeref" hidden>
-    <header class="section-intro"><span class="section-kicker">Senses</span><h2>Her world</h2><p>See her body and choose which device signals to share. Everything stays off until you choose.</p></header>
+    <header class="section-intro"><h2>Her world</h2><p>See her body and choose which device signals to share. Everything stays off until you choose.</p></header>
     <section class="living-stage" aria-label="Zeref's animated character">
       <div class="living-stage-art" data-zeref-avatar aria-label="Zeref's receipt-driven character">
         <img src="zeref-moonwraith.png" alt="Zeref" width="240" height="260" decoding="async">
@@ -265,7 +271,7 @@
   </section>
 
   <section class="panel" id="panel-math" role="tabpanel" aria-labelledby="tab-math" hidden>
-    <header class="section-intro"><span class="section-kicker">Eternity</span><h2>Inside her math</h2><p>Follow the bounded dynamics, memory and receipts. Numbers, not guesses.</p></header>
+    <header class="section-intro"><h2>Inside her math</h2><p>Follow the bounded dynamics, memory and receipts. Numbers, not guesses.</p></header>
     <section class="receipt-link" aria-label="Verified HER54 experiment receipt">
       <p><a href="onyxx-her54.html">Onyxx: HER54 Phase 2 live receipt</a></p>
     </section>
@@ -331,7 +337,7 @@
   </section>
 
   <section class="panel" id="panel-growth" role="tabpanel" aria-labelledby="tab-growth" hidden>
-    <header class="section-intro"><span class="section-kicker">Learning</span><h2>Growth</h2><p>Her latest lessons, diary and verified checkpoint at a glance.</p></header>
+    <header class="section-intro"><h2>Growth</h2><p>Her latest lessons, diary and verified checkpoint at a glance.</p></header>
     <details class="daily-growth" id="system-measurements"><summary>One system · live measurements</summary>
       <p class="small" id="system-age">Waiting for a verified Onyxx pair.</p>
       <div id="system-measurement-rows" class="small system-measurements"></div>
@@ -397,7 +403,7 @@
     <a class="link" href="onyxx-console.html">Open full growth receipts in Onyxx</a>
   </section>
   <section class="panel" id="panel-receipts" role="tabpanel" aria-labelledby="tab-receipts" hidden>
-    <header class="section-intro"><span class="section-kicker">Evidence</span><h2>Receipts</h2><p>Open any source to inspect the verified record.</p></header>
+    <header class="section-intro"><h2>Receipts</h2><p>Open any source to inspect the verified record.</p></header>
     <details class="receipts-index" id="receipts-index">
       <summary>Receipts and verified sources</summary>
       <p class="small">Azure storage: both independent peers passed isolated write, read, hash and delete checks on 24 Dec 2026. Canonical diary mirror verified. <a href="https://github.com/NavisWORLD/The-beast-box-/actions/runs/51481554108">See recorded proof</a>. No routing or secret changes.</p>
@@ -692,10 +698,10 @@
   </dialog>
 
 </div>
-<script src="boot-guard.js?v=devicewire1-profile3-chatfirst4-continuity1"></script>
-<script src="chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4-link1-continuity1-skill2-worker1" defer></script>
+<script src="boot-guard.js?v=devicewire1-profile3-chatfirst4-continuity1-bio1"></script>
+<script src="chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4-link1-continuity1-skill2-worker1-bio1" defer></script>
 <script type="module" src="zeref-avatar.mjs?v=3"></script>
-<script type="module" src="zeref-permissions.mjs?v=2"></script>
+<script type="module" src="zeref-permissions.mjs?v=3"></script>
 <script type="module" src="zeref-live-measurements.mjs?v=4"></script>
 </body>
 </html>

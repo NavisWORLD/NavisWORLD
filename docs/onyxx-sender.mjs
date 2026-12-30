@@ -100,16 +100,16 @@ export function getLocalBioStatus(){
  const last=window.__zerefMicroContinuityReceipt?.last;
  const age=Number.isFinite(last?.atMs)?Date.now()-last.atMs:Infinity;
  const choice=b.active&&b.estimate&&age>=0&&age<=2500?previewBioChoice(last.outerChoice,b.quality,true):null;
- return {...b,pending:bioPending,supported:typeof window.FaceDetector==='function',cameraActive:usableTrack(sight),choice};
+ return {...b,pending:bioPending,supported:typeof document.createElement==='function',faceDetection:typeof window.FaceDetector==='function',cameraActive:usableTrack(sight),choice};
 }
 export async function setLocalBio(on){
  if(!on){bioEpoch++;bioPending=false;bioPreview?.stop();bioPreview=null;bioNotify();return getLocalBioStatus();}
- if(bioPending||bioPreview?.status().active||!usableTrack(sight)||document.hidden||navigator.userActivation?.isActive===false||typeof window.FaceDetector!=='function')return getLocalBioStatus();
+ if(bioPending||bioPreview?.status().active||!usableTrack(sight)||document.hidden||navigator.userActivation?.isActive===false)return getLocalBioStatus();
  const epoch=++bioEpoch;bioPending=true;bioNotify();
  try{
-  const {createBioPreview}=await import('./zeref-bio/preview.mjs');
+  const {createBioPreview}=await import('./zeref-bio/preview.mjs?v=2');
   if(epoch!==bioEpoch||document.hidden||!usableTrack(sight))return getLocalBioStatus();
-  bioPreview=createBioPreview({video:()=>sight.video,allowed:()=>usableTrack(sight),visible:()=>!document.hidden,makeDetector:()=>new window.FaceDetector({fastMode:true,maxDetectedFaces:2}),makeCanvas:()=>document.createElement('canvas'),onChange:bioNotify});
+  bioPreview=createBioPreview({mode:typeof window.FaceDetector==='function'?'face':'fingertip',video:()=>sight.video,allowed:()=>usableTrack(sight),visible:()=>!document.hidden,makeDetector:()=>new window.FaceDetector({fastMode:true,maxDetectedFaces:2}),makeCanvas:()=>document.createElement('canvas'),onChange:bioNotify});
   bioPreview.start(true);
  }finally{if(epoch===bioEpoch){bioPending=false;bioNotify();}}
  return getLocalBioStatus();
@@ -244,7 +244,7 @@ function listenForEnd(channel, name, epoch) {
   }, { once: true }));
 }
 async function startSight(epoch) {
-  const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  const stream = await navigator.mediaDevices.getUserMedia({ video: {width:{ideal:320,max:640},height:{ideal:240,max:480},frameRate:{ideal:12,max:15}}, audio: false });
   if (!stillWanted(sight, epoch)) { stopTracks(stream); return false; }
   const video = $('senses-preview');
   if (!video) { stopTracks(stream); throw new Error('Senses panel is missing.'); }

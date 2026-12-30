@@ -78,6 +78,24 @@ try:
   reply=page.evaluate("()=>window.__zerefLocalModel.generate('A cat is an animal.',{maxNew:8})")
   print("PYTHIA_VERBATIM",json.dumps(reply),flush=True)
   assert isinstance(reply,str) and reply.strip(), "Pythia produced no first-token text"
+  # Real Pythia tokenizer, not an estimated character count. Reproduce
+  # long injection and actual 2048 position overflow with a huge old context.
+  long_reply=page.evaluate("()=>window.__zerefLocalModel.generate('Old context: '+ 'lots of previous words '.repeat(1000)+'\\nWhat color is the sky?',{maxNew:8})")
+  budget=page.evaluate("()=>window.__zerefLocalModel.lastTokenBudget")
+  print("PYTHIA_LONG_CONTEXT",json.dumps({"reply":long_reply,"budget":budget}),flush=True)
+  assert long_reply.strip() and budget["inputTokensBefore"]>2048 and budget["folded"],budget
+  assert budget["inputTokens"]+budget["replyTokenCap"]+budget["reservedTokens"]<=budget["contextLimit"]<=512,budget
+  # Test the actual Talk route too, not just the helper API.
+  page.locator("#settings-close").click()
+  page.locator("#msg").fill("What color is the sky?")
+  page.locator("#send").click()
+  expect(page.locator("#log details").first).to_be_attached(timeout=180000)
+  expect(page.locator("#send")).to_be_enabled(timeout=180000)
+  log=page.locator("#log").inner_text()
+  print("PYTHIA_TALK_VERBATIM",json.dumps(log),flush=True)
+  assert "teacher assist hit an error" not in log.lower(),log
+  assert page.evaluate("()=>window.__zerefDeviceRuntimeStatus().brain") is True
+  assert page.evaluate("()=>window.__zerefDeviceRuntimeStatus().helper") is None
   awaitable=page.evaluate("()=>window.__zerefLocalModel.unloadAsync()")
   assert awaitable is True
   final=page.evaluate("()=>({sentinel:window.__handoffTestDocument,origin:performance.timeOrigin})")

@@ -2,6 +2,7 @@
 // measurements and never affect trained cond62, identity, or durable memory.
 // Reuses the original Beast Box FacePulse and PPG analyzer verbatim.
 import {FacePulse} from './face-pulse.mjs';
+import {analysePpg,PPG_RULES} from './ppg.mjs';
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const BIO_CHANNELS=Object.freeze([
@@ -30,10 +31,29 @@ export function geometricPhase(blendshapes,{consent=false,ageMs=null,previous=nu
 }
 // Existing live camera is supplied by the caller. No getUserMedia, upload,
 // localStorage, identity template, raw capture file or new model.
-export function createBioPreview({video,allowed,visible,makeDetector,makeCanvas,onChange=()=>{},now=Date.now,setTimer=setInterval,clearTimer=clearInterval}={}){
+// Fingertip sampling on an already consented camera. The 10 Hz timing is
+// reflected in the analyzer, and red/green geometry must pass every frame.
+// No automatic flashlight or new camera permission. A dark/flat/lost signal
+// returns no estimate; this is not a clinical or face-detection result.
+export function createFingertipPulse(){
+ let t=[],v=[],g=[];
+ const reset=()=>{t=[];v=[];g=[];};
+ return {reset,push(at,red,green){
+   if(![at,red,green].every(finite)||red<90||red>245||green<0||red-green<40){reset();return false;}
+   if(t.length&&(at<=t.at(-1)||at-t.at(-1)>350))reset();
+   t.push(at);v.push(red);g.push(green);
+   if(t.length>360){t.shift();v.shift();g.shift();}
+   return true;
+ },estimate(){
+   const result=analysePpg({t,v,g},{...PPG_RULES,fs_hz:10});
+   return result.valid?{bpm:Math.round(result.bpm),sqi:result.sqi,beats:result.beats}:null;
+ }};
+}
+export function createBioPreview({video,allowed,visible,makeDetector,makeCanvas,mode='face',onChange=()=>{},now=Date.now,setTimer=setInterval,clearTimer=clearInterval}={}){
+ const fingertip=mode==='fingertip';
  let active=false,epoch=0,timer=null,detector=null,canvas=null,ctx=null,box=null,boxAt=null,detectAt=null,detecting=false,lastSample=null,lastEstimate=null,lastEvaluated=null,pulse=null,state='off';
  const status=()=>{const a=lastEstimate&&now()-lastEstimate.at;const estimate=active&&allowed()&&visible()&&a!==null&&finite(a)&&a>=0&&a<=2500?lastEstimate.value:null;
-  return {active,state,estimate,label:estimate?'ESTIMATE':'ABSENT',verifiedAgainstFingertip:false,quality:estimate?.sqi??null,vector:bioPreviewVector(estimate,{consent:active,ageMs:estimate?a:null})};};
+  return {active,state,mode:fingertip?'fingertip':'face',estimate,label:estimate?'ESTIMATE':'ABSENT',verifiedAgainstFingertip:false,quality:estimate?.sqi??null,vector:bioPreviewVector(estimate,{consent:active,ageMs:estimate?a:null})};};
  function reset(){box=null;boxAt=null;lastSample=null;lastEstimate=null;lastEvaluated=null;pulse?.reset();}
  function stop(){active=false;epoch++;if(timer!==null){clearTimer(timer);timer=null;}reset();detector=null;detecting=false;ctx=null;if(canvas){canvas.width=0;canvas.height=0;}canvas=null;pulse=null;detectAt=null;state='off';onChange();}
  function safeBox(b,v){
@@ -46,7 +66,7 @@ export function createBioPreview({video,allowed,visible,makeDetector,makeCanvas,
   if(!allowed()||!visible()){stop();return;}
   const v=video(),t=now(),token=epoch;
   if(!v||v.readyState<2){reset();state='waiting for camera';onChange();return;}
-  if((detectAt===null||t-detectAt>=1000)&&!detecting){
+  if(!fingertip&&(detectAt===null||t-detectAt>=1000)&&!detecting){
    detecting=true;detectAt=t;
    try{
     const faces=await detector.detect(v);if(token!==epoch||!active||!allowed()||!visible()){if(token===epoch)stop();return;}
@@ -58,28 +78,30 @@ export function createBioPreview({video,allowed,visible,makeDetector,makeCanvas,
   }
   if(token!==epoch||!active||!allowed()||!visible())return;
   const ts=now();
-  if(!box||boxAt===null||ts-boxAt<0||ts-boxAt>2000){reset();return;}
+  if(!fingertip&&(!box||boxAt===null||ts-boxAt<0||ts-boxAt>2000)){reset();return;}
+  if(fingertip&&(!finite(v.videoWidth)||!finite(v.videoHeight)||v.videoWidth<32||v.videoHeight<32)){reset();return;}
   if(lastSample!==null&&(ts-lastSample<0||ts-lastSample>350)){pulse.reset();lastEstimate=null;}
   if(lastSample!==null&&ts-lastSample<75)return;
   try{
    // Forehead region within the detected rectangle, never full-frame guess.
-   ctx.drawImage(v,box.x+box.width*.32,box.y+box.height*.12,box.width*.36,box.height*.20,0,0,16,12);
+   if(fingertip)ctx.drawImage(v,v.videoWidth*.25,v.videoHeight*.25,v.videoWidth*.5,v.videoHeight*.5,0,0,16,12);
+   else ctx.drawImage(v,box.x+box.width*.32,box.y+box.height*.12,box.width*.36,box.height*.20,0,0,16,12);
    const data=ctx.getImageData(0,0,16,12).data;
-   let g=0;for(let i=1;i<data.length;i+=4)g+=data[i];g/=data.length/4;
+   let r=0,g=0;for(let i=0;i<data.length;i+=4){r+=data[i];g+=data[i+1];}r/=data.length/4;g/=data.length/4;
    ctx.clearRect(0,0,16,12); // no raw frame retained between samples
-   if(!finite(g)||g<40||g>245){pulse.reset();lastSample=null;lastEstimate=null;state='signal quality unavailable';onChange();return;}
-   pulse.push(ts,g);lastSample=ts;
+   if(fingertip?!pulse.push(ts,r,g):(!finite(g)||g<40||g>245)){pulse.reset();lastSample=null;lastEstimate=null;state=fingertip?'No usable fingertip signal. Hold still in good light.':'signal quality unavailable';onChange();return;}
+   if(!fingertip)pulse.push(ts,g);lastSample=ts;
    if(lastEvaluated===null||ts-lastEvaluated>=1000){
     lastEvaluated=ts;const p=pulse.estimate();lastEstimate=p?{at:ts,value:{...p,label:'ESTIMATE'}}:null;
-    state=p?'estimate available, unvalidated':'waiting for quality gate';onChange();
+    state=p?'estimate available, unvalidated':fingertip?'Hold fingertip steady for about 30 seconds':'waiting for quality gate';onChange();
    }
   }catch{pulse.reset();lastEstimate=null;state='signal quality unavailable';onChange();}
  }
  function start(consent){
   if(consent!==true||!allowed()||!visible()||active)return status();
-  try{detector=makeDetector();canvas=makeCanvas();canvas.width=16;canvas.height=12;ctx=canvas.getContext('2d',{willReadFrequently:true});if(!detector?.detect||!ctx)throw Error('unsupported');}
-  catch{state='local face detection unavailable';onChange();return status();}
-  active=true;epoch++;pulse=new FacePulse();state='waiting for fresh face';timer=setTimer(()=>{void sample();},100);onChange();return status();
+  try{detector=fingertip?null:makeDetector();canvas=makeCanvas();canvas.width=16;canvas.height=12;ctx=canvas.getContext('2d',{willReadFrequently:true});if((!fingertip&&!detector?.detect)||!ctx)throw Error('unsupported');}
+  catch{state='local camera sampling unavailable';onChange();return status();}
+  active=true;epoch++;pulse=fingertip?createFingertipPulse():new FacePulse();state=fingertip?'Hold fingertip over the active camera in good light':'waiting for fresh face';timer=setTimer(()=>{void sample();},100);onChange();return status();
  }
  return {start,stop,status,sample};
 }

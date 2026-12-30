@@ -40,7 +40,7 @@
 import { deleteHelperModelCache } from './onyxx-model-cache.mjs?v=1';
 import {collectDeviceInputs,planModelPreflight,preflightText,deviceHostConsent,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=profile2-chunks1';
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
-import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=units3-micro1';
+import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=units3-micro1-bio1';
 import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, measuredVariantCandidates, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan, fitLabel } from './onyxx-model-policy.mjs?v=profile2';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=talkfix1';
 
@@ -190,7 +190,7 @@ function probeModel(entry, reuseWorker) {
 }
 
 function spawnWorker() {
-  return new Worker('onyxx-model-worker.js?v=galaxy3', { type: 'module' });
+  return new Worker('onyxx-model-worker.js?v=galaxy4-tokenbudget', { type: 'module' });
 }
 function killWorker() {
   if (!worker) { window.__zerefClearModelPeak?.('guest'); return; }
@@ -784,6 +784,7 @@ async function generateOnce(text, opts) {
       if (!d || d.id !== id) return;
       if (d.type === 'done') {
         const answer = d.text || '';
+        if (generationProof && d.tokenBudget) generationProof.tokenBudget=d.tokenBudget;
         if(loaded?.loadProof&&answer.trim())loaded.loadProof.firstToken=true;
         lastTransfer = decodeModelOutput({ codec, text: answer });
         physicsRuntime.feedback(answer);
@@ -819,6 +820,7 @@ async function generateOnce(text, opts) {
         isChat: useChatTemplate,
         messages: useChatTemplate ? translated.messages : null,
         prompt: useChatTemplate ? null : translated.prompt,
+        contextLimit: Math.min(folded.receipt.residentTokenCap, (DEVICE_PROFILE.isIOS || window.__zerefSafeMode === true || LIGHT) ? 512 : 2048),
         maxNew: Math.min((opts && opts.maxNew) || plan.maxNewTokens, folded.receipt.replyTokenCap, plan.maxNewTokens),
         greedy: plan.greedy,
         temperature: plan.temperature,
@@ -908,7 +910,7 @@ function renderShelf() {
     const state = document.createElement('p');
     state.className = 'model-state';
     state.textContent = (loaded && loaded.id === m.id)
-      ? 'Measured load passed · '+loaded.device+' / '+loaded.dtype+' · '+(loaded.loadProof?.firstToken?'first token passed':loaded.loadProof?.error?'first token failed: '+loaded.loadProof.error:'first token pending')+' · Teacher behind glass (TEACHER_NOT_BEAST_VOICE). Zeref speaks.'
+      ? 'Measured load passed · '+loaded.device+' / '+loaded.dtype+' · '+(loaded.loadProof?.firstToken?'first token passed':loaded.loadProof?.error?'first token failed: '+loaded.loadProof.error:'first token pending')+(loaded.loadProof?.tokenBudget?' · '+loaded.loadProof.tokenBudget.inputTokens+' / '+loaded.loadProof.tokenBudget.contextLimit+' resident tokens':'')+' · Teacher behind glass (TEACHER_NOT_BEAST_VOICE). Zeref speaks.'
       : ((loading && loading.entry.id === m.id) ? 'Loading…' : m.loadProof?.error?'Last failure at '+m.loadProof.stage+': '+m.loadProof.error:'');
     card.append(state);
     const btn = document.createElement('button');
@@ -995,6 +997,7 @@ window.__zerefLocalModel = {
   get dtype() { return loaded ? loaded.dtype : ''; },
   get device() { return loaded ? loaded.device : ''; },
   get lastTransfer() { return lastTransfer; },
+  get lastTokenBudget() { return loaded?.loadProof?.tokenBudget||null; },
   get generationPlan() { return loaded ? teacherGenerationPlan(loaded, DEVICE_PROFILE, { light: LIGHT }) : null; },
   generate,
   unload() { unloadModel(false); },

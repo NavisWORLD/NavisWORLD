@@ -168,6 +168,7 @@ jobs:
           python scripts/test_mobile_residency.py
       - name: Native worker isolation and Pythia handoff
         run: |
+          node scripts/test_helper_token_budget.mjs
           node scripts/test_isolated_session.mjs
           node scripts/test_native_worker_actual.mjs
           python scripts/test_native_worker_handoff.py
