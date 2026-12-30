@@ -47,7 +47,7 @@ assert.equal(await cachedPinnedBytes(model,'https://example.com/zeref-brain/',{k
 const helpers={keys:async()=>['transformers-cache'],open:async()=>({match:async key=>key.endsWith('/tokenizer.json')?new Response('',{headers:{'content-length':'25'}}):null})};
 assert.equal(await cachedHelperBytes('owner/model',[{path:'tokenizer.json',bytes:25},{path:'onnx/model.onnx',bytes:100}],helpers),25);
 const read=f=>fs.readFileSync(new URL('../docs/'+f,import.meta.url),'utf8');
-const chat=read('chat.js'),modelJs=read('onyxx-models.mjs'),boot=read('boot-guard.js'),brain=read('zeref-brain/brain.mjs'),live=read('live-math.html');
+const chat=read('chat.js'),modelJs=read('onyxx-models.mjs'),boot=read('boot-guard.js'),brain=read('zeref-brain/brain.mjs'),live=read('live-math.html'),chunks=read('zeref-brain/verified-model-chunks.mjs');
 // The load path must refuse, release, check cancellation, and take the lease
 // before the exact brain module is imported, independent of cache version.
 function guardedBrainImport(source) {
@@ -87,7 +87,10 @@ assert.match(live,/if\(!plan.allowed\)\{revokeHost\(\);return\}/);
 // the session-build peak. That peak was the iPhone tab kill.
 assert.ok(!brain.includes('createObjectURL'),'no blob URL third copy in the brain load');
 assert.ok(!brain.includes('new Blob('),'no Blob parts copy in the brain load');
-assert.match(brain,/getReader\(\)/,'chunks stream into one buffer');
+assert.match(brain,/readVerifiedModelChunks\(man, BASE/,'brain uses verified chunk stream');
+assert.match(chunks,/getReader\(\)/,'chunks stream into one buffer');
+assert.match(chunks,/new Uint8Array\(spec.bytes\)/,'exact one aggregate buffer');
+assert.doesNotMatch(chunks,/createObjectURL|new Blob\(/,'no third model-sized copy');
 assert.match(brain,/InferenceSession\.create\(bytes, sessionOptions\)/);
 assert.match(chat,/evictStaleModelCaches/);
 assert.doesNotMatch(modelJs,/await evictStaleModelCaches/);
@@ -100,6 +103,7 @@ assert.ok(!modelJs.includes("plan.peakPlan + ' MB'"),'peak plan object print fix
   const add=(name,urls)=>store.set(name,new Map(urls.map(u=>[u,1000])));
   add('zeref-brain-v1',['https://x/zeref-step.onnx?sha256=current','https://x/zeref-step.onnx?sha256=oldpin']);
   add('zeref-brain-v0',['https://x/zeref-step.onnx?sha256=ancient']);
+  add('zeref-verified-parts-v1',['https://x/verified-part?model=current&part=0','https://x/verified-part?model=oldpin&part=0']);
   add('transformers-cache',[
     'https://huggingface.co/onnx-community/SmolLM2-135M/resolve/main/onnx/model_q4.onnx',
     'https://huggingface.co/Xenova/gpt2/resolve/main/onnx/model_q4.onnx']);
@@ -109,7 +113,8 @@ assert.ok(!modelJs.includes("plan.peakPlan + ' MB'"),'peak plan object print fix
       delete:async req=>store.get(n).delete(req.url)})};
   const receipt=await evictStaleModelCaches({cachesImpl:fake,keepBrainSha:'current',
     keepTeacherId:'onnx-community/SmolLM2-135M',teacherMode:'others'});
-  assert.equal(receipt.deletedEntries,2,'old pin plus other teacher');
+  assert.equal(receipt.deletedEntries,3,'old pin plus other teacher and stale verified chunk');
+  assert.ok(store.get('zeref-verified-parts-v1').has('https://x/verified-part?model=current&part=0'));
   assert.equal(receipt.deletedCaches,1,'old brain cache set');
   assert.ok(store.get('zeref-brain-v1').has('https://x/zeref-step.onnx?sha256=current'));
   assert.equal(store.get('transformers-cache').size,1,'chosen teacher kept');

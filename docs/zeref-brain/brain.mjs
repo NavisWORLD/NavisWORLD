@@ -4,6 +4,7 @@
 // The verified file is kept in Cache Storage, keyed by its sha256, so the next visit skips the download.
 import * as ort from './ort/ort.wasm.min.mjs';
 import { verifyLoop46 } from './loop46.mjs';
+import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
 import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2';
@@ -76,46 +77,15 @@ async function storeModel(man, bytes) {
 // brain. onProgress({phase, loaded, total}); signal cancels.
 export async function modelBytes(man, onProgress = () => {}, { useCache = true, signal = null } = {}) {
   if (signal && signal.aborted) throw new Error('Stopped before model download');
+  validateChunkManifest(man);
   if (useCache) {
     const cached = await cachedBytes(man, onProgress);
-    if (cached) return { bytes: cached, buf: cached, blob: null, from: 'cache' };
-  }
-  const bytes = new Uint8Array(man.onnx.bytes);
-  let off = 0;
-  for (const ch of man.onnx.chunks) {
-    if (signal && signal.aborted) throw new Error('Stopped before next model chunk');
-    const r = await fetch(new URL(ch.file, BASE), { cache: 'no-cache', signal: signal || undefined });
-    if (!r.ok) throw new Error(ch.file + ' HTTP ' + r.status);
-    let got = 0;
-    if (r.body && typeof r.body.getReader === 'function') {
-      const reader = r.body.getReader();
-      for (;;) {
-        if (signal && signal.aborted) { try { await reader.cancel(); } catch { /* already closed */ } throw new Error('Stopped before model verification'); }
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (got + value.byteLength > ch.bytes) throw new Error(ch.file + ' size mismatch');
-        bytes.set(value, off + got);
-        got += value.byteLength;
-        onProgress({ phase: 'downloading', loaded: off + got, total: man.onnx.bytes });
-      }
-    } else {
-      const buf = new Uint8Array(await r.arrayBuffer());
-      if (buf.byteLength !== ch.bytes) throw new Error(ch.file + ' size mismatch');
-      bytes.set(buf, off);
-      got = buf.byteLength;
-      onProgress({ phase: 'downloading', loaded: off + got, total: man.onnx.bytes });
+    if (cached) {
+      await dropVerifiedParts(man, BASE);
+      return { bytes: cached, buf: cached, blob: null, from: 'cache', resumedChunks: 0, downloadedChunks: 0 };
     }
-    if (got !== ch.bytes) throw new Error(ch.file + ' size mismatch');
-    if ((await sha256Hex(bytes.subarray(off, off + ch.bytes))) !== ch.sha256) {
-      throw new Error(ch.file + ' failed its sha256 check');
-    }
-    off += ch.bytes;
-    await new Promise((resolve) => setTimeout(resolve, 0)); // yield, let GC and paint run
   }
-  if (off !== man.onnx.bytes) throw new Error('rebuilt brain size mismatch');
-  onProgress({ phase: 'checking sha256', loaded: off, total: man.onnx.bytes });
-  if (await sha256Hex(bytes) !== man.onnx.sha256) throw new Error('rebuilt brain sha256 mismatch');
-  return { bytes, buf: bytes, blob: null, from: 'download' };
+  return readVerifiedModelChunks(man, BASE, onProgress, {useCache,signal});
 }
 
 export async function verifiedTokenizer(man) {
@@ -132,7 +102,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   const custom = opts.adaptiveStore || null;
   if(custom && (typeof custom.restore !== 'function' || typeof custom.save !== 'function' || typeof opts.sessionKey !== 'string' || !opts.sessionKey.startsWith('beast-local-'))) throw new Error('Local beast requires explicit isolated adaptive storage');
   const restoreState=custom?custom.restore:restoreHebbianFastState,saveState=custom?custom.save:saveHebbianFastState;
-  let { bytes, from } = await modelBytes(man, onProgress, { signal: opts.signal || null });
+  let { bytes, from, resumedChunks, downloadedChunks } = await modelBytes(man, onProgress, { signal: opts.signal || null });
   if (opts.signal && opts.signal.aborted) { bytes = null; throw new Error('Stopped before tokenizer'); }
   let tokenizer = await verifiedTokenizer(man);
   // The quantum-record dice (default reply mode). If the record can't be read or verified, the page says so
@@ -150,6 +120,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   // Cache once and reuse the already verified buffer. An immediate
   // readback kept another model-sized array alive during session init.
   const stored = from === 'cache' || await storeModel(man, bytes);
+  if(stored)await dropVerifiedParts(man, BASE);
   await new Promise(resolve => setTimeout(resolve, 0));
   if (opts.signal?.aborted) { bytes = null; throw new Error('Stopped before session build'); }
   // Leanest session build on a phone: WASM only, graph optimizer off,
@@ -233,7 +204,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     : new Float32Array(man.dims.hebbian_dim * man.dims.hebbian_dim);
   let adaptiveStepCount = restoredUsable ? restored.stepCount : 0;
   return {
-    manifest: man, conditioning: conditionSpec, from, cached, seconds: (performance.now() - t0) / 1000,
+    manifest: man, conditioning: conditionSpec, from, cached, resumedChunks, downloadedChunks, seconds: (performance.now() - t0) / 1000,
     sha256: man.onnx.sha256, record, recordError,
     adaptiveState: {
       restored: restoredUsable,
