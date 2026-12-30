@@ -21,7 +21,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: zeref-talk-${{ github.event.issue.number }}
+  # PRs have no issue.number; isolate their CI queues while retaining the
+  # per-issue serialization used by actual conversation work.
+  group: zeref-talk-${{ github.event.issue.number || format('pr-{0}', github.event.pull_request.number) }}
   cancel-in-progress: false
 
 jobs:
