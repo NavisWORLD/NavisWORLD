@@ -8,7 +8,7 @@
 // Values come from pollers the page already runs. A value the page does
 // not have stays unavailable; nothing here invents a number.
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
-import { selectFreshDeviceSenses } from './zeref-device-sense.mjs?v=repair1';
+import { selectFreshDeviceSenses } from './zeref-device-sense.mjs?v=senses2';
 
 export const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
 
@@ -17,7 +17,7 @@ let lastDeviceSenseReceipt = null;
 let senseStatusReader = null;
 let senseModulePromise = null;
 async function prepareSenseProvider() {
-  if (!senseModulePromise) senseModulePromise = import('./onyxx-sender.mjs?v=permissions1')
+  if (!senseModulePromise) senseModulePromise = import('./onyxx-sender.mjs?v=senses2')
     .then(module => { senseStatusReader = module.getLocalSenseStatus || null; })
     .catch(() => { senseStatusReader = null; });
   await senseModulePromise;
