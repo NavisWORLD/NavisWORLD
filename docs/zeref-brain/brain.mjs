@@ -299,7 +299,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
         adaptiveStepCount = nextStepCount;
         adaptiveParentSha256 = saved.sha256 ?? null;
         const verified = !custom && saved.readback_verified === true;
-        return { ...result, adaptiveState: { persisted: verified,
+        return { ...result, adaptiveState: { persisted: !custom && saved.readback_verified === true,
           staged: !!custom, turn: nextStepCount, sha256: saved.sha256, growth,
           readback_verified: verified,
           tokenAccounting:{...accounting, confirmedGraphUpdates:verified?accounting.evaluatedPositions:0,
