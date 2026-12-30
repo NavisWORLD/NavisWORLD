@@ -5,10 +5,10 @@
 import * as ort from './ort/ort.wasm.min.mjs';
 import { createIsolatedSession } from './isolated-session.mjs';
 import { verifyLoop46 } from './loop46.mjs';
-import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs?v=parts-only1';
+import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs?v=parts-only1-pages1';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2-terminal1-fold3-skill2';
+import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2-terminal1-fold3-skill2-focus1';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from './adaptive-state.mjs?v=heb2-terminal1-pinsha1';
 
@@ -92,7 +92,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   const custom = opts.adaptiveStore || null;
   if(custom && (typeof custom.restore !== 'function' || typeof custom.save !== 'function' || typeof opts.sessionKey !== 'string' || !opts.sessionKey.startsWith('beast-local-'))) throw new Error('Local beast requires explicit isolated adaptive storage');
   const restoreState=custom?custom.restore:restoreHebbianFastState,saveState=custom?custom.save:saveHebbianFastState;
-  let { bytes, from, resumedChunks, downloadedChunks, cacheComplete } = await modelBytes(man, onProgress, { signal: opts.signal || null });
+  let { bytes, from, resumedChunks, downloadedChunks, cacheComplete, cacheStats } = await modelBytes(man, onProgress, { signal: opts.signal || null });
   if (opts.signal && opts.signal.aborted) { bytes = null; throw new Error('Stopped before tokenizer'); }
   let tokenizer = await verifiedTokenizer(man);
   // The quantum-record dice (default reply mode). If the record can't be read or verified, the page says so
@@ -238,7 +238,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     pendingMigration=migrationReceipt(latest)??pendingMigration;
   }
   return {
-    manifest: man, conditioning: conditionSpec, from, cached, resumedChunks, downloadedChunks, seconds: (performance.now() - t0) / 1000,
+    manifest: man, conditioning: conditionSpec, from, cached, resumedChunks, downloadedChunks, cacheStats:cacheStats||null, seconds: (performance.now() - t0) / 1000,
     sha256: man.onnx.sha256, record, recordError,
     adaptiveState: {
       restored: restoredUsable,

@@ -25,7 +25,7 @@
 // her pinned brain writes the only visible reply, verbatim.
 
 import { allocateSections } from './context-budget.mjs?v=payload1';
-import { classifyTalkIntent } from './talk-intent.mjs?v=senses2';
+import { classifyTalkIntent, focusTalkQuery,isDefinitionQuery } from './talk-intent.mjs?v=senses2-focus1';
 
 export const LIGHT_CONTEXT_BUDGET = Object.freeze({
   packMaxBytes: 262144,        // compact pack fetch cap (actual pack about 99 KB)
@@ -48,9 +48,10 @@ const TEACHER_SHELF_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beas
 
 const STOP = new Set(['about', 'after', 'again', 'also', 'and', 'are', 'because', 'been', 'being', 'between', 'could', 'does', 'each', 'from', 'have', 'here', 'into', 'just', 'more', 'most', 'only', 'other', 'over', 'same', 'some', 'such', 'than', 'that', 'their', 'them', 'then', 'there', 'these', 'they', 'this', 'those', 'through', 'under', 'very', 'want', 'what', 'when', 'where', 'which', 'while', 'with', 'would', 'your']);
 
+const QUERY_GRAMMAR=new Set(['is','am','was','were','be','to','of','in','it','on','as','at','by','or','an','we','me','us','my','you','he','she','if','do','did','can','should','the','for','not','tell','explain','define','describe','calculate','list','help','please','mean','meaning']);
 export function lightTerms(value) {
-  return [...new Set((String(value || '').toLocaleLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || [])
-    .filter((t) => !STOP.has(t)))].slice(0, 24);
+  return [...new Set((focusTalkQuery(value).toLocaleLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || [])
+    .filter((t) => !STOP.has(t)&&!QUERY_GRAMMAR.has(t)))].slice(0, 24);
 }
 
 // Term overlap score without building word arrays or frequency maps for the
@@ -259,6 +260,7 @@ export function decodeTeacherShelf(jsonl) {
 function scoredTop(items, query, k, haystackOf, titleOf, fallbackNames) {
   const { intent, direct, expansion } = expandedTerms(query);
   const kept = [];
+  const titled=isDefinitionQuery(query)&&items.some(item=>direct.some(term=>termHits(titleOf(item),term)));
   for (const item of items) {
     const hay = haystackOf(item);
     const title = titleOf(item);
@@ -279,7 +281,7 @@ function scoredTop(items, query, k, haystackOf, titleOf, fallbackNames) {
     // keeps the greeting entry itself, not only rows that mention her name.
     const preferredAt = (fallbackNames[intent] || []).indexOf(title);
     if (preferredAt !== -1) score += 7 - preferredAt * 1.5;
-    if (score <= 0) continue;
+    if (score <= 0 || titled&&!direct.some(term=>termHits(title,term))) continue;
     kept.push({
       item, score,
       relevance: directHits ? 'direct term match'
@@ -320,7 +322,8 @@ export function retrieveLightBank(entries, query, k = LIGHT_CONTEXT_BUDGET.maxBa
 export function retrieveLightFeed(feed, query, k = LIGHT_CONTEXT_BUDGET.maxFeedPassages) {
   const terms = lightTerms(query);
   if (!terms.length || !feed || !feed.chunks.length) return [];
-  return topByScore(feed.chunks, terms, k, (c) => c.text)
+  const candidates=isDefinitionQuery(query)?feed.chunks.filter(c=>terms.some(t=>termHits(feed.docs[c.doc].title,t))):feed.chunks;
+  return topByScore(candidates, terms, k, (c) => c.text)
     .map(({ item, score }) => {
       const doc = feed.docs[item.doc];
       return {

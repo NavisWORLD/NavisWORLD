@@ -1,4 +1,4 @@
-import { classifyTalkIntent } from './talk-intent.mjs?v=repair1';
+import { classifyTalkIntent } from './talk-intent.mjs?v=repair1-focus1';
 // Append-only, Git-exportable memory ledger for the canonical Zeref identity.
 // This stores experience records; it does not change HER54 recurrence or model weights.
 'use strict';

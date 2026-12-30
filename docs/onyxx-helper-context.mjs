@@ -50,3 +50,12 @@ export function boundHelperInput({tokenizer,config={},input,isChat=false,maxNew=
   if(inputTokens<1||inputTokens+reply+reserve>limit)throw Error('Helper context cannot safely fit its verified token budget; shorten the message');
   return {input:bounded,maxNew:reply,receipt:{schema:'zeref-helper-token-budget/v1',contextLimit:limit,inputTokensBefore:before,inputTokens,replyTokenCap:reply,reservedTokens:reserve,folded:inputTokens<before,historyDeleted:0}};
 }
+
+// Only the non-native teacher gets this bounded retry. A sampled empty
+// generation is receipted and never replaced with invented words.
+export async function decodeTeacherBounded(generate,extract,greedy){
+  let text=extract(await generate(greedy)),attempts=1;
+  const emptyFirst=!text.trim();
+  if(emptyFirst&&!greedy){attempts++;text=extract(await generate(true));}
+  return {text,teacherDecode:{attempts,emptyFirst,emptyFinal:!text.trim(),retryMode:attempts===2?'greedy':'none'}};
+}

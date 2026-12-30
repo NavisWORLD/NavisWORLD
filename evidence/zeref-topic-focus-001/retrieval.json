@@ -1,0 +1,186 @@
+{
+  "label": "DERIVED real public bank/feed retrieval replay; no semantic speech claim",
+  "bank_sha256": "368fbb1234d12534b9e422d0d654808a310912a01afe486d0baaf1b6192381a6",
+  "feed_sha256": "2eb9ebea8d49c0a7351f8462ced0e712aaf7ffc08eab8fa4651e253362fcbbe6",
+  "rows": [
+    {
+      "q": "Hello Zeref. What is a cat?",
+      "before": {
+        "intent": "greeting",
+        "bank": [
+          "Nature: What is the biggest cat?",
+          "Language: What does hola mean?",
+          "A sentence"
+        ],
+        "feed": [
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)",
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)"
+        ],
+        "lightBank": [
+          "Who Zeref is",
+          "Greeting and thanks"
+        ],
+        "lightFeed": [
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)"
+        ]
+      },
+      "after": {
+        "intent": "general",
+        "bank": [
+          "Nature: What is the biggest cat?"
+        ],
+        "feed": [],
+        "lightBank": [
+          "Nature: What is the biggest cat?"
+        ],
+        "lightFeed": []
+      }
+    },
+    {
+      "q": "Good morning, what is a bird?",
+      "before": {
+        "intent": "greeting",
+        "bank": [
+          "Nature: What is the biggest bird?",
+          "Nature: What is the smallest bird?",
+          "Health: Why is water good for you?"
+        ],
+        "feed": [
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)",
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)"
+        ],
+        "lightBank": [
+          "Short good answer",
+          "Greeting and thanks"
+        ],
+        "lightFeed": [
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)"
+        ]
+      },
+      "after": {
+        "intent": "general",
+        "bank": [
+          "Nature: What is the biggest bird?",
+          "Nature: What is the smallest bird?"
+        ],
+        "feed": [],
+        "lightBank": [
+          "Nature: What is the biggest bird?",
+          "Nature: What is the smallest bird?"
+        ],
+        "lightFeed": []
+      }
+    },
+    {
+      "q": "Heya",
+      "before": {
+        "intent": "greeting",
+        "bank": [],
+        "feed": [],
+        "lightBank": [
+          "Greeting and thanks",
+          "Short good answer"
+        ],
+        "lightFeed": []
+      },
+      "after": {
+        "intent": "greeting",
+        "bank": [],
+        "feed": [],
+        "lightBank": [
+          "Greeting and thanks",
+          "Short good answer"
+        ],
+        "lightFeed": []
+      }
+    },
+    {
+      "q": "What is AI?",
+      "before": {
+        "intent": "general",
+        "bank": [],
+        "feed": [
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)",
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)"
+        ],
+        "lightBank": [
+          "Space: What is a black hole?",
+          "Space: Is Pluto a planet?"
+        ],
+        "lightFeed": [
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)"
+        ]
+      },
+      "after": {
+        "intent": "general",
+        "bank": [],
+        "feed": [],
+        "lightBank": [],
+        "lightFeed": []
+      }
+    },
+    {
+      "q": "Raven midnight",
+      "before": {
+        "intent": "general",
+        "bank": [],
+        "feed": [
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)",
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)"
+        ],
+        "lightBank": [],
+        "lightFeed": [
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)"
+        ]
+      },
+      "after": {
+        "intent": "general",
+        "bank": [],
+        "feed": [
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)",
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)"
+        ],
+        "lightBank": [],
+        "lightFeed": [
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)"
+        ]
+      }
+    },
+    {
+      "q": "Hello Zeref, tell me about the ocean.",
+      "before": {
+        "intent": "greeting",
+        "bank": [
+          "World: What is the biggest ocean?",
+          "Lore: Who is Zeref?",
+          "Geo: Which ocean is the biggest?"
+        ],
+        "feed": [
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)",
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)"
+        ],
+        "lightBank": [
+          "Greeting and thanks",
+          "World: What is the biggest ocean?"
+        ],
+        "lightFeed": [
+          "The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065)"
+        ]
+      },
+      "after": {
+        "intent": "general",
+        "bank": [
+          "World: What is the biggest ocean?",
+          "Geo: Which ocean is the biggest?",
+          "Zeref lessons · home world · Unit 2: Earth basics (part 3)"
+        ],
+        "feed": [],
+        "lightBank": [
+          "World: What is the biggest ocean?",
+          "Geo: Which ocean is the biggest?"
+        ],
+        "lightFeed": []
+      }
+    }
+  ]
+}

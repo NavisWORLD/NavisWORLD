@@ -1,4 +1,4 @@
-import { classifyTalkIntent } from './talk-intent.mjs?v=senses2';
+import { classifyTalkIntent } from './talk-intent.mjs?v=senses2-focus1';
 // Local, bounded evidence for the last system message in the trained Talk
 // format. It never reads retrieved text, another speaker or a folded summary.
 // The decoder alone supplies every output token.
