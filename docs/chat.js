@@ -1493,7 +1493,7 @@
         // The HER54 host is a small shared module. On iOS the guest shelf
         // (onyxx-models.mjs) loads only on a Models tab tap, so Talk must
         // load the host itself or the pinned brain gets no condition54.
-        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=senses2');
+        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3');
         physicsRuntime = window.__onyxxPhysicsRuntime || null;
         if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
         if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
@@ -2343,6 +2343,14 @@
     setTimeout(bootCounters, 45000);
   } else bootCounters();
   const retryButton = $('status-retry-button');
+  $('system-signal-read')?.addEventListener('click',async()=>{
+    const button=$('system-signal-read');
+    if(document.hidden||peakBusy()||loading||releasing||busy){button.textContent='Wait for the current turn';return;}
+    button.disabled=true;button.textContent='Reading verified signals';
+    // Explicit request: one small single-flight signal pair. No reload or model allocation.
+    try {await sparkPoll(true);}
+    finally {button.disabled=false;button.textContent='Read live signals';}
+  });
   if (retryButton) retryButton.addEventListener('click', () => { status(); shelf(); learning(); sparkPoll(); her54ReceiptPoll(); });
   document.querySelectorAll('[data-focus-msg]').forEach(function (button) {
     button.addEventListener('click', function () {

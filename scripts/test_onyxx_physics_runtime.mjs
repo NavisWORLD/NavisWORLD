@@ -88,3 +88,10 @@ selected=selectFreshDeviceSenses(sensor,null,10000,liveStatus,camera);
 assert.equal(selected.summary.sight.hue,119);
 assert.equal(selected.receipt.sight.source,'opted-in Call camera');
 assert.equal(selectFreshDeviceSenses(null,null,13001,null,camera).summary,null);
+
+const device=projectObservation({senses:{sight:{label:'MEASURED',brightness:.9,motion:.8},sound:{label:'MEASURED',loudness:.75}}},'');
+assert.equal(device[12],Math.tanh(.9));assert.equal(device[14],Math.tanh(.8));assert.equal(device[17],Math.tanh(.75));
+const invalid=projectObservation({senses:{sight:{label:'MEASURED',brightness:120,motion:-1},sound:{label:'MEASURED',loudness:2}}},'');
+assert.equal(invalid[12],null);assert.equal(invalid[14],null);assert.equal(invalid[17],null);
+assert.equal(projected[12],Math.tanh(120/255),'legacy caller retained');
+console.log('Fresh measured source normalized exactly once; invalid bounds absent; legacy preserved');

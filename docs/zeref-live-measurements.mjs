@@ -73,6 +73,7 @@ if(typeof document!=='undefined'){
     paint();
   });
   document.addEventListener('zeref-live-manifest',e=>{manifest=e.detail;if(lastPair){current=readPublicMeasurement(lastPair.meta,lastPair.cycle,manifest,previous);paint();}});
+  document.addEventListener('zeref-avatar-mapping',paint);
   document.addEventListener('zeref-live-turn-measurement',e=>{turn=e.detail;paint();});
   window.addEventListener('zeref-device-profile-change',paint);
   document.getElementById('system-measurements')?.addEventListener('toggle',paint);

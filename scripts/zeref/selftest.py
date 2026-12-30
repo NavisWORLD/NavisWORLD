@@ -401,7 +401,7 @@ models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
 policy_js = (docs / "onyxx-model-policy.mjs").read_text(encoding="utf-8")
 worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
 boot_js = (docs / "boot-guard.js").read_text(encoding="utf-8")
-check("onyxx-models.mjs?v=devicewire1-profile2-repair1-senses2" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
+check("onyxx-models.mjs?v=devicewire1-profile2-repair1-units3" in boot_js and "onyxx-model-worker.js" in models_js, "shelf module lazy loads after first paint and owns its worker")
 check("__zerefSafeMode" in boot_js and "requestIdleCallback" in boot_js, "crash guard safe mode and idle heavy load")
 check(models_js.count("{ id: '") == 36, "curated shelf carries 36 named guest voices")
 check("onnx-community/Qwen3-0.6B-Instruct-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "HuggingFaceTB/SmolLM3-3B-ONNX" in models_js and "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA" in models_js and "HuggingFaceTB/SmolLM2-360M-Instruct" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
@@ -436,7 +436,7 @@ check("createOnyxxRuntime" in host_js and "physicsRuntime.observe" in host_js
       "guest model turns advance shared HER54 state and feed model output back through the runtime")
 check("__onyxxPhysicsRuntime" in host_js and "restorePhysicsRuntime" in host_js
       and "latestPhysicsSnapshotBounded" in host_js and "verifyMemoryLedger" not in host_js and "physicsRuntime" in js
-      and "her54-runtime-host.mjs?v=senses2" in js
+      and "her54-runtime-host.mjs?v=units3" in js
       and "useChatTemplate = false" in models_js and "const useChatTemplate" not in models_js
       and "physicsRuntime.prepareTurn(text)" in js and "runtime.feedback(r.text)" in js
       and "physicsRuntime.feedback(answer)" in models_js and "latest.snapshot" in host_js
