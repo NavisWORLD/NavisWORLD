@@ -16,10 +16,10 @@ async function builds() {
   return out;
 }
 
-function row(cells, cls) {
+function row(cells, scores = []) {
   const tr = document.createElement('tr');
   for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.append(td); }
-  if (cls) tr.children[2].className = cls;
+  scores.forEach((score, i) => { tr.children[2+i].className = score.split('/')[0] === score.split('/')[1] ? 'ok' : 'bad'; });
   $('rows').append(tr);
 }
 
@@ -67,9 +67,8 @@ $('go').addEventListener('click', async () => {
     const res = await runReplay((t) => { $('phase').textContent = t + '…'; });
     for (const r of res.runs) {
       if (!r.published) { row([r.build, '-', 'not published on this site', '-', '-', '-']); continue; }
-      const full = r.match.split('/')[0] === r.match.split('/')[1];
-      row([r.build + ' (' + (r.bytes / 1e6).toFixed(1) + ' MB)', 'wasm · opt ' + r.setting + ' · 1 thread', r.match, String(r.ms_per_piece),
-        r.diffs.length ? r.diffs[0].text + (r.diffs[0].samePrompt ? ' @ piece ' + r.diffs[0].at : ' (prompt changed)') : '-'], full && !r.diffs.length ? 'ok' : 'bad');
+      row([r.build + ' (' + (r.bytes / 1e6).toFixed(1) + ' MB)', 'wasm · opt ' + r.setting + ' · 1 thread', r.frozenMatch, r.match, String(r.ms_per_piece),
+        r.diffs.length ? r.diffs[0].text + (r.diffs[0].samePrompt ? ' @ piece ' + r.diffs[0].at : ' (prompt changed)') : '-'], [r.frozenMatch, r.match]);
     }
     $('phase').textContent = 'done';
     $('result').textContent = JSON.stringify(res, null, 1);
