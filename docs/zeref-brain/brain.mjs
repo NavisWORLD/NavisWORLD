@@ -3,6 +3,7 @@
 // against the sha256 values in manifest.json before use; a mismatch stops everything (no fallback).
 // The verified file is kept in Cache Storage, keyed by its sha256, so the next visit skips the download.
 import * as ort from './ort/ort.wasm.min.mjs';
+import { createIsolatedSession } from './isolated-session.mjs';
 import { verifyLoop46 } from './loop46.mjs';
 import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs';
 export { ort };
@@ -129,7 +130,9 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   const sessionOptions = { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled', executionMode: 'sequential', intraOpNumThreads: 1, interOpNumThreads: 1, enableCpuMemArena: false, enableMemPattern: false }; // no retained arena growth across turns on a phone
   let session;
   try {
-    session = await ort.InferenceSession.create(bytes, sessionOptions);
+    session = (opts.isolatedWorker ?? (typeof window !== "undefined" && typeof Worker === "function"))
+      ? await createIsolatedSession(bytes,sessionOptions,{signal:opts.signal})
+      : await ort.InferenceSession.create(bytes, sessionOptions);
   } finally {
     bytes = null; // the runtime holds its own weights now; drop ours
   }
@@ -345,6 +348,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     // Release the live session so another mouth can start on a freed
     // budget. The fast state is already persisted after every talk turn,
     // so a later load restores it from IndexedDB.
+    runtimeIsolation: session.isolatedWorker === true ? "dedicated-worker" : "page-runtime",
     async release() {
       await turnTail;
       if (!session) return;
