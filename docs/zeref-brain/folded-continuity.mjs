@@ -17,7 +17,7 @@ const SALIENT = [
 function cleanMessages(messages) {
   return (Array.isArray(messages) ? messages : [])
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant')
-      && typeof m.content === 'string' && m.content.trim())
+      && typeof m.content === 'string')
     .map((m) => ({ role: m.role, content: m.content }));
 }
 
@@ -56,40 +56,85 @@ function snippet(message, cap = 150) {
   return message.role + ': ' + head + marker + tail;
 }
 
-// Merge candidate snippets into a bounded digest. Candidates are
-// { text, score, order }. Highest score survives; output is score order
-// so a later prompt-budget truncation keeps the strongest facts first.
-export function mergeFoldedCandidates(candidates, digestChars = 520) {
-  const cap = Math.max(0, Math.floor(digestChars) || 0);
+// A bounded local candidate reservoir, not a positional encoding or a
+// second archive. Its source coordinates are the actual transcript page
+// and message index. Ranking is recomputed for the current query.
+export const FOLD_INDEX_MAX = 32;
+export const FOLD_INDEX_CHARS = 6144;
+
+function sourceOrder(a, b) {
+  if (Number.isSafeInteger(a.pageSequence) && Number.isSafeInteger(b.pageSequence)) {
+    return a.pageSequence - b.pageSequence || a.messageIndex - b.messageIndex;
+  }
+  return (a.order || 0) - (b.order || 0);
+}
+
+function rankCandidates(candidates, query = '') {
+  const terms = queryTerms(query);
+  const hits = (c) => terms.filter(term => c.text.toLowerCase().includes(term)).length;
+  const rank = (Array.isArray(candidates) ? candidates : [])
+    .filter(c => c && typeof c.text === 'string' && c.text.trim())
+    .sort((a, b) => hits(b) - hits(a)
+      || (b.baseScore ?? b.score ?? 0) - (a.baseScore ?? a.score ?? 0)
+      || Number(Number.isSafeInteger(b.pageSequence)) - Number(Number.isSafeInteger(a.pageSequence))
+      || sourceOrder(a, b));
   const seen = new Set();
-  const ranked = (Array.isArray(candidates) ? candidates : [])
-    .filter((c) => c && typeof c.text === 'string' && c.text.trim())
-    .filter((c) => {
-      const key = c.text.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .sort((a, b) => (b.score || 0) - (a.score || 0) || (a.order || 0) - (b.order || 0));
+  // Deduplicate AFTER ranking so an earlier low-value duplicate cannot
+  // suppress the higher-quality extract.
+  return rank.filter(c => {
+    const key = c.text.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function keepRanked(candidates, digestChars, limit, query) {
+  const cap = Math.max(0, Math.floor(digestChars) || 0);
   const kept = [];
   let used = 0;
-  for (const candidate of ranked) {
+  for (const candidate of rankCandidates(candidates, query)) {
     const extra = candidate.text.length + (kept.length ? 3 : 0);
     if (used + extra > cap) continue;
     kept.push(candidate);
     used += extra;
-    if (kept.length >= 8) break;
+    if (kept.length >= limit) break;
   }
-  return { candidates: kept, text: kept.map((c) => c.text).join(' | '), chars: used };
+  return { candidates: kept, text: kept.map(c => c.text).join(' | '), chars: used };
 }
 
-export function foldedCandidatesFromMessages(messages, { query = '', orderOffset = 0 } = {}) {
-  const list = cleanMessages(messages);
-  return list.map((message, index) => ({
-    text: snippet(message),
-    score: foldedSnippetScore(message, query, index, list.length),
-    order: orderOffset + index,
-  })).filter((candidate) => candidate.score >= 20);
+// Final prompt digest stays at eight snippets. The existing accelerator
+// keeps at most 32 small extracts so current-query ranking has options.
+export function mergeFoldedCandidates(candidates, digestChars = 520, query = '') {
+  return keepRanked(candidates, digestChars, 8, query);
+}
+
+export function retainFoldedIndexCandidates(candidates, query = '') {
+  return keepRanked(candidates, FOLD_INDEX_CHARS, FOLD_INDEX_MAX, query).candidates;
+}
+
+export function candidateFromFoldedPage(candidate, lastFoldedSequence) {
+  // Legacy v1 extract placement used sequence*2. Preserve it until its
+  // verified page is backfilled; never treat a resident page as folded.
+  const sequence = Number.isSafeInteger(candidate?.pageSequence)
+    ? candidate.pageSequence : Math.floor((candidate?.order || 0) / 2);
+  return sequence > 0 && sequence <= lastFoldedSequence;
+}
+
+export function foldedCandidatesFromMessages(messages, { query = '', orderOffset = 0, pageSequence = null } = {}) {
+  const list = Array.isArray(messages) ? messages : [];
+  return list.flatMap((message, index) => {
+    if (!message || !['user', 'assistant'].includes(message.role)
+        || typeof message.content !== 'string' || !message.content.trim()) return [];
+    const baseScore = foldedSnippetScore(message, '', index, list.length);
+    const score = foldedSnippetScore(message, query, index, list.length);
+    if (score < 20) return [];
+    return [{
+      text: snippet(message), score, baseScore, order: orderOffset + index,
+      ...(Number.isSafeInteger(pageSequence) && pageSequence > 0
+        ? { pageSequence, messageIndex:index } : {}),
+    }];
+  });
 }
 
 export function foldConversation(messages, {
@@ -107,18 +152,23 @@ export function foldConversation(messages, {
   const foldedHere = list.slice(0, list.length - resident.length);
   const foldedCount = Math.max(0, Math.floor(foldedMessagesBefore) || 0) + foldedHere.length;
   const total = Number.isInteger(totalMessages) ? totalMessages : foldedCount + resident.length;
-  // digestChars bounds the whole digest line, header included, so the
-  // prompt allocator sees a hard resident bound with no hidden overhead.
-  const snippetBudget = Math.max(0, (Math.floor(digestChars) || 0) - 200);
+  const cap = Math.max(0, Math.floor(digestChars) || 0);
+  const fullHeader = 'Folded continuity digest (older conversation, extractive, query matches then salient facts, '
+    + foldedCount + ' messages folded, ' + resident.length + ' resident, '
+    + total + ' total, dropped 0; full archive stays on this device): ';
+  const shortHeader = 'Folded continuity digest (extractive): ';
+  const header = foldedCount > 0
+    ? (fullHeader.length <= cap ? fullHeader : shortHeader.length <= cap ? shortHeader : '')
+    : '';
+  // The bound includes the real header, rather than a guessed overhead.
+  // If even the label cannot fit, omit the digest and record why.
   const merged = mergeFoldedCandidates([
     ...(Array.isArray(priorCandidates) ? priorCandidates : []),
     ...foldedCandidatesFromMessages(foldedHere, { query }),
-  ], snippetBudget);
-  const digestText = foldedCount > 0
-    ? 'Folded continuity digest (older conversation, extractive, salient facts first, '
-      + foldedCount + ' messages folded, ' + resident.length + ' resident, '
-      + total + ' total, dropped 0; full archive stays on this device): '
-      + (merged.text || 'no salient fact extracted from the folded messages')
+  ], header ? cap - header.length : 0, query);
+  const fallback = 'no salient fact extracted from the folded messages';
+  const digestText = header
+    ? (header + (merged.text || (header.length + fallback.length <= cap ? fallback : ''))).trimEnd()
     : '';
   return {
     resident,
@@ -132,7 +182,8 @@ export function foldConversation(messages, {
       droppedMessages: 0,
       accountingOk: resident.length + foldedCount === total,
       digestChars: digestText.length,
-      digestBoundChars: Math.max(0, Math.floor(digestChars) || 0),
+      digestBoundChars: cap,
+      digestOmittedByBudget: foldedCount > 0 && !header,
       salientSnippetsKept: merged.candidates.length,
     },
   };
