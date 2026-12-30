@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "3061a7357d7016e10946e84321b0078495bcdd315ca8885bd61445fdb448bc37",
+ "checkpoint_sha256": "d4c0bb79cc24f187ab5139bf669ebe856b515c26cca42e959e19953b1ec70ea9",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
@@ -17907,8 +17907,6 @@
     269,
     334,
     1185,
-    713,
-    3895,
     17,
     595,
     1275,
@@ -17916,7 +17914,7 @@
     17,
     2
    ],
-   "reply": " I remember, and I remember my question. Rawr.",
+   "reply": " I remember, and I remember. Rawr.",
    "onnx_python_ids_equal": true
   },
   {
@@ -17950,10 +17948,11 @@
    ],
    "torch_ids": [
     334,
-    1087,
-    1962,
-    1433,
-    73,
+    1185,
+    15,
+    269,
+    334,
+    1185,
     17,
     595,
     1275,
@@ -17961,7 +17960,7 @@
     17,
     2
    ],
-   "reply": " I am Zeref. Rawr.",
+   "reply": " I remember, and I remember. Rawr.",
    "onnx_python_ids_equal": true
   },
   {
@@ -18881,29 +18880,43 @@
     334,
     1087,
     265,
-    1077,
-    369,
-    17,
+    1235,
     334,
     409,
     399,
     753,
     17,
     334,
+    409,
+    34,
+    334,
+    1185,
+    15,
+    334,
+    409,
+    17,
+    334,
     936,
     447,
-    476,
-    356,
-    1235,
+    753,
     17,
+    595,
+    36,
+    34,
     334,
     1772,
     332,
     1341,
     17,
+    334,
+    715,
+    332,
+    713,
+    434,
+    17,
     2
    ],
-   "reply": " I am a little one. Rest. I'm a little girl. I am the next day. I do not know. I don't have that story. I'll be here.",
+   "reply": " I am a little one. Rest. I'm a little girl. I am the story I do not know. I do? I remember, I do. I don't know. RA? I'll be here. I will be my friend.",
    "onnx_python_ids_equal": true
   }
  ]
