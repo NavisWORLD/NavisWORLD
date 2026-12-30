@@ -7,7 +7,7 @@
 // guest shelf, no worker, and no model, so it is safe at the Talk peak.
 // Values come from pollers the page already runs. A value the page does
 // not have stays unavailable; nothing here invents a number.
-import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs';
+import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs?v=units3';
 import { selectFreshDeviceSenses } from './zeref-device-sense.mjs?v=senses2';
 
 export const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
@@ -119,5 +119,5 @@ window.__onyxxPhysicsRuntime = {
   },
   snapshot() { return physicsRuntime.snapshot(); },
   freshSenses,
-  sensorReceipt() { return lastDeviceSenseReceipt; },
+  sensorReceipt() { return {...lastDeviceSenseReceipt,observationNormalization:"device-unit-v1: MEASURED luma/motion/loudness already in [0,1]; tanh(value), same HER54 coordinates; legacy callers unchanged"}; },
 };
