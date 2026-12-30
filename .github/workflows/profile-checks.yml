@@ -169,6 +169,7 @@ jobs:
       - name: Native worker isolation and Pythia handoff
         run: |
           node scripts/test_isolated_session.mjs
+          node scripts/test_native_worker_actual.mjs
           python scripts/test_native_worker_handoff.py
       - name: Retain labeled outer-choice fixtures
         if: always()
