@@ -4,6 +4,7 @@
 import { ort, readManifest, modelBytes, verifiedTokenizer } from './brain.mjs';
 import { reply } from './core.mjs';
 import { replayPair } from './replay-pair.mjs';
+import { currentServingMatch } from './current-serving-match.mjs';
 import {collectDeviceInputs,planModelPreflight,preflightText} from '../model-preflight.mjs?v=1';
 
 const SETTINGS = ['disabled', 'basic', 'all']; // numThreads stays 1: GitHub Pages cannot send cross-origin isolation headers
@@ -19,12 +20,14 @@ async function builds() {
 function row(cells, scores = []) {
   const tr = document.createElement('tr');
   for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.append(td); }
-  scores.forEach((score, i) => { tr.children[2+i].className = score.split('/')[0] === score.split('/')[1] ? 'ok' : 'bad'; });
+  scores.forEach((score, i) => { tr.children[2+i].className = score === 'unmeasured' ? '' : score.split('/')[0] === score.split('/')[1] ? 'ok' : 'bad'; });
   $('rows').append(tr);
 }
 
 export async function runReplay(onPhase = () => {}) {
   const ref = await (await fetch(new URL('parity-reference.json', import.meta.url), { cache: 'no-cache' })).json();
+  const fixtureResponse = await fetch(new URL('current-serving-reference.json', import.meta.url), { cache: 'no-cache' });
+  const fixture = fixtureResponse.ok ? await fixtureResponse.json() : null;
   const result = { schema: 'zeref-browser-replay-v1', userAgent: navigator.userAgent, ort: ort.env.versions, runs: [] };
   for (const b of await builds()) {
     if (!b.man) { result.runs.push({ build: b.name, published: false }); continue; }
@@ -38,7 +41,7 @@ export async function runReplay(onPhase = () => {}) {
     for (const setting of SETTINGS) {
       onPhase(b.name + ' / ' + setting + ': starting session');
       const session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: setting });
-      let frozenOk = 0, ok = 0, pieces = 0, ms = 0; const diffs = [];
+      let frozenOk = 0, ok = 0, currentOk = 0, currentMeasured = false, pieces = 0, ms = 0; const diffs = [];
       for (const g of ref.greedy) {
         onPhase(b.name + ' / ' + setting + ': ' + JSON.stringify(g.text.slice(0, 32)));
         const t0 = performance.now();
@@ -49,13 +52,16 @@ export async function runReplay(onPhase = () => {}) {
         ms += performance.now() - t0; pieces += r.tokenIds.length;
         const same = pair.servingMatch;
         if (same) ok++;
-        if (!same || !pair.frozenMatch) diffs.push({
+        const current = currentServingMatch(fixture, b.man, g, r);
+        if (current !== null) { currentMeasured = true; if (current) currentOk++; }
+        if (!same || !pair.frozenMatch || current === false) diffs.push({
+          currentServingMatch: current,
           samePrompt: pair.samePrompt, frozenMatch: pair.frozenMatch, frozenReply: pair.frozenText,
           exportPromptTokens: g.prompt_ids.length, servingPromptTokens: r.promptIds.length, text: g.text.slice(0, 40), at: r.tokenIds.findIndex((t, i) => t !== g.torch_ids[i]), got: r.text, want: g.reply });
       }
       await session.release();
       result.runs.push({ build: b.name, published: true, onnx_sha256: b.man.onnx.sha256, bytes: b.man.onnx.bytes,
-        setting, frozenMatch: frozenOk + '/' + ref.greedy.length, match: ok + '/' + ref.greedy.length, ms_per_piece: +(ms / Math.max(1, pieces)).toFixed(1), diffs });
+        setting, frozenMatch: frozenOk + '/' + ref.greedy.length, match: ok + '/' + ref.greedy.length, currentMatch: currentMeasured ? currentOk + '/' + ref.greedy.length : 'unmeasured', ms_per_piece: +(ms / Math.max(1, pieces)).toFixed(1), diffs });
     }
   }
   return result;
@@ -66,9 +72,9 @@ $('go').addEventListener('click', async () => {
   try {
     const res = await runReplay((t) => { $('phase').textContent = t + '…'; });
     for (const r of res.runs) {
-      if (!r.published) { row([r.build, '-', 'not published on this site', '-', '-', '-']); continue; }
-      row([r.build + ' (' + (r.bytes / 1e6).toFixed(1) + ' MB)', 'wasm · opt ' + r.setting + ' · 1 thread', r.frozenMatch, r.match, String(r.ms_per_piece),
-        r.diffs.length ? r.diffs[0].text + (r.diffs[0].samePrompt ? ' @ piece ' + r.diffs[0].at : ' (prompt changed)') : '-'], [r.frozenMatch, r.match]);
+      if (!r.published) { row([r.build, '-', 'not published on this site', '-', '-', '-', '-']); continue; }
+      row([r.build + ' (' + (r.bytes / 1e6).toFixed(1) + ' MB)', 'wasm · opt ' + r.setting + ' · 1 thread', r.frozenMatch, r.match, r.currentMatch, String(r.ms_per_piece),
+        r.diffs.length ? r.diffs[0].text + (r.diffs[0].samePrompt ? ' @ piece ' + r.diffs[0].at : ' (prompt changed)') : '-'], [r.frozenMatch, r.match, r.currentMatch]);
     }
     $('phase').textContent = 'done';
     $('result').textContent = JSON.stringify(res, null, 1);
