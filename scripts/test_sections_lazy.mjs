@@ -36,7 +36,7 @@ for (const href of ['onyxx-console.html','onyxx-her54.html','thoughts.html','uni
 
 // Lazy loading: heavy modules are not in the initial graph.
 const indexScripts = [...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
-assert.deepEqual(indexScripts, ['boot-guard.js?v=devicewire1-profile2-chatfirst4','chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4','zeref-avatar.mjs?v=3','zeref-permissions.mjs?v=2','zeref-live-measurements.mjs?v=1'], 'index initial scripts Talk only');
+assert.deepEqual(indexScripts, ['boot-guard.js?v=devicewire1-profile2-chatfirst4','chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4','zeref-avatar.mjs?v=3','zeref-permissions.mjs?v=2','zeref-live-measurements.mjs?v=2'], 'index initial scripts Talk only');
 assert.doesNotMatch(index, /<script[^>]+(onyxx-ledger|onyxx-models|onyxx-voice|moonwraith|ort|onnx)/i);
 const onyxxScripts = [...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
 assert.deepEqual(onyxxScripts, ['onyxx-console.js?v=galaxy3e-runner3-loop46'], 'onyxx initial scripts core only');
