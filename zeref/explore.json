@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-explore/v1",
- "explored_at": "2026-12-29T21:55:15Z",
+ "explored_at": "2026-12-30T21:39:27Z",
  "source": "GitHub REST API /users/NavisWORLD/repos (public only)",
  "repo_count": 31,
  "repos": [
@@ -9,9 +9,9 @@
    "url": "https://github.com/NavisWORLD/The-beast-box-",
    "description": null,
    "language": "Python",
-   "stars": 0,
+   "stars": 2,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-29T21:55:14Z",
+   "pushed_at": "2026-12-30T21:38:49Z",
    "fork": false,
    "archived": false
   },
@@ -22,7 +22,7 @@
    "language": "Python",
    "stars": 0,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-29T21:48:16Z",
+   "pushed_at": "2026-12-30T21:27:41Z",
    "fork": false,
    "archived": false
   },
@@ -317,7 +317,7 @@
    "url": "https://github.com/NavisWORLD/The-Cosmic-Davis-12D-Hebbian-Transformer-ver.4.20",
    "description": null,
    "language": "Python",
-   "stars": 0,
+   "stars": 1,
    "license": "Apache-2.0",
    "pushed_at": "2026-08-20T02:15:19Z",
    "fork": false,
@@ -347,12 +347,12 @@
   }
  ],
  "asked": {
-  "repo": "Bio-integration-pipeline-",
-  "question": "You are exploring Cory's GitHub and found the repo Bio-integration-pipeline-. What do you think of it, in one line?",
+  "repo": "Cosmic-synapse-the-living-universe-sim-engine-",
+  "question": "You are exploring Cory's GitHub and found the repo Cosmic-synapse-the-living-universe-sim-engine-. What do you think of it, in one line?",
   "status": 402,
   "reply": null,
   "step": null,
-  "at": "2026-12-29T21:55:16Z",
+  "at": "2026-12-30T21:39:27Z",
   "training_eligible": null
  }
 }
