@@ -9,7 +9,7 @@ export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
 import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2-terminal1';
 import { loadRecord } from './qrec.mjs';
-import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from './adaptive-state.mjs?v=heb2-terminal1';
+import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from './adaptive-state.mjs?v=heb2-terminal1-pinsha1';
 
 const BASE = new URL('./', import.meta.url);
 const CACHE = 'zeref-brain-v1';
@@ -192,11 +192,20 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   }
   const cached = stored;
   const sessionKey = custom?opts.sessionKey:'bb-deada969';
-  const restored = await restoreState({
-    sessionKey,
-    expectedCheckpointPin: man.provenance.training_steps,
-    expectedLength: man.dims.hebbian_dim * man.dims.hebbian_dim,
-  });
+  const checkpointSha256=man.provenance.checkpoint_sha256;
+  if(!custom && (typeof checkpointSha256!=='string'||!/^[a-f0-9]{64}$/.test(checkpointSha256))){
+    try{await session.release();}catch{/* refuse an unbound native mouth */}
+    throw new Error('Native fast state requires the exact manifest checkpoint SHA');
+  }
+  let restored;
+  try {
+    restored = await restoreState({
+      sessionKey,
+      expectedCheckpointPin: man.provenance.training_steps,
+      ...(!custom ? {expectedCheckpointSha256:checkpointSha256} : {}),
+      expectedLength: man.dims.hebbian_dim * man.dims.hebbian_dim,
+    });
+  } catch(error){try{await session.release();}catch{/* failed durable restoration */}throw error;}
   const restoredUsable = (restored.status === 'OK' || restored.status === 'MIGRATED')
     && restored.fastState && restored.fastState.length === man.dims.hebbian_dim * man.dims.hebbian_dim;
   let adaptiveFastState = restoredUsable
@@ -204,6 +213,13 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     : new Float32Array(man.dims.hebbian_dim * man.dims.hebbian_dim);
   let adaptiveStepCount = Number.isSafeInteger(restored.stepCount) ? restored.stepCount : 0;
   let adaptiveParentSha256 = restored.sha256 ?? null;
+  // Preserve the archive/migration/refusal receipt through the first
+  // successful native turn, not just while the loading status is visible.
+  const migrationReceipt = state => state.migration??(state.archiveKey?{
+    status:state.status,archiveKey:state.archiveKey,previousPin:state.previousPin??null,
+    previousCheckpointSha256:state.previousCheckpointSha256??null,
+    checkpointSha256,matrixPreserved:false,learnedTurn:false}:null);
+  let pendingMigration=migrationReceipt(restored);
   if (!custom && restored.status === 'TAMPER_DETECTED') {
     try { await session.release(); } catch { /* malformed storage, no turn served */ }
     throw new Error('Hebbian stored matrix integrity failed; refusing a silent reset');
@@ -216,6 +232,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     if (custom) return;
     const latest = await restoreState({
       sessionKey, expectedCheckpointPin: man.provenance.training_steps,
+      expectedCheckpointSha256:checkpointSha256,
       expectedLength: man.dims.hebbian_dim * man.dims.hebbian_dim,
     });
     if (latest.status === 'TAMPER_DETECTED')
@@ -226,6 +243,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
       : new Float32Array(man.dims.hebbian_dim * man.dims.hebbian_dim);
     adaptiveStepCount = Number.isSafeInteger(latest.stepCount) ? latest.stepCount : 0;
     adaptiveParentSha256 = latest.sha256 ?? null;
+    pendingMigration=migrationReceipt(latest)??pendingMigration;
   }
   return {
     manifest: man, conditioning: conditionSpec, from, cached, resumedChunks, downloadedChunks, seconds: (performance.now() - t0) / 1000,
@@ -237,6 +255,9 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
       archiveKey: restored.archiveKey || null,
       turn: adaptiveStepCount,
       sha256: restoredUsable ? restored.sha256 : null,
+      checkpointSha256: restored.checkpointSha256??null,
+      previousCheckpointSha256:restored.previousCheckpointSha256??null,
+      migration:pendingMigration,
     },
     decodeTokenIds: (ids) => tokenizer.decode(ids),
     countTokens: (text) => tokenizer.encode(String(text), true).length,
@@ -273,8 +294,9 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
             && (opts.conditionDiagnostics ?? opts.condition54Diagnostics) === true });
       const finalFastSha256 = await sha256Hex(result.fastState);
       const accounting = { ...result.hebbianAccounting,
-        checkpointSha256: man.provenance.checkpoint_sha256,
+        checkpointSha256,
         predecessorStateSha256: adaptiveParentSha256,
+        migration:pendingMigration,
         initialFastSha256, finalFastSha256,
         counterfactualDurableWrites: 0 };
       // Candidate study is read-only until a verified lesson is admitted.
@@ -293,12 +315,13 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
           ? await saveState({sessionKey, checkpointPin: man.provenance.training_steps,
               stepCount: nextStepCount, fastState: result.fastState})
           : await saveVerifiedHebbianTurn({sessionKey, checkpointPin: man.provenance.training_steps,
-              stepCount: nextStepCount, before: adaptiveFastState, after: result.fastState,
+              checkpointSha256, stepCount: nextStepCount, before: adaptiveFastState, after: result.fastState,
               expectedPreviousSha256: adaptiveParentSha256});
         adaptiveFastState = Float32Array.from(result.fastState);
         adaptiveStepCount = nextStepCount;
         adaptiveParentSha256 = saved.sha256 ?? null;
         const verified = !custom && saved.readback_verified === true;
+        if(verified)pendingMigration=null;
         return { ...result, adaptiveState: { persisted: !custom && saved.readback_verified === true,
           staged: !!custom, turn: nextStepCount, sha256: saved.sha256, growth,
           readback_verified: verified,

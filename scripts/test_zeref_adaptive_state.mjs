@@ -230,3 +230,61 @@ assert.equal(badShape.fastState,null);
 assert.ok(badShape.archiveKey);
 assert.equal((await restoreHebbianFastState({sessionKey:casKey})).sha256,newer.sha256);
 console.log('Readwrite predecessor check refused stale state; shape mismatch archived without replacing source');
+
+
+// Bind legacy matrices to the exact verified current checkpoint via an
+// archive/readback migration of identical bytes, not a learned turn.
+const bindingKey='pin-binding-test', exactA='a'.repeat(64), exactB='b'.repeat(64);
+const legacy=await saveHebbianFastState({sessionKey:bindingKey,checkpointPin:59504,stepCount:5,fastState:from});
+const migratedExact=await restoreHebbianFastState({sessionKey:bindingKey,expectedCheckpointPin:59504,
+  expectedCheckpointSha256:exactA,expectedLength:4});
+assert.equal(migratedExact.status,'MIGRATED');
+assert.equal(migratedExact.binding,'exact');
+assert.equal(migratedExact.stepCount,5);
+assert.equal(migratedExact.checkpointSha256,exactA);
+assert.equal(migratedExact.previousCheckpointSha256,null);
+assert.equal(migratedExact.migration.legacySourceUnbound,true);
+assert.equal(migratedExact.migration.learnedTurn,false);
+assert.equal(migratedExact.migration.archive_verified,true);
+assert.equal(migratedExact.migration.readback_verified,true);
+assert.equal(migratedExact.migration.previousStateSha256,legacy.sha256);
+assert.deepEqual(Array.from(migratedExact.fastState),Array.from(from));
+assert.notEqual(migratedExact.sha256,legacy.sha256);
+const exactRecord=await restoreHebbianFastState({sessionKey:bindingKey,expectedCheckpointPin:59504,expectedCheckpointSha256:exactA,expectedLength:4});
+assert.equal(exactRecord.status,'OK');
+assert.equal(exactRecord.sha256,migratedExact.sha256);
+// A same-number/different-checkpoint request must never get that
+// matrix. Preserve it in an archive and leave the active record intact.
+const wrongExact=await restoreHebbianFastState({sessionKey:bindingKey,expectedCheckpointPin:59504,
+  expectedCheckpointSha256:exactB,expectedLength:4});
+assert.equal(wrongExact.status,'CHECKPOINT_MISMATCH_ARCHIVED');
+assert.equal(wrongExact.fastState,null);
+assert.equal(wrongExact.previousCheckpointSha256,exactA);
+assert.ok(wrongExact.archiveKey);
+assert.equal((await restoreHebbianFastState({sessionKey:bindingKey})).sha256,exactRecord.sha256);
+await assert.rejects(saveHebbianFastState({sessionKey:bindingKey,checkpointPin:59504,stepCount:6,fastState:to}),/legacy overwrite refused/);
+// A legitimate next pin can preserve compatible verified bytes by a
+// separate archive-first exact migration, not a new learning step.
+const promoted=await restoreHebbianFastState({sessionKey:bindingKey,expectedCheckpointPin:59824,
+  expectedCheckpointSha256:exactB,expectedLength:4});
+assert.equal(promoted.status,'MIGRATED');
+assert.equal(promoted.previousCheckpointSha256,exactA);
+assert.equal(promoted.checkpointSha256,exactB);
+assert.equal(promoted.stepCount,5);
+assert.deepEqual(Array.from(promoted.fastState),Array.from(from));
+assert.equal(promoted.migration.learnedTurn,false);
+const liveBound=await saveVerifiedHebbianTurn({sessionKey:bindingKey,checkpointPin:59824,checkpointSha256:exactB,
+  stepCount:6,before:promoted.fastState,after:to,expectedPreviousSha256:promoted.sha256});
+assert.equal(liveBound.readback_verified,true);
+const confirmed=await restoreHebbianFastState({sessionKey:bindingKey,expectedCheckpointPin:59824,
+  expectedCheckpointSha256:exactB,expectedLength:4});
+assert.equal(confirmed.sha256,liveBound.sha256);
+assert.deepEqual(Array.from(confirmed.fastState),Array.from(to));
+const boundStore=dbs.get('zeref_session_context_v1').get('hebbian_fast_state').records;
+const forged=boundStore.get(bindingKey);
+boundStore.set('forged-session',{...forged,sessionKey:'forged-session'});
+assert.equal((await restoreHebbianFastState({sessionKey:'forged-session'})).status,'TAMPER_DETECTED');
+boundStore.set(bindingKey,{...forged,checkpointSha256:exactA});
+assert.equal((await restoreHebbianFastState({sessionKey:bindingKey})).status,'TAMPER_DETECTED');
+boundStore.set(bindingKey,forged);
+console.log('Exact SHA binding, hash-verified legacy archive migration, same-pin collision refusal, and identity isolation verified');

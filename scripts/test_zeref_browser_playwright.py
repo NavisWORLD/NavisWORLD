@@ -345,11 +345,13 @@ try:
             if((await fastStore.restoreHebbianFastState({sessionKey:testKey})).status!=='EMPTY')
               throw Error('scratch terminal probes unexpectedly committed a matrix');
             const saved = await fastStore.saveVerifiedHebbianTurn({
-              sessionKey:testKey, checkpointPin:manifest.provenance.training_steps, stepCount:1,
+              sessionKey:testKey, checkpointPin:manifest.provenance.training_steps,
+              checkpointSha256:manifest.provenance.checkpoint_sha256, stepCount:1,
               before:new Float32Array(terminalCap.fastState.length), after:terminalCap.fastState,
               expectedPreviousSha256:null});
             const restored = await fastStore.restoreHebbianFastState({
-              sessionKey:testKey, expectedCheckpointPin:manifest.provenance.training_steps});
+              sessionKey:testKey, expectedCheckpointPin:manifest.provenance.training_steps,
+              expectedCheckpointSha256:manifest.provenance.checkpoint_sha256});
             if (!saved.readback_verified || restored.status !== 'OK' ||
                 saved.sha256 !== restored.sha256 || !(saved.growth.applied_delta_norm > 0))
               throw Error('real fast weight readback failed');
@@ -357,13 +359,21 @@ try:
             const carryLogitDelta = full.raw.reduce((m,v,i) => Math.max(m,Math.abs(v-carried.raw[i])),0);
             if (!(carryLogitDelta > 0)) throw Error('restored fast weights did not affect next mouth');
             const next = await fastStore.saveVerifiedHebbianTurn({
-              sessionKey:testKey,checkpointPin:manifest.provenance.training_steps,stepCount:2,
+              sessionKey:testKey,checkpointPin:manifest.provenance.training_steps,
+              checkpointSha256:manifest.provenance.checkpoint_sha256,stepCount:2,
               before:restored.fastState,after:carried.fastState,expectedPreviousSha256:saved.sha256});
             let staleRejected=false;
-            try { await fastStore.saveVerifiedHebbianTurn({sessionKey:testKey,checkpointPin:manifest.provenance.training_steps,stepCount:2,before:restored.fastState,after:terminalCap.fastState,expectedPreviousSha256:saved.sha256}); }
+            try { await fastStore.saveVerifiedHebbianTurn({sessionKey:testKey,checkpointPin:manifest.provenance.training_steps,checkpointSha256:manifest.provenance.checkpoint_sha256,stepCount:2,before:restored.fastState,after:terminalCap.fastState,expectedPreviousSha256:saved.sha256}); }
             catch(error){ staleRejected=String(error.message).includes('stale turn not committed'); }
             if(!staleRejected||(await fastStore.restoreHebbianFastState({sessionKey:testKey})).sha256!==next.sha256)throw Error('actual IndexedDB stale predecessor overwritten');
+            const wrongCheckpoint=manifest.provenance.checkpoint_sha256==='0'.repeat(64)?'1'.repeat(64):'0'.repeat(64);
+            const collision=await fastStore.restoreHebbianFastState({sessionKey:testKey,
+              expectedCheckpointPin:manifest.provenance.training_steps,expectedCheckpointSha256:wrongCheckpoint});
+            if(collision.status!=='CHECKPOINT_MISMATCH_ARCHIVED'||collision.fastState!==null||
+               !collision.archiveKey||(await fastStore.restoreHebbianFastState({sessionKey:testKey})).sha256!==next.sha256)
+              throw Error('same-pin exact checkpoint collision was not isolated');
             signalReplay.fastPersistence = {first:saved.growth, second:next.growth, staleRejected,
+              exactCheckpoint:next.checkpointSha256,checkpointCollisionRefused:true,
               turn:next.stepCount, sha256:next.sha256, verified:next.readback_verified, carryLogitDelta};
             // Same pin, fresh fast state, same question. No admission or
             // scoring. Preserve the actual output even on a miss.
@@ -458,8 +468,9 @@ try:
           const adaptive = await import('./zeref-brain/adaptive-state.mjs');
           const state = await adaptive.restoreHebbianFastState({ expectedCheckpointPin: 48304 });
           const manifest = await (await fetch('./zeref-brain/manifest.json')).json();
-          const actual = await adaptive.restoreHebbianFastState({sessionKey:'inference-effect-test',expectedCheckpointPin:48304});
-          if (manifest.conditioning?.dimensions === 62 && (actual.status !== 'OK' || actual.stepCount !== 2))
+          const actual = await adaptive.restoreHebbianFastState({sessionKey:'inference-effect-test',expectedCheckpointPin:48304,
+            expectedCheckpointSha256:manifest.provenance.checkpoint_sha256});
+          if (manifest.conditioning?.dimensions === 62 && (actual.status !== 'OK' || actual.stepCount !== 2 || actual.checkpointSha256!==manifest.provenance.checkpoint_sha256))
             throw Error('real model fast weights did not survive reload');
           const db = await new Promise((resolve, reject) => {
             const request = indexedDB.open('zeref_session_context_v1', 5);
