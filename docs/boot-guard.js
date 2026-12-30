@@ -283,7 +283,7 @@
   }
   if(!safe){
     setTimeout(loadMicroHost,2500);
-    document.addEventListener('visibilitychange',loadMicroHost);
+    if (typeof document.addEventListener==='function') document.addEventListener('visibilitychange',loadMicroHost);
   }
   // Bit by bit, even on desktop: idle loads presence only, the layer
   // beside the composer. Models, settings, math, ledger, and her 3D
