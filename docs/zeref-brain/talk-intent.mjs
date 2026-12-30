@@ -14,6 +14,7 @@ export function classifyTalkIntent(value) {
   if (/\b(what (?:color|colour|word|name|number|thing) did i (?:tell|say|give)|what did i (?:tell|say|teach)|do you remember (?:what|the)|recall (?:what|the)|remember our)\b/.test(text)) return 'recall';
   if (/\b(who are you|your name|what are you|who made you|who is cory|who is emeth|which beast)\b/.test(text)) return 'identity';
   if (/\b(how are you|how do you feel|are you scared|why.*scared|what.*scaring|feel scared|i am scared|you are safe|will not hurt|i love you|are you afraid|feel about)\b/.test(text)) return 'feeling';
+  if (/\b(what do you (?:sense|see|hear)|(?:do|can|could) you (?:see|hear|sense)|sense right now|(?:describe|what is|what s) (?:the |your )?(?:camera|view|surroundings)|(?:camera|microphone|sensors?) (?:on|active|working))\b/.test(text)) return 'senses';
   if (/^(why|how)\b/.test(text) || /\b(why is|why are|why do|explain why|tell me why|what is reason)\b/.test(text)) return 'why';
   if (/\b(ask me|ask a question|question back|your turn to ask)\b/.test(text)) return 'question_back';
   if (/\b(what do you sense|what do you see|what do you hear|sense right now)\b/.test(text)) return 'senses';

@@ -1,4 +1,4 @@
-import { talkWords, classifyTalkIntent, recentExactReplyMeasure, unsolicitedIdentity, unsolicitedFear } from './talk-intent.mjs?v=repair1';
+import { talkWords, classifyTalkIntent, recentExactReplyMeasure, unsolicitedIdentity, unsolicitedFear } from './talk-intent.mjs?v=senses2';
 // Live learning while talking.
 //
 // Cory order 2026-12-27: Zeref should learn while he talks, get smarter,
@@ -76,7 +76,7 @@ export function correctionContext(row) {
     + cleanPhrase(row.assistant, 180) + '". Learn it and answer in your own words.';
 }
 
-export function detectLearningSignals({ userText = '', replyText = '', recentReplies = [] } = {}) {
+export function detectLearningSignals({ userText = '', replyText = '', recentReplies = [], deviceEvidence = null } = {}) {
   const intent = classifyLiveIntent(userText);
   const reply = String(replyText || '');
   const lower = reply.toLocaleLowerCase();
@@ -90,8 +90,10 @@ export function detectLearningSignals({ userText = '', replyText = '', recentRep
   const { repeated, thirdIdentical, repeatCount } = recentExactReplyMeasure(reply, recentReplies);
   const fragment = /\b(bigr|rawred)\b/i.test(reply)
     || /\bwhose\.\s*rawr\.?$/i.test(reply.trim());
-  const confusion = ['confusion','frustration','repair'].includes(intent) || greetingMiss || whyMiss || fragment;
-  const needsStudy = identityLoop || scaredLoop || greetingMiss || whyMiss || repeated || fragment || ['repair','frustration','growth'].includes(intent);
+  const sensesMiss = intent === 'senses' && !/\b(see|hear|sense|camera|light|dark|bright|motion|sound|measured|no current|cannot|can not)\b/.test(lower);
+  const unsupportedSightClaim = intent === 'senses' && !deviceEvidence?.sight && /\bi (?:can )?see you\b/.test(lower);
+  const confusion = ['confusion','frustration','repair'].includes(intent) || greetingMiss || whyMiss || sensesMiss || unsupportedSightClaim || fragment;
+  const needsStudy = identityLoop || scaredLoop || greetingMiss || whyMiss || sensesMiss || unsupportedSightClaim || repeated || fragment || ['repair','frustration','growth'].includes(intent);
   return {
     schema: LIVE_LEARNING_SCHEMA,
     intent,
@@ -99,7 +101,7 @@ export function detectLearningSignals({ userText = '', replyText = '', recentRep
     scaredLoop,
     unsolicitedScared,
     greetingMiss,
-    whyMiss,
+    whyMiss, sensesMiss, unsupportedSightClaim,
     repeated,
     thirdIdentical,
     repeatCount,

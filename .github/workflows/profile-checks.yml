@@ -85,6 +85,7 @@ jobs:
         run: |
           node scripts/test_live_learning.mjs
           node scripts/test_mobile_study_guard.mjs
+          node scripts/test_live_measurements.mjs
       - name: Onyxx per-model HER54 translation and transfer tests
         run: node scripts/test_onyxx_model_translator.mjs
       - name: Moonwraith lazy startup and animation lifecycle tests

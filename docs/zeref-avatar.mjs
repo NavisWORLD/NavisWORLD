@@ -323,6 +323,8 @@ export function installZerefAvatar(doc=globalThis.document, win=globalThis.windo
       host.style.setProperty('--za-frame-period',String(Math.max(.6,(m.periodS??7)/(1+((receipt.sources.sparkDerivativeRms??0)+Math.abs(m.earPerkDeg)/10))))+'s');
       paintPose(host);
     }
+    const stageStatus=doc.getElementById('world-motion-status');
+    if(stageStatus){const line=receipt.status==='FRESH'?'Moving from verified '+(receipt.source==='local completed native Talk turn'?'native turn':'Onyxx signal')+' · DERIVED':'Resting · '+receipt.status.toLowerCase()+' signals';if(stageStatus.textContent!==line)stageStatus.textContent=line;}
     doc.dispatchEvent(new win.CustomEvent('zeref-avatar-mapping',{detail:receipt}));
     // An expiry timeout is scheduled only while there is a fresh source.
     // There is no interval, animation frame loop, or hidden-tab polling.

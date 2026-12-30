@@ -192,7 +192,8 @@ for (const [name, text] of Object.entries(laneD)) {
 }
 assert.match(laneD['boot-guard.js'], /peakCount/);
 assert.match(laneD['chat.js'], /freshSensorSummary/);
-assert.match(laneD['chat.js'], /age > 5000/);
+assert.match(laneD['chat.js'], /window\.__onyxxPhysicsRuntime\?\.freshSenses/);
+assert.match(await readFile(new URL('../docs/zeref-device-sense.mjs',import.meta.url),'utf8'), /age\(now,sender\?\.updatedAt,5000\)/);
 assert.match(laneD['chat.js'], /s\.sight\.gazeX/);
 assert.doesNotMatch(laneD['chat.js'], /gaze ' \+ s\.gazeX/);
 assert.match(laneD['chat.js'], /PARTIAL source: corpus manifest unavailable/);

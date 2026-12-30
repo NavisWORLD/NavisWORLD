@@ -87,7 +87,7 @@
   let studyBusy = false;
   let lastLiveLearningStudyAt = 0;
   async function loadLiveLearning() {
-    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1');
+    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2');
     return liveLearningModule;
   }
   function scheduleAutonomousStudy(plan, receiptBubble) {
@@ -109,7 +109,19 @@
       lastLiveLearningStudyAt = Date.now();
       liveLearningStudyCount += 1;
       try {
+        const runtime=window.__onyxxPhysicsRuntime;
+        if (!runtime?.prepareTurn) throw new Error('study HER54 unavailable');
+        runtime.prepareTurn(plan.prompt);
+        const her54=runtime.snapshot()?.state;
+        if (!Array.isArray(her54)||her54.length!==54||!her54.every(Number.isFinite)) throw new Error('study HER54 invalid');
+        const signals=await sparkSignalForTurn();
+        if (!signals.conditioningModule) throw new Error('study conditioning unavailable');
+        const dimensions=brain.conditioning?.dimensions||62;
+        const studyFrozen=dimensions===62?signals.conditioningModule.capturePrefillCondition62({her54,sparkEvaluation:signals.evaluation,stepEvaluation:signals.stepEvaluation}):null;
+        const condition=studyFrozen?studyFrozen.vector62.slice():signals.conditioningModule.assembleConditionVector({dimensions,her54,sparkEvaluation:signals.evaluation,stepEvaluation:signals.stepEvaluation});
         const study = await brain.talk([], plan.prompt, {
+          adaptiveCommit:false, condition, conditionSparkSignal:signals.evaluation, conditionStepSignal:signals.stepEvaluation,
+          turnEvidence:{device:freshSensorSummary(),spark:signals.evaluation,derived:true},
           contextText: '[TAUGHT_CANDIDATE | autonomous study | candidate_not_trained] Study topic: ' + plan.topic,
           maxNewTokens: plan.maxNewTokens || 40,
           yieldBetweenSteps: LIGHT_TALK,
@@ -127,7 +139,12 @@
           trainingStatus: 'candidate_not_trained',
           label: 'TAUGHT_CANDIDATE',
           source: 'zeref-autonomous-study',
-          adaptiveGrowth: study.adaptiveState?.growth || null,
+          conditionDimensions:condition.length,
+          conditionHash:studyFrozen?.receipt.vector_sha256||null,
+          conditionMask:studyFrozen?.presentMask||null,
+          conditionCoreVerified:!!studyFrozen&&study.conditionReceipts?.find(x=>x.stage==='prefill_seq_gt_1')?.condition_hash===studyFrozen.receipt.vector_sha256,
+          committed:false, sourceTurnHash:plan.sourceTurnHash||null,
+          adaptiveGrowth: null,
           adaptiveReadbackVerified: study.adaptiveState?.readback_verified === true,
         };
         await recordMemoryEvent('self_study_event', event, {
@@ -135,6 +152,8 @@
           checkpointStep: manifest?.provenance?.training_steps || null,
         });
         window.__zerefLastLiveLearning = { ...(window.__zerefLastLiveLearning || {}), study: event };
+        const studyStatus=document.getElementById('talk-learning-status');
+        if(studyStatus)studyStatus.textContent='Native study candidate '+(event.accepted?'saved for review':'screened out')+'; not trained.';
         if (receiptBubble) {
           const line = live.liveLearningReceipt({ study: event });
           const details = receiptBubble.querySelector('.receipt-details .receipt');
@@ -621,7 +640,7 @@
         throw new Error('latest cycle metadata mismatch');
       }
       sparkLast = {step: info.steps, at, gain: info.p};
-      document.dispatchEvent(new CustomEvent('zeref-avatar-public-receipt', { detail: { meta, cycle } }));
+      document.dispatchEvent(new CustomEvent('zeref-avatar-public-receipt', { detail: { meta, cycle, manifest } }));
       const module = (await signalModules()).spark;
       const transport = await module.resolveSparkTransport(
         (meta && meta.spark_signal) || (cycle && cycle.spark_signal) || null,
@@ -701,17 +720,11 @@
   function freshSensorSummary() {
     // The common host validates opt-in and freshness for both Talk and Call.
     if (typeof window.__onyxxPhysicsRuntime?.freshSenses === 'function') return window.__onyxxPhysicsRuntime.freshSenses();
-    const box = window.__zerefOnyxx;
-    if (!box || !box.summary) return null;
-    const age = Date.now() - (box.updatedAt || 0);
-    // MEASURED means fresh. A summary older than 5 seconds is stale
-    // history, never live senses, and its numbers are not fed as now.
-    if (!Number.isFinite(age) || age < 0 || age > 5000) return null;
-    return box.summary;
+    // No host is not evidence of active, consented capture.
+    return null;
   }
-  function sensorStatusText() {
+  function sensorStatusText(s = freshSensorSummary()) {
     try {
-      const s = freshSensorSummary();
       const simulated = simulatedSensorChannelsText();
       const simulatedText = simulated
         ? '; backend heartbeat sensorium SIMULATED channels: ' + simulated
@@ -725,9 +738,8 @@
       return 'live device senses on: ' + parts.join('; ') + simulatedText + (n ? '. Latest notice: ' + n : '');
     } catch { return 'text-only session; no live device sensors supplied'; }
   }
-  function sensorMetaText() {
+  function sensorMetaText(s = freshSensorSummary()) {
     try {
-      const s = freshSensorSummary();
       const simulated = simulatedSensorChannelsText();
       const on = [];
       if (s && s.sight) on.push('sight');
@@ -1077,7 +1089,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1107,7 +1119,8 @@
   }
   async function brainSetup() {
     try {
-      manifest = await (await fetchFresh(new URL('zeref-brain/manifest.json', location.href).href)).json(); // manifest only; ORT imports on Wake tap, not at boot
+      manifest = await (await fetchFresh(new URL('zeref-brain/manifest.json', location.href).href)).json();
+      document.dispatchEvent(new CustomEvent('zeref-live-manifest',{detail:manifest})); // manifest only; ORT imports on Wake tap, not at boot
     } catch (err) {
       bLine.classList.remove('is-loading'); bLine.setAttribute('aria-busy', 'false');
       bLine.textContent = 'Her brain files could not be read (' + (err && err.message ? err.message : 'fetch failed') + '). Use the GitHub chat below, or reload this page to try again.';
@@ -1404,7 +1417,7 @@
           contextInfo.error = 'persistent memory retrieval unavailable (' + (err && err.message ? err.message : 'unknown error') + ')';
         }
         try {
-          const light = await import('./zeref-brain/light-context.mjs?v=fold1-repair1');
+          const light = await import('./zeref-brain/light-context.mjs?v=fold1-repair1-senses2');
           const pack = await light.buildLightContextPack(text, { memoryText, memoryReceipt });
           contextInfo.text = pack.text;
           contextInfo.sources = pack.sources;
@@ -1480,7 +1493,7 @@
         // The HER54 host is a small shared module. On iOS the guest shelf
         // (onyxx-models.mjs) loads only on a Models tab tap, so Talk must
         // load the host itself or the pinned brain gets no condition54.
-        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=talkfix1-repair1');
+        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=senses2');
         physicsRuntime = window.__onyxxPhysicsRuntime || null;
         if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
         if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
@@ -1594,9 +1607,10 @@
       const condition54ForBrain = conditionForBrain;
       const primaryFeedback = { advanced: false };
       const diagnostics = new URLSearchParams(location.search).get('her54-diagnostics') === '1';
+      const turnDevice = freshSensorSummary();
       const r = await brain.talk(h, text, {
         repeatRepairEnabled: true,
-        turnEvidence: { declaration:archive.declaration, device: freshSensorSummary(), spark: sparkEvaluation,
+        turnEvidence: { declaration:archive.declaration, device: turnDevice, spark: sparkEvaluation,
           derived: !!condition54 },
         onPiece: (t, gen) => { made = gen.length; },
         makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined,
@@ -1637,7 +1651,7 @@
         const thoughtPrompt = agency.buildIndependentThoughtPrompt({
           checkpointStep: step,
           adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0,
-          sensorStatus: sensorStatusText(),
+          sensorStatus: sensorStatusText(turnDevice),
         });
         const independentSnapshot = physicsRuntime && typeof physicsRuntime.snapshot === 'function'
           ? physicsRuntime.snapshot() : null;
@@ -1710,13 +1724,13 @@
       } catch (err) {
         note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
       }
-      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true });
+      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true });
       let liveSignals = liveSignalsBefore;
       let liveStudyPlan = null;
       try {
         const live = await loadLiveLearning();
         liveSignals = live.detectLearningSignals({
-          userText: text, replyText: r.text,
+          userText: text, replyText: r.text, deviceEvidence:turnDevice,
           recentReplies: h.filter((m) => m.role === 'assistant').slice(-4).map((m) => m.content),
         });
         if (liveCorrection) {
@@ -1737,7 +1751,7 @@
             correctiveEducation: 'queue dialogue corrective curriculum: exact recent repeated form' };
         }
         liveSignals.repetitionReceipt = repetitionReceipt;
-        if (liveCorrection || liveSignals.needsStudy) {
+        {
           await recordMemoryEvent('live_learning_event', {
             schema: live.LIVE_LEARNING_SCHEMA,
             intent: liveSignals.intent,
@@ -1745,7 +1759,7 @@
             correction: liveCorrection,
             prompt: text,
             response: r.text,
-            trainingStatus: liveCorrection ? 'queued_training_pool' : 'corrective_education_queued',
+            trainingStatus: liveCorrection ? 'queued_training_pool' : liveSignals.needsStudy ? 'corrective_education_queued' : 'experience_record',
             repetitionReceipt,
             sourceTurnHash: memoryReceipt?.hash || null,
           }, { source: 'zeref-live-learning', checkpointStep: step, parentTurnHash: memoryReceipt?.hash || null });
@@ -1756,6 +1770,9 @@
             her54Tick: physicsSnapshot && Number.isInteger(physicsSnapshot.tick) ? physicsSnapshot.tick : null,
             cond62Present: frozenPrefill62?.presentMask.filter(Boolean).length ?? null,
           });
+          liveStudyPlan.sourceTurnHash=memoryReceipt?.hash||null;
+          const status=document.getElementById('talk-learning-status');
+          if(status)status.textContent='Native turn '+(memoryReceipt?.hash?'recorded':'storage unconfirmed')+'; '+(r.adaptiveState?.readback_verified?'fast weights verified.':'fast weight readback unconfirmed.');
         }
         window.__zerefLastLiveLearning = {
           correction: liveCorrection, signals: liveSignals, studyPlan: liveStudyPlan,
@@ -1787,7 +1804,7 @@
       });
       const pinNote = liveStep !== null && liveStep !== step ? ' · her pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
       const how = useDice ? qm.modeLabel(brain.record) : 'greedy (the same thread always gets the same reply)' + (dice && brain.recordError ? '; quantum record unavailable: ' + brain.recordError : '');
-      const receiptLines = ['Zeref · unedited direct answer · pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · ' + sensorMetaText() + pinNote];
+      const receiptLines = ['Zeref · unedited direct answer · pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · ' + sensorMetaText(turnDevice) + pinNote];
       receiptLines.push(useDice ? 'receipt: ' + r.receipt.label + ' · ' + r.receipt.shots_by_class.total_in_table.toLocaleString('en-US') + ' archive shots (' + r.receipt.shots_by_class.measured_ibm_hardware.toLocaleString('en-US') + ' IBM hardware + ' + r.receipt.shots_by_class.legacy_unlabelled.toLocaleString('en-US') + ' legacy unlabelled, ' + r.receipt.shots_by_class.other + ' other) · record seed ' + r.receipt.record_seed_sha256.slice(0, 12) + ' · turn seed ' + r.receipt.turn_seed.slice(0, 16) + ' · roll ' + r.receipt.roll + ' · prompt ' + r.receipt.prompt_ids_sha256.slice(0, 12) + ' · T ' + r.receipt.temperature + ' top-k ' + r.receipt.top_k + ' · replayable, not live quantum'
         : 'receipt: greedy (argmax), no dice');
       const lightCounters = contextInfo.counters
@@ -1924,6 +1941,12 @@
         if (liveSignals?.repetitionReceipt) receiptLines.push('Intent ' + liveSignals.intent + ' · DERIVED lexical repetition check ' + JSON.stringify(liveSignals.repetitionReceipt) + ' · not a semantic pass score');
         if (liveStudyPlan) receiptLines.push('autonomous study scheduled between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
       } catch { /* receipt only */ }
+      if(liveSignals?.intent==='senses'){
+        const {sensorObservations}=await import('./zeref-brain/turn-grounding.mjs?v=senses2');
+        const observation=sensorObservations(turnDevice,text);
+        if(observation.facts.length)receiptLines.push('Prefill device observation (not Zeref speech): '+observation.facts.join(' '));
+      }
+      document.dispatchEvent(new CustomEvent('zeref-live-turn-measurement',{detail:{pin:step,adaptive:r.adaptiveState,condition:avatarCond}}));
       if (kept) receiptLines.push(kept.slice(3));
       b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts', receiptLines));
       if (liveStudyPlan) scheduleAutonomousStudy(liveStudyPlan, b);
@@ -2573,7 +2596,7 @@
         stream.getTracks().forEach(track => track.addEventListener('ended', () => { if (cameraStream === stream) stopCamera(); }, { once: true }));
         var v = $('call-preview'); v.srcObject = cameraStream; v.hidden = false; await v.play();
         if (epoch !== cameraEpoch || cameraStream !== stream) return;
-        const { analyzeFrame } = await import('./field-perception.mjs');
+        const { analyzeFrame } = await import('./field-perception.mjs?v=senses2');
         if (epoch !== cameraEpoch || cameraStream !== stream) return;
         cameraBtn.setAttribute('aria-pressed', 'true'); cameraBtn.textContent = 'Camera numbers: on';
         var canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 48;
@@ -2586,7 +2609,7 @@
             const a = analyzeFrame(data, callSightGray, 64, 48);
             callSightGray = a.gray;
             callSightSummary = { label: 'MEASURED', brightness: a.brightness, hue: a.hue,
-              motion: a.motion, gazeX: a.gazeX, gazeY: a.gazeY, updatedAt: Date.now() };
+              motion: a.motion, gazeX: a.gazeX, gazeY: a.gazeY, saturation:a.saturation, motionObserved:a.motionObserved, updatedAt: Date.now() };
             const m = $('call-measured');
             if (m) m.textContent = 'MEASURED on this device: light ' + a.brightness.toFixed(3)
               + ', motion ' + a.motion.toFixed(3) + '. Numbers only, no image saved or sent.';

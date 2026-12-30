@@ -17,7 +17,7 @@ export function analyzeFrame(px,prev,w,h){
   if(prev){const d=Math.abs(y-prev[i]);if(d>.12){mot++;mx+=(i%w)/w;my+=Math.floor(i/w)/h;}}}
  const R=rs/n,G=gs/n,B=bs/n,max=Math.max(R,G,B),min=Math.min(R,G,B);let hue=0;
  if(max>min){hue=max===R?60*(((G-B)/(max-min))%6):max===G?60*((B-R)/(max-min)+2):60*((R-G)/(max-min)+4);if(hue<0)hue+=360;}
- return {gray,brightness:r2(sum/n),hue:Math.round(hue),motion:r2(mot/n),gazeX:mot?r2(mx/mot*2-1):0,gazeY:mot?r2(my/mot*2-1):0};
+ return {gray,brightness:r2(sum/n),hue:Math.round(hue),motion:r2(mot/n),gazeX:mot?r2(mx/mot*2-1):0,gazeY:mot?r2(my/mot*2-1):0,saturation:r2(max>0?(max-min)/max:0),motionObserved:!!prev};
 }
 /** time-domain samples -1..1 -> loudness 0..1 (RMS) + rough pitch via autocorrelation */
 export function analyzeAudio(buf,sampleRate=48000){

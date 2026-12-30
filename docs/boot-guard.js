@@ -29,6 +29,8 @@
     ? performance.getEntriesByType('navigation')[0] : null;
   var profile={schema:'zeref-device-profile/v1',bootAt:now,
     navigationType:navEntry&&navEntry.type||null,
+    reloadCount:navEntry ? (Number.isInteger(priorProfile?.reloadCount)?priorProfile.reloadCount:0)+(navEntry.type==='reload'?1:0) : null,
+    bootCount:(Number.isInteger(priorProfile?.bootCount)?priorProfile.bootCount:0)+1,
     previousClean:prev?prev.clean===true:null,previousBootAt:priorProfile&&priorProfile.bootAt||null,
     previousEvents:priorProfile&&Array.isArray(priorProfile.events)?priorProfile.events.slice(-24):[],
     interrupted:interrupted?{kind:interrupted.kind,at:interrupted.at}:null,
@@ -47,6 +49,7 @@
       loadSeconds:finite(details.seconds)});
     profile.events=profile.events.slice(-24);
     try {sessionStorage.setItem(PROFILE_KEY,JSON.stringify(profile));} catch (_) {}
+    if(typeof Event==='function'&&typeof window.dispatchEvent==='function')window.dispatchEvent(new Event('zeref-device-profile-change'));
   };
   window.__zerefReadDeviceProfile=function(){
     return { ...profile, safeMode:window.__zerefSafeMode===true,
@@ -159,13 +162,13 @@
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
     presence: ['talking-presence.mjs?v=devicewire1'],
-    models: ['onyxx-models.mjs?v=devicewire1-profile2-repair1'],
+    models: ['onyxx-models.mjs?v=devicewire1-profile2-repair1-senses2'],
     settings: ['onyxx-device-compute.mjs?v=devicewire1'],
     providers: ['onyxx-providers.mjs?v=talkfix1'],
     memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],
-    math: ['onyxx-sender.mjs?v=permissions1', 'onyxx-ledger.js?v=sections1'],
+    math: ['onyxx-sender.mjs?v=senses2', 'onyxx-ledger.js?v=sections1'],
     ledger: ['onyxx-ledger.js?v=sections1'],
-    zeref: ['onyxx-sender.mjs?v=permissions1', 'moonwraith/lazy-panel.mjs?v=atlas2']
+    zeref: ['onyxx-sender.mjs?v=senses2', 'moonwraith/lazy-panel.mjs?v=atlas2']
   };
   var loaded = {};
   function loadGroup(name) {

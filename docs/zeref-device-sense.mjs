@@ -16,6 +16,14 @@ export function selectFreshDeviceSenses(sender, call, now=Date.now(), senderStat
   const liveCallSight=callSightAge!==null ? numericBlock(callSight,sightKeys) : null;
   const useCallSight=Boolean(liveCallSight && (!senderSight || callSightAge<=senderAge));
   const sight=useCallSight ? liveCallSight : senderSight;
+  // Optional local-only details are fresh only with the active channel.
+  // They are textual grounding, never new trained cond62 slots or a public sensor export.
+  const detail=useCallSight?callSight:senderStatus?.sight?.picture;
+  const detailAt=useCallSight?callSight?.updatedAt:detail?.at;
+  if(sight && age(now,detailAt,useCallSight?3000:5000)!==null && finite(detail?.saturation) && detail.saturation>=0 && detail.saturation<=1){
+    sight.saturation=detail.saturation;
+    sight.motionObserved=detail.motionObserved===true;
+  }
   const senderSound=s?.optin?.sound===true && senderStatus?.sound?.active===true && senderStatus?.sound?.fresh===true ? numericBlock(s.sound,soundKeys) : null;
   const callAge=age(now,call?.updatedAt,3000);
   const callSound=callAge!==null ? numericBlock(call,soundKeys) : null;

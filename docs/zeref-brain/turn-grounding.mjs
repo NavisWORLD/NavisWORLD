@@ -1,3 +1,4 @@
+import { classifyTalkIntent } from './talk-intent.mjs?v=senses2';
 // Local, bounded evidence for the last system message in the trained Talk
 // format. It never reads retrieved text, another speaker or a folded summary.
 // The decoder alone supplies every output token.
@@ -23,17 +24,36 @@ export function residentSecret(history, text) {
   return word;
 }
 
+// Only a fresh opt-in numeric snapshot, never raw media or recognition.
+export function sensorObservations(device, text) {
+  const sightAsked = /\b(see|sight|camera|view|look|describe|light|colour|color)\b/i.test(text);
+  const soundAsked = /\b(hear|sound|mic|microphone)\b/i.test(text);
+  const unit = v => Number.isFinite(v) && v >= 0 && v <= 1;
+  const facts = [], sources = [];
+  if (device?.sight?.label === 'MEASURED' && unit(device.sight.brightness)) {
+    const s = device.sight;
+    facts.push('MEASURED light ' + s.brightness.toFixed(3) + ' (' + (s.brightness < .25 ? 'dark' : s.brightness < .55 ? 'dim' : 'bright') + ' camera view).');
+    sources.push('MEASURED light');
+    if (unit(s.saturation) && s.saturation >= .15 && Number.isFinite(s.hue) && s.hue >= 0 && s.hue <= 360) {
+      const colors=['red','orange','yellow','green','cyan','blue','violet','pink'];
+      const c= s.hue < 15 || s.hue >= 345 ? colors[0] : s.hue < 45 ? colors[1] : s.hue < 75 ? colors[2] : s.hue < 165 ? colors[3] : s.hue < 195 ? colors[4] : s.hue < 255 ? colors[5] : s.hue < 300 ? colors[6] : colors[7];
+      facts.push('MEASURED overall ' + c + ' tint.');
+    }
+    if (s.motionObserved === true && unit(s.motion)) facts.push('MEASURED frame motion ' + s.motion.toFixed(3) + '.');
+    if (sightAsked) facts.push('Numeric camera measurements cannot identify people or objects.');
+  } else if (sightAsked) facts.push('No current MEASURED camera observation; people and objects cannot be identified.');
+  if (device?.sound?.label === 'MEASURED' && unit(device.sound.loudness)) {
+    facts.push('MEASURED sound ' + device.sound.loudness.toFixed(3) + '.');
+    sources.push('MEASURED sound');
+  } else if (soundAsked) facts.push('No current MEASURED microphone observation.');
+  return { facts, sources };
+}
+
 export function turnGrounding(history, text, { device, spark, derived, declaration } = {}) {
   const facts = [], sources = [];
-  if (/\b(?:sense[sd]?|sensing|sensors?|measure[ds]?|simulated|derived|light|sound)\b/i.test(text)) {
-    if (Number.isFinite(device?.sight?.brightness)) {
-      facts.push('MEASURED light ' + device.sight.brightness.toFixed(3) + '.');
-      sources.push('MEASURED light');
-    }
-    if (Number.isFinite(device?.sound?.loudness)) {
-      facts.push('MEASURED sound ' + device.sound.loudness.toFixed(3) + '.');
-      sources.push('MEASURED sound');
-    }
+  if (classifyTalkIntent(text) === 'senses' || /\b(?:sense[sd]?|sensing|sensors?|measure[ds]?|simulated|derived|light|sound)\b/i.test(text)) {
+    const observed = sensorObservations(device, text);
+    facts.push(...observed.facts); sources.push(...observed.sources);
     if (spark?.applied === true && spark.status === 'fresh') {
       if (spark.mask36?.slice(0, 24).some(Boolean)) {
         facts.push('SIMULATED Rigetti state and change.');

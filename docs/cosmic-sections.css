@@ -53,3 +53,16 @@
 .galaxy-math .tiles,.galaxy-math .grid{gap:10px}
 .galaxy-math .stat{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(max-width:700px){.galaxy-onyxx .hero,.galaxy-math .hero{padding:15px}.galaxy-onyxx .metric-grid{gap:6px}.galaxy-onyxx .metric-card{padding:10px}.galaxy-math .hero h1{font-size:25px}.galaxy-math .hero p{max-width:65%}.galaxy-math .card{padding:13px}}
+
+/* Her World uses the exact same receipt-driven atlas as the Talk header. */
+.galaxy-main .living-stage{position:relative;display:grid;justify-items:center;min-height:255px;padding:16px 10px 12px;border:1px solid #39436a;border-radius:20px;background:radial-gradient(ellipse at 50% 60%,#332346 0,#171c36 48%,#111629 85%);overflow:hidden}
+.galaxy-main .living-stage-art{display:inline-flex;width:min(240px,70vw);height:min(260px,76vw);flex:none;align-items:center;justify-content:center}
+.galaxy-main .living-stage-art>img{max-width:100%;max-height:100%;object-fit:contain;border:0;animation:none}
+.galaxy-main .living-stage-art .za-stage{inset:0}
+.galaxy-main .living-stage-art .za-state-dot{width:12px;height:12px;right:10px;bottom:8px}
+.galaxy-main .living-stage p{margin:3px 0;font-size:12px;text-align:center}
+.galaxy-main .world-3d{border:1px solid var(--habit-border);border-radius:14px;padding:12px;margin-top:12px;background:#141c32}
+.galaxy-main .world-3d>summary{cursor:pointer;min-height:36px;font-weight:650}
+.galaxy-main .world-3d:not([open])>*:not(summary){display:none}
+
+.system-measurements{display:grid;grid-template-columns:minmax(0,1fr);gap:.25rem}.system-measurements dt{font-weight:650;color:var(--muted)}.system-measurements dd{margin:0 0 .85rem;overflow-wrap:anywhere;font-size:.88rem}

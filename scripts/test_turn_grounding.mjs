@@ -50,5 +50,20 @@ assert.deepEqual(turn(ask,{},64).groundingSources,[]);
 const sense = 'What do you sense?';
 assert.deepEqual(turn(sense,{spark,derived:true}).groundingSources, ['SIMULATED','RECORDED-derived','DERIVED']);
 assert.deepEqual(turn(sense,{device:null,spark:{status:'stale'}}).groundingSources,[]);
-assert.deepEqual(turn(sense,{device:{sight:{brightness:0}}}).groundingSources,['MEASURED light']);
+assert.deepEqual(turn(sense,{device:{sight:{label:"MEASURED",brightness:0}}}).groundingSources,['MEASURED light']);
 console.log('Grounding and cond62 replay PASS', replay.tick, spark.tick, built.presentMask.filter(Boolean).length);
+
+const {sensorObservations,turnGrounding}=await import('../docs/zeref-brain/turn-grounding.mjs');
+const {classifyTalkIntent}=await import('../docs/zeref-brain/talk-intent.mjs');
+for(const q of ['Do you see anything','No do you see me in the camera']){
+  assert.equal(classifyTalkIntent(q),'senses');
+  const missing=turnGrounding([],q,{device:null});
+  assert.match(missing.content,/No current MEASURED camera observation/);
+  const active={sight:{label:'MEASURED',brightness:.72,hue:220,saturation:.8,motion:0,motionObserved:false}};
+  const seen=turnGrounding([],q,{device:active});
+  assert.match(seen.content,/bright camera view/);
+  assert.match(seen.content,/blue tint/);
+  assert.match(seen.content,/cannot identify people or objects/);
+  assert.doesNotMatch(seen.content,/frame motion/);
+  assert.match(sensorObservations({sight:{...active.sight,motionObserved:true}},q).facts.join(' '),/frame motion 0.000/);
+}
