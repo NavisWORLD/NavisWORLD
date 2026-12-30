@@ -89,7 +89,7 @@
   window.__zerefShadowChoiceCapabilities=()=>({native:!!brain,study:!!brain&&!busy&&!loading&&!releasing&&!deviceStopPending&&!document.hidden});
   let lastLiveLearningStudyAt = 0;
   async function loadLiveLearning() {
-    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1');
+    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1');
     return liveLearningModule;
   }
   function scheduleAutonomousStudy(plan, receiptBubble) {
@@ -1106,7 +1106,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1435,7 +1435,7 @@
           contextInfo.error = 'persistent memory retrieval unavailable (' + (err && err.message ? err.message : 'unknown error') + ')';
         }
         try {
-          const light = await import('./zeref-brain/light-context.mjs?v=fold1-repair1-senses2');
+          const light = await import('./zeref-brain/light-context.mjs?v=fold1-repair1-senses2-focus1');
           const pack = await light.buildLightContextPack(text, { memoryText, memoryReceipt });
           contextInfo.text = pack.text;
           contextInfo.sources = pack.sources;
@@ -1446,7 +1446,7 @@
           if (memoryText) contextInfo.text = memoryText;
         }
       } else try {
-        knowledgeModule = knowledgeModule || await import('./zeref-brain/context.mjs');
+        knowledgeModule = knowledgeModule || await import('./zeref-brain/context.mjs?v=focus1');
         const [bankResult, feedResult] = await Promise.allSettled([
           knowledgeModule.loadKnowledgeBank(),
           knowledgeModule.loadApprovedFeed(),
@@ -1473,9 +1473,9 @@
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'persistent memory retrieval unavailable'].filter(Boolean).join('; ');
       }
-      if (/^(?:please )?(?:define |what does |meaning of |use )/i.test(text.trim())) {
+      if (/\b(?:define |what does |meaning of |use |what is (?:a|an) )/i.test(text)) {
         try {
-          const { exactLesson } = await import('./zeref-brain/talk-dictionary.mjs');
+          const { exactLesson } = await import('./zeref-brain/talk-dictionary.mjs?v=focus1');
           const lesson = await exactLesson(text, { evaluation:new URLSearchParams(location.search).has('evaluation') });
           if (lesson) {
             contextInfo.text = [lesson.context, contextInfo.text].filter(Boolean).join('\n\n');

@@ -8,7 +8,7 @@ import { verifyLoop46 } from './loop46.mjs';
 import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs?v=parts-only1';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2-terminal1-fold3-skill2';
+import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2-terminal1-fold3-skill2-focus1';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from './adaptive-state.mjs?v=heb2-terminal1-pinsha1';
 

@@ -1,4 +1,5 @@
 import { allocateContextText } from './context-budget.mjs?v=payload1';
+import { focusTalkQuery,isDefinitionQuery } from './talk-intent.mjs?v=focus1';
 // Approved, provenance-labelled context for Zeref's local browser brain.
 // The neural checkpoint still advances only through the reviewed pin-promotion path.
 // Reading context is separate: open-license bank passages and owner-approved feed passages
@@ -16,6 +17,8 @@ const STOP = new Set(['about','after','again','also','and','are','because','been
 function tokens(value) {
   return String(value || '').toLocaleLowerCase().match(/[\p{L}\p{N}]{2,}/gu)?.filter(t => !STOP.has(t)) || [];
 }
+const QUERY_GRAMMAR=new Set(['is','am','was','were','be','to','of','in','it','on','as','at','by','or','an','we','me','us','my','you','he','she','if','do','did','can','should','the','for','not','tell','explain','define','describe','calculate','list','help','please','mean','meaning']);
+export function knowledgeQueryTerms(value){return [...new Set(tokens(focusTalkQuery(value)).filter(t=>!QUERY_GRAMMAR.has(t)))];}
 function excerpt(value) {
   const text = String(value || '').replace(/\s+/g, ' ').trim();
   if (text.length <= MAX_PASSAGE_CHARS) return text;
@@ -77,11 +80,13 @@ export async function loadApprovedFeed({ force = false } = {}) {
 }
 export function retrieveKnowledge(bank, query, { k = MAX_PASSAGES } = {}) {
   if (!bank?.entries?.length) return [];
-  const terms = [...new Set(tokens(query))];
+  const terms = knowledgeQueryTerms(query);
   if (!terms.length) return [];
   const docs = bank.entries.map(entry => ({ entry, words: tokens(entry.title + ' ' + entry.text) }));
   const df = new Map();
   for (const term of terms) df.set(term, docs.reduce((n, d) => n + (d.words.includes(term) ? 1 : 0), 0));
+  const definition=isDefinitionQuery(query);
+  const titled=definition&&docs.some(({entry})=>tokens(entry.title).some(t=>terms.includes(t)));
   const scored = docs.map(({ entry, words }) => {
     const freq = new Map();
     for (const word of words) freq.set(word, (freq.get(word) || 0) + 1);
@@ -92,7 +97,8 @@ export function retrieveKnowledge(bank, query, { k = MAX_PASSAGES } = {}) {
       const idf = Math.log(1 + (docs.length - n + 0.5) / (n + 0.5));
       score += idf * (tf * 2.2) / (tf + 1.2);
     }
-    return { entry, score };
+    const titleMatch=definition&&tokens(entry.title).some(t=>terms.includes(t));
+    return { entry, score: titled&&!titleMatch?0:score+(titleMatch?2:0) };
   }).filter(x => x.score >= 1.5).sort((a, b) => b.score - a.score || a.entry.id.localeCompare(b.entry.id));
   return scored.slice(0, k).map(({ entry, score }) => ({
     id: entry.id, domain: entry.domain || 'general', title: entry.title,
@@ -102,9 +108,10 @@ export function retrieveKnowledge(bank, query, { k = MAX_PASSAGES } = {}) {
 }
 export function retrieveApprovedFeed(feed, query, { k = MAX_FEED_PASSAGES } = {}) {
   if (!feed?.docs?.length || !feed?.chunks?.length) return [];
-  const terms = [...new Set(tokens(query))];
+  const terms = knowledgeQueryTerms(query);
   if (!terms.length) return [];
-  const rows = feed.chunks.map(chunk => ({ chunk, doc: feed.docs[chunk.doc], words: tokens(chunk.text) }));
+  const definition=isDefinitionQuery(query);
+  const rows = feed.chunks.map(chunk => ({ chunk, doc: feed.docs[chunk.doc], words: tokens(chunk.text) })).filter(row=>!definition||tokens(row.doc.title).some(t=>terms.includes(t)));
   const df = new Map();
   for (const term of terms) df.set(term, rows.reduce((n, row) => n + (row.words.includes(term) ? 1 : 0), 0));
   const scored = rows.map(row => {
@@ -122,7 +129,7 @@ export function retrieveApprovedFeed(feed, query, { k = MAX_FEED_PASSAGES } = {}
     .sort((a, b) => b.score - a.score || a.doc.title.localeCompare(b.doc.title) || a.chunk.n - b.chunk.n);
   const seen = new Set(), out = [];
   for (const row of scored) {
-    const key = row.doc.id + ':' + row.chunk.n;
+    const key = row.doc.sha256 + ':' + String(row.chunk.text).replace(/\s+/g,' ').trim();
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({

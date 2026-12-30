@@ -1,11 +1,12 @@
 // The offline builder denies heldout prompts before any shard is published.
 // Only explicit requests can read one letter. Evaluation never uses retrieval.
+import {focusTalkQuery} from './talk-intent.mjs?v=focus1';
 const INDEX = '7d82af34be4730c5a1e840f70748d2f0be981f5038f8fd99ae1d06c501e2631b';
 const ROOT = new URL('./lexicon/', import.meta.url);
 
 export function requestedWord(text) {
-  const query = String(text).trim().toLowerCase();
-  return query.match(/^(?:please )?(?:define |meaning of |what does |use )([a-z][a-z'-]{1,30})(?: mean| correctly in a sentence| in a sentence)?[.?!]?$/)?.[1] || null;
+  const query = focusTalkQuery(text).trim().toLowerCase();
+  return query.match(/^(?:please )?(?:define |meaning of |what does |use |what is (?:a|an) )([a-z][a-z'-]{1,30})(?: mean| correctly in a sentence| in a sentence)?[.?!]?$/)?.[1] || null;
 }
 
 async function verified(name, hash, limit, fetcher, signal) {
