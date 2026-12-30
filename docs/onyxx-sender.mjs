@@ -97,8 +97,9 @@ let bioPreview=null,bioEpoch=0,bioPending=false;
 function bioNotify(){window.dispatchEvent(new CustomEvent('zeref-bio-preview-state'));}
 export function getLocalBioStatus(){
  const b=bioPreview?.status()||{active:false,state:'off',estimate:null,label:'ABSENT',quality:null};
- const base=window.__zerefMicroContinuityReceipt?.last?.outerChoice;
- const choice=b.active&&b.estimate?previewBioChoice(base,b.quality,true):null;
+ const last=window.__zerefMicroContinuityReceipt?.last;
+ const age=Number.isFinite(last?.atMs)?Date.now()-last.atMs:Infinity;
+ const choice=b.active&&b.estimate&&age>=0&&age<=2500?previewBioChoice(last.outerChoice,b.quality,true):null;
  return {...b,pending:bioPending,supported:typeof window.FaceDetector==='function',cameraActive:usableTrack(sight),choice};
 }
 export async function setLocalBio(on){
