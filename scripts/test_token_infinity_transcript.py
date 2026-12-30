@@ -115,6 +115,62 @@ def main():
             assert second["rootHash"] == first["afterAppend"]["rootHash"], second
             assert second["messageCount"] == 402, second
             assert second["pageCount"] == 201, second
+            # Actual indexed archive, not a guessed character/token ratio.
+            # Twenty-nine unrelated salient facts would evict the first
+            # lower-scored orchard fact in the legacy top-eight index.
+            folded = page.evaluate("""async () => {
+              const { ZerefTokenizer } = await import('/docs/zeref-brain/tokenizer.mjs');
+              const manifest = await fetch('/docs/zeref-brain/manifest.json').then(r=>r.json());
+              const bytes=await fetch('/docs/zeref-brain/'+manifest.tokenizer.file).then(r=>r.arrayBuffer());
+              const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+              if(digest!==manifest.tokenizer.sha256)throw Error('actual tokenizer SHA mismatch');
+              const tok=new ZerefTokenizer(new TextDecoder().decode(bytes));
+              const countTokens=s=>tok.encode(String(s),true).length;
+              const store=await import('/docs/zeref-brain/token-infinity.mjs');
+              const {assembleServingMessages,formatPrompt}=await import('/docs/zeref-brain/core.mjs');
+              const {foldConversation}=await import('/docs/zeref-brain/folded-continuity.mjs');
+              const sessionKey='fold-query-'+crypto.randomUUID();
+              const original=[];
+              for(let i=1;i<=33;i++){
+                const messages=i<=30
+                  ? [{role:'user',content:i===1?'My favorite orchard fruit is pomegranate.':'Remember this code word: unrelated station '+i+'.'},{role:'assistant',content:'Noted.'}]
+                  : [{role:'user',content:'What about the recent page '+i+'?'},{role:'assistant',content:'It remains recorded.'}];
+                original.push(...messages);
+                await store.appendTurn({sessionKey,messages,tokenCount:countTokens(store.formatPromptMessages(messages))});
+              }
+              const query='What is my orchard fruit?';
+              const recent=await store.readRecentMessages({sessionKey,countTokens,maxTokens:448,bounded:true,query});
+              const assembly=assembleServingMessages({history:recent.messages,text:query,countTokens,maxPromptTokens:448,
+                foldedDigestText:recent.digestText,foldedReceipt:recent.stats.foldedContinuity});
+              const decoded=tok.decode(tok.encode(formatPrompt(assembly.messages),true));
+              const wide=await store.readRecentMessages({sessionKey,countTokens,maxTokens:1984,query});
+              const narrow=await store.readRecentMessages({sessionKey,countTokens,maxTokens:40,query});
+              const cached=await store.readRecentMessages({sessionKey,countTokens,maxTokens:40,query});
+              const chain=await store.verifyTranscript({sessionKey});
+              const all=await store.readAllMessages({sessionKey});
+              const tiny=[0,1,12,38,39,40,80,160,560].every(digestChars=>
+                foldConversation(original,{residentMessages:0,digestChars}).digestText.length<=digestChars);
+              const blank=foldConversation([{role:'assistant',content:' '},{role:'user',content:'hello'}],
+                {residentMessages:2,digestChars:12,totalMessages:2});
+              return {receipt:recent.stats,archiveExact:JSON.stringify(all.messages)===JSON.stringify(original),
+                chainValid:chain.valid,targetSurvived:decoded.includes('pomegranate'),promptTokens:assembly.promptTokens,
+                wideTokens:wide.stats.promptTokens,narrowTokens:narrow.stats.promptTokens,narrowCacheHit:cached.stats.foldedCacheHit,
+                tinyBounds:tiny,blankAccounting:blank.receipt.accountingOk,blankFolded:blank.receipt.foldedMessages};
+            }""")
+            assert folded["archiveExact"] and folded["chainValid"], folded
+            assert folded["targetSurvived"] and folded["promptTokens"] <= 448, folded
+            assert folded["receipt"]["messageCount"] == 66, folded
+            assert folded["receipt"]["materializedMessages"] == 6, folded
+            assert folded["receipt"]["omittedFromPrompt"] == 60, folded
+            assert folded["receipt"]["droppedMessages"] == 0, folded
+            assert folded["receipt"]["foldedContinuity"]["accountingOk"], folded
+            assert folded["receipt"]["foldIndexSchema"] == "zeref-folded-index/v2", folded
+            assert folded["receipt"]["foldIndexCandidates"] <= 32, folded
+            assert folded["receipt"]["unindexedPages"] == 0, folded
+            assert folded["wideTokens"] > 40 and folded["narrowTokens"] <= 40, folded
+            assert folded["narrowCacheHit"], folded
+            assert folded["tinyBounds"] and folded["blankAccounting"] and folded["blankFolded"] == 1, folded
+            print("FOLDED_QUERY_SURVIVAL", folded)
             browser.close()
     finally:
         server.shutdown()
