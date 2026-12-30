@@ -400,7 +400,7 @@ async function parity(){
 }
 // Same lean, verified pinned loader as Main. Custom adaptive hooks stage
 // only this beast's state; the parent atomically commits the turn and chain.
-import {loadBrain} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/brain.mjs?v=lean2';
+import {loadBrain} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill1';
 async function sha256Hex(buf){
  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',buf));
  return Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
@@ -421,6 +421,7 @@ import {assembleConditionVector} from 'https://navisworld.github.io/NavisWORLD/z
 import {evaluateSparkSignal, resolveSparkTransport} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/spark-signal.mjs?v=direct1';
 import {evaluateStepSignal,readRunnerFallback} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/step-signal.mjs?v=step3-clock';
 import {buildLightContextPack} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/light-context.mjs?v=fold1';
+import {selectLocalSkill,skillReceipt} from 'https://navisworld.github.io/NavisWORLD/zeref-brain/local-skills.mjs?v=1';
 self.onmessage=async({data:d})=>{
  try{
   if(!brain){
@@ -461,15 +462,16 @@ self.onmessage=async({data:d})=>{
   let context={text:'',sources:[],errors:[],counters:null};
   try{context=await buildLightContextPack(d.text,{fetchImpl:(url,opts)=>fetch(new URL(url,'https://navisworld.github.io/NavisWORLD/'),opts)})}
   catch(e){context.errors=['Public context unavailable: '+e.message]}
+  const localSkill=await selectLocalSkill(d.text,{evaluation:d.evaluation===true});
   postMessage({progress:'Generating one reply',generating:true});
-  const result=await brain.talk(d.history,d.text,{condition,conditionSparkSignal:spark,conditionStepSignal:step,
+  const result=await brain.talk(d.history,d.text,{skillContext:localSkill.guidance||'',condition,conditionSparkSignal:spark,conditionStepSignal:step,
    contextText:[notes.join('\n'),context.text].filter(Boolean).join('\n\n'),foldedDigestText:d.digest,maxNewTokens:d.cap,maxPromptTokens:320});
   if(!result.text.trim()||!result.adaptiveState.staged||!saved)throw Error('No complete turn. Draft retained.');
   const sr=result.servingReceipt;
   postMessage({reply:result.text,x,labels,weights:saved,receipt:{pin:manifest.provenance.training_steps,checkpoint:manifest.provenance.checkpoint_sha256,
    width:result.conditioning?.dimensions,slots:sr.conditionLiveSlots,spark:spark.status,step:step.status,
    tick:live?.tick??null,sourceHead:live?.chain_head??null,labels,notes:notes.filter(n=>!n.startsWith('User')),
-   tokens:sr.promptTokens,shortened:sr.userShortened,historyKept:sr.historyKept,stop:sr.stopReason,fastDelta:saved.delta,fastStep:saved.stepCount,publicContext:{sources:context.sources,errors:context.errors,counters:context.counters,label:'TAUGHT / READ, NOT TRAINED; candidate context, not local lesson admission'}}});
+   planetarySkill:skillReceipt(localSkill,sr.planetarySkillPresent===true),tokens:sr.promptTokens,shortened:sr.userShortened,historyKept:sr.historyKept,stop:sr.stopReason,fastDelta:saved.delta,fastStep:saved.stepCount,publicContext:{sources:context.sources,errors:context.errors,counters:context.counters,label:'TAUGHT / READ, NOT TRAINED; candidate context, not local lesson admission'}}});
   previous=saved
  }catch(e){postMessage({error:e.message||String(e)})}
 }
@@ -513,7 +515,7 @@ async function parity(){
 
 'use strict';
 const $=id=>document.getElementById(id), site='https://navisworld.github.io/NavisWORLD/',repo='https://github.com/NavisWORLD/The-beast-box-';
-const tabs=['Guide','Talk','Call','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'];
+const tabs=['Guide','Talk','Call','Create','Senses','Growth','Eternity','Receipts','Settings'];
 const el=(tag,text,parent,cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e};
 function btn(label,parent,fn,cls=''){const b=el('button',label,parent,cls);b.type='button';b.onclick=()=>Promise.resolve().then(fn).catch(fail);return b}
 const blobURL=s=>URL.createObjectURL(new Blob([s],{type:'text/javascript'}));
@@ -680,7 +682,7 @@ async function send(){
     if(hosting&&(voice||calling)&&!document.hidden)speak(r.reply,calling).catch(fail)
    }catch(e){release();endCall();fail(e)}finally{committing=false;reset()}
   };
-  w.postMessage({beastId:d.id,text:input,word:word==='?'?null:word,state:d.state,weights,cap,
+  w.postMessage({beastId:d.id,text:input,evaluation:new URLSearchParams(location.search).has('evaluation'),word:word==='?'?null:word,state:d.state,weights,cap,
    history:d.resident.flatMap(t=>[{role:'user',content:t.user},{role:'assistant',content:t.reply}]),
    digest:d.digest.map(t=>'Earlier user: '+t.user+' / Zeref: '+t.reply).join('\n'),samples})
  }catch(e){stop(e.message)}
@@ -861,9 +863,6 @@ function go(name){
   card('The gate','Preserve → Learn → Measure → Reject. A candidate must preserve earlier skills and pass the unchanged checks before promotion.');
   if(name==='Eternity'){link(card('Full 12D research','Explore the existing universe, heartbeat and HER54 pages.'),'Universe model',site+'universe-model.html');link(card('Spark and body','View the numerical runtime receipt.'),'HER54 receipt',site+'onyxx-her54.html')}
   remote('Prime spectral',async()=>{const p=await json(raw+'main/evidence/zeref-prime-spectral/receipt.json');return [{'Source':p.label,'Mouth wired':String(p.mouth_wired),'Gate conditioned':String(p.gate_conditioned)},p]})
- }else if(name==='Planetary'){
-  const c=card('Planetary · shadow only','Idea credit: Tim / Farnsworth. Shadow tested beside her real loop. No live P2P, no merged minds. Scaffold 22/24 on, 0/24 off, historical. Cory decides any live add.');
-  details(c,'Locked until proof',()=>'Signature, confidence and privacy checks, taught vs control slope, false hits, lesson admissions, identity and rude stability.')
  }else if(name==='Receipts'){
   const c=card('Memory','Full record per exchange on disk. Prompt: 3 recent, 4 excerpts.');
   stat(c,'Resident + digest + blocks',d.resident.length+' + '+d.digest.length+' + '+d.blocks+' = '+d.total);
@@ -881,6 +880,8 @@ function go(name){
   const wires=card('Backend wires','Open each source to see what is proven and what is still owed.');
   link(wires,'Full backend wire matrix',site+'verification/galaxy-backend-wires.md');link(wires,'Signals and body',site+'onyxx-console.html');link(wires,'Training and gate',repo+'/actions/workflows/zeref-continuous-learning-006.yml');link(wires,'Dictionary',repo+'/blob/main/evidence/zeref-dictionary-shelf/manifest.json');link(wires,'Door and recollection',repo+'/blob/main/evidence/zeref-catechism/ledger.jsonl');
  }else if(name==='Settings'){
+  const skill=card('Local CST skills','Idea credit: Tim / Farnsworth. Signed procedures run inside the native prompt loop. No live P2P or private sharing. Historical shadow scaffold 22/24 on, 0/24 off is not native understanding.');
+  link(skill,'Local skill receipts and credits',site+'#planetary');
   const c=card('Voice','Device speech is a borrowed mouth.');
   const sel=el('select','',c);sel.setAttribute('aria-label','Voice profile');for(const n of ['origin','spark','moon','cub'])el('option','Zeref '+n,sel).value='zeref-'+n;
   sel.value=profile;sel.onchange=()=>{profile=sel.value;write('profile',profile)};
@@ -946,7 +947,7 @@ $('send').disabled=true;
  const id=read('active'),d=id&&await get('beasts',id);
  for(const t of tabs){const b=btn(t,$('nav'),()=>go(t));b.dataset.view=t;if(t==='Talk'||t==='Call')b.onclick=()=>{stop();location.assign(new URL('index.html#'+t.toLowerCase(),location.href).href)}}
  await select(d||await create('Origin','Zeref'),false);
- go(initialRoute==='beast'?'Beast':initialRoute==='live math'?'Eternity':tabs.find(t=>t.toLowerCase()===initialRoute)||'Eternity')
+ go(initialRoute==='beast'?'Beast':initialRoute==='live math'?'Eternity':initialRoute==='planetary'?'Settings':tabs.find(t=>t.toLowerCase()===initialRoute)||'Eternity')
 })().catch(e=>say('Local memory unavailable. Open in a full browser with storage enabled. '+e.message,true))
 
 </script></body></html>

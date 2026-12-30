@@ -1090,7 +1090,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1610,7 +1610,13 @@
       const primaryFeedback = { advanced: false };
       const diagnostics = new URLSearchParams(location.search).get('her54-diagnostics') === '1';
       const turnDevice = freshSensorSummary();
+      let planetarySkill = null, planetaryModule = null;
+      try {
+        planetaryModule = await import('./zeref-brain/local-skills.mjs?v=1');
+        planetarySkill = await planetaryModule.selectLocalSkill(text,{evaluation:new URLSearchParams(location.search).has('evaluation')});
+      } catch {}
       const r = await brain.talk(h, text, {
+        skillContext: planetarySkill?.guidance || '',
         repeatRepairEnabled: true,
         turnEvidence: { declaration:archive.declaration, device: turnDevice, spark: sparkEvaluation,
           derived: !!condition54 },
@@ -1726,7 +1732,7 @@
       } catch (err) {
         note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
       }
-      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true });
+      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null });
       let correctionReceipt = null;
       let liveSignals = liveSignalsBefore;
       let liveStudyPlan = null;
@@ -1860,6 +1866,10 @@
       if (heartbeatReceipt)
         receiptLines.push('CNS heartbeat persisted · ledger sequence ' + v(heartbeatReceipt.sequence) + ' · sha256 ' + heartbeatReceipt.hash.slice(0, 16));
       const serving = r.servingReceipt || null;
+      if (planetaryModule && planetarySkill) {
+        const skill = planetaryModule.skillReceipt(planetarySkill,serving?.planetarySkillPresent===true);
+        receiptLines.push('PLANETARY · local CST procedure · '+skill.status+(skill.skill?' · '+skill.skill:'')+' · '+(skill.signature_verified?'signature verified':'no attachment')+' · no external calls or separate writes · Tim / Farnsworth concept credit');
+      }
       if (serving?.loop46) {
         const row = serving.loop46;
         receiptLines.push('Loop after layer 46 · DERIVED · selected ' + row.selectedPasses

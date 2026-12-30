@@ -7,7 +7,7 @@ const boot = read('docs/boot-guard.js');
 const ledger = read('docs/onyxx-ledger.js');
 const onyxx = read('docs/onyxx-console.html');
 const consoleJs = read('docs/onyxx-console.js');
-const sections = ['Guide','Talk','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'];
+const sections = ['Guide','Talk','Create','Senses','Growth','Eternity','Receipts','Settings'];
 
 // Section navigation: nine plain sections on both pages.
 for (const name of sections) {
@@ -36,7 +36,7 @@ for (const href of ['onyxx-console.html','onyxx-her54.html','thoughts.html','uni
 
 // Lazy loading: heavy modules are not in the initial graph.
 const indexScripts = [...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
-assert.deepEqual(indexScripts, ['boot-guard.js?v=devicewire1-profile3-chatfirst4-continuity1','chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4-link1-continuity1','zeref-avatar.mjs?v=3','zeref-permissions.mjs?v=2','zeref-live-measurements.mjs?v=4'], 'index initial scripts Talk only');
+assert.deepEqual(indexScripts, ['boot-guard.js?v=devicewire1-profile3-chatfirst4-continuity1','chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4-link1-continuity1-skill1','zeref-avatar.mjs?v=3','zeref-permissions.mjs?v=2','zeref-live-measurements.mjs?v=4'], 'index initial scripts Talk only');
 assert.doesNotMatch(index, /<script[^>]+(onyxx-ledger|onyxx-models|onyxx-voice|moonwraith|ort|onnx)/i);
 const onyxxScripts = [...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
 assert.deepEqual(onyxxScripts, ['onyxx-console.js?v=galaxy3e-runner3-loop46'], 'onyxx initial scripts core only');
@@ -67,11 +67,11 @@ for (const id of ['onyxx-voice-speak','onyxx-voice-stop','onyxx-voice-listen','o
   assert.match(onyxx, new RegExp('id="' + id + '"'), 'onyxx voice control ' + id);
 }
 
-// Receipts collapsed, planetary shadow only, create path clear.
+// Receipts collapsed, local skill layer integrated, create path clear.
 assert.match(index, /<details class="receipts-index" id="receipts-index">/);
 assert.doesNotMatch(index, /<details class="receipts-index"[^>]* open/);
-assert.match(index, /Shadow status only/); assert.match(index, /No live P2P runs here/);
-assert.match(onyxx, /SHADOW/); assert.match(onyxx, /no live P2P/);
+assert.match(index, /Integrated in Talk/); assert.match(index, /No live P2P runs here/);
+assert.match(onyxx, /Historical SHADOW/); assert.match(onyxx, /no live P2P/);
 assert.match(index, /Start a beast/); assert.match(onyxx, /Start a beast/); assert.match(index, /never a merged mind/);
 assert.match(index, /TEACHER_NOT_BEAST_VOICE/);
 

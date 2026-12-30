@@ -375,6 +375,28 @@ try:
             signalReplay.fastPersistence = {first:saved.growth, second:next.growth, staleRejected,
               exactCheckpoint:next.checkpointSha256,checkpointCollisionRefused:true,
               turn:next.stepCount, sha256:next.sha256, verified:next.readback_verified, carryLogitDelta};
+            // Actual signed local procedure, matched native checkpoint and
+            // condition. No persistence, teaching, or claims of recall here.
+            const localSkills=await import('./zeref-brain/local-skills.mjs');
+            const skillQuery='Can you describe the camera light?';
+            const skill=await localSkills.selectLocalSkill(skillQuery);
+            if(skill.status!=='selected'||!skill.signature_verified||skill.skill!=='sense')throw Error('signed skill did not select on actual browser');
+            const runSkill=async guidance=>{
+              let first=null;
+              const wrapper={inputNames, outputNames:session.outputNames,run:async feeds=>{
+                const res=await session.run(feeds);
+                if(first===null)first=Float32Array.from(res.logits.data.slice(-manifest.dims.vocab_size));
+                return res;
+              }};
+              const completed=await core.reply(ort,wrapper,manifest.dims,tokenizer,[],skillQuery,
+                {...opts,maxNewTokens:16,skillContext:guidance,turnEvidence:{spark,derived:true}});
+              return {first,reply:completed.text,promptTokens:completed.servingReceipt.promptTokens,present:completed.servingReceipt.planetarySkillPresent};
+            };
+            const skillOff=await runSkill(''),skillOn=await runSkill(skill.guidance);
+            const skillLogitDelta=skillOn.first.reduce((m,v,i)=>Math.max(m,Math.abs(v-skillOff.first[i])),0);
+            if(skillOff.present||!skillOn.present||!(skillLogitDelta>0))throw Error('actual native prompt procedure did not affect logits');
+            signalReplay.planetarySkill={receipt:localSkills.skillReceipt(skill,skillOn.present),onReply:skillOn.reply,offReply:skillOff.reply,
+              onPromptTokens:skillOn.promptTokens,offPromptTokens:skillOff.promptTokens,maxLogitDelta:skillLogitDelta,nativePersistenceWrites:0};
             // Same pin, fresh fast state, same question. No admission or
             // scoring. Preserve the actual output even on a miss.
             for (const [history,text] of [

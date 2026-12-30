@@ -83,7 +83,7 @@ for (const label of ['MEASURED','DERIVED','SIMULATED','RECORDED','STALE','TEACHE
   assert.ok(index.includes(label) || live.includes(label) || onyxx.includes(label), 'label ' + label);
 }
 assert.match(index, /Tim \/ Farnsworth/);
-assert.match(index, /Shadow status only/);
+assert.match(index, /Integrated in Talk/);
 // Preflight pure behavior, safe fallback, never blocks.
 assert.strictEqual(preflightDevice({ wasm: false, worker: false }).level, 'safe');
 assert.strictEqual(preflightDevice({ wasm: true, worker: true, cached: true, userAgent: 'Desktop' }).level, 'ready');
@@ -93,7 +93,7 @@ assert.match(preflightLine(preflightDevice({ wasm: true, worker: true, cached: t
 // One nav row, unique labels everywhere in navigation.
 const navBlock = index.match(/<nav class="section-bar tabs"[\s\S]*?<\/nav>/)[0];
 const navLabels = [...navBlock.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(m => m[1].trim());
-assert.deepStrictEqual(navLabels, ['Guide','Talk','Call','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings']);
+assert.deepStrictEqual(navLabels, ['Guide','Talk','Call','Create','Senses','Growth','Eternity','Skill receipts','Receipts','Settings']);
 assert.strictEqual(new Set(navLabels).size, navLabels.length, 'unique nav labels');
 assert.strictEqual((index.match(/class="section-bar/g) || []).length, 1, 'one nav row');
 assert.ok(!index.includes('aria-label="Page sections"'), 'no second tab row');
@@ -101,7 +101,7 @@ assert.match(navBlock, /hidden>/, 'old routing rail is not rendered');
 const visibleNav = index.match(/<nav class="habit-nav"[\s\S]*?<\/nav>/)[0];
 assert.strictEqual((visibleNav.match(/class="habit-item"/g) || []).length, 4);
 assert.match(index, /<dialog class="settings-sheet cosmic-sheet" id="settings-sheet"/);
-assert.match(index, /<details class="galaxy-details" id="panel-planetary"><summary>Planetary<\/summary>/);
+assert.match(index, /<details class="galaxy-details" id="panel-planetary"><summary>Local skills and credits<\/summary>/);
 // Start a beast lives in Create, not under a Settings heading.
 assert.ok(index.indexOf('Start a beast') > createAt && index.indexOf('Start a beast') < settingsAt);
 // Diary freshness: ticks land about every 40 minutes, STALE at 90.

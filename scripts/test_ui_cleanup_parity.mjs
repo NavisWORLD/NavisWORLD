@@ -36,10 +36,10 @@ assert.match(live, /objectStore\('beasts'\)\.put\(c\.value,c\.key\)/);
 assert.match(live, /function fold\(/);
 
 // Live-math parity: every section and feature family present or linked.
-for (const token of ["'Guide','Talk','Call','Create','Senses','Growth','Eternity','Planetary','Receipts','Settings'",
+for (const token of ["'Guide','Talk','Call','Create','Senses','Growth','Eternity','Receipts','Settings'",
   'Call Zeref', 'Autonomous loops', 'Teacher behind glass', 'TEACHER_NOT_BEAST_VOICE',
   'Dictionary', 'Door checks', 'Recollection', 'Hebbian weight', 'Landed lessons',
-  'Training candidate', 'Onyxx freshness', 'STALE', 'Planetary · shadow only',
+  'Training candidate', 'Onyxx freshness', 'STALE', 'Local CST skills',
   'Tim / Farnsworth', 'No live P2P', '22/24', 'Voice', 'Light and signals', 'Senses',
   'Device', 'Privacy', 'Advanced', 'Larger text', 'Infinite, bounded',
   'Unbounded total, bounded resident', 'dropped 0', 'Models', 'Zeref pinned · speaker',
@@ -52,12 +52,12 @@ assert.doesNotMatch(live, /Device compute|Token cap|Consent &amp; accessibility|
 assert.match(live, /<details id="legacy" hidden><summary>Advanced archive<\/summary>/);
 assert.doesNotMatch(live, /<details id="legacy"[^>]* open/);
 
-// Planetary one clean card per page, short Tim credit, shadow, no live P2P.
+// Local skills integrated, historical receipt and Tim credit, no live P2P.
 assert.equal((index.match(/id="planetary"/g) || []).length, 1);
-assert.equal((onyxx.match(/data-section="planetary"/g) || []).length, 1);
+assert.equal((onyxx.match(/data-section="system planetary"/g) || []).length, 1);
 for (const text of [index, onyxx, live]) {
   assert.match(text, /Tim \/ Farnsworth/);
-  assert.match(text, /[Ss]hadow/);
+  assert.match(text, /shadow/i);
   assert.match(text, /no live P2P|No live P2P/);
   assert.doesNotMatch(text, /history is separate|credit .* held for Cory/);
 }
@@ -72,7 +72,7 @@ assert.ok(consoleJs.includes('overviewTab.click()'));
 
 // Lazy initial graph and routes preserved, voice controls kept.
 assert.deepEqual([...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]),
-  ['boot-guard.js?v=devicewire1-profile3-chatfirst4-continuity1', 'chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4-link1-continuity1','zeref-avatar.mjs?v=3','zeref-permissions.mjs?v=2','zeref-live-measurements.mjs?v=4']);
+  ['boot-guard.js?v=devicewire1-profile3-chatfirst4-continuity1', 'chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4-link1-continuity1-skill1','zeref-avatar.mjs?v=3','zeref-permissions.mjs?v=2','zeref-live-measurements.mjs?v=4']);
 assert.deepEqual([...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]),
   ['onyxx-console.js?v=galaxy3e-runner3-loop46']);
 for (const route of ['docs/index.html', 'docs/onyxx-console.html', 'docs/live-math.html',
