@@ -32,16 +32,22 @@
 #      the release is still pending, do not fail, do not place a
 #      partial brain. Only when the release manifest is byte-identical
 #      to the manifest on main does the run continue.
-#   2. Download the 6 brain files from release zeref-browser-brain-<pin
-#      step> and the manifest from The-beast-box- main (raw URL).
-#   3. Verify every file's sha256 against that manifest: the 3 chunks
+#   2. Download the manifest-declared brain files (manifest, parity
+#      reference, tokenizer, and every ONNX chunk the manifest lists,
+#      however many the current brain width needs) from release
+#      zeref-browser-brain-<pin step> and the manifest from
+#      The-beast-box- main (raw URL). The chunk list is never hardcoded:
+#      cycle 131 widened the brain to 5 chunks and a fixed 3-chunk list
+#      failed verification on the missing part03 (run 52849173221).
+#   3. Verify every file's sha256 against that manifest: the chunks
 #      (size + sha, concatenated hash = manifest ONNX sha256),
 #      tokenizer.json by manifest sha, manifest.json byte-identical to
 #      main's copy, parity-reference.json by valid JSON + schema +
 #      checkpoint field (the manifest lists no sha for it). The manifest
 #      itself must match the pin step and checkpoint. Any mismatch stops
 #      the run before docs/zeref-brain/ is touched.
-#   4. Copy exactly those 6 files into docs/zeref-brain/, commit (bot
+#   4. Copy exactly those manifest-declared files into
+#      docs/zeref-brain/, commit (bot
 #      identity) and push to main. Nothing else in this repo is touched.
 #
 # Triggers: every 6 hours (matching the 006 round cadence), manual
@@ -153,10 +159,27 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/brain
           BASE="https://github.com/NavisWORLD/The-beast-box-/releases/download/${{ steps.compare.outputs.tag }}"
-          for f in manifest.json parity-reference.json tokenizer.json zeref-step.onnx.part00 zeref-step.onnx.part01 zeref-step.onnx.part02; do
+          curl -fSL --retry 3 -o build/brain/manifest-main.json "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-browser-brain-001/manifest.json"
+          # File list comes from the manifest itself, never hardcoded:
+          # manifest, parity reference, tokenizer, and every declared
+          # ONNX chunk. Names must be plain basenames, unique, nonempty.
+          mapfile -t FILES < <(python - <<'PY'
+          import json
+          from pathlib import PurePosixPath
+          man = json.load(open("build/brain/manifest-main.json"))
+          files = ["manifest.json", "parity-reference.json", man["tokenizer"]["file"]]
+          files += [c["file"] for c in man["onnx"]["chunks"]]
+          assert len(man["onnx"]["chunks"]) >= 1, "manifest declares no ONNX chunks"
+          assert len(files) == len(set(files)), f"duplicate files in manifest list: {files}"
+          for f in files:
+              assert f and PurePosixPath(f).name == f and f not in (".", ".."), f"unsafe file name in manifest: {f!r}"
+              print(f)
+          PY
+          )
+          echo "downloading ${#FILES[@]} manifest-declared files: ${FILES[*]}"
+          for f in "${FILES[@]}"; do
             curl -fSL --retry 3 -o "build/brain/$f" "$BASE/$f"
           done
-          curl -fSL --retry 3 -o build/brain/manifest-main.json "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-browser-brain-001/manifest.json"
           ls -l build/brain/
       - name: Verify every file against the manifest (fail closed)
         if: steps.compare.outputs.action == 'place'
@@ -193,17 +216,30 @@ jobs:
           assert str(pr.get("checkpoint_sha256", "")).startswith(ckpt[:12]), "parity checkpoint field does not match the manifest checkpoint"
           print("parity-reference.json OK: valid JSON, schema + checkpoint match")
           PY
-      - name: Place the 6 files into docs/zeref-brain and push
+      - name: Place the manifest-declared files into docs/zeref-brain and push
         if: steps.compare.outputs.action == 'place'
         run: |
           set -Eeuo pipefail
-          cp build/brain/manifest.json build/brain/parity-reference.json build/brain/tokenizer.json \
-             build/brain/zeref-step.onnx.part00 build/brain/zeref-step.onnx.part01 build/brain/zeref-step.onnx.part02 \
-             docs/zeref-brain/
+          mapfile -t FILES < <(python - <<'PY'
+          import json
+          from pathlib import PurePosixPath
+          man = json.load(open("build/brain/manifest-main.json"))
+          files = ["manifest.json", "parity-reference.json", man["tokenizer"]["file"]]
+          files += [c["file"] for c in man["onnx"]["chunks"]]
+          assert len(man["onnx"]["chunks"]) >= 1, "manifest declares no ONNX chunks"
+          assert len(files) == len(set(files)), f"duplicate files in manifest list: {files}"
+          for f in files:
+              assert f and PurePosixPath(f).name == f and f not in (".", ".."), f"unsafe file name in manifest: {f!r}"
+              print(f)
+          PY
+          )
+          echo "placing ${#FILES[@]} manifest-declared files: ${FILES[*]}"
+          for f in "${FILES[@]}"; do
+            cp "build/brain/$f" "docs/zeref-brain/$f"
+            git add "docs/zeref-brain/$f"
+          done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/zeref-brain/manifest.json docs/zeref-brain/parity-reference.json docs/zeref-brain/tokenizer.json \
-                  docs/zeref-brain/zeref-step.onnx.part00 docs/zeref-brain/zeref-step.onnx.part01 docs/zeref-brain/zeref-step.onnx.part02
           # Staged diff only: a bare `git status --porcelain` also lists the
           # untracked build/ dir and would defeat this check (the old
           # workflow failed red on an already-placed brain for exactly that
