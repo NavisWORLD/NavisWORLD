@@ -1,4 +1,4 @@
-import {cachedVerifiedPartBytes} from './zeref-brain/verified-model-chunks.mjs?v=parts-only1-pages1-range1';
+import {cachedVerifiedPartBytes} from './zeref-brain/verified-model-chunks.mjs?v=parts-only1-pages1-range2';
 // Browser model admission. Quota is origin quota, deviceMemory is coarse,
 // and neither Safari nor WebGPU exposes free RAM/thermal pressure. Unknown
 // inputs remain unknown; the conservative cap is a policy, not measured RAM.

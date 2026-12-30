@@ -5,7 +5,7 @@
 import * as ort from './ort/ort.wasm.min.mjs';
 import { createIsolatedSession } from './isolated-session.mjs';
 import { verifyLoop46 } from './loop46.mjs';
-import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs?v=parts-only1-pages1-range1';
+import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs?v=parts-only1-pages1-range2';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
 import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2-terminal1-fold3-skill2-focus1';

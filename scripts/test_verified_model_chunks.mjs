@@ -103,3 +103,22 @@ pageStore.delete(missing);rangeCalls=[];
 const noRange=await readVerifiedModelChunks(large,base,()=>{},{fetcher:async(u,init)=>{rangeCalls.push(init.headers?.Range||'full');return new Response(largeData[u.pathname.endsWith('large0')?0:1]);},storage:limited});
 assert.equal(rangeCalls.length,1);assert.equal(noRange.cacheStats.networkBytes,largeData[0].length);assert.equal(hash(noRange.bytes),hash(all));
 console.log('Partial cache exact-range reuse, mixed corruption full fallback, Range-ignored full response PASS');
+// Invalid intermediary range geometry must not evict/rewrite correct
+// pages under a tight total quota; distinct query isolates range identities.
+pageStore.delete(missing);
+const previousWrites=pageWrites;let attemptedURL=null;
+const invalidGeometry=await readVerifiedModelChunks(large,base,()=>{},{fetcher:async(u,init)=>{
+  if(init.headers?.Range){
+    attemptedURL=u;
+    return new Response(new Uint8Array(1),{status:206,headers:{'Content-Range':'bytes 0-0/1'}});
+  }
+  return new Response(largeData[u.pathname.endsWith('large0')?0:1]);
+},storage:limited});
+assert.equal(attemptedURL.searchParams.get('zeref-range'),'4194304-8388607');
+assert.equal(attemptedURL.searchParams.get('sha256'),large.onnx.chunks[0].sha256);
+assert.equal(invalidGeometry.cacheStats.rangeAttempts,1);
+assert.equal(invalidGeometry.cacheStats.rangeFaults.RangeGeometry,1);
+assert.equal(invalidGeometry.cacheStats.rangeFallbacks,1);
+assert.equal(pageWrites-previousWrites,1); // good existing pages preserved
+assert.equal(hash(invalidGeometry.bytes),hash(all));
+console.log('Range-specific URLs and exact fallback cache retention PASS');
