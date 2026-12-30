@@ -53,7 +53,7 @@ import {
   analyzeAudio,
   notice,
   noticePrompt,
-} from './field-perception.mjs';
+} from './field-perception.mjs?v=senses2';
 
 const SIGHT_MS = 1000;
 const SOUND_MS = 500;
@@ -122,6 +122,8 @@ export function getLocalSenseStatus() {
   return Object.fromEntries(Object.entries(channels).map(([key, channel]) => [key, {
     active: live(channel), pending: channel.pending, lastResult: channel.lastResult,
     fresh: !!freshAnalysis(channel), preferred: getOptIn()[key] === true,
+    // Local-only picture detail; not part of the external numeric v1 summary.
+    picture: key==='sight' && freshAnalysis(channel) ? {saturation:channel.analysis.saturation,motionObserved:channel.analysis.motionObserved===true,at:channel.analysisAt} : null,
   }]));
 }
 function notify() {
@@ -178,6 +180,7 @@ function sightTick() {
       motion: a.motion,
       gazeX: a.gazeX,
       gazeY: a.gazeY,
+      saturation: a.saturation, motionObserved: a.motionObserved,
     };
     sight.analysisAt = Date.now();
     publish();
