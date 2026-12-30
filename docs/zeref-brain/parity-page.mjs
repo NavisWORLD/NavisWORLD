@@ -2,6 +2,7 @@
 // 9 saved prompts, token for token against the torch ground truth (parity-reference.json).
 // Measure-only: it never changes which build or setting the chat page uses.
 import { ort, readManifest, modelBytes, verifiedTokenizer } from './brain.mjs';
+import { reply } from './core.mjs';
 import { replayPair } from './replay-pair.mjs';
 import {collectDeviceInputs,planModelPreflight,preflightText} from '../model-preflight.mjs?v=1';
 
@@ -41,8 +42,8 @@ export async function runReplay(onPhase = () => {}) {
       for (const g of ref.greedy) {
         onPhase(b.name + ' / ' + setting + ': ' + JSON.stringify(g.text.slice(0, 32)));
         const t0 = performance.now();
-        const pair = await replayPair(ort, session, b.man.dims, tok, g);
-        const r = pair.serving;
+        const r = await reply(ort, session, b.man.dims, tok, g.history, g.text);
+        const pair = await replayPair(ort, session, b.man.dims, tok, g, r);
         if (pair.frozenMatch) frozenOk++;
         if (!pair.samePrompt) pieces += pair.frozenIds.length;
         ms += performance.now() - t0; pieces += r.tokenIds.length;
