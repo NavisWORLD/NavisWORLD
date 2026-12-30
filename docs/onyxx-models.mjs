@@ -471,7 +471,7 @@ async function loadModel(entry) {
   loading = null; setPeak(false);
   document.body.classList.remove('model-loading');
   showProgress(false);
-  setStatus('Not loaded. Plain receipt: ' + entry.name + ' failed with ' + lastError + '. The page is fine and did not refresh. Saved pieces stay saved. Next step: try the smaller helper on the shelf, or Talk with Zeref alone. Nothing retries on its own.');
+  setStatus('Not loaded. Plain receipt: ' + entry.name + ' failed with ' + lastError + '. This document is still running; physical device memory is not measured. Saved pieces stay saved. Next step: try the smaller helper on the shelf, or Talk with Zeref alone. Nothing retries on its own.');
   renderShelf();
 }
 
