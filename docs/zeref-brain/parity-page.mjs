@@ -2,7 +2,7 @@
 // 9 saved prompts, token for token against the torch ground truth (parity-reference.json).
 // Measure-only: it never changes which build or setting the chat page uses.
 import { ort, readManifest, modelBytes, verifiedTokenizer } from './brain.mjs';
-import { reply } from './core.mjs';
+import { replayPair } from './replay-pair.mjs';
 import {collectDeviceInputs,planModelPreflight,preflightText} from '../model-preflight.mjs?v=1';
 
 const SETTINGS = ['disabled', 'basic', 'all']; // numThreads stays 1: GitHub Pages cannot send cross-origin isolation headers
@@ -37,19 +37,24 @@ export async function runReplay(onPhase = () => {}) {
     for (const setting of SETTINGS) {
       onPhase(b.name + ' / ' + setting + ': starting session');
       const session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: setting });
-      let ok = 0, pieces = 0, ms = 0; const diffs = [];
+      let frozenOk = 0, ok = 0, pieces = 0, ms = 0; const diffs = [];
       for (const g of ref.greedy) {
         onPhase(b.name + ' / ' + setting + ': ' + JSON.stringify(g.text.slice(0, 32)));
         const t0 = performance.now();
-        const r = await reply(ort, session, b.man.dims, tok, g.history, g.text);
+        const pair = await replayPair(ort, session, b.man.dims, tok, g);
+        const r = pair.serving;
+        if (pair.frozenMatch) frozenOk++;
+        if (!pair.samePrompt) pieces += pair.frozenIds.length;
         ms += performance.now() - t0; pieces += r.tokenIds.length;
-        const same = JSON.stringify(r.tokenIds) === JSON.stringify(g.torch_ids) && JSON.stringify(r.promptIds) === JSON.stringify(g.prompt_ids);
+        const same = pair.servingMatch;
         if (same) ok++;
-        else diffs.push({ text: g.text.slice(0, 40), at: r.tokenIds.findIndex((t, i) => t !== g.torch_ids[i]), got: r.text, want: g.reply });
+        if (!same || !pair.frozenMatch) diffs.push({
+          samePrompt: pair.samePrompt, frozenMatch: pair.frozenMatch, frozenReply: pair.frozenText,
+          exportPromptTokens: g.prompt_ids.length, servingPromptTokens: r.promptIds.length, text: g.text.slice(0, 40), at: r.tokenIds.findIndex((t, i) => t !== g.torch_ids[i]), got: r.text, want: g.reply });
       }
       await session.release();
       result.runs.push({ build: b.name, published: true, onnx_sha256: b.man.onnx.sha256, bytes: b.man.onnx.bytes,
-        setting, match: ok + '/' + ref.greedy.length, ms_per_piece: +(ms / Math.max(1, pieces)).toFixed(1), diffs });
+        setting, frozenMatch: frozenOk + '/' + ref.greedy.length, match: ok + '/' + ref.greedy.length, ms_per_piece: +(ms / Math.max(1, pieces)).toFixed(1), diffs });
     }
   }
   return result;
@@ -60,10 +65,10 @@ $('go').addEventListener('click', async () => {
   try {
     const res = await runReplay((t) => { $('phase').textContent = t + '…'; });
     for (const r of res.runs) {
-      if (!r.published) { row([r.build, '-', 'not published on this site', '-', '-']); continue; }
+      if (!r.published) { row([r.build, '-', 'not published on this site', '-', '-', '-']); continue; }
       const full = r.match.split('/')[0] === r.match.split('/')[1];
       row([r.build + ' (' + (r.bytes / 1e6).toFixed(1) + ' MB)', 'wasm · opt ' + r.setting + ' · 1 thread', r.match, String(r.ms_per_piece),
-        r.diffs.length ? r.diffs[0].text + ' @ piece ' + r.diffs[0].at : '-'], full ? 'ok' : 'bad');
+        r.diffs.length ? r.diffs[0].text + (r.diffs[0].samePrompt ? ' @ piece ' + r.diffs[0].at : ' (prompt changed)') : '-'], full && !r.diffs.length ? 'ok' : 'bad');
     }
     $('phase').textContent = 'done';
     $('result').textContent = JSON.stringify(res, null, 1);
