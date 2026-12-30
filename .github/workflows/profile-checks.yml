@@ -57,6 +57,9 @@ jobs:
         run: |
           node scripts/test_onyxx_physics_runtime.mjs
           node scripts/test_micro_continuity.mjs
+          mkdir -p build/outer-choice-fixtures
+          OUTER_CHOICE_EVIDENCE=build/outer-choice-fixtures/shadow.jsonl node scripts/test_outer_choice.mjs
+          node scripts/test_bio_preview.mjs > build/outer-choice-fixtures/bio.json
           node scripts/test_local_skills.mjs
       - name: Zeref CNS heartbeat contract tests
         run: node scripts/test_zeref_heartbeat.mjs
