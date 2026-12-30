@@ -189,7 +189,7 @@ async function handleGenerate(msg) {
       await new Promise((r) => setTimeout(r, 0)); // chunk yield before generation
       const greedy = msg.greedy === true;
       const decoded=await decodeTeacherBounded(forceGreedy=>generator(input,{
-        max_new_tokens:bound.maxNew,do_sample:!forceGreedy,
+        max_new_tokens: bound.maxNew, do_sample: !forceGreedy,
         temperature:forceGreedy?undefined:(Number.isFinite(msg.temperature)?msg.temperature:0.7),
         top_p:forceGreedy?undefined:(Number.isFinite(msg.topP)?msg.topP:0.9),
         repetition_penalty:1.12,
