@@ -4,7 +4,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
-import json
+import json, time
 from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parents[1]/"docs"
 server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(root)))
@@ -30,7 +30,10 @@ try:
   expect(page.locator("#device-compute-toggle")).to_be_visible()
   assert page.evaluate("window.__zerefDeviceStudyReceipt??null") is None
   page.click("#device-compute-toggle")
-  page.wait_for_function("window.__zerefDeviceStudyReceipt?.parityVerified===true",timeout=25000)
+  deadline=time.monotonic()+25
+  while time.monotonic()<deadline and not page.evaluate("window.__zerefDeviceStudyReceipt?.parityVerified===true"):
+   page.wait_for_timeout(100)
+  assert page.evaluate("window.__zerefDeviceStudyReceipt?.parityVerified===true"), "Actual worker receipt did not arrive within 25 seconds"
   proposal=page.evaluate("window.__zerefDeviceStudyReceipt")
   assert proposal["workerTasks"]==1 and proposal["trainingStatus"]=="candidate_not_trained"
   taken=page.evaluate("window.__zerefTakeDeviceStudyProposal()")
