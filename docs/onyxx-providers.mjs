@@ -40,6 +40,11 @@ export const PROVIDERS = Object.freeze([
     note: 'Ollama hosts the model; its cloud API currently rejects this Pages browser origin. Use the existing backend teacher lane or an HTTPS Ollama-compatible gateway you control. Do not use a public CORS proxy.',
   }),
   Object.freeze({
+    id: 'ollama-gateway', label: 'My Ollama teaching gateway',
+    kind: 'ollama', needsKey: true, defaultEndpoint: '',
+    note: 'Connect your own trusted HTTPS teacher gateway. Enter its separate gateway token, never your Ollama Cloud key. Only the public lesson you type is sent. No other conversation or device signals.',
+  }),
+  Object.freeze({
     id: 'openai-compatible', label: 'OpenAI-compatible API (my API key)',
     kind: 'openai', needsKey: true, defaultEndpoint: 'https://api.openai.com/v1',
     note: 'Any service speaking the OpenAI chat format. Your key, your account, your bill if it has one.',
@@ -143,7 +148,8 @@ export function validateEndpoint(settings) {
     return 'Use https, or http only for localhost on your own computer.';
   }
   if (url.search || url.hash) return 'Use a base endpoint without query or fragment.';
-  if(p.id==='ollama-cloud' && (url.origin!=='https://ollama.com'||url.pathname!=='/'))return 'For official Ollama Cloud use https://ollama.com; for your own gateway select Ollama server.';
+  if(p.id==='ollama-cloud' && (url.origin!=='https://ollama.com'||url.pathname!=='/'))return 'For official Ollama Cloud use https://ollama.com; for your own gateway select My Ollama teaching gateway.';
+  if(p.id==='ollama-gateway' && url.hostname==='ollama.com')return 'Add your own gateway address, not the official Ollama Cloud address.';
   if (url.username || url.password) return 'Do not put a key in the address. Use the key field.';
   return '';
 }
@@ -396,9 +402,9 @@ if (typeof document !== 'undefined') {
       els.endpoint.disabled = p.kind === 'local';
       els.keyRow.hidden = !p.needsKey && p.id !== 'custom';
       els.key.value = loadProviderKey(storage, p.id, settings.endpoint) ? 'saved-on-this-device' : '';
-      els.key.placeholder = p.needsKey ? 'Paste your API key' : 'API key (optional)';
+      els.key.placeholder = p.id==='ollama-gateway'?'Separate gateway token':p.needsKey ? 'Paste your API key' : 'API key (optional)';
       els.note.textContent = p.note
-        + ' Your key is stored only in this browser on this device, sent only to the provider you chose, never in a web address, never logged. Clear it any time.';
+        + (p.id==='ollama-gateway'?' The gateway token stays on this device and is sent only to your selected gateway. Clear it any time.':' Your key is stored only in this browser on this device, sent only to the provider you chose, never in a web address, never logged. Clear it any time.');
       els.model.value = settings.model || '';
     };
     const persist = () => {
@@ -432,6 +438,7 @@ if (typeof document !== 'undefined') {
         els.status.textContent = 'Local free models need no key. Pick one in the Models tab; SmolLM2 runs on this device.';
         return;
       }
+      if(settings.providerId==='ollama-gateway'&&!loadProviderKey(storage,settings.providerId,settings.endpoint)){els.status.textContent='Enter your separate gateway token first.';return;}
       els.status.textContent = 'Asking the provider for its model list...';
       try {
         const models = await listModels(settings, loadProviderKey(storage, settings.providerId, settings.endpoint));
@@ -448,6 +455,7 @@ if (typeof document !== 'undefined') {
       const problem = validateEndpoint(settings);
       if (problem) { els.status.textContent = problem; return; }
       if (providerById(settings.providerId).kind==='local'){els.status.textContent='Pick a free local teacher in the model shelf.';return;}
+      if(settings.providerId==='ollama-gateway'&&!loadProviderKey(storage,settings.providerId,settings.endpoint)){els.status.textContent='Enter your separate gateway token first.';return;}
       if (!settings.model) { els.status.textContent = 'Add a model name first, or test the connection to list models.'; return; }
       const prompt = els.prompt.value.trim();
       if (!prompt) { els.status.textContent = 'Write a test prompt first.'; return; }

@@ -128,3 +128,16 @@ assert.ok(giant.receipt.residentTokensEstimate<=512);
 assert.ok(giant.messages.at(-1).content.endsWith('LAST QUESTION'));
 assert.ok(giant.receipt.residentTruncatedChars>0);
 assert.equal(giant.receipt.dropped,0);
+
+const gateway={providerId:'ollama-gateway',endpoint:'https://my-gateway.example',model:'fixture:1'};
+assert.ok(PROVIDERS.some(p=>p.id==='ollama-gateway'&&p.needsKey));
+assert.equal(validateEndpoint(gateway),'');
+assert.ok(validateEndpoint({...gateway,endpoint:'https://ollama.com'}).includes('own gateway'));
+assert.equal(loadProviderKey(st,'ollama-gateway',gateway.endpoint),'');
+saveProviderKey(st,'ollama-gateway','fixture-gateway-token',gateway.endpoint);
+assert.equal(loadProviderKey(st,'ollama-gateway',gateway.endpoint),'fixture-gateway-token');
+assert.equal(loadProviderKey(st,'ollama-gateway','https://other.example'),'');
+assert.equal(loadProviderKey(st,'ollama-cloud','https://ollama.com'),'SECRET-KEY-123');
+assert.equal(listModelsRequest(gateway,'fixture-gateway-token').init.headers.Authorization,'Bearer fixture-gateway-token');
+assert.ok(!listModelsRequest(gateway,'fixture-gateway-token').url.includes('fixture-gateway-token'));
+assert.equal(providerLessonCandidate(gateway,'Explain phases of the Moon.','The Moon reflects sunlight.').trainingStatus,'candidate_not_trained');

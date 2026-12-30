@@ -17,7 +17,7 @@ try:
   page.route("https://**/*",lambda route:route.fulfill(status=503,body=""))
   requests=[]
   def teacher(route):
-   requests.append({"method":route.request.method,"url":route.request.url,"body":route.request.post_data})
+   requests.append({"method":route.request.method,"url":route.request.url,"body":route.request.post_data,"auth":route.request.headers.get("authorization")})
    headers={"access-control-allow-origin":origin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type,authorization"}
    if route.request.method=="OPTIONS": route.fulfill(status=204,headers=headers)
    elif route.request.url.endswith("/api/tags"):route.fulfill(status=200,headers=headers,json={"models":[{"name":"fixture-teacher:1"}]})
@@ -44,9 +44,13 @@ try:
   assert page.evaluate("window.__zerefDeviceCompute.activeWorkers")==0
   page.locator("#advanced-providers > summary").click()
   expect(page.locator("#provider-select option").first).to_be_attached()
-  page.select_option("#provider-select","ollama-local")
+  page.select_option("#provider-select","ollama-gateway")
   page.fill("#provider-endpoint","https://teacher.test")
   page.fill("#provider-model","fixture-teacher:1")
+  page.click("#provider-test")
+  expect(page.locator("#provider-status")).to_contain_text("separate gateway token")
+  page.fill("#provider-key","fixture-gateway-token")
+  page.locator("#provider-key").press("Tab")
   page.click("#provider-test")
   expect(page.locator("#provider-status")).to_contain_text("Connected",timeout=10000)
   page.fill("#provider-prompt","Explain photosynthesis.")
@@ -54,6 +58,8 @@ try:
   expect(page.locator("#provider-status")).to_contain_text("Teacher candidate saved locally",timeout=20000)
   saved=page.evaluate("localStorage.getItem('zeref-pending-teacher-v1')")
   assert "TEACHER_NOT_BEAST_VOICE" in saved and "Plants use light" in saved
+  assert "fixture-gateway-token" not in saved
+  assert all(r["auth"]=="Bearer fixture-gateway-token" for r in requests if r["method"]!="OPTIONS")
   assert any(r["method"]=="POST" and "Explain photosynthesis." in (r["body"] or "") for r in requests)
   assert not any("private" in (r["body"] or "").lower() for r in requests)
   assert page.evaluate("window.__cloudDeviceDocument===true")
