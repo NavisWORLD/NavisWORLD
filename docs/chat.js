@@ -956,10 +956,10 @@
     if (failure && detail && !detail.open) detail.open = true;
   }
   async function hasCached(man) {
-    try { const m=await import('./model-preflight.mjs?v=profile2-chunks1-pages1'); return await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href))===man.onnx.bytes; } catch { return false; }
+    try { const m=await import('./model-preflight.mjs?v=profile2-chunks1-pages1-range1'); return await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href))===man.onnx.bytes; } catch { return false; }
   }
   async function pinnedPreflight(man) {
-    const m = await import('./model-preflight.mjs?v=profile2-chunks1-pages1');
+    const m = await import('./model-preflight.mjs?v=profile2-chunks1-pages1-range1');
     // Stale saved copies go before the space check, with a plain
     // receipt. A fresh download needs the space, so saved teacher
     // copies go too; a saved brain only needs old pins cleaned.
@@ -1106,7 +1106,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1118,7 +1118,7 @@
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
         ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser did not confirm a complete saved copy; verified saved chunks can resume next wake.' : '.');
       if (b.from === 'download') bLine.textContent += ' Verified chunks: ' + b.resumedChunks + ' resumed, ' + b.downloadedChunks + ' downloaded.';
-      if(b.cacheStats){const c=b.cacheStats;bLine.textContent+=' Storage pages: '+mb(c.savedBytes||0)+' of '+mb(manifest.onnx.bytes)+' saved, '+c.savedPages+' written, '+c.failedPages+' failed'+(c.failedPages?' ('+Object.entries(c.failures||{}).map(([k,v])=>k+': '+v).join(', ')+')':(c.opened?'':' (browser cache unavailable)'))+'.';}
+      if(b.cacheStats){const c=b.cacheStats;bLine.textContent+=' Storage pages: '+mb(c.savedBytes||0)+' of '+mb(manifest.onnx.bytes)+' saved, '+c.savedPages+' written, '+c.failedPages+' failed'+(c.failedPages?' ('+Object.entries(c.failures||{}).map(([k,v])=>k+': '+v).join(', ')+')':(c.opened?'':' (browser cache unavailable)'))+'. Verified transfer: '+mb(c.networkBytes||0)+' network payload, '+mb(c.reusedBytes||0)+' cached; '+(c.rangeRequests||0)+' completed ranges, '+(c.rangeFallbacks||0)+' fallbacks.';}
       const adaptive = b.adaptiveState || {};
       bLine.textContent += ' · Hebbian state ' + (adaptive.status === 'MIGRATED' ? 'migrated from pin ' + adaptive.previousPin + ', archived, turn ' + adaptive.turn : adaptive.restored ? 'restored, turn ' + adaptive.turn : 'new local state (' + (adaptive.status || 'not found') + (adaptive.archiveKey ? ', old state archived' : '') + ')');
       send.disabled = false;
@@ -2267,7 +2267,7 @@
     $('settings-evict-models')?.addEventListener('click',async ()=>{
       if(peakBusy()||modelResident()){alert('Stop the active model first.');return}
       if(!confirm('Delete older saved model downloads and helper copies? Zeref’s current pinned copy and conversations stay untouched.'))return;
-      try{const m=await import('./model-preflight.mjs?v=profile2-chunks1-pages1');const r=await m.evictStaleModelCaches({keepBrainSha:manifest?.onnx?.sha256,teacherMode:'all'});$('settings-storage-meter').textContent=m.evictReceiptText(r)||'No matching saved files found.'}catch{$('settings-storage-meter').textContent='Storage cleanup unavailable.'}
+      try{const m=await import('./model-preflight.mjs?v=profile2-chunks1-pages1-range1');const r=await m.evictStaleModelCaches({keepBrainSha:manifest?.onnx?.sha256,teacherMode:'all'});$('settings-storage-meter').textContent=m.evictReceiptText(r)||'No matching saved files found.'}catch{$('settings-storage-meter').textContent='Storage cleanup unavailable.'}
     });
     var hash = (location.hash || '').slice(1);
     if (aliases[hash]) open(hash, false);else if(hash==='panel-models')open('models',false);else if(hash==='panel-planetary')open('planetary',false);

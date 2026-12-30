@@ -77,3 +77,29 @@ let repairedPaged=await readVerifiedModelChunks(large,base,()=>{},{fetcher:fetch
 assert.equal(repairedPaged.resumedChunks,1);assert.equal(repairedPaged.downloadedChunks,1);assert.equal(hash(repairedPaged.bytes),hash(all));
 assert.ok(partialFailure.cacheStats.failedPages===3&&partialFailure.cacheStats.failures.Error===3);
 console.log('Bounded storage pages: entry-ceiling fixture, zero-fetch warm load and corrupt page fail-closed PASS');
+
+// Real Pages returned HTTP 206 with exact Content-Range for a public ONNX
+// part. Reuse partial 4 MiB cache pages even if a whole part did not fit.
+const missing=[...pageStore.keys()].find(x=>x.includes('part=0')&&x.includes('page=1'));
+pageStore.delete(missing);
+let rangeCalls=[];
+const rangeFetcher=async(u,init)=>{
+  const idx=u.pathname.endsWith('large0')?0:1,src=largeData[idx];
+  if(!init.headers?.Range){rangeCalls.push('full');return new Response(src);}
+  const [,lo,hi]=init.headers.Range.match(/bytes=(\d+)-(\d+)/).map(Number);
+  rangeCalls.push([idx,lo,hi]);
+  return new Response(src.slice(lo,hi+1),{status:206,headers:{'Content-Range':'bytes '+lo+'-'+hi+'/'+src.length}});
+};
+const mixed=await readVerifiedModelChunks(large,base,()=>{},{fetcher:rangeFetcher,storage:limited});
+assert.deepEqual(rangeCalls,[[0,4*1024*1024,8*1024*1024-1]]);
+assert.equal(mixed.cacheStats.networkBytes,4*1024*1024);assert.equal(mixed.cacheStats.reusedBytes,all.length-4*1024*1024);
+assert.equal(mixed.cacheStats.rangeRequests,1);assert.equal(mixed.cacheComplete,true);assert.equal(hash(mixed.bytes),hash(all));
+const wrongKey=[...pageStore.keys()].find(x=>x.includes('part=0')&&x.includes('page=0'));
+pageStore.get(wrongKey)[0]^=1;pageStore.delete(missing);rangeCalls=[];
+const repairedMixed=await readVerifiedModelChunks(large,base,()=>{},{fetcher:rangeFetcher,storage:limited});
+assert.equal(repairedMixed.cacheStats.rangeFallbacks,1);
+assert.equal(rangeCalls.at(-1),'full');assert.equal(hash(repairedMixed.bytes),hash(all));
+pageStore.delete(missing);rangeCalls=[];
+const noRange=await readVerifiedModelChunks(large,base,()=>{},{fetcher:async(u,init)=>{rangeCalls.push(init.headers?.Range||'full');return new Response(largeData[u.pathname.endsWith('large0')?0:1]);},storage:limited});
+assert.equal(rangeCalls.length,1);assert.equal(noRange.cacheStats.networkBytes,largeData[0].length);assert.equal(hash(noRange.bytes),hash(all));
+console.log('Partial cache exact-range reuse, mixed corruption full fallback, Range-ignored full response PASS');
