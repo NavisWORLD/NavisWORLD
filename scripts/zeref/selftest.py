@@ -292,9 +292,13 @@ bman = json.loads((brain_dir / "manifest.json").read_text(encoding="utf-8"))
 _chat_fetches = set(re.findall(r"fetch\((\w+)", js))
 check("beastboxcosmos" not in js and "beastboxcosmos" not in bjs and "beastboxcosmos" not in cjs and _chat_fetches == {"bust"} and all(n in js for n in ("fetchFresh(FEED)", "fetchFresh(LIVE)", "fetchFresh(DIARY_URL)", "fetchFresh(PIN_URL)", "fetchFresh(LATEST_URL)", "fetchFresh(META_URL)", "fetchFresh(LESSON_URL)"))
       and "zeref-brain/brain.mjs?v=lean2" in js, "Pages chat runs his brain in the browser; only live.json, the direct diary and pin sources, feed counts, the latest clean landed lesson row, and the compact verified Onyxx snapshot + metadata are fetched; never the old door")
-check("failed its sha256 check" in bjs and "sha256Hex(bytes.subarray(off, off + ch.bytes))" in bjs and "createObjectURL" not in bjs and "new Blob(" not in bjs and "tokenizer failed its sha256 check" in bjs
-      and "new URL(ch.file, BASE)" in bjs and "new URL(man.tokenizer.file, BASE)" in bjs
-      and "RELEASE_BASE" not in bjs,
+chunks_js = (brain_dir / "verified-model-chunks.mjs").read_text(encoding="utf-8")
+check("readVerifiedModelChunks(man, BASE" in bjs and "validateChunkManifest(man)" in bjs
+      and "failed its sha256 check" in chunks_js and "hashBytes(view)" in chunks_js
+      and "hashBytes(bytes)" in chunks_js and "rebuilt brain sha256 mismatch" in chunks_js
+      and "new URL(ch.file,root)" in chunks_js and "new URL(man.tokenizer.file, BASE)" in bjs
+      and "tokenizer failed its sha256 check" in bjs
+      and all(term not in bjs + chunks_js for term in ("createObjectURL", "new Blob(", "RELEASE_BASE")),
       "brain files load from the same-origin Pages asset path and remain sha256-checked before use")
 _pin_steps = bman.get("provenance", {}).get("training_steps")
 check(isinstance(_pin_steps, int) and len(bman.get("provenance", {}).get("checkpoint_sha256", "")) == 64
