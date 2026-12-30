@@ -55,3 +55,25 @@ assert.equal(noCache.resumedChunks,0);assert.equal(noCache.cacheComplete,false);
 const denyWrite={async keys(){return ['zeref-verified-parts-v1']},async open(){return {async keys(){return []},async match(){return undefined},async put(){throw Error('quota')}}}};
 const partialFailure=await readVerifiedModelChunks(man,base,()=>{},{fetcher:ok,storage:denyWrite});assert.equal(partialFailure.cacheComplete,false);assert.equal(partialFailure.downloadedChunks,3);
 console.log('Verified model chunk stream/resume: exact 3-part SHA, interrupted retry, corrupt cache rejection, abort, manifest bounds and cache isolation PASS');
+
+// Live cloud-browser observed only the 17.5 MB final release chunk resume;
+// four 47.2 MB entries did not persist. Model an entry ceiling (not a claim
+// that this is the actual browser's quota) and prove bounded paging recovers.
+const largeData=[new Uint8Array(11*1024*1024),new Uint8Array(6*1024*1024)];
+largeData[0].fill(1);largeData[1].fill(2);
+const all=new Uint8Array(largeData[0].length+largeData[1].length);all.set(largeData[0]);all.set(largeData[1],largeData[0].length);
+const large={onnx:{bytes:all.length,sha256:hash(all),chunks:largeData.map((b,i)=>({file:'large'+i,bytes:b.length,sha256:hash(b)}))}};
+const pageStore=new Map();let pageWrites=0,network=0;
+const limited={async keys(){return ['zeref-verified-parts-v1'];},async open(){return {async keys(){return [...pageStore.keys()].map(url=>({url}));},async match(k){let v=pageStore.get(k);return v?new Response(v,{headers:{'content-length':String(v.length)}}):undefined;},async put(k,r){let v=new Uint8Array(await r.arrayBuffer());if(v.length>5*1024*1024)throw new DOMException('entry too large','QuotaExceededError');pageWrites++;pageStore.set(k,v);},async delete(k){return pageStore.delete(typeof k==='string'?k:k.url);}};}};
+const fetchLarge=async u=>{network++;return new Response(largeData[u.pathname.endsWith('large0')?0:1]);};
+let firstLoad=await readVerifiedModelChunks(large,base,()=>{},{fetcher:fetchLarge,storage:limited});
+assert.equal(firstLoad.cacheStats.savedPages,5);assert.equal(firstLoad.cacheStats.failedPages,0);
+assert.equal(firstLoad.cacheStats.savedBytes,all.length);assert.equal(firstLoad.cacheComplete,true);assert.equal(network,2);assert.equal(pageWrites,5);
+let secondLoad=await readVerifiedModelChunks(large,base,()=>{},{fetcher:fetchLarge,storage:limited});
+assert.equal(secondLoad.resumedChunks,2);assert.equal(secondLoad.downloadedChunks,0);assert.equal(network,2);assert.equal(hash(secondLoad.bytes),hash(all));
+let corruptPage=[...pageStore.keys()].find(x=>x.includes('part=0')&&x.includes('page=1'));
+pageStore.get(corruptPage)[0]^=1;
+let repairedPaged=await readVerifiedModelChunks(large,base,()=>{},{fetcher:fetchLarge,storage:limited});
+assert.equal(repairedPaged.resumedChunks,1);assert.equal(repairedPaged.downloadedChunks,1);assert.equal(hash(repairedPaged.bytes),hash(all));
+assert.ok(partialFailure.cacheStats.failedPages===3&&partialFailure.cacheStats.failures.Error===3);
+console.log('Bounded storage pages: entry-ceiling fixture, zero-fetch warm load and corrupt page fail-closed PASS');
