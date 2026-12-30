@@ -166,3 +166,14 @@ jobs:
         run: |
           node scripts/test_growth_memory.mjs
           python scripts/test_mobile_residency.py
+      - name: Native worker isolation and Pythia handoff
+        run: |
+          node scripts/test_isolated_session.mjs
+          python scripts/test_native_worker_handoff.py
+      - name: Retain labeled outer-choice fixtures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: outer-choice-fixtures
+          path: build/outer-choice-fixtures/
+          if-no-files-found: error
