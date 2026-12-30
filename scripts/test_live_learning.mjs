@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  classifyLiveIntent, extractOwnerCorrection, correctionContext,
+  classifyLiveIntent, extractOwnerCorrection, correctionContext, bindOwnerCorrection,
   detectLearningSignals, planAutonomousStudy, screenStudyCandidate,
   liveLearningReceipt,
 } from '../docs/zeref-brain/live-learning.mjs';
@@ -48,7 +48,18 @@ assert.match(plan.prompt, /HER54 tick receipt: 12/);
 assert.match(plan.prompt, /cond62 present slots receipt: 44\/62/);
 assert.equal(screenStudyCandidate('User: Heya. Zeref: Hello Cory. Rawr.').accepted, true);
 assert.equal(screenStudyCandidate('I am Zeref. Rawr.').accepted, false);
-assert.match(liveLearningReceipt({ correction, signals }), /queued TAUGHT/);
+const sourceTurn={identity:'bb-deada969',hash:'a'.repeat(64),sequence:7};
+const provenance={training_steps:59504,checkpoint_sha256:'b'.repeat(64)};
+const linked=bindOwnerCorrection(correction,sourceTurn,provenance);
+assert.equal(linked.content.sourceTurnHash,sourceTurn.hash);
+assert.equal(linked.content.sourceTurnSequence,7);
+assert.equal(linked.content.sourceCheckpointSha256,provenance.checkpoint_sha256);
+assert.equal(linked.metadata.checkpointSha256,provenance.checkpoint_sha256);
+assert.equal(bindOwnerCorrection(correction,null,provenance),null);
+assert.equal(bindOwnerCorrection(correction,{...sourceTurn,identity:'guest'},provenance),null);
+assert.equal(bindOwnerCorrection(correction,sourceTurn,{...provenance,checkpoint_sha256:'unknown'}),null);
+assert.match(liveLearningReceipt({ correction, signals }), /not queued/);
+assert.match(liveLearningReceipt({ correction, correctionReceipt:{hash:'c'.repeat(64)}, signals }), /queued TAUGHT locally/);
 
 // Identity/scared teacher rows do not enter greeting context.
 const teacherRows = [

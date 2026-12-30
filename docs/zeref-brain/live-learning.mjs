@@ -69,9 +69,23 @@ export function extractOwnerCorrection(value) {
   };
 }
 
+// Produce a correction event only after a real native turn is persisted.
+export function bindOwnerCorrection(correction, sourceTurn, provenance) {
+  const hex = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+  const step=provenance?.training_steps, checkpoint=provenance?.checkpoint_sha256;
+  if(correction?.label!=='TAUGHT'||correction.source!=='zeref-owner-talk'
+    ||sourceTurn?.identity!=='bb-deada969'||!hex(sourceTurn.hash)
+    ||!Number.isSafeInteger(sourceTurn.sequence)||sourceTurn.sequence<1
+    ||!Number.isSafeInteger(step)||step<1||!hex(checkpoint))return null;
+  const link={sourceTurnHash:sourceTurn.hash,sourceTurnSequence:sourceTurn.sequence};
+  return {content:{...correction,...link,sourceCheckpointSha256:checkpoint},
+    metadata:{source:'zeref-owner-talk',trainingStatus:'queued_training_pool',
+      checkpointStep:step,checkpointSha256:checkpoint,...link}};
+}
+
 export function correctionContext(row) {
   if (!row || row.label !== 'TAUGHT') return '';
-  return '[TAUGHT | owner Talk correction | source: Cory on this device | queued for training pool] '
+  return '[TAUGHT | owner Talk correction | source: device teaching | pending local chain] '
     + 'When Cory says "' + cleanPhrase(row.trigger, 80) + '", the taught answer is "'
     + cleanPhrase(row.assistant, 180) + '". Learn it and answer in your own words.';
 }
@@ -182,11 +196,15 @@ export function screenStudyCandidate(text) {
   };
 }
 
-export function liveLearningReceipt({ correction = null, signals = null, study = null } = {}) {
+export function liveLearningReceipt({ correction = null, correctionReceipt = null, signals = null, study = null } = {}) {
   const parts = [];
   if (correction) {
-    parts.push('live learning: owner correction queued TAUGHT (' + correction.kind
-      + '), immediate labelled context plus Hebbian update, training pool queued');
+    if(correctionReceipt && /^[a-f0-9]{64}$/.test(correctionReceipt.hash||''))
+      parts.push('live learning: owner correction queued TAUGHT locally (' + correction.kind
+        + '), source turn and checkpoint linked; correction hash '+correctionReceipt.hash
+        + '; training not applied until verified landing and optimizer receipts');
+    else parts.push('live learning: TAUGHT context supplied ('+correction.kind
+      +'), correction not queued: source or persistence unverified');
   }
   if (signals && signals.needsStudy) {
     parts.push('live learning: confusion/loop measured (intent ' + signals.intent
