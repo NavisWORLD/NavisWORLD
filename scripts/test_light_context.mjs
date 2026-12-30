@@ -275,7 +275,11 @@ assert.ok(!index.includes('No teacher assist loaded'));
 assert.match(index, /chat\.js\?v=devicewire1/);
 const worker = readFileSync(new URL('../docs/onyxx-model-worker.js', import.meta.url), 'utf8');
 assert.match(worker, /msg\.greedy === true/);
-assert.match(worker, /Math\.min\(msg\.maxNew \|\| 48, 96\)/);
+assert.match(worker, /boundHelperInput\(\{tokenizer:generator\.tokenizer/);
+assert.match(worker, /max_new_tokens: bound\.maxNew/);
+const exactBudget=readFileSync(new URL('../docs/onyxx-helper-context.mjs', import.meta.url), 'utf8');
+assert.match(exactBudget, /Math\.min\(Math\.max\(1,Math\.floor\(Number\(maxNew\)\|\|48\)\),96,/);
+assert.match(exactBudget, /inputTokens\+reply\+reserve>limit/);
 
 
 // Refresh loop audit (2026-12-22, nonstop refresh even on a 14M model):
