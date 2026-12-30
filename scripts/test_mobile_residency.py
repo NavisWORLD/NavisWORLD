@@ -50,6 +50,29 @@ try:
              r.stats.messageCount!==120||!r.stats.foldedContinuity.accountingOk) throw Error('memory continuity');
           return r.stats;
         }""")
+        # A widened pin can exceed the ordinary physical-phone estimate.
+        # Prove the real default safety refusal before opting this *desktop
+        # Chromium fixture* into its explicit, larger host budget. Never
+        # alter runtime budget constants or claim physical Safari success.
+        plan = page.evaluate("""async () => {
+          const m=await import('./model-preflight.mjs?v=profile2-chunks1');
+          const man=await (await fetch('./zeref-brain/manifest.json')).json();
+          return m.planModelPreflight({...await m.collectDeviceInputs(),isIOS:true,
+              hostConsent:false,kind:'pinned',device:'wasm',
+              modelBytes:man.onnx.bytes,cachedBytes:0,contextTokens:448});
+        }""")
+        if not plan["allowed"]:
+            page.locator("#brain-go").click(timeout=30000)
+            expect(page.locator("#brain-line")).to_contain_text("could not start at preflight",timeout=15000)
+            expect(page.locator("#send")).to_be_disabled()
+            assert "above this device budget" in page.locator("#brain-line").text_content()
+            assert not navigations and not crashes
+            page.click("#settings-open")
+            expect(page.locator("#device-compute-toggle")).to_have_attribute("aria-pressed","false")
+            page.click("#device-compute-toggle")
+            expect(page.locator("#device-compute-toggle")).to_have_attribute("aria-pressed","true")
+            page.click("#settings-close")
+            print("MOBILE_DEFAULT_REFUSED", json.dumps({"peak":plan["peakMB"],"budget":plan["budgetMB"],"fixtureExplicitHostConsent":True,"physicalDevice":False}),flush=True)
         for n in range(2):
             start = monotonic()
             page.locator("#brain-go").click(timeout=30000)
