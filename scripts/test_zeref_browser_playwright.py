@@ -505,14 +505,22 @@ try:
         print("COND62_REPLAY=" + json.dumps(result["signalReplay"]), flush=True)
 
         page.reload(wait_until="networkidle", timeout=60000)
-        persisted = page.evaluate("""async () => {
+        # The local HTTP fixture is immutable for this test. A concurrent
+        # backend promotion can change EXPECTED_PIN before Pages exports the
+        # new mouth. Restore the actual verified model, not the announced pin.
+        # Independent manifest parity workflows still check publication.
+        persisted = page.evaluate("""async (expected) => {
           const adaptive = await import('./zeref-brain/adaptive-state.mjs');
           const state = await adaptive.restoreHebbianFastState({ expectedCheckpointPin: 48304 });
-          const manifest = await (await fetch('./zeref-brain/manifest.json')).json();
-          const actual = await adaptive.restoreHebbianFastState({sessionKey:'inference-effect-test',expectedCheckpointPin:48304,
-            expectedCheckpointSha256:manifest.provenance.checkpoint_sha256});
-          if (manifest.conditioning?.dimensions === 62 && (actual.status !== 'OK' || actual.stepCount !== 2 || actual.checkpointSha256!==manifest.provenance.checkpoint_sha256))
-            throw Error('real model fast weights did not survive reload');
+          const manifest = await (await fetch('./zeref-brain/manifest.json', {cache:'no-store'})).json();
+          if (manifest.provenance.training_steps !== expected.step ||
+              manifest.provenance.checkpoint_sha256 !== expected.checkpointSha)
+            throw Error('served checkpoint changed during reload fixture');
+          const actual = await adaptive.restoreHebbianFastState({sessionKey:'inference-effect-test',expectedCheckpointPin:expected.step,
+            expectedCheckpointSha256:expected.checkpointSha});
+          if (manifest.conditioning?.dimensions === 62 && (actual.status !== 'OK' || actual.stepCount !== 2 ||
+              actual.checkpointSha256 !== expected.checkpointSha || actual.sha256 !== expected.signalReplay.fastPersistence.sha256))
+            throw Error('real model fast weights did not survive reload: ' + actual.status);
           const db = await new Promise((resolve, reject) => {
             const request = indexedDB.open('zeref_session_context_v1', 5);
             request.onsuccess = () => resolve(request.result);
@@ -537,7 +545,7 @@ try:
           if (Object.keys(localStorage).length !== 0) throw new Error('localStorage is not empty after reload');
           return { state: state.status, turn: state.stepCount, transcriptIdentity: record.sessionKey, actualFastState:actual.status, actualFastTurn:actual.stepCount,
             experimentalEntries: experimentalCheck.checked };
-        }""".replace("48304", str(EXPECTED_PIN)))
+        }""".replace("48304", str(EXPECTED_PIN)), result)
         if errors:
             raise AssertionError("browser console errors: " + " | ".join(errors))
         print(json.dumps({"browser": result, "reload": persisted, "consoleErrors": errors}, sort_keys=True))
