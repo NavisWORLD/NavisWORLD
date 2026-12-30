@@ -85,6 +85,8 @@
   let liveLearningStudyCount = 0;
   let liveLearningStudyTimer = null;
   let studyBusy = false;
+  // Availability only, never starts a model or a study. Shadow policy cannot call the handlers.
+  window.__zerefShadowChoiceCapabilities=()=>({native:!!brain,study:!!brain&&!busy&&!loading&&!releasing&&!deviceStopPending&&!document.hidden});
   let lastLiveLearningStudyAt = 0;
   async function loadLiveLearning() {
     if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1');
@@ -1736,6 +1738,7 @@
       let correctionReceipt = null;
       let liveSignals = liveSignalsBefore;
       let liveStudyPlan = null;
+      let outerChoice = null;
       try {
         const live = await loadLiveLearning();
         liveSignals = live.detectLearningSignals({
@@ -1758,6 +1761,11 @@
             correctiveEducation: 'queue dialogue corrective curriculum: exact recent repeated form' };
         }
         liveSignals.repetitionReceipt = repetitionReceipt;
+        if(memoryReceipt?.hash)try{
+          const choice=await import("./zeref-brain/outer-choice.mjs");
+          const values=choice.turnFeatures({signals:liveSignals,correction:liveCorrection,adaptive:r.adaptiveState,device:turnDevice});
+          outerChoice=choice.chooseOuterAction({mode:"turn",values,capabilities:{native:!!brain,study:!!brain,sense:values.sensorFreshness===1},seed:memoryReceipt.hash,source:{chainHash:memoryReceipt.hash,checkpointStep:step,tick:physicsSnapshot?.tick}});
+        }catch{/* Shadow policy never cancels existing correction/study handling. */}
         {
           await recordMemoryEvent('live_learning_event', {
             schema: live.LIVE_LEARNING_SCHEMA,
@@ -1767,7 +1775,7 @@
             prompt: text,
             response: r.text,
             trainingStatus: liveCorrection ? 'queued_training_pool' : liveSignals.needsStudy ? 'corrective_education_queued' : 'experience_record',
-            repetitionReceipt,
+            repetitionReceipt, outerChoice,
             sourceTurnHash: memoryReceipt?.hash || null,
           }, { source: 'zeref-live-learning', checkpointStep: step, parentTurnHash: memoryReceipt?.hash || null });
           liveStudyPlan = live.planAutonomousStudy({
@@ -1782,7 +1790,7 @@
           if(status)status.textContent='Native turn '+(memoryReceipt?.hash?'recorded':'storage unconfirmed')+'; '+(r.adaptiveState?.readback_verified?'fast weights verified.':'fast weight readback unconfirmed.');
         }
         window.__zerefLastLiveLearning = {
-          correction: liveCorrection, signals: liveSignals, studyPlan: liveStudyPlan,
+          correction: liveCorrection, signals: liveSignals, studyPlan: liveStudyPlan,outerChoice,
           adaptiveGrowth: r.adaptiveState?.growth || null,
           adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true,
         };
@@ -1952,6 +1960,7 @@
         const liveLine = live.liveLearningReceipt({ correction: liveCorrection, correctionReceipt, signals: liveSignals });
         if (liveLine) receiptLines.push(liveLine);
         if (liveSignals?.repetitionReceipt) receiptLines.push('Intent ' + liveSignals.intent + ' · DERIVED lexical repetition check ' + JSON.stringify(liveSignals.repetitionReceipt) + ' · not a semantic pass score');
+        if(outerChoice) receiptLines.push('Outer choice (shadow, no action executed): '+outerChoice.chosen+' · top '+outerChoice.top.map(x=>x.action+' '+x.score.toFixed(3)).join(', ')+' · consolidation gate '+(outerChoice.gate===null?'ABSENT':outerChoice.gate.toFixed(3)));
         if (liveStudyPlan) receiptLines.push('autonomous study scheduled between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
       } catch { /* receipt only */ }
       if(liveSignals?.intent==='senses'){
