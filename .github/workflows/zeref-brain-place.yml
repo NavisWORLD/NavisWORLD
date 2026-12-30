@@ -1,4 +1,4 @@
-# Zeref brain place (automated, on a 6-hour schedule).
+# Zeref brain place (automated, on a 15-minute schedule).
 #
 # Places the refreshed in-browser brain into docs/zeref-brain/ so
 # navisworld.github.io serves the new brain. It runs on a GitHub runner with
@@ -32,19 +32,19 @@
 #      the release is still pending, do not fail, do not place a
 #      partial brain. Only when the release manifest is byte-identical
 #      to the manifest on main does the run continue.
-#   2. Download the 6 brain files from release zeref-browser-brain-<pin
+#   2. Download all brain files named by the manifest from release zeref-browser-brain-<pin
 #      step> and the manifest from The-beast-box- main (raw URL).
-#   3. Verify every file's sha256 against that manifest: the 3 chunks
+#   3. Verify every file's sha256 against that manifest: all manifest chunks
 #      (size + sha, concatenated hash = manifest ONNX sha256),
 #      tokenizer.json by manifest sha, manifest.json byte-identical to
 #      main's copy, parity-reference.json by valid JSON + schema +
 #      checkpoint field (the manifest lists no sha for it). The manifest
 #      itself must match the pin step and checkpoint. Any mismatch stops
 #      the run before docs/zeref-brain/ is touched.
-#   4. Copy exactly those 6 files into docs/zeref-brain/, commit (bot
+#   4. Copy exactly those manifest-listed files into docs/zeref-brain/, commit (bot
 #      identity) and push to main. Nothing else in this repo is touched.
 #
-# Triggers: every 6 hours (matching the 006 round cadence), manual
+# Triggers: every 15 minutes, manual
 # workflow_dispatch, or push touching this file itself. (workflow_dispatch
 # alone cannot run a workflow that exists only on a feature branch: GitHub's
 # workflow index is built from the default branch, so dispatch by filename
@@ -90,42 +90,12 @@ jobs:
           echo "pin step: $PIN_STEP, served step: $SERVED_STEP"
           echo "PIN_STEP=$PIN_STEP" >> "$GITHUB_ENV"
           echo "PIN_CKPT=$PIN_CKPT" >> "$GITHUB_ENV"
-          if [ "$SERVED_STEP" -gt "$PIN_STEP" ]; then
+          # A reviewed rollback or same-step checkpoint change must also
+          # place when its exact manifest differs, regardless of step order.
+          if python scripts/verify_brain_place.py verify docs/zeref-brain build/manifest-main.json "$PIN_STEP" "$PIN_CKPT"; then
             echo "action=already" >> "$GITHUB_OUTPUT"
-            echo "served brain is newer than the live pin (step $SERVED_STEP); nothing to place"
+            echo "served manifest matches main and assets verify; nothing to place"
             exit 0
-          fi
-          if [ "$SERVED_STEP" -eq "$PIN_STEP" ]; then
-            if python - <<'PY'
-          import hashlib, json
-          from pathlib import Path
-          root = Path("docs/zeref-brain")
-          served_bytes = (root / "manifest.json").read_bytes()
-          main_bytes = Path("build/manifest-main.json").read_bytes()
-          if hashlib.sha256(served_bytes).hexdigest() != hashlib.sha256(main_bytes).hexdigest():
-              raise SystemExit(1)
-          man = json.loads(served_bytes)
-          try:
-              for c in man["onnx"]["chunks"]:
-                  b = (root / c["file"]).read_bytes()
-                  if len(b) != c["bytes"] or hashlib.sha256(b).hexdigest() != c["sha256"]:
-                      raise SystemExit(1)
-              all_bytes = b"".join((root / c["file"]).read_bytes() for c in man["onnx"]["chunks"])
-              if hashlib.sha256(all_bytes).hexdigest() != man["onnx"]["sha256"]:
-                  raise SystemExit(1)
-              tok = (root / man["tokenizer"]["file"]).read_bytes()
-              if hashlib.sha256(tok).hexdigest() != man["tokenizer"]["sha256"]:
-                  raise SystemExit(1)
-          except (OSError, KeyError, ValueError):
-              raise SystemExit(1)
-          PY
-            then
-              echo "action=already" >> "$GITHUB_OUTPUT"
-              echo "served step $SERVED_STEP manifest matches main and assets verify; nothing to place"
-              exit 0
-            else
-              echo "served manifest differs from main or local assets are stale; placing verified release"
-            fi
           fi
           TAG="zeref-browser-brain-$PIN_STEP"
           if gh release view "$TAG" --repo NavisWORLD/The-beast-box- >/dev/null 2>&1; then
@@ -153,57 +123,32 @@ jobs:
           set -Eeuo pipefail
           mkdir -p build/brain
           BASE="https://github.com/NavisWORLD/The-beast-box-/releases/download/${{ steps.compare.outputs.tag }}"
-          for f in manifest.json parity-reference.json tokenizer.json zeref-step.onnx.part00 zeref-step.onnx.part01 zeref-step.onnx.part02; do
+          # Compare step already read a manifest identical to the release.
+          # Validate names and enumerate every chunk, never hardcode a count.
+          python scripts/verify_brain_place.py files build/release-manifest.json > build/brain-files.txt
+          while IFS= read -r f; do
             curl -fSL --retry 3 -o "build/brain/$f" "$BASE/$f"
-          done
+          done < build/brain-files.txt
           curl -fSL --retry 3 -o build/brain/manifest-main.json "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-browser-brain-001/manifest.json"
           ls -l build/brain/
       - name: Verify every file against the manifest (fail closed)
         if: steps.compare.outputs.action == 'place'
         run: |
           set -Eeuo pipefail
-          python - <<'PY'
-          import hashlib, json, os
-          from pathlib import Path
-          man = json.loads(Path("build/brain/manifest-main.json").read_text())
-          p, o = man["provenance"], man["onnx"]
-          steps, ckpt = p["training_steps"], p["checkpoint_sha256"]
-          print(f"manifest on main: step {steps}, checkpoint {ckpt[:12]}, release {p['release_tag']}")
-          assert steps == int(os.environ["PIN_STEP"]), f"manifest step {steps} != pin step {os.environ['PIN_STEP']}"
-          assert ckpt == os.environ["PIN_CKPT"], "manifest checkpoint != pin checkpoint"
-          def sha(path):
-              return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-          assert sha("build/brain/manifest.json") == sha("build/brain/manifest-main.json"), "downloaded manifest differs from main"
-          total = 0
-          for c in o["chunks"]:
-              f = Path("build/brain") / c["file"]
-              assert f.stat().st_size == c["bytes"], f"{c['file']}: size {f.stat().st_size} != {c['bytes']}"
-              assert sha(f) == c["sha256"], f"{c['file']}: sha mismatch"
-              total += c["bytes"]
-              print(f"chunk OK: {c['file']} {c['bytes']} bytes sha {c['sha256'][:12]}")
-          assert total == o["bytes"], f"chunk total {total} != {o['bytes']}"
-          joined = hashlib.sha256(b"".join((Path('build/brain') / c["file"]).read_bytes() for c in o["chunks"])).hexdigest()
-          assert joined == o["sha256"], "concatenated chunks do not hash to the manifest ONNX sha256"
-          print(f"onnx OK: {o['sha256'][:12]}, {o['bytes']} bytes, {len(o['chunks'])} chunks")
-          tok = Path("build/brain/tokenizer.json")
-          assert sha(tok) == man["tokenizer"]["sha256"], "tokenizer.json sha mismatch"
-          print(f"tokenizer.json OK: {tok.stat().st_size} bytes sha {sha(tok)[:12]}")
-          pr = json.loads(Path("build/brain/parity-reference.json").read_text())
-          assert pr.get("schema") == "zeref-onnx-parity-reference-v1", f"parity schema unexpected: {pr.get('schema')}"
-          assert str(pr.get("checkpoint_sha256", "")).startswith(ckpt[:12]), "parity checkpoint field does not match the manifest checkpoint"
-          print("parity-reference.json OK: valid JSON, schema + checkpoint match")
-          PY
-      - name: Place the 6 files into docs/zeref-brain and push
+          python scripts/verify_brain_place.py verify build/brain build/brain/manifest-main.json "$PIN_STEP" "$PIN_CKPT"
+      - name: Place the verified manifest-listed files and push
         if: steps.compare.outputs.action == 'place'
         run: |
           set -Eeuo pipefail
-          cp build/brain/manifest.json build/brain/parity-reference.json build/brain/tokenizer.json \
-             build/brain/zeref-step.onnx.part00 build/brain/zeref-step.onnx.part01 build/brain/zeref-step.onnx.part02 \
-             docs/zeref-brain/
+          # Preserve other repository files. Copy and stage only the exact
+          # validated release inventory, including newly widened chunks.
+          python scripts/verify_brain_place.py files build/brain/manifest-main.json > build/brain-files.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/zeref-brain/manifest.json docs/zeref-brain/parity-reference.json docs/zeref-brain/tokenizer.json \
-                  docs/zeref-brain/zeref-step.onnx.part00 docs/zeref-brain/zeref-step.onnx.part01 docs/zeref-brain/zeref-step.onnx.part02
+          while IFS= read -r f; do
+            cp -- "build/brain/$f" "docs/zeref-brain/$f"
+            git add -- "docs/zeref-brain/$f"
+          done < build/brain-files.txt
           # Staged diff only: a bare `git status --porcelain` also lists the
           # untracked build/ dir and would defeat this check (the old
           # workflow failed red on an already-placed brain for exactly that

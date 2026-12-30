@@ -48,6 +48,8 @@ jobs:
         run: python scripts/build_workshop.py --check
       - name: Zeref door offline self-test
         run: python scripts/zeref/selftest.py
+      - name: Dynamic native brain placement manifest verification
+        run: python scripts/test_verify_brain_place.py
 
       - name: Zeref IndexedDB Hebbian state tests
         run: node scripts/test_zeref_adaptive_state.mjs
