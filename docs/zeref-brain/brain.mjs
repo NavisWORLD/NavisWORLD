@@ -5,7 +5,7 @@
 import * as ort from './ort/ort.wasm.min.mjs';
 import { createIsolatedSession } from './isolated-session.mjs';
 import { verifyLoop46 } from './loop46.mjs';
-import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs';
+import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs?v=parts-only1';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
 import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2-terminal1-fold3-skill2';
@@ -58,17 +58,6 @@ async function cachedBytes(man, onProgress) {
   return null;
 }
 
-async function storeModel(man, bytes) {
-  if (!('caches' in self)) return false;
-  try {
-    const c = await caches.open(CACHE);
-    for (const req of await c.keys()) if (!req.url.endsWith(man.onnx.sha256)) await c.delete(req); // older pins
-    await c.put(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href,
-      new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(bytes.byteLength), 'X-Zeref-Bytes': String(man.onnx.bytes) } }));
-    return true;
-  } catch { return false; }
-}
-
 // The verified ONNX bytes for a manifest (cache first when useCache,
 // else streamed download with per-chunk sha256 checks). One buffer
 // total: chunks stream into their slice of it, so resident memory
@@ -83,7 +72,7 @@ export async function modelBytes(man, onProgress = () => {}, { useCache = true, 
     const cached = await cachedBytes(man, onProgress);
     if (cached) {
       await dropVerifiedParts(man, BASE);
-      return { bytes: cached, buf: cached, blob: null, from: 'cache', resumedChunks: 0, downloadedChunks: 0 };
+      return { bytes: cached, buf: cached, blob: null, from: 'cache', resumedChunks: 0, downloadedChunks: 0, cacheComplete: true };
     }
   }
   return readVerifiedModelChunks(man, BASE, onProgress, {useCache,signal});
@@ -103,7 +92,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   const custom = opts.adaptiveStore || null;
   if(custom && (typeof custom.restore !== 'function' || typeof custom.save !== 'function' || typeof opts.sessionKey !== 'string' || !opts.sessionKey.startsWith('beast-local-'))) throw new Error('Local beast requires explicit isolated adaptive storage');
   const restoreState=custom?custom.restore:restoreHebbianFastState,saveState=custom?custom.save:saveHebbianFastState;
-  let { bytes, from, resumedChunks, downloadedChunks } = await modelBytes(man, onProgress, { signal: opts.signal || null });
+  let { bytes, from, resumedChunks, downloadedChunks, cacheComplete } = await modelBytes(man, onProgress, { signal: opts.signal || null });
   if (opts.signal && opts.signal.aborted) { bytes = null; throw new Error('Stopped before tokenizer'); }
   let tokenizer = await verifiedTokenizer(man);
   // The quantum-record dice (default reply mode). If the record can't be read or verified, the page says so
@@ -118,10 +107,10 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   }
   onProgress({ phase: 'starting his brain', loaded: man.onnx.bytes, total: man.onnx.bytes });
   if (opts.signal && opts.signal.aborted) { bytes = null; throw new Error('Stopped before model allocation'); }
-  // Cache once and reuse the already verified buffer. An immediate
-  // readback kept another model-sized array alive during session init.
-  const stored = from === 'cache' || await storeModel(man, bytes);
-  if(stored)await dropVerifiedParts(man, BASE);
+  // The ordered, digest-addressed verified parts are the saved model.
+  // Do not build another 206 MB Response before the isolated WASM session.
+  // The previous full-file cache remains readable for existing saved pins.
+  const stored = cacheComplete === true;
   await new Promise(resolve => setTimeout(resolve, 0));
   if (opts.signal?.aborted) { bytes = null; throw new Error('Stopped before session build'); }
   // Leanest session build on a phone: WASM only, graph optimizer off,
