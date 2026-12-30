@@ -7,7 +7,8 @@
 // guest shelf, no worker, and no model, so it is safe at the Talk peak.
 // Values come from pollers the page already runs. A value the page does
 // not have stays unavailable; nothing here invents a number.
-import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs?v=units3';
+import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs?v=units3-micro1';
+import {createMicroContinuityClock,microObservation,validateMicroPublicPair} from './zeref-brain/micro-continuity.mjs?v=1';
 import { selectFreshDeviceSenses } from './zeref-device-sense.mjs?v=senses2';
 
 export const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
@@ -121,3 +122,39 @@ window.__onyxxPhysicsRuntime = {
   freshSenses,
   sensorReceipt() { return {...lastDeviceSenseReceipt,observationNormalization:"device-unit-v1: MEASURED luma/motion/loudness already in [0,1]; tanh(value), same HER54 coordinates; legacy callers unchanged"}; },
 };
+
+// The visible document has one micro-continuity clock, independent of the
+// native mouth and existing study scheduler. Keep the latest verified pair
+// already delivered by Talk; there is no new network poll or sensor request.
+let microPair=null;
+let microReceipt=null;
+export const microContinuityClock=createMicroContinuityClock({
+  prepare:restorePhysicsRuntime,
+  canRun:()=>!document.hidden && !window.__zerefSafeMode && !window.__zerefPeakBusy,
+  read:now=>microObservation(microPair,currentSenses(now),liveCard(),now),
+  advance:observation=>physicsRuntime.advanceMicro(observation),
+  snapshot:()=>physicsRuntime.snapshot(),
+  persist:async block=>{
+    const {appendMemoryEvent}=await import('./zeref-brain/git-memory.mjs');
+    return appendMemoryEvent({type:'her54_micro_fold',content:block,
+      metadata:{source:'local_visible_her54_microclock',label:'DERIVED',trainingStatus:'experience_record',
+        firstMicroIndex:block.first,lastMicroIndex:block.last,foldHead:block.head,committedHebbianTokenWrites:0}});
+  },
+  onReceipt:receipt=>{
+    microReceipt=receipt;window.__zerefMicroContinuityReceipt=receipt;
+    document.dispatchEvent(new CustomEvent('zeref-micro-continuity',{detail:receipt}));
+  },
+});
+function microVisibility(){
+  if(document.hidden||window.__zerefSafeMode)microContinuityClock.pause();
+  else microContinuityClock.start();
+}
+document.addEventListener('zeref-avatar-public-receipt',event=>{
+  const next=validateMicroPublicPair(event.detail?.meta,event.detail?.cycle);
+  if(next&&(!microPair||next.meta.tick>=microPair.meta.tick))microPair=next;
+});
+document.addEventListener('visibilitychange',microVisibility);
+window.addEventListener('pagehide',()=>microContinuityClock.pause());
+window.addEventListener('pageshow',microVisibility);
+window.__onyxxPhysicsRuntime.microContinuityReceipt=()=>microReceipt;
+microVisibility();

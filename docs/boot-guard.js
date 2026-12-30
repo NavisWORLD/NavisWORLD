@@ -182,6 +182,7 @@
   window.__zerefSetPeakBusy = function (on) {
     peakCount = Math.max(0, peakCount + (on ? 1 : -1));
     window.__zerefPeakBusy = peakCount > 0;
+    if (!window.__zerefPeakBusy) loadMicroHost();
   };
   function save(clean) {
     try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), clean: !!clean, crashes: clean ? 0 : crashes })); } catch (e) { /* private mode */ }
@@ -271,6 +272,19 @@
     if (window.__zerefModelResident || window.__zerefPeakBusy) return;
     loadGroup('presence');
   });
+  // Tiny shared HER54 host only: the one second DERIVED microclock does
+  // not load a model, allocate a second mouth, fetch, or request sensors.
+  // Safe mode and hidden pages do not start it; the host owns pause/resume.
+  var microHostRequested=false;
+  function loadMicroHost(){
+    if(microHostRequested||safe||document.hidden||window.__zerefPeakBusy)return;
+    microHostRequested=true;
+    import('./her54-runtime-host.mjs?v=units3').catch(function(){microHostRequested=false;});
+  }
+  if(!safe){
+    setTimeout(loadMicroHost,2500);
+    document.addEventListener('visibilitychange',loadMicroHost);
+  }
   // Bit by bit, even on desktop: idle loads presence only, the layer
   // beside the composer. Models, settings, math, ledger, and her 3D
   // body each load on the tap that opens their section, never all at

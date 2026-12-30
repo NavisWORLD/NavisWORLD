@@ -115,6 +115,26 @@ export function createOnyxxRuntime(options = {}) {
     return advance(projected);
   }
 
+  // Visible idle microstep: reuse the existing bounded recurrence with a
+  // zero drive on already observed coordinates when their source is absent.
+  // Unobserved coordinates remain null, and no text/token feature is made up.
+  // This is a DERIVED state update, not a native model invocation or weight write.
+  function advanceMicro(observation = {}) {
+    const projected = projectObservation({ ...observation, messageBias: null }, '');
+    const inputMask = projected.map(finite);
+    const previousMask = state.map(finite);
+    if (finite(observation.ledger?.gain)) setGain(observation.ledger.gain);
+    const before = state.slice();
+    state = before.map((v, i) => {
+      if (!previousMask[i] && !inputMask[i]) return null;
+      return Math.sin(gain * (previousMask[i] ? v : 0) + (inputMask[i] ? projected[i] : 0));
+    });
+    tick += 1;
+    return { snapshot: snapshot(), inputMask, previousMask,
+      computedChannels: state.filter(finite).length,
+      deltaL2: Math.sqrt(state.reduce((sum, v, i) => sum + (finite(v) ? (v - (previousMask[i] ? before[i] : 0)) ** 2 : 0), 0)) };
+  }
+
   function feedback(text) {
     const features = hashFeatures(text, 42);
     const input = Array(54).fill(null);
@@ -160,7 +180,7 @@ export function createOnyxxRuntime(options = {}) {
       + '. Adapter mode: prompt-conditioned; no model weights changed. State=' + vector;
   }
 
-  return Object.freeze({ observe, feedback, feedbackToken, snapshot, context, setGain, restore });
+  return Object.freeze({ observe, feedback, feedbackToken, advanceMicro, snapshot, context, setGain, restore });
 }
 
 export { projectObservation };
