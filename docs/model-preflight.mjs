@@ -1,3 +1,4 @@
+import {cachedVerifiedPartBytes} from './zeref-brain/verified-model-chunks.mjs';
 // Browser model admission. Quota is origin quota, deviceMemory is coarse,
 // and neither Safari nor WebGPU exposes free RAM/thermal pressure. Unknown
 // inputs remain unknown; the conservative cap is a policy, not measured RAM.
@@ -103,11 +104,13 @@ export async function collectDeviceInputs({nav=globalThis.navigator,perf=globalT
 export async function cachedPinnedBytes(man, base, storage=globalThis.caches){
   if(!storage||!man?.onnx?.sha256)return 0;
   try{
-    if(!(await storage.keys()).includes('zeref-brain-v1'))return 0;
-    const c=await storage.open('zeref-brain-v1'),key=new URL('zeref-step.onnx?sha256='+man.onnx.sha256,base).href;
-    const hit=await c.match(key);
-    return hit&&Number(hit.headers.get('x-zeref-bytes'))===man.onnx.bytes?man.onnx.bytes:0;
-  }catch{return 0}
+    if((await storage.keys()).includes('zeref-brain-v1')){
+      const c=await storage.open('zeref-brain-v1'),key=new URL('zeref-step.onnx?sha256='+man.onnx.sha256,base).href;
+      const hit=await c.match(key);
+      if(hit&&Number(hit.headers.get('x-zeref-bytes'))===man.onnx.bytes)return man.onnx.bytes;
+    }
+  }catch{}
+  return cachedVerifiedPartBytes(man,base,storage);
 }
 export async function cachedHelperBytes(modelId,files,storage=globalThis.caches){
   if(!storage||!/^([\w.-]+)\/([\w.-]+)$/.test(modelId)||!Array.isArray(files))return 0;
@@ -165,6 +168,13 @@ export async function evictStaleModelCaches(opts={}){
             await sizeOf(cache,req);
             if(await cache.delete(req))receipt.deletedEntries+=1;
           }
+        }
+      }
+      if(name==='zeref-verified-parts-v1'&&keepBrainSha){
+        const cache=await cachesImpl.open(name);
+        for(const req of await cache.keys()){
+          let keep=false;try{keep=new URL(String(req.url||req)).searchParams.get('model')===keepBrainSha;}catch{}
+          if(!keep){await sizeOf(cache,req);if(await cache.delete(req))receipt.deletedEntries+=1;}
         }
       }
       if(name==='transformers-cache'&&teacherMode!=='none'){

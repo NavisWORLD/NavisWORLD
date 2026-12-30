@@ -31,6 +31,20 @@ async function partCache(base,model,storage){
     return cache;
   }catch{return null;}
 }
+// Header-only storage estimate for admission; not verification. The actual
+// loader rehashes all bytes before using any cached part.
+export async function cachedVerifiedPartBytes(man,base,storage=globalThis.caches){
+  try{
+    const spec=validateChunkManifest(man);
+    if(!storage||!(await storage.keys()).includes(PART_CACHE))return 0;
+    const cache=await storage.open(PART_CACHE),root=new URL(base);let bytes=0;
+    for(const [i,ch] of spec.chunks.entries()){
+      const hit=await cache.match(partKey(root,spec.sha256,i,ch));
+      if(hit&&Number(hit.headers?.get('content-length'))===ch.bytes)bytes+=ch.bytes;
+    }
+    return bytes;
+  }catch{return 0;}
+}
 export async function dropVerifiedParts(man,base,storage=globalThis.caches){
   if(!storage||!HEX.test(man?.onnx?.sha256||''))return;
   try{
