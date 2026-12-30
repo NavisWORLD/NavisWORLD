@@ -158,3 +158,133 @@ assert.equal(verifiedTurn.growth.applied_delta_norm, Math.sqrt(0.5));
 assert.equal((await restoreHebbianFastState({sessionKey: 'verified-test'})).sha256, verifiedTurn.sha256);
 assert.equal((await restoreHebbianFastState({sessionKey: 'other-test'})).status, 'EMPTY');
 console.log('FAST TURN DELTA AND READBACK VERIFIED');
+
+
+// A real learning turn evaluates the selected terminal token even when
+// no next token will be sampled. Preview/diagnostic decoding remains
+// unchanged. Count positions accepted by the graph, not text length.
+const terminalProbe = async (eos, commitFinalToken, conditionDiagnostics = false) => {
+  const calls = [];
+  const mock = { ...(conditionDiagnostics ? {inputNames:['condition54']} : {}), async run(inputs) {
+    const tokenIds = Array.from(inputs.ids.data, Number);
+    calls.push({ tokenIds, condition: inputs.condition54 ? Array.from(inputs.condition54.data) : null });
+    // First pass chooses lexical token 5; evaluating it yields EOS if
+    // requested. The terminal pass is deliberately not sampled.
+    const last = tokenIds.at(-1);
+    const logits = eos && last === 5
+      ? new Float32Array([0, 0, 6, 0, 0, 1, 0, 0])
+      : new Float32Array([0, 0, 0, 0, 0, 6, 0, 0]);
+    return {
+      nk:new Tensor('float32',new Float32Array(0),[1]),nv:new Tensor('float32',new Float32Array(0),[1]),
+      ns:new Tensor('float32',new Float32Array(0),[1]),
+      nfast:new Tensor('float32',Float32Array.from(inputs.fast.data,x => x+.01*tokenIds.length),[1,2,2]),
+      logits:new Tensor('float32',logits,[1,8]),
+    };
+  }};
+  const res=await generate({Tensor},mock,{
+    n_layers:1,n_heads:1,head_dim:1,state_width:1,hebbian_dim:2,bos_id:1,eos_id:2,max_seq_len:8,
+  },[1,4],{
+    maxNewTokens:eos?4:1, initialFastState:new Float32Array(4),
+    commitFinalToken, ...(conditionDiagnostics?{initialCondition54:new Array(54).fill(.1),conditionDiagnostics:true}:{}),
+  });
+  return {res,calls};
+};
+for (const eos of [false,true]) {
+  const preview = await terminalProbe(eos,false);
+  const commit = await terminalProbe(eos,true);
+  const expected = eos ? [5,2] : [5];
+  assert.deepEqual(preview.res.tokenIds,expected);
+  assert.deepEqual(commit.res.tokenIds,expected);
+  assert.deepEqual(commit.calls.map(x=>x.tokenIds),eos?[[1,4],[5],[2]]:[[1,4],[5]]);
+  assert.equal(commit.res.hebbianAccounting.selectedTokens,expected.length);
+  assert.equal(commit.res.hebbianAccounting.evaluatedSelectedTokens,expected.length);
+  assert.equal(commit.res.hebbianAccounting.evaluatedPositions,2+expected.length);
+  assert.equal(commit.res.hebbianAccounting.terminalCommitted,true);
+  assert.equal(preview.res.hebbianAccounting.terminalCommitted,false);
+  assert.equal(preview.res.hebbianAccounting.evaluatedSelectedTokens,expected.length-1);
+  assert.ok(measureFastTurn(preview.res.fastState,commit.res.fastState).applied_delta_norm>0);
+}
+const diagnostic = await terminalProbe(true,true,true);
+assert.equal(diagnostic.res.hebbianAccounting.evaluatedPositions,4);
+assert.equal(diagnostic.res.hebbianAccounting.diagnosticPositions,4);
+assert.equal(diagnostic.calls.length,6);
+assert.equal(diagnostic.res.hebbianAccounting.selectedTokens,2);
+console.log('Terminal cap and real EOS each evaluated once; scratch and diagnostic positions separate');
+
+// A stale local turn must not overwrite a later committed matrix. The
+// supplied predecessor is checked under the same readwrite transaction.
+const casKey='cas-isolated-test';
+const casState = await saveVerifiedHebbianTurn({sessionKey:casKey,checkpointPin:56624,stepCount:1,
+  before:new Float32Array(4),after:from,expectedPreviousSha256:null});
+assert.equal(casState.predecessor_checked,true);
+const newer=await saveVerifiedHebbianTurn({sessionKey:casKey,checkpointPin:56624,stepCount:2,
+  before:from,after:to,expectedPreviousSha256:casState.sha256});
+await assert.rejects(saveVerifiedHebbianTurn({sessionKey:casKey,checkpointPin:56624,stepCount:2,
+  before:from,after:new Float32Array([0,0,.5,0]),expectedPreviousSha256:casState.sha256}),/stale turn not committed/);
+const verifiedNewer=await restoreHebbianFastState({sessionKey:casKey,expectedCheckpointPin:56624,expectedLength:4});
+assert.equal(verifiedNewer.sha256,newer.sha256);
+assert.deepEqual(Array.from(verifiedNewer.fastState),Array.from(to));
+const badShape=await restoreHebbianFastState({sessionKey:casKey,expectedCheckpointPin:56624,expectedLength:9});
+assert.equal(badShape.status,'SHAPE_MISMATCH_ARCHIVED');
+assert.equal(badShape.fastState,null);
+assert.ok(badShape.archiveKey);
+assert.equal((await restoreHebbianFastState({sessionKey:casKey})).sha256,newer.sha256);
+console.log('Readwrite predecessor check refused stale state; shape mismatch archived without replacing source');
+
+
+// Bind legacy matrices to the exact verified current checkpoint via an
+// archive/readback migration of identical bytes, not a learned turn.
+const bindingKey='pin-binding-test', exactA='a'.repeat(64), exactB='b'.repeat(64);
+const legacy=await saveHebbianFastState({sessionKey:bindingKey,checkpointPin:59504,stepCount:5,fastState:from});
+const migratedExact=await restoreHebbianFastState({sessionKey:bindingKey,expectedCheckpointPin:59504,
+  expectedCheckpointSha256:exactA,expectedLength:4});
+assert.equal(migratedExact.status,'MIGRATED');
+assert.equal(migratedExact.binding,'exact');
+assert.equal(migratedExact.stepCount,5);
+assert.equal(migratedExact.checkpointSha256,exactA);
+assert.equal(migratedExact.previousCheckpointSha256,null);
+assert.equal(migratedExact.migration.legacySourceUnbound,true);
+assert.equal(migratedExact.migration.learnedTurn,false);
+assert.equal(migratedExact.migration.archive_verified,true);
+assert.equal(migratedExact.migration.readback_verified,true);
+assert.equal(migratedExact.migration.previousStateSha256,legacy.sha256);
+assert.deepEqual(Array.from(migratedExact.fastState),Array.from(from));
+assert.notEqual(migratedExact.sha256,legacy.sha256);
+const exactRecord=await restoreHebbianFastState({sessionKey:bindingKey,expectedCheckpointPin:59504,expectedCheckpointSha256:exactA,expectedLength:4});
+assert.equal(exactRecord.status,'OK');
+assert.equal(exactRecord.sha256,migratedExact.sha256);
+// A same-number/different-checkpoint request must never get that
+// matrix. Preserve it in an archive and leave the active record intact.
+const wrongExact=await restoreHebbianFastState({sessionKey:bindingKey,expectedCheckpointPin:59504,
+  expectedCheckpointSha256:exactB,expectedLength:4});
+assert.equal(wrongExact.status,'CHECKPOINT_MISMATCH_ARCHIVED');
+assert.equal(wrongExact.fastState,null);
+assert.equal(wrongExact.previousCheckpointSha256,exactA);
+assert.ok(wrongExact.archiveKey);
+assert.equal((await restoreHebbianFastState({sessionKey:bindingKey})).sha256,exactRecord.sha256);
+await assert.rejects(saveHebbianFastState({sessionKey:bindingKey,checkpointPin:59504,stepCount:6,fastState:to}),/legacy overwrite refused/);
+// A legitimate next pin can preserve compatible verified bytes by a
+// separate archive-first exact migration, not a new learning step.
+const promoted=await restoreHebbianFastState({sessionKey:bindingKey,expectedCheckpointPin:59824,
+  expectedCheckpointSha256:exactB,expectedLength:4});
+assert.equal(promoted.status,'MIGRATED');
+assert.equal(promoted.previousCheckpointSha256,exactA);
+assert.equal(promoted.checkpointSha256,exactB);
+assert.equal(promoted.stepCount,5);
+assert.deepEqual(Array.from(promoted.fastState),Array.from(from));
+assert.equal(promoted.migration.learnedTurn,false);
+const liveBound=await saveVerifiedHebbianTurn({sessionKey:bindingKey,checkpointPin:59824,checkpointSha256:exactB,
+  stepCount:6,before:promoted.fastState,after:to,expectedPreviousSha256:promoted.sha256});
+assert.equal(liveBound.readback_verified,true);
+const confirmed=await restoreHebbianFastState({sessionKey:bindingKey,expectedCheckpointPin:59824,
+  expectedCheckpointSha256:exactB,expectedLength:4});
+assert.equal(confirmed.sha256,liveBound.sha256);
+assert.deepEqual(Array.from(confirmed.fastState),Array.from(to));
+const boundStore=dbs.get('zeref_session_context_v1').get('hebbian_fast_state').records;
+const forged=boundStore.get(bindingKey);
+boundStore.set('forged-session',{...forged,sessionKey:'forged-session'});
+assert.equal((await restoreHebbianFastState({sessionKey:'forged-session'})).status,'TAMPER_DETECTED');
+boundStore.set(bindingKey,{...forged,checkpointSha256:exactA});
+assert.equal((await restoreHebbianFastState({sessionKey:bindingKey})).status,'TAMPER_DETECTED');
+boundStore.set(bindingKey,forged);
+console.log('Exact SHA binding, hash-verified legacy archive migration, same-pin collision refusal, and identity isolation verified');

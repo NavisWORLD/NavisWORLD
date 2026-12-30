@@ -7,9 +7,9 @@ import { verifyLoop46 } from './loop46.mjs';
 import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2';
+import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2-terminal1';
 import { loadRecord } from './qrec.mjs';
-import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from './adaptive-state.mjs?v=heb1';
+import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from './adaptive-state.mjs?v=heb2-terminal1-pinsha1';
 
 const BASE = new URL('./', import.meta.url);
 const CACHE = 'zeref-brain-v1';
@@ -192,17 +192,59 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   }
   const cached = stored;
   const sessionKey = custom?opts.sessionKey:'bb-deada969';
-  const restored = await restoreState({
-    sessionKey,
-    expectedCheckpointPin: man.provenance.training_steps,
-    expectedLength: man.dims.hebbian_dim * man.dims.hebbian_dim,
-  });
+  const checkpointSha256=man.provenance.checkpoint_sha256;
+  if(!custom && (typeof checkpointSha256!=='string'||!/^[a-f0-9]{64}$/.test(checkpointSha256))){
+    try{await session.release();}catch{/* refuse an unbound native mouth */}
+    throw new Error('Native fast state requires the exact manifest checkpoint SHA');
+  }
+  let restored;
+  try {
+    restored = await restoreState({
+      sessionKey,
+      expectedCheckpointPin: man.provenance.training_steps,
+      ...(!custom ? {expectedCheckpointSha256:checkpointSha256} : {}),
+      expectedLength: man.dims.hebbian_dim * man.dims.hebbian_dim,
+    });
+  } catch(error){try{await session.release();}catch{/* failed durable restoration */}throw error;}
   const restoredUsable = (restored.status === 'OK' || restored.status === 'MIGRATED')
     && restored.fastState && restored.fastState.length === man.dims.hebbian_dim * man.dims.hebbian_dim;
   let adaptiveFastState = restoredUsable
     ? restored.fastState
     : new Float32Array(man.dims.hebbian_dim * man.dims.hebbian_dim);
-  let adaptiveStepCount = restoredUsable ? restored.stepCount : 0;
+  let adaptiveStepCount = Number.isSafeInteger(restored.stepCount) ? restored.stepCount : 0;
+  let adaptiveParentSha256 = restored.sha256 ?? null;
+  // Preserve the archive/migration/refusal receipt through the first
+  // successful native turn, not just while the loading status is visible.
+  const migrationReceipt = state => state.migration??(state.archiveKey?{
+    status:state.status,archiveKey:state.archiveKey,previousPin:state.previousPin??null,
+    previousCheckpointSha256:state.previousCheckpointSha256??null,
+    checkpointSha256,matrixPreserved:false,learnedTurn:false}:null);
+  let pendingMigration=migrationReceipt(restored);
+  if (!custom && restored.status === 'TAMPER_DETECTED') {
+    try { await session.release(); } catch { /* malformed storage, no turn served */ }
+    throw new Error('Hebbian stored matrix integrity failed; refusing a silent reset');
+  }
+  // A resident mouth can be open in multiple tabs. Re-read the latest
+  // local matrix under a document-spanning lock when available, and
+  // still require predecessor compare-and-swap at the durable write.
+  let turnTail = Promise.resolve();
+  async function refreshAdaptiveState() {
+    if (custom) return;
+    const latest = await restoreState({
+      sessionKey, expectedCheckpointPin: man.provenance.training_steps,
+      expectedCheckpointSha256:checkpointSha256,
+      expectedLength: man.dims.hebbian_dim * man.dims.hebbian_dim,
+    });
+    if (latest.status === 'TAMPER_DETECTED')
+      throw new Error('Hebbian stored matrix integrity failed; refusing a silent reset');
+    const usable = (latest.status === 'OK' || latest.status === 'MIGRATED')
+      && latest.fastState?.length === man.dims.hebbian_dim * man.dims.hebbian_dim;
+    adaptiveFastState = usable ? latest.fastState
+      : new Float32Array(man.dims.hebbian_dim * man.dims.hebbian_dim);
+    adaptiveStepCount = Number.isSafeInteger(latest.stepCount) ? latest.stepCount : 0;
+    adaptiveParentSha256 = latest.sha256 ?? null;
+    pendingMigration=migrationReceipt(latest)??pendingMigration;
+  }
   return {
     manifest: man, conditioning: conditionSpec, from, cached, resumedChunks, downloadedChunks, seconds: (performance.now() - t0) / 1000,
     sha256: man.onnx.sha256, record, recordError,
@@ -213,10 +255,15 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
       archiveKey: restored.archiveKey || null,
       turn: adaptiveStepCount,
       sha256: restoredUsable ? restored.sha256 : null,
+      checkpointSha256: restored.checkpointSha256??null,
+      previousCheckpointSha256:restored.previousCheckpointSha256??null,
+      migration:pendingMigration,
     },
     decodeTokenIds: (ids) => tokenizer.decode(ids),
     countTokens: (text) => tokenizer.encode(String(text), true).length,
-    talk: async (history, text, opts = {}) => {
+    talk: (history, text, opts = {}) => {
+      const run = async () => {
+      await refreshAdaptiveState();
       const condition = conditionSpec
         ? (opts.condition ?? opts.condition54 ?? null) : null;
       if (conditionSpec && (!Array.isArray(condition)
@@ -229,8 +276,12 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
       // the spark vector already placed there, masks slots 54-61 to
       // zero unless a step_signal evaluation was passed, and freezes
       // the vector for the turn, matching training support.
+      const initialFastSha256 = await sha256Hex(adaptiveFastState);
       const result = await reply(ort, session, man.dims, tokenizer, history, text,
         { ...opts, initialFastState: adaptiveFastState,
+          // The selected terminal token has not yet traversed the graph
+          // in ordinary decoding. Flush it before persisting this turn.
+          commitFinalToken: opts.adaptiveCommit !== false,
           conditioning: conditionSpec, loop46: man.loop46 ?? null,
           initialCondition: condition,
           conditionProvider: conditionSpec
@@ -241,32 +292,61 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
             ? (opts.conditionStepSignal ?? null) : null,
           conditionDiagnostics: !!conditionSpec
             && (opts.conditionDiagnostics ?? opts.condition54Diagnostics) === true });
+      const finalFastSha256 = await sha256Hex(result.fastState);
+      const accounting = { ...result.hebbianAccounting,
+        checkpointSha256,
+        predecessorStateSha256: adaptiveParentSha256,
+        migration:pendingMigration,
+        initialFastSha256, finalFastSha256,
+        counterfactualDurableWrites: 0 };
       // Candidate study is read-only until a verified lesson is admitted.
       if (opts.adaptiveCommit === false) return {...result, adaptiveState:{
         persisted:false, readback_verified:false, scratch:true, committed:false,
-        turn:adaptiveStepCount, growth:measureFastTurn(adaptiveFastState,result.fastState)}};
+        turn:adaptiveStepCount, growth:measureFastTurn(adaptiveFastState,result.fastState),
+        tokenAccounting:{...accounting, confirmedGraphUpdates:0, durableMatrixWrites:0, persistenceStatus:'scratch_only'}}};
       try {
+        if (!Number.isSafeInteger(accounting.evaluatedPositions)
+            || accounting.evaluatedPositions < 1
+            || accounting.evaluatedSelectedTokens !== accounting.selectedTokens)
+          throw new Error('Native terminal token was not evaluated exactly once');
         const nextStepCount = adaptiveStepCount + 1;
         const growth = measureFastTurn(adaptiveFastState, result.fastState);
         const saved = custom
           ? await saveState({sessionKey, checkpointPin: man.provenance.training_steps,
               stepCount: nextStepCount, fastState: result.fastState})
           : await saveVerifiedHebbianTurn({sessionKey, checkpointPin: man.provenance.training_steps,
-              stepCount: nextStepCount, before: adaptiveFastState, after: result.fastState});
+              checkpointSha256, stepCount: nextStepCount, before: adaptiveFastState, after: result.fastState,
+              expectedPreviousSha256: adaptiveParentSha256});
         adaptiveFastState = Float32Array.from(result.fastState);
         adaptiveStepCount = nextStepCount;
+        adaptiveParentSha256 = saved.sha256 ?? null;
+        const verified = !custom && saved.readback_verified === true;
+        if(verified)pendingMigration=null;
         return { ...result, adaptiveState: { persisted: !custom && saved.readback_verified === true,
           staged: !!custom, turn: nextStepCount, sha256: saved.sha256, growth,
-          readback_verified: !custom && saved.readback_verified === true } };
+          readback_verified: verified,
+          tokenAccounting:{...accounting, confirmedGraphUpdates:verified?accounting.evaluatedPositions:0,
+            durableMatrixWrites:verified?1:null, persistenceStatus:verified?'readback_verified':'local_beast_staged'} } };
       } catch (err) {
-        return { ...result, adaptiveState: { persisted: false,
+        return { ...result, adaptiveState: { persisted: false, readback_verified:false,
+          tokenAccounting:{...accounting, confirmedGraphUpdates:0, durableMatrixWrites:null, persistenceStatus:'not_confirmed'},
           error: err && err.message ? err.message : 'adaptive state persistence failed' } };
       }
+      };
+      const serialized = () => {
+        const locks = !custom && globalThis.navigator?.locks;
+        return locks && typeof locks.request === 'function'
+          ? locks.request('zeref-native-hebbian:'+sessionKey, {mode:'exclusive'}, run) : run();
+      };
+      const next = turnTail.then(serialized);
+      turnTail = next.catch(() => {});
+      return next;
     },
     // Release the live session so another mouth can start on a freed
     // budget. The fast state is already persisted after every talk turn,
     // so a later load restores it from IndexedDB.
     async release() {
+      await turnTail;
       if (!session) return;
       await session.release();
       session = null;
