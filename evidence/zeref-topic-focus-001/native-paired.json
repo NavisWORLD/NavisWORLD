@@ -1,0 +1,440 @@
+{
+  "label": "disposable actual C131 WASM, zero cond62, no history, same starting fast state, no durable writes; contextual retrieval not independent recollection",
+  "rows": [
+    {
+      "q": "Hello Zeref. What is a cat?",
+      "beforeSources": [
+        "READ, NOT TRAINED · The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065) · https://www.gutenberg.org/cache/epub/1065/pg1065.txt · Public domain · sha256 3ac57a5bb192",
+        "READ, NOT TRAINED · The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065) · https://www.gutenberg.org/cache/epub/1065/pg1065.txt · Public domain · sha256 3ac57a5bb192",
+        "open-license · Nature: What is the biggest cat? · world-0355 · evidence/zeref-knowledge-002/facts.psv · Apache-2.0 (same as repository)",
+        "open-license · Language: What does hola mean? · world-0095 · evidence/zeref-knowledge-001/facts.psv · Apache-2.0 (same as repository)",
+        "open-license · A sentence · english-001 · authored: english-usage.jsonl · Apache-2.0 (same as repository)"
+      ],
+      "afterSources": [
+        "open-license · Nature: What is the biggest cat? · world-0355 · evidence/zeref-knowledge-002/facts.psv · Apache-2.0 (same as repository)",
+        "TAUGHT · TEACHER_NOT_BEAST_VOICE · cat (Noun) · Any of the family Felidae of four-legged mammals, including the domestic cat and its wild relatives such as the lion, tiger, leopard, cheetah, etc. · No screened example · https://en.wiktionary.org/wiki/cat · Wiktionary contributors · CC-BY-SA-4.0 · https://creativecommons.org/licenses/by-sa/4.0/ · SHA-256 c6e04924c30bc9915ac1129cd714820373637d606e70d4507b043d68387f9d5a · shard 52129 bytes"
+      ],
+      "arms": {
+        "before": {
+          "text": " A cat is a cat. The cat is the cat.",
+          "ids": [
+            386,
+            768,
+            390,
+            262,
+            768,
+            17,
+            304,
+            768,
+            390,
+            265,
+            768,
+            17,
+            2
+          ],
+          "promptTokens": 428,
+          "sections": [
+            {
+              "kind": "bank",
+              "chars": 183,
+              "truncated": false
+            },
+            {
+              "kind": "bank",
+              "chars": 64,
+              "truncated": true
+            },
+            {
+              "kind": "bank",
+              "chars": 97,
+              "truncated": true
+            },
+            {
+              "kind": "skill",
+              "chars": 154,
+              "truncated": false
+            },
+            {
+              "kind": "feed",
+              "chars": 98,
+              "truncated": true
+            },
+            {
+              "kind": "feed",
+              "chars": 96,
+              "truncated": true
+            }
+          ],
+          "positions": 440
+        },
+        "after": {
+          "text": " A cat is a cat. The cat is the cat.",
+          "ids": [
+            386,
+            768,
+            390,
+            262,
+            768,
+            17,
+            304,
+            768,
+            390,
+            265,
+            768,
+            17,
+            2
+          ],
+          "promptTokens": 341,
+          "sections": [
+            {
+              "kind": "teacher",
+              "chars": 282,
+              "truncated": false
+            },
+            {
+              "kind": "bank",
+              "chars": 183,
+              "truncated": false
+            },
+            {
+              "kind": "skill",
+              "chars": 154,
+              "truncated": false
+            }
+          ],
+          "positions": 353
+        },
+        "zero": {
+          "text": " A cat is a cat.",
+          "ids": [
+            386,
+            768,
+            390,
+            262,
+            768,
+            17,
+            2
+          ],
+          "promptTokens": 20,
+          "sections": [],
+          "positions": 26
+        }
+      }
+    },
+    {
+      "q": "Good morning, what is a bird?",
+      "beforeSources": [
+        "READ, NOT TRAINED · The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065) · https://www.gutenberg.org/cache/epub/1065/pg1065.txt · Public domain · sha256 3ac57a5bb192",
+        "READ, NOT TRAINED · The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065) · https://www.gutenberg.org/cache/epub/1065/pg1065.txt · Public domain · sha256 3ac57a5bb192",
+        "open-license · Nature: What is the biggest bird? · world-0345 · evidence/zeref-knowledge-002/facts.psv · Apache-2.0 (same as repository)",
+        "open-license · Nature: What is the smallest bird? · world-0346 · evidence/zeref-knowledge-002/facts.psv · Apache-2.0 (same as repository)",
+        "open-license · Health: Why is water good for you? · world-0172 · evidence/zeref-knowledge-002/facts.psv · Apache-2.0 (same as repository)"
+      ],
+      "afterSources": [
+        "open-license · Nature: What is the biggest bird? · world-0345 · evidence/zeref-knowledge-002/facts.psv · Apache-2.0 (same as repository)",
+        "open-license · Nature: What is the smallest bird? · world-0346 · evidence/zeref-knowledge-002/facts.psv · Apache-2.0 (same as repository)",
+        "TAUGHT · TEACHER_NOT_BEAST_VOICE · bird (Noun) · Any of the class Aves of egg-laying warm-blooded animals, characterized by feathers, a beaked mouth, and wings usually capable of flight. · No screened example · https://en.wiktionary.org/wiki/bird · Wiktionary contributors · CC-BY-SA-4.0 · https://creativecommons.org/licenses/by-sa/4.0/ · SHA-256 c4b5bc4e02c36d4cfadb1b7527ca5eefcd24b508976f565a2aa4a8f8f8798abd · shard 35087 bytes"
+      ],
+      "arms": {
+        "before": {
+          "text": " A bird. Rawr.",
+          "ids": [
+            386,
+            581,
+            17,
+            595,
+            1275,
+            85,
+            17,
+            2
+          ],
+          "promptTokens": 427,
+          "sections": [
+            {
+              "kind": "bank",
+              "chars": 187,
+              "truncated": false
+            },
+            {
+              "kind": "bank",
+              "chars": 72,
+              "truncated": true
+            },
+            {
+              "kind": "bank",
+              "chars": 93,
+              "truncated": true
+            },
+            {
+              "kind": "skill",
+              "chars": 154,
+              "truncated": false
+            },
+            {
+              "kind": "feed",
+              "chars": 96,
+              "truncated": true
+            },
+            {
+              "kind": "feed",
+              "chars": 91,
+              "truncated": true
+            }
+          ],
+          "positions": 434
+        },
+        "after": {
+          "text": " The bird is a small, but the bird is the same word. Rawr.",
+          "ids": [
+            304,
+            581,
+            390,
+            262,
+            845,
+            15,
+            418,
+            265,
+            581,
+            390,
+            265,
+            1596,
+            1648,
+            17,
+            595,
+            1275,
+            85,
+            17,
+            2
+          ],
+          "promptTokens": 432,
+          "sections": [
+            {
+              "kind": "teacher",
+              "chars": 273,
+              "truncated": false
+            },
+            {
+              "kind": "bank",
+              "chars": 187,
+              "truncated": false
+            },
+            {
+              "kind": "bank",
+              "chars": 197,
+              "truncated": false
+            },
+            {
+              "kind": "skill",
+              "chars": 154,
+              "truncated": false
+            }
+          ],
+          "positions": 450
+        },
+        "zero": {
+          "text": " A bird.",
+          "ids": [
+            386,
+            581,
+            17,
+            2
+          ],
+          "promptTokens": 18,
+          "sections": [],
+          "positions": 21
+        }
+      }
+    },
+    {
+      "q": "Hello Zeref, tell me about the ocean.",
+      "beforeSources": [
+        "READ, NOT TRAINED · The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065) · https://www.gutenberg.org/cache/epub/1065/pg1065.txt · Public domain · sha256 3ac57a5bb192",
+        "READ, NOT TRAINED · The Raven by Edgar Allan Poe (Project Gutenberg eBook #1065) · https://www.gutenberg.org/cache/epub/1065/pg1065.txt · Public domain · sha256 3ac57a5bb192",
+        "open-license · World: What is the biggest ocean? · world-0101 · evidence/zeref-knowledge-001/facts.psv · Apache-2.0 (same as repository)",
+        "open-license · Lore: Who is Zeref? · world-0131 · evidence/zeref-knowledge-001/facts.psv · Apache-2.0 (same as repository)",
+        "open-license · Geo: Which ocean is the biggest? · world-0367 · evidence/zeref-knowledge-002/facts.psv · Apache-2.0 (same as repository)"
+      ],
+      "afterSources": [
+        "open-license · World: What is the biggest ocean? · world-0101 · evidence/zeref-knowledge-001/facts.psv · Apache-2.0 (same as repository)",
+        "open-license · Geo: Which ocean is the biggest? · world-0367 · evidence/zeref-knowledge-002/facts.psv · Apache-2.0 (same as repository)",
+        "open-license · Zeref lessons · home world · Unit 2: Earth basics (part 3) · home-u02-03 · https://github.com/NavisWORLD/The-beast-box-/blob/main/evidence/zeref-homeworld-001/units-1-10.jsonl · Cory's own lessons (owner-authored, Emeth-approved Units 1-10)"
+      ],
+      "arms": {
+        "before": {
+          "text": " The ocean is a fun one! A tiny universe.",
+          "ids": [
+            304,
+            2797,
+            390,
+            262,
+            521,
+            645,
+            4,
+            386,
+            2362,
+            864,
+            1084,
+            379,
+            17,
+            2
+          ],
+          "promptTokens": 421,
+          "sections": [
+            {
+              "kind": "bank",
+              "chars": 194,
+              "truncated": false
+            },
+            {
+              "kind": "bank",
+              "chars": 42,
+              "truncated": true
+            },
+            {
+              "kind": "bank",
+              "chars": 65,
+              "truncated": true
+            },
+            {
+              "kind": "skill",
+              "chars": 154,
+              "truncated": false
+            },
+            {
+              "kind": "feed",
+              "chars": 96,
+              "truncated": true
+            },
+            {
+              "kind": "feed",
+              "chars": 91,
+              "truncated": true
+            }
+          ],
+          "positions": 434
+        },
+        "after": {
+          "text": " The ocean is a fun one! A tiny universe.",
+          "ids": [
+            304,
+            2797,
+            390,
+            262,
+            521,
+            645,
+            4,
+            386,
+            2362,
+            864,
+            1084,
+            379,
+            17,
+            2
+          ],
+          "promptTokens": 392,
+          "sections": [
+            {
+              "kind": "bank",
+              "chars": 194,
+              "truncated": false
+            },
+            {
+              "kind": "bank",
+              "chars": 188,
+              "truncated": false
+            },
+            {
+              "kind": "bank",
+              "chars": 115,
+              "truncated": true
+            },
+            {
+              "kind": "skill",
+              "chars": 154,
+              "truncated": false
+            }
+          ],
+          "positions": 405
+        },
+        "zero": {
+          "text": " Hello.",
+          "ids": [
+            326,
+            2376,
+            17,
+            2
+          ],
+          "promptTokens": 21,
+          "sections": [],
+          "positions": 24
+        }
+      }
+    },
+    {
+      "q": "Heya",
+      "beforeSources": [],
+      "afterSources": [],
+      "arms": {
+        "before": {
+          "text": " Hello.",
+          "ids": [
+            326,
+            2376,
+            17,
+            2
+          ],
+          "promptTokens": 125,
+          "sections": [
+            {
+              "kind": "skill",
+              "chars": 154,
+              "truncated": false
+            }
+          ],
+          "positions": 128
+        },
+        "after": {
+          "text": " Hello.",
+          "ids": [
+            326,
+            2376,
+            17,
+            2
+          ],
+          "promptTokens": 125,
+          "sections": [
+            {
+              "kind": "skill",
+              "chars": 154,
+              "truncated": false
+            }
+          ],
+          "positions": 128
+        },
+        "zero": {
+          "text": " Heya is a mammal. Rawr.",
+          "ids": [
+            326,
+            92,
+            68,
+            390,
+            262,
+            284,
+            327,
+            80,
+            347,
+            17,
+            595,
+            1275,
+            85,
+            17,
+            2
+          ],
+          "promptTokens": 12,
+          "sections": [],
+          "positions": 26
+        }
+      }
+    }
+  ]
+}

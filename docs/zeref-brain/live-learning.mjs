@@ -1,4 +1,4 @@
-import { talkWords, classifyTalkIntent, recentExactReplyMeasure, unsolicitedIdentity, unsolicitedFear } from './talk-intent.mjs?v=senses2';
+import { talkWords, classifyTalkIntent, recentExactReplyMeasure, unsolicitedIdentity, unsolicitedFear } from './talk-intent.mjs?v=senses2-focus1';
 // Live learning while talking.
 //
 // Cory order 2026-12-27: Zeref should learn while he talks, get smarter,

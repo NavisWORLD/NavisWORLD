@@ -4,8 +4,17 @@ export function talkWords(value) {
   return String(value || '').toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
 }
 export function normalizeTalkReply(value) { return talkWords(value).join(' '); }
+// A social opening must not swallow the substantive task that follows.
+// Focus only retrieval/intent; the original user message is still generated on.
+export function focusTalkQuery(value) {
+  const text=String(value||'');
+  const prefix=/^\s*(?:hello|hi|hey|heya|hiya|yo|greetings|howdy|good\s+(?:morning|afternoon|evening))\b[\s,!.?;:]*(?:zeref\b[\s,!.?;:]*)?/iu;
+  const rest=text.replace(prefix,'').trim();
+  return rest!==text.trim()&&/^(?:what|which|who|where|when|why|how|can|could|do|does|did|is|are|tell|explain|define|describe|calculate|list|help|please)\b/iu.test(rest)&&talkWords(rest).length>1?rest:text;
+}
+export function isDefinitionQuery(value){const q=focusTalkQuery(value).trim();return /^(?:please\s+)?(?:what\s+is\s+(?:a|an)\s+[\p{L}\p{N}'-]+|what\s+does\s+[\p{L}\p{N}'-]+\s+mean)[.!?]?$/iu.test(q)||/^(?:please\s+)?(?:define|meaning\s+of)\s+[\p{L}\p{N}'-]+(?:\s+[\p{L}\p{N}'-]+){0,2}[.!?]?$/iu.test(q);}
 export function classifyTalkIntent(value) {
-  const words = talkWords(value);
+  const words = talkWords(focusTalkQuery(value));
   const text = words.join(' ');
   // A quoted "when I say ... say ..." is a teaching request, not repair.
   if (/\b(when i say|please say|remember that|correct answer|that is wrong|that s wrong)\b/.test(text)) return 'correction';
