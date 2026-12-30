@@ -87,7 +87,7 @@
   let studyBusy = false;
   let lastLiveLearningStudyAt = 0;
   async function loadLiveLearning() {
-    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2');
+    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1');
     return liveLearningModule;
   }
   function scheduleAutonomousStudy(plan, receiptBubble) {
@@ -1480,7 +1480,7 @@
         liveSignalsBefore = live.detectLearningSignals({ userText: text, replyText: '', recentReplies: h.filter((m) => m.role === 'assistant').slice(-4).map((m) => m.content) });
         if (liveCorrection) {
           contextInfo.text = [live.correctionContext(liveCorrection), contextInfo.text].filter(Boolean).join('\n\n');
-          contextInfo.sources.push('TAUGHT · owner Talk correction queued for training pool');
+          contextInfo.sources.push('TAUGHT · device correction pending local chain');
         }
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'live learning planner unavailable'].filter(Boolean).join('; ');
@@ -1724,7 +1724,8 @@
       } catch (err) {
         note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
       }
-      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice }, { checkpointStep: step, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true });
+      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true });
+      let correctionReceipt = null;
       let liveSignals = liveSignalsBefore;
       let liveStudyPlan = null;
       try {
@@ -1734,10 +1735,8 @@
           recentReplies: h.filter((m) => m.role === 'assistant').slice(-4).map((m) => m.content),
         });
         if (liveCorrection) {
-          await recordMemoryEvent('correction_lesson', liveCorrection, {
-            source: 'zeref-owner-talk', trainingStatus: 'queued_training_pool',
-            checkpointStep: step,
-          });
+          const linked=live.bindOwnerCorrection(liveCorrection,memoryReceipt,manifest?.provenance);
+          if(linked) correctionReceipt=await recordMemoryEvent('correction_lesson',linked.content,linked.metadata);
         }
         const normalizeReply = value => (String(value).toLocaleLowerCase().match(/[\p{L}\p{N}_]+/gu) || []).join(' ');
         const normalizedReply = normalizeReply(r.text);
@@ -1936,7 +1935,7 @@
           : '');
       try {
         const live = await loadLiveLearning();
-        const liveLine = live.liveLearningReceipt({ correction: liveCorrection, signals: liveSignals });
+        const liveLine = live.liveLearningReceipt({ correction: liveCorrection, correctionReceipt, signals: liveSignals });
         if (liveLine) receiptLines.push(liveLine);
         if (liveSignals?.repetitionReceipt) receiptLines.push('Intent ' + liveSignals.intent + ' · DERIVED lexical repetition check ' + JSON.stringify(liveSignals.repetitionReceipt) + ' · not a semantic pass score');
         if (liveStudyPlan) receiptLines.push('autonomous study scheduled between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
