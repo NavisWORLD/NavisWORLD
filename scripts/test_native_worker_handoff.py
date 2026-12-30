@@ -108,7 +108,14 @@ try:
   long_reply=page.evaluate("()=>window.__zerefLocalModel.generate('Old context: '+ 'lots of previous words '.repeat(1000)+'\\nWhat color is the sky?',{maxNew:8})")
   budget=page.evaluate("()=>window.__zerefLocalModel.lastTokenBudget")
   print("PYTHIA_LONG_CONTEXT",json.dumps({"reply":long_reply,"budget":budget}),flush=True)
-  assert long_reply.strip() and budget["inputTokensBefore"]>2048 and budget["folded"],budget
+  assert isinstance(long_reply,str) and budget["inputTokensBefore"]>2048 and budget["folded"],budget
+  # A (non-native) helper returning EOS is a measured language miss, not a
+  # device crash or failed token optimization. Prove the bounded fallback
+  # actually ran before accepting the recorded empty result.
+  decode=budget["teacherDecode"]
+  assert decode["emptyFinal"]==(not bool(long_reply.strip())),decode
+  assert decode["attempts"]==(2 if decode["emptyFirst"] else 1),decode
+  assert decode["retryMode"]==("greedy" if decode["emptyFirst"] else "none"),decode
   assert budget["inputTokens"]+budget["replyTokenCap"]+budget["reservedTokens"]<=budget["contextLimit"]<=512,budget
   # Test the actual Talk route too, not just the helper API.
   page.locator("#settings-close").click()

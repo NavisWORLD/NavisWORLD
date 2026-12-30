@@ -190,7 +190,7 @@ function probeModel(entry, reuseWorker) {
 }
 
 function spawnWorker() {
-  return new Worker('onyxx-model-worker.js?v=galaxy4-tokenbudget', { type: 'module' });
+  return new Worker('onyxx-model-worker.js?v=galaxy4-tokenbudget-empty1', { type: 'module' });
 }
 function killWorker() {
   if (!worker) { window.__zerefClearModelPeak?.('guest'); return; }
