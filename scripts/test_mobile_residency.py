@@ -72,6 +72,14 @@ try:
             page.click("#device-compute-toggle")
             expect(page.locator("#device-compute-toggle")).to_have_attribute("aria-pressed","true")
             page.click("#settings-close")
+            # Settings uses hash routing. Verify same document and distinguish
+            # those two intentional route events from a page reload; the
+            # subsequent inference/release checks still expect zero navigation.
+            assert page.evaluate("window.__policySameDocument") is True
+            assert all(url.split("#")[0] == page.url.split("#")[0] for url in navigations), navigations
+            consent_hash_routes = list(navigations)
+            navigations.clear()
+            print("MOBILE_CONSENT_HASH_ROUTES", json.dumps(consent_hash_routes),flush=True)
             print("MOBILE_DEFAULT_REFUSED", json.dumps({"peak":plan["peakMB"],"budget":plan["budgetMB"],"fixtureExplicitHostConsent":True,"physicalDevice":False}),flush=True)
         for n in range(2):
             start = monotonic()
