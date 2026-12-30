@@ -141,3 +141,14 @@ assert.equal(loadProviderKey(st,'ollama-cloud','https://ollama.com'),'SECRET-KEY
 assert.equal(listModelsRequest(gateway,'fixture-gateway-token').init.headers.Authorization,'Bearer fixture-gateway-token');
 assert.ok(!listModelsRequest(gateway,'fixture-gateway-token').url.includes('fixture-gateway-token'));
 assert.equal(providerLessonCandidate(gateway,'Explain phases of the Moon.','The Moon reflects sunlight.').trainingStatus,'candidate_not_trained');
+
+const byokRelay={providerId:'ollama-byok-relay',endpoint:'https://trusted-relay.example',model:'gemma4:31b'};
+assert.ok(PROVIDERS.some(p=>p.id==='ollama-byok-relay'&&p.needsKey));
+assert.equal(validateEndpoint(byokRelay),'');
+assert.ok(validateEndpoint({...byokRelay,endpoint:'https://ollama.com'}).includes('own gateway'));
+assert.equal(loadProviderKey(st,byokRelay.providerId,byokRelay.endpoint),'');
+saveProviderKey(st,byokRelay.providerId,'relay-user-own-key',byokRelay.endpoint);
+assert.equal(loadProviderKey(st,byokRelay.providerId,byokRelay.endpoint),'relay-user-own-key');
+assert.equal(loadProviderKey(st,byokRelay.providerId,'https://other.example'),'');
+assert.equal(loadProviderKey(st,'ollama-cloud','https://ollama.com'),'SECRET-KEY-123');
+assert.equal(generateRequest(byokRelay,'relay-user-own-key',byokRelay.model,[{role:'user',content:'Public educational question'}]).init.headers.Authorization,'Bearer relay-user-own-key');

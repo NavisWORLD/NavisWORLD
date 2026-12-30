@@ -241,7 +241,7 @@
     presence: ['talking-presence.mjs?v=devicewire1'],
     models: ['onyxx-models.mjs?v=devicewire1-profile2-repair1-units3-micro1-budget1-empty1'],
     settings: ['onyxx-device-compute.mjs?v=devicewire1-study1'],
-    providers: ['onyxx-providers.mjs?v=talkfix1-teacher1-gateway1'],
+    providers: ['onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok1'],
     memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],
     math: ['onyxx-sender.mjs?v=senses3-bio', 'onyxx-ledger.js?v=sections1'],
     ledger: ['onyxx-ledger.js?v=sections1'],
