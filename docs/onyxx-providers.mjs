@@ -30,14 +30,14 @@ export const PROVIDERS = Object.freeze([
     note: 'SmolLM2 and friends run on this device. Free, Apache-2.0 shelf first. Nothing leaves the device.',
   }),
   Object.freeze({
-    id: 'ollama-local', label: 'Ollama on my computer',
+    id: 'ollama-local', label: 'Ollama server or my HTTPS gateway',
     kind: 'ollama', needsKey: false, defaultEndpoint: 'http://localhost:11434',
     note: 'Your own Ollama server. Models you pulled there, free. The page talks only to that address.',
   }),
   Object.freeze({
     id: 'ollama-cloud', label: 'Ollama cloud (my API key)',
     kind: 'ollama', needsKey: true, defaultEndpoint: 'https://ollama.com',
-    note: 'Your Ollama account and your key. Optional; local free models never need this.',
+    note: 'Ollama hosts the model; its cloud API currently rejects this Pages browser origin. Use the existing backend teacher lane or an HTTPS Ollama-compatible gateway you control. Do not use a public CORS proxy.',
   }),
   Object.freeze({
     id: 'openai-compatible', label: 'OpenAI-compatible API (my API key)',
@@ -127,7 +127,8 @@ export function redactKey(text, key) {
 export function resolveEndpoint(settings) {
   const p = providerById(settings.providerId);
   const raw = String(settings.endpoint || '').trim() || p.defaultEndpoint;
-  return raw.replace(/\/+$/, '');
+  const trimmed=raw.replace(/\/+$/, '');
+  return p.kind==='ollama'?trimmed.replace(/\/api$/,''):trimmed;
 }
 
 export function validateEndpoint(settings) {
@@ -141,6 +142,8 @@ export function validateEndpoint(settings) {
   if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) {
     return 'Use https, or http only for localhost on your own computer.';
   }
+  if (url.search || url.hash) return 'Use a base endpoint without query or fragment.';
+  if(p.id==='ollama-cloud' && (url.origin!=='https://ollama.com'||url.pathname!=='/'))return 'For official Ollama Cloud use https://ollama.com; for your own gateway select Ollama server.';
   if (url.username || url.password) return 'Do not put a key in the address. Use the key field.';
   return '';
 }
@@ -162,42 +165,47 @@ export function foldContext(turns, mode = 'resident') {
   const caps = MODE_CAPS[mode] || MODE_CAPS.resident;
   const list = Array.isArray(turns) ? turns.filter((t) => t && typeof t.content === 'string') : [];
   const verbatim = [];
-  let used = 0;
-  for (let i = list.length - 1; i >= 0; i -= 1) {
-    const cost = estimateTokens(list[i].content) + 4;
-    if (verbatim.length && used + cost > caps.residentTokens) break;
-    verbatim.unshift(list[i]);
-    used += cost;
+  let used = 0,residentTruncatedChars=0;
+  const digestReserve=list.length>1?Math.floor(caps.residentTokens/3):0;
+  const verbatimCap=caps.residentTokens-digestReserve;
+  for (let i=list.length-1;i>=0;i--) {
+    const source=list[i].content, cost=estimateTokens(source)+4;
+    if(verbatim.length&&used+cost>verbatimCap)break;
+    let content=source;
+    if(cost>verbatimCap-used){
+      const maxChars=Math.max(0,(verbatimCap-used-4)*4),mark='\n[Middle context folded.]\n';
+      if(maxChars<=mark.length)content=source.slice(-maxChars);
+      else {const remaining=maxChars-mark.length,head=Math.floor(remaining*.25);content=source.slice(0,head)+mark+source.slice(-(remaining-head));}
+      residentTruncatedChars+=source.length-content.length;
+    }
+    verbatim.unshift({...list[i],content});used+=estimateTokens(content)+4;
   }
-  const older = list.slice(0, list.length - verbatim.length);
-  let digest = '';
-  if (older.length) {
-    const lines = older.map((t) => {
-      const first = t.content.replace(/\s+/g, ' ').trim().slice(0, 120);
-      return (t.role === 'assistant' ? 'Zeref side: ' : 'You: ') + first;
-    });
-    digest = '[Folded earlier conversation, extractive digest, compression labelled. '
-      + older.length + ' turns folded, 0 dropped.]\n' + lines.join('\n');
-    const digestCap = Math.floor(caps.residentTokens / 2) * 4;
-    if (digest.length > digestCap) digest = digest.slice(0, digestCap) + '\n[Digest trimmed to resident bound; full history stays in her ledger.]';
+  const older=list.slice(0,list.length-verbatim.length);
+  let digest='';
+  if(older.length){
+    const cap=Math.max(0,(digestReserve-4)*4);
+    const label='[Folded earlier conversation, extractive digest, compression labelled. '+older.length+' turns folded, 0 dropped.]\n';
+    const lines=older.map(t=>(t.role==='assistant'?'Teacher side: ':'User: ')+t.content.replace(/\s+/g,' ').trim().slice(0,120));
+    digest=(label+lines.join('\n')).slice(0,cap);
   }
-  const messages = [];
-  if (digest) messages.push({ role: 'system', content: digest });
-  for (const t of verbatim) messages.push({ role: t.role === 'assistant' ? 'assistant' : 'user', content: t.content });
+  const messages=[];
+  if(digest)messages.push({role:'system',content:digest});
+  for(const t of verbatim)messages.push({role:t.role==='assistant'?'assistant':t.role==='system'?'system':'user',content:t.content});
   return {
     messages,
     receipt: {
       schema: 'zeref-folded-context/v1', mode,
       historyTurns: list.length, verbatimTurns: verbatim.length,
       foldedTurns: older.length, dropped: 0,
-      residentTokensEstimate: used + estimateTokens(digest),
+      residentTokensEstimate: used + (digest?estimateTokens(digest)+4:0),
+      residentTruncatedChars,
       replyTokenCap: caps.replyTokens,
     },
   };
 }
 
-function authHeaders(key) {
-  const h = { 'Content-Type': 'application/json' };
+function authHeaders(key, json=true) {
+  const h = json ? { 'Content-Type': 'application/json' } : {};
   if (key) h.Authorization = 'Bearer ' + key;
   return h;
 }
@@ -205,8 +213,8 @@ function authHeaders(key) {
 export function listModelsRequest(settings, key) {
   const p = providerById(settings.providerId);
   const ep = resolveEndpoint(settings);
-  if (p.kind === 'ollama') return { url: ep + '/api/tags', init: { method: 'GET', headers: authHeaders(key) } };
-  if (p.kind === 'openai') return { url: ep + '/models', init: { method: 'GET', headers: authHeaders(key) } };
+  if (p.kind === 'ollama') return { url: ep + '/api/tags', init: { method: 'GET', headers: authHeaders(key,false), credentials:'omit', redirect:'error', referrerPolicy:'no-referrer' } };
+  if (p.kind === 'openai') return { url: ep + '/models', init: { method: 'GET', headers: authHeaders(key,false), credentials:'omit', redirect:'error', referrerPolicy:'no-referrer' } };
   return null;
 }
 
@@ -231,7 +239,7 @@ export function generateRequest(settings, key, model, messages, mode = 'resident
     return {
       url: ep + '/api/chat',
       init: {
-        method: 'POST', headers: authHeaders(key),
+        method: 'POST', headers: authHeaders(key), credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
         body: JSON.stringify({ model, messages, stream: true, options: { num_predict: caps.replyTokens } }),
       },
     };
@@ -239,7 +247,7 @@ export function generateRequest(settings, key, model, messages, mode = 'resident
   return {
     url: ep + '/chat/completions',
     init: {
-      method: 'POST', headers: authHeaders(key),
+      method: 'POST', headers: authHeaders(key), credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
       body: JSON.stringify({ model, messages, stream: true, max_tokens: caps.replyTokens }),
     },
   };
@@ -294,10 +302,11 @@ async function generateOnce(settings, key, model, turns, opts) {
   }
   const req = generateRequest(settings, key, model, folded.messages, mode);
   activeController = new AbortController();
+  const deadline=setTimeout(()=>activeController?.abort(),45000);
   let text = '';
   try {
     const res = await fetchImpl(req.url, { ...req.init, signal: activeController.signal });
-    if (!res.ok) throw new Error('Provider answered ' + res.status + '. Check the endpoint, model, and key.');
+    if (!res.ok) {const error=new Error('Provider answered HTTP '+res.status);error.httpStatus=res.status;throw error;}
     if (res.body && typeof res.body.getReader === 'function') {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -306,11 +315,12 @@ async function generateOnce(settings, key, model, turns, opts) {
         const { done, value } = await reader.read();
         if (done) break;
         buf += decoder.decode(value, { stream: true });
+        if(buf.length+text.length>16000){await reader.cancel();throw Error('Provider response exceeded bounded preview');}
         const lines = buf.split('\n');
         buf = lines.pop();
         for (const line of lines) {
           const piece = parseStreamChunk(settings, line);
-          if (piece) { text += piece; if (opts.onToken) opts.onToken(piece, text); }
+          if (piece) { text += piece; if (opts.onToken) opts.onToken('',redactKey(text,key)); }
         }
       }
       const tail = parseStreamChunk(settings, buf);
@@ -319,7 +329,7 @@ async function generateOnce(settings, key, model, turns, opts) {
       text = await res.text();
     }
   } finally {
-    activeController = null;
+    clearTimeout(deadline);activeController = null;
     if (storage) { try { storage.removeItem(PROVIDER_CHECKPOINT_KEY); } catch { /* done */ } }
   }
   return { text: redactKey(text, key), receipt: folded.receipt, providerId: settings.providerId, model };
@@ -329,9 +339,33 @@ export async function listModels(settings, key, opts = {}) {
   const req = listModelsRequest(settings, key);
   if (!req) return [];
   const fetchImpl = opts.fetchImpl || fetch;
-  const res = await fetchImpl(req.url, req.init);
-  if (!res.ok) throw new Error('Provider answered ' + res.status + ' listing models. Check the endpoint and key.');
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
+  let res;try{res=await fetchImpl(req.url,{...req.init,signal:controller.signal});}finally{clearTimeout(timer)}
+  if (!res.ok) {const error=new Error('Provider answered HTTP '+res.status+' listing models');error.httpStatus=res.status;throw error;}
   return parseModelList(settings, await res.json());
+}
+
+// A browser TypeError cannot by itself establish bad credentials. Ollama's
+// official remote OPTIONS preflight returned 405 without CORS permission on
+// 2026-12-30; don't send a user's key through an untrusted relay.
+export function describeProviderFailure(settings,error){
+  const status=error?.httpStatus;
+  if(status===401)return 'Provider rejected the key (HTTP 401). Check it in your provider account.';
+  if(status===402)return 'Provider requires credits or a paid plan (HTTP 402). No purchase was made; use the free local teacher.';
+  if(status===403)return 'Provider denied access (HTTP 403). Check the account and selected model.';
+  if(status===404)return 'Endpoint or model was not found (HTTP 404). Test the model list and choose its exact tag.';
+  if(status===429)return 'Provider rate or usage limit (HTTP 429). Wait or use the free local teacher.';
+  if(error?.name==='AbortError')return 'Cancelled. No lesson was queued.';
+  if(Number.isFinite(status))return 'Provider HTTP '+status+'. No lesson was queued.';
+  if(settings.providerId==='ollama-cloud')return 'Browser could not reach Ollama Cloud. Its cross-origin preflight rejected Pages (HTTP 405 in our diagnostic); this does not verify or invalidate your key. Use the backend teacher lane or your own HTTPS Ollama gateway. Local free models still work.';
+  return 'Provider connection failed. Check connectivity, endpoint and whether it permits this website origin. No lesson was queued.';
+}
+export function providerLessonCandidate(settings,prompt,text){
+  const provider=providerById(settings.providerId),model=String(settings.model||'').trim();
+  const question=String(prompt||'').trim(),answer=String(text||'').trim();
+  const privatePattern=/\[key hidden\]|\b(?:password|api[_ -]?key|bearer token|secret key)\b|\b(?:ghp_|github_pat_|sk-)[a-z0-9_-]{8,}|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|https?:\/\/|-----BEGIN/i;
+  if(provider.kind==='local'||!/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$/.test(model)||!question||question.length>500||answer.length<12||answer.length>4000||privatePattern.test(model+' '+question+' '+answer))return null;
+  return {schema:'zeref-provider-lesson-candidate/v1',label:'TEACHER_NOT_BEAST_VOICE',trainingStatus:'candidate_not_trained',providerId:provider.id,model,prompt:question,candidate:answer,at:new Date().toISOString(),scope:'local device only'};
 }
 
 // Settings UI wiring. Runs only in the browser page; tests import the
@@ -374,8 +408,8 @@ if (typeof document !== 'undefined') {
         model: els.model.value.trim(),
       });
     };
-    els.select.addEventListener('change', () => { persist(); render(); });
-    els.endpoint.addEventListener('change', persist);
+    els.select.addEventListener('change', () => {const p=providerById(els.select.value);settings=saveProviderSettings(storage,{providerId:p.id,endpoint:p.defaultEndpoint,model:''});render();});
+    els.endpoint.addEventListener('change', () => {persist();render();});
     els.model.addEventListener('change', persist);
     els.key.addEventListener('change', () => {
       const v = els.key.value.trim();
@@ -406,31 +440,34 @@ if (typeof document !== 'undefined') {
           : 'Connected, but the provider listed no models.';
         if (models.length && !settings.model) { els.model.value = models[0]; persist(); }
       } catch (e) {
-        els.status.textContent = 'Could not connect: ' + e.message
-          + ' Local free models still work with no key.';
+        els.status.textContent = describeProviderFailure(settings,e);
       }
     });
     els.ask.addEventListener('click', async () => {
       persist();
       const problem = validateEndpoint(settings);
       if (problem) { els.status.textContent = problem; return; }
+      if (providerById(settings.providerId).kind==='local'){els.status.textContent='Pick a free local teacher in the model shelf.';return;}
       if (!settings.model) { els.status.textContent = 'Add a model name first, or test the connection to list models.'; return; }
       const prompt = els.prompt.value.trim();
       if (!prompt) { els.status.textContent = 'Write a test prompt first.'; return; }
       if (window.__zerefPeakBusy) { els.status.textContent = 'Another model is loading or answering right now. One generation at a time on this device; try again when it finishes.'; return; }
       els.reply.textContent = '';
       els.status.textContent = 'Generating, one reply at a time. Context is folded to a bounded resident set first.';
+      const requestSettings={...settings};
+      const requestKey=loadProviderKey(storage,requestSettings.providerId,requestSettings.endpoint);
       if (window.__zerefSetPeakBusy) window.__zerefSetPeakBusy(true);
       try {
-        const out = await generate(settings, loadProviderKey(storage, settings.providerId, settings.endpoint),
-          settings.model, [{ role: 'user', content: prompt }],
-          { storage, onToken: (piece, full) => { els.reply.textContent = full; } });
-        els.reply.textContent = out.text || '(empty reply)';
-        els.status.textContent = 'Done. Folded context receipt: ' + out.receipt.foldedTurns
-          + ' folded, 0 dropped, reply cap ' + out.receipt.replyTokenCap + ' tokens.';
+        const out = await generate(requestSettings, requestKey,
+          requestSettings.model, [{ role: 'user', content: prompt }],
+          { storage,mode:(/iPhone|iPad|iPod/.test(navigator.userAgent||'')?'slow':'resident'), onToken: (piece, full) => { els.status.textContent='Teacher generating behind glass · '+full.length+' characters'; } });
+        els.reply.textContent = 'TEACHER_NOT_BEAST_VOICE · '+(out.text || '(empty reply)');
+        const candidate=providerLessonCandidate(requestSettings,prompt,out.text);
+        const queued=candidate&&typeof window.__zerefQueueProviderTeacher==='function'?await window.__zerefQueueProviderTeacher(candidate):null;
+        els.status.textContent=queued?.saved?'Teacher candidate saved locally for Zeref; not trained. '+(queued.pending?'Available for the next native turn.':'Earlier teacher candidate is still pending.'):
+          'Teacher preview only; no candidate was admitted. No pinned weights changed.';
       } catch (e) {
-        els.status.textContent = e.name === 'AbortError' ? 'Cancelled. The page did not refresh.'
-          : 'Generation failed: ' + e.message;
+        els.status.textContent = describeProviderFailure(requestSettings,e);
       } finally {
         if (window.__zerefSetPeakBusy) window.__zerefSetPeakBusy(false);
       }

@@ -59,8 +59,33 @@ try:
   origin=page.evaluate("(key)=>{window.__handoffTestDocument=key;return performance.timeOrigin}",sentinel)
   page.on("framenavigated",lambda f:navs.append(f.url) if f==page.main_frame else None)
   page.on("crash",lambda _:crashes.append(True))
+  # The physical-phone default may correctly refuse the widened pin.
+  # This desktop Chromium fixture explicitly consents to its larger host
+  # budget; prove the default refusal instead of relaxing production limits.
+  plan=page.evaluate("""async ()=> {
+    const m=await import('./model-preflight.mjs?v=profile2-chunks1');
+    const man=await (await fetch('./zeref-brain/manifest.json')).json();
+    return m.planModelPreflight({...await m.collectDeviceInputs(),isIOS:true,
+      hostConsent:false,kind:'pinned',device:'wasm',modelBytes:man.onnx.bytes,
+      cachedBytes:0,contextTokens:448});
+  }""")
+  if not plan["allowed"]:
+   page.locator("#brain-go").click(timeout=30000)
+   expect(page.locator("#brain-line")).to_contain_text("could not start at preflight",timeout=15000)
+   expect(page.locator("#send")).to_be_disabled()
+   assert "above this device budget" in page.locator("#brain-line").text_content()
+   page.click("#settings-open")
+   expect(page.locator("#device-compute-toggle")).to_have_attribute("aria-pressed","false")
+   page.click("#device-compute-toggle")
+   expect(page.locator("#device-compute-toggle")).to_have_attribute("aria-pressed","true")
+   page.click("#settings-close")
+   print("HANDOFF_DEFAULT_REFUSED",json.dumps({"peak":plan["peakMB"],"budget":plan["budgetMB"],"fixtureExplicitHostConsent":True,"physicalDevice":False}),flush=True)
   page.locator("#brain-go").click(timeout=30000)
-  expect(page.locator("#send")).to_be_enabled(timeout=180000)
+  try:
+   expect(page.locator("#send")).to_be_enabled(timeout=180000)
+  except AssertionError:
+   print("HANDOFF_PREFLIGHT",page.locator("#brain-line").text_content(),flush=True)
+   raise
   assert any("session-worker.mjs" in w.url for w in page.workers)
   page.locator("#settings-open").click()
   expect(page.locator("#settings-sheet")).to_be_visible()

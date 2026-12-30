@@ -1,0 +1,62 @@
+"""Phone-sized Chromium actual device worker and controlled provider lesson.
+No real cloud account, no physical iPhone, no external credentials or network."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+import json, time
+from playwright.sync_api import sync_playwright, expect
+root=Path(__file__).resolve().parents[1]/"docs"
+server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(root)))
+Thread(target=server.serve_forever,daemon=True).start()
+origin=f"http://127.0.0.1:{server.server_port}"
+try:
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch()
+  page=browser.new_page(**pw.devices["iPhone 15 Pro"])
+  page.route("https://**/*",lambda route:route.fulfill(status=503,body=""))
+  requests=[]
+  def teacher(route):
+   requests.append({"method":route.request.method,"url":route.request.url,"body":route.request.post_data})
+   headers={"access-control-allow-origin":origin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type,authorization"}
+   if route.request.method=="OPTIONS": route.fulfill(status=204,headers=headers)
+   elif route.request.url.endswith("/api/tags"):route.fulfill(status=200,headers=headers,json={"models":[{"name":"fixture-teacher:1"}]})
+   else:
+    route.fulfill(status=200,headers={**headers,"content-type":"application/x-ndjson"},body='{"message":{"content":"Plants use light to make sugars."},"done":true}\n')
+  page.route("https://teacher.test/**",teacher)
+  page.goto(origin+"/index.html")
+  page.evaluate("window.__cloudDeviceDocument=true")
+  page.click("#settings-open")
+  expect(page.locator("#device-compute-toggle")).to_be_visible()
+  assert page.evaluate("window.__zerefDeviceStudyReceipt??null") is None
+  page.click("#device-compute-toggle")
+  deadline=time.monotonic()+25
+  while time.monotonic()<deadline and not page.evaluate("window.__zerefDeviceStudyReceipt?.parityVerified===true"):
+   page.wait_for_timeout(100)
+  assert page.evaluate("window.__zerefDeviceStudyReceipt?.parityVerified===true"), "Actual worker receipt did not arrive within 25 seconds"
+  proposal=page.evaluate("window.__zerefDeviceStudyReceipt")
+  assert proposal["workerTasks"]==1 and proposal["trainingStatus"]=="candidate_not_trained"
+  taken=page.evaluate("window.__zerefTakeDeviceStudyProposal()")
+  assert taken["topic"]==proposal["topic"]
+  assert page.evaluate("window.__zerefTakeDeviceStudyProposal()") is None
+  page.click("#device-compute-toggle")
+  assert page.evaluate("window.__zerefDeviceStudyReceipt??null") is None
+  assert page.evaluate("window.__zerefDeviceCompute.activeWorkers")==0
+  page.locator("#advanced-providers > summary").click()
+  expect(page.locator("#provider-select option").first).to_be_attached()
+  page.select_option("#provider-select","ollama-local")
+  page.fill("#provider-endpoint","https://teacher.test")
+  page.fill("#provider-model","fixture-teacher:1")
+  page.click("#provider-test")
+  expect(page.locator("#provider-status")).to_contain_text("Connected",timeout=10000)
+  page.fill("#provider-prompt","Explain photosynthesis.")
+  page.click("#provider-ask")
+  expect(page.locator("#provider-status")).to_contain_text("Teacher candidate saved locally",timeout=20000)
+  saved=page.evaluate("localStorage.getItem('zeref-pending-teacher-v1')")
+  assert "TEACHER_NOT_BEAST_VOICE" in saved and "Plants use light" in saved
+  assert any(r["method"]=="POST" and "Explain photosynthesis." in (r["body"] or "") for r in requests)
+  assert not any("private" in (r["body"] or "").lower() for r in requests)
+  assert page.evaluate("window.__cloudDeviceDocument===true")
+  print("DEVICE_STUDY_BROWSER",json.dumps({"proposal":proposal,"consented":True,"revoked":True,"providerFixtureQueued":True,"physicalDevice":False,"noReload":True}),flush=True)
+  browser.close()
+finally:server.shutdown()

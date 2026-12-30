@@ -155,9 +155,11 @@ export function planAutonomousStudy({
   her54Tick = null,
   cond62Present = null,
   dictionaryWord = '',
+  deviceProposal = null,
 } = {}) {
   const intent = correction ? 'correction' : (signals && signals.intent) || 'general';
-  const topic = STUDY_TOPICS[intent] || STUDY_TOPICS.general;
+  const useWorld=intent==='general'&&!signals?.needsStudy&&!correction&&deviceProposal?.schema==='zeref-device-study-proposal/v1'&&deviceProposal.parityVerified===true&&typeof deviceProposal.topic==='string'&&deviceProposal.topic.length<=80;
+  const topic=useWorld?'world knowledge: '+deviceProposal.topic:STUDY_TOPICS[intent]||STUDY_TOPICS.general;
   const facts = [
     'Study topic: ' + topic + '.',
     correction ? 'Owner correction trigger: ' + correction.trigger + '. Taught answer: ' + correction.assistant + '.' : '',
@@ -178,6 +180,7 @@ export function planAutonomousStudy({
     trainingStatus: 'candidate_not_trained',
     label: 'TAUGHT_CANDIDATE',
     source: 'zeref-autonomous-study',
+    deviceStudyProposal:useWorld?deviceProposal:null,
   };
 }
 

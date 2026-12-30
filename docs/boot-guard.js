@@ -171,6 +171,7 @@
   var residentOwners = {};
   window.__zerefSetModelResident = function (on, owner) {
     var key = typeof owner === 'string' && owner ? owner : 'legacy';
+    if(on===true)window.__zerefDeviceCompute?.pauseForModel?.();
     if (on === true) residentOwners[key] = true; else delete residentOwners[key];
     window.__zerefModelResident = Object.keys(residentOwners).length > 0;
     if (document.body) document.body.classList.toggle('model-resident', window.__zerefModelResident);
@@ -180,6 +181,7 @@
   // pollers while the outer turn is still at its peak.
   var peakCount = 0;
   window.__zerefSetPeakBusy = function (on) {
+    if(on===true)window.__zerefDeviceCompute?.pauseForModel?.();
     peakCount = Math.max(0, peakCount + (on ? 1 : -1));
     window.__zerefPeakBusy = peakCount > 0;
     if (!window.__zerefPeakBusy) loadMicroHost();
@@ -238,8 +240,8 @@
   var groups = {
     presence: ['talking-presence.mjs?v=devicewire1'],
     models: ['onyxx-models.mjs?v=devicewire1-profile2-repair1-units3-micro1-budget1'],
-    settings: ['onyxx-device-compute.mjs?v=devicewire1'],
-    providers: ['onyxx-providers.mjs?v=talkfix1'],
+    settings: ['onyxx-device-compute.mjs?v=devicewire1-study1'],
+    providers: ['onyxx-providers.mjs?v=talkfix1-teacher1'],
     memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],
     math: ['onyxx-sender.mjs?v=senses3-bio', 'onyxx-ledger.js?v=sections1'],
     ledger: ['onyxx-ledger.js?v=sections1'],
@@ -253,6 +255,11 @@
     groups[name].forEach(function (src) { import('./' + src).catch(function () { /* tab stays usable */ }); });
   }
   window.__zerefLoadGroup = loadGroup;
+  // Only restore the explicitly saved device-help preference. Default-off
+  // visitors never load the auxiliary worker module on first paint.
+  function restoreDeviceHelp(){try{if(!safe&&!document.hidden&&!window.__zerefPeakBusy&&JSON.parse(localStorage.getItem('zeref-device-compute-v1')||'null')?.enabled===true)loadGroup('settings')}catch{}}
+  setTimeout(restoreDeviceHelp,3000);
+  if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',restoreDeviceHelp);
   var tabGroups = { 'tab-settings': 'settings', 'tab-math': 'math', 'tab-zeref': 'zeref', 'tab-info': 'ledger' };
   Object.keys(tabGroups).forEach(function (id) {
     var t = document.getElementById(id);

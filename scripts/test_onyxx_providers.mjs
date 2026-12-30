@@ -4,7 +4,7 @@ import {
   PROVIDERS, defaultProviderSettings, loadProviderSettings,
   saveProviderSettings, loadProviderKey, saveProviderKey, clearProviderKeys,
   validateEndpoint, foldContext, generateRequest, listModelsRequest,
-  parseModelList, parseStreamChunk, generate, redactKey,
+  parseModelList, parseStreamChunk, generate, redactKey, describeProviderFailure, providerLessonCandidate,
 } from '../docs/onyxx-providers.mjs';
 
 function fakeStorage() {
@@ -106,3 +106,25 @@ assert.equal(loadProviderKey(st, 'ollama-cloud', 'https://ollama.com'), 'SECRET-
 assert.equal(loadProviderKey(st, 'ollama-cloud', 'https://elsewhere.example.com'), '');
 
 console.log('onyxx providers contract PASS');
+
+const publicLesson=providerLessonCandidate(settings,'Explain photosynthesis.','Plants use light to make sugars.');
+assert.equal(publicLesson.trainingStatus,'candidate_not_trained');
+assert.equal(publicLesson.label,'TEACHER_NOT_BEAST_VOICE');
+assert.equal(providerLessonCandidate(settings,'My password is secret','Plants use light to make sugars.'),null);
+assert.equal(providerLessonCandidate(settings,'Explain photosynthesis','Email someone@example.org to learn.'),null);
+assert.equal(providerLessonCandidate(settings,'Explain photosynthesis','[key hidden] should not be queued.'),null);
+assert.equal(providerLessonCandidate({...settings,model:'sk-abcdef1234567890'},'Explain photosynthesis','Plants use light to make sugars.'),null);
+assert.ok(describeProviderFailure(settings,new TypeError('Load failed')).includes('HTTP 405'));
+assert.ok(describeProviderFailure(settings,{httpStatus:402}).includes('No purchase'));
+assert.equal(validateEndpoint({...settings,endpoint:'https://ollama.com/api'}),'');
+assert.ok(validateEndpoint({...settings,endpoint:'https://example.org'}).includes('gateway'));
+assert.equal(generateRequest(settings,'test','m',[]).init.redirect,'error');
+assert.equal(listModelsRequest(settings,'test').init.credentials,'omit');
+assert.equal(listModelsRequest(settings,'test').init.headers['Content-Type'],undefined);
+console.log('provider privacy and local candidate admission PASS');
+
+const giant=foldContext([{role:'user',content:'origin '+('many words '.repeat(2000))+' LAST QUESTION'}],'slow');
+assert.ok(giant.receipt.residentTokensEstimate<=512);
+assert.ok(giant.messages.at(-1).content.endsWith('LAST QUESTION'));
+assert.ok(giant.receipt.residentTruncatedChars>0);
+assert.equal(giant.receipt.dropped,0);
