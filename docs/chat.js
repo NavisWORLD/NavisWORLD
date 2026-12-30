@@ -990,7 +990,7 @@
     } catch { return false; }
     if (brain) {
       try { if (typeof brain.release === 'function') await brain.release(); else return false; } catch { return false; }
-      brain = null;window.__zerefLastModelRelease={owner:'brain',method:'session.release completed',at:Date.now()};window.__zerefClearModelPeak?.('brain');
+      const isolated=brain.runtimeIsolation==='dedicated-worker';brain = null;window.__zerefLastModelRelease={owner:'brain',method:isolated?'dedicated inference worker terminated':'session.release completed',at:Date.now()};window.__zerefClearModelPeak?.('brain');
       await sleep(BRAIN_TEARDOWN_MS);
     }
     setResident(false, 'brain');
@@ -1017,7 +1017,7 @@
     if (busy) return false;
     if (brain) {
       try { if (typeof brain.release === 'function') await brain.release(); else return false; } catch { return false; }
-      brain = null;window.__zerefLastModelRelease={owner:'brain',method:'session.release completed',at:Date.now()};window.__zerefClearModelPeak?.('brain');
+      const isolated=brain.runtimeIsolation==='dedicated-worker';brain = null;window.__zerefLastModelRelease={owner:'brain',method:isolated?'dedicated inference worker terminated':'session.release completed',at:Date.now()};window.__zerefClearModelPeak?.('brain');
     }
     setResident(false, 'brain');
     send.disabled = true;
@@ -1092,14 +1092,14 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
-    }, { skipDiceTable: LIGHT_TALK && !dice, signal: brainLoadAbort.signal })).then(async (b) => {
+    }, { skipDiceTable: LIGHT_TALK && !dice, signal: brainLoadAbort.signal, isolatedWorker:true })).then(async (b) => {
       if(brainLoadAbort.signal.aborted||document.hidden){await b.release();throw new Error('Model stopped and released')}
-      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; mouthCached = b.from === 'cache' || b.cached === true; wakeCompleted = true; saveUI(uiWakeKey, '1'); rememberVisit(); setResident(true, 'brain');window.__zerefRecordModelProfile?.('resident','brain',{seconds:b.seconds});armBrainIdle();
+      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; mouthCached = b.from === 'cache' || b.cached === true; wakeCompleted = true; saveUI(uiWakeKey, '1'); rememberVisit(); setResident(true, 'brain');window.__zerefRecordModelProfile?.('resident','brain',{seconds:b.seconds,runtimeIsolation:b.runtimeIsolation});armBrainIdle();
       bLine.textContent = 'Pinned mouth loaded in this browser · step ' + manifest.provenance.training_steps.toLocaleString('en-US') +
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
         ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser would not keep a saved copy, so the next wake downloads again.' : '.');
