@@ -86,7 +86,6 @@ jobs:
         run: |
           node scripts/test_onyxx_device_compute.mjs
           node scripts/test_device_study_actual.mjs
-          python scripts/test_cloud_device_browser.py
       - name: Talking presence and fold receipt tests
         run: node scripts/test_talking_presence.mjs
       - name: Phone light context pack and teacher behind glass tests
@@ -110,6 +109,7 @@ jobs:
         run: |
           node scripts/test_zeref_permissions.mjs
           python scripts/test_zeref_permissions_browser.py
+          python scripts/test_cloud_device_browser.py
       - name: Test Live Math in a phone-sized browser
         run: |
           python scripts/test_live_math_browser.py
