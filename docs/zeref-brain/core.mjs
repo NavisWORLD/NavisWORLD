@@ -18,7 +18,7 @@
 import { allocateContextText, CONTEXT_CHAR_BUDGET } from './context-budget.mjs?v=payload1';
 import { selectRepeatRepair, repeatRepairPick } from './talk-intent.mjs?v=senses2';
 import { turnGrounding } from './turn-grounding.mjs?v=senses2';
-import { foldConversation } from './folded-continuity.mjs?v=fold1';
+import { foldConversation } from './folded-continuity.mjs?v=fold3';
 import {
   resolveConditioningSpec, sparkColumnsNote, stepColumnsNote,
 } from './conditioning.mjs?v=step1';

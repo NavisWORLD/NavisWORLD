@@ -38,9 +38,9 @@
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
 import { deleteHelperModelCache } from './onyxx-model-cache.mjs?v=1';
-import {collectDeviceInputs,planModelPreflight,preflightText,deviceHostConsent,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=profile2';
+import {collectDeviceInputs,planModelPreflight,preflightText,deviceHostConsent,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=profile2-chunks1';
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
-import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=units3';
+import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=units3-micro1';
 import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, measuredVariantCandidates, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan, fitLabel } from './onyxx-model-policy.mjs?v=profile2';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=talkfix1';
 
