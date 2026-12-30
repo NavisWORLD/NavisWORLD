@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {FacePulse} from '../docs/zeref-bio/face-pulse.mjs';
-import {bioPreviewVector,geometricPhase,createBioPreview} from '../docs/zeref-bio/preview.mjs';
+import {bioPreviewVector,geometricPhase,createBioPreview,createFingertipPulse} from '../docs/zeref-bio/preview.mjs';
 import {chooseOuterAction,previewBioChoice} from '../docs/zeref-brain/outer-choice.mjs';
 const fake=new FacePulse();for(let i=0;i<300;i++)fake.push(i*100,120+5*Math.sin(i*2*Math.PI/10*1.2));
 const estimate=fake.estimate();assert.ok(estimate);assert.ok(Math.abs(estimate.bpm-72)<=3);assert.ok(estimate.sqi>=.4);
@@ -27,3 +27,21 @@ faces=0;t+=1100;await c.sample();assert.equal(c.status().estimate,null);
 consentTrack=false;t+=100;await c.sample();assert.equal(c.status().active,false);assert.equal(callback,null);assert.equal(c.status().estimate,null);
 consentTrack=true;c.start(true);visible=false;await c.sample();assert.equal(c.status().active,false);
 console.log(JSON.stringify({label:'SIMULATED',syntheticBpm:72,estimateBpm:estimate.bpm,sqi:estimate.sqi,geometryPhaseBefore:p.phaseRad,geometryPhaseAfter:after.phaseRad,flatNull:true,consentRevokeStops:true,hiddenStops:true,rawPersistence:false,bioChoiceDelta:preview.senseProbabilityDelta,physicalValidation:false}));
+
+const finger=createFingertipPulse();
+for(let i=0;i<330;i++)assert.equal(finger.push(i*100,160+5*Math.sin(i*2*Math.PI/10*1.2),80),true);
+const fp=finger.estimate();assert.ok(fp&&Math.abs(fp.bpm-72)<=3&&fp.sqi>=.6,JSON.stringify(fp));
+assert.equal(finger.push(33000,2,2),false);assert.equal(finger.estimate(),null);
+for(let i=0;i<330;i++)finger.push(i*100,160,80);
+assert.equal(finger.estimate(),null);
+let fr=160,fg=80;
+const fctx={drawImage(){},clearRect(){},getImageData(){const a=new Uint8ClampedArray(16*12*4);for(let i=0;i<a.length;i+=4){a[i]=fr;a[i+1]=fg;}return {data:a};}};
+consentTrack=true;visible=true;t=0;
+const fallback=createBioPreview({mode:'fingertip',video:()=>v,allowed:()=>consentTrack,visible:()=>visible,makeDetector:()=>{throw Error('No FaceDetector')},makeCanvas:()=>({getContext:()=>fctx}),now:()=>t,setTimer:()=>1,clearTimer:()=>{}});
+assert.equal(fallback.start(false).active,false);
+assert.equal(fallback.start(true).active,true);
+for(let i=0;i<340;i++){t=i*100;fr=Math.round(160+5*Math.sin(i*2*Math.PI/10*1.2));await fallback.sample();}
+assert.ok(fallback.status().estimate&&fallback.status().mode==='fingertip');
+fr=2;fg=2;t+=100;await fallback.sample();assert.equal(fallback.status().estimate,null);
+consentTrack=false;t+=100;await fallback.sample();assert.equal(fallback.status().active,false);
+console.log(JSON.stringify({label:'SIMULATED',fingertipBpm:fp.bpm,sqi:fp.sqi,coveredNull:true,flatNull:true,noFaceDetectorFallback:true,revokedStops:true,physicalValidation:false}));

@@ -7,13 +7,15 @@
   border-radius: 1.2rem;
   width: min(calc(100% - 1rem), 29rem);
   max-height: min(86vh, 44rem);
-  max-height: min(86dvh, 44rem);
+  max-height: min(calc(100dvh - env(safe-area-inset-top) - .75rem), 44rem);
+  overscroll-behavior: contain;
   overflow-y: auto;
   padding: 1rem;
   box-shadow: 0 1rem 3.5rem #0009;
 }
 .zeref-permissions::backdrop { background: #050813b8; }
 .zeref-permissions-header {
+  position: sticky; top: -1rem; z-index: 2; background: #111627; padding-top: .5rem;
   display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
   padding-bottom: .65rem; border-bottom: 1px solid #35405c;
 }
