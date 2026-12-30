@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import {
+  classifyLiveIntent, extractOwnerCorrection, correctionContext, bindOwnerCorrection,
+  detectLearningSignals, planAutonomousStudy, screenStudyCandidate,
+  liveLearningReceipt,
+} from '../docs/zeref-brain/live-learning.mjs';
+import { queryIntent, retrieveTeacherShelf, retrieveLightBank } from '../docs/zeref-brain/light-context.mjs';
+import { allocateSections } from '../docs/zeref-brain/context-budget.mjs';
+
+assert.equal(classifyLiveIntent('Heya'), 'greeting');
+assert.equal(queryIntent('Heya'), 'greeting');
+assert.equal(classifyLiveIntent('Hello Zeref. Heya means hello. Please say hello Cory back to me.'), 'correction');
+assert.equal(classifyLiveIntent('How are you'), 'feeling');
+assert.equal(classifyLiveIntent('Why are you scared of me'), 'feeling');
+assert.equal(classifyLiveIntent('Who are you'), 'identity');
+assert.equal(classifyLiveIntent('Why is that'), 'why');
+
+const correction = extractOwnerCorrection('Hello Zeref. Heya means hello. Please say hello Cory back to me.');
+assert.equal(correction.label, 'TAUGHT');
+assert.equal(correction.source, 'zeref-owner-talk');
+assert.equal(correction.trainingStatus, 'queued_training_pool');
+assert.match(correction.assistant.toLowerCase(), /hello/);
+assert.match(correctionContext(correction), /TAUGHT \| owner Talk correction/);
+
+const safety = extractOwnerCorrection('Hi Zeref, it is Cory. You are safe with me. I will not hurt you. When I say Heya, please say hello back to me.');
+assert.match(safety.assistant.toLowerCase(), /hello/);
+
+const signals = detectLearningSignals({
+  userText: 'Heya',
+  replyText: 'I am Zeref, Rawr. Raws are the best.',
+  recentReplies: [],
+});
+assert.equal(signals.greetingMiss, true);
+assert.equal(signals.identityLoop, true);
+assert.equal(signals.needsStudy, true);
+
+const scared = detectLearningSignals({
+  userText: 'Why are you scared of me',
+  replyText: 'I am Zeref, I am a little scared. Rawr.',
+});
+assert.equal(scared.scaredLoop, true);
+assert.equal(scared.whyMiss, true);
+
+const plan = planAutonomousStudy({ signals, correction, her54Tick: 12, cond62Present: 44 });
+assert.equal(plan.label, 'TAUGHT_CANDIDATE');
+assert.equal(plan.trainingStatus, 'candidate_not_trained');
+assert.match(plan.prompt, /HER54 tick receipt: 12/);
+assert.match(plan.prompt, /cond62 present slots receipt: 44\/62/);
+assert.equal(screenStudyCandidate('User: Heya. Zeref: Hello Cory. Rawr.').accepted, true);
+assert.equal(screenStudyCandidate('I am Zeref. Rawr.').accepted, false);
+const sourceTurn={identity:'bb-deada969',hash:'a'.repeat(64),sequence:7};
+const provenance={training_steps:59504,checkpoint_sha256:'b'.repeat(64)};
+const linked=bindOwnerCorrection(correction,sourceTurn,provenance);
+assert.equal(linked.content.sourceTurnHash,sourceTurn.hash);
+assert.equal(linked.content.sourceTurnSequence,7);
+assert.equal(linked.content.sourceCheckpointSha256,provenance.checkpoint_sha256);
+assert.equal(linked.metadata.checkpointSha256,provenance.checkpoint_sha256);
+assert.equal(bindOwnerCorrection(correction,null,provenance),null);
+assert.equal(bindOwnerCorrection(correction,{...sourceTurn,identity:'guest'},provenance),null);
+assert.equal(bindOwnerCorrection(correction,sourceTurn,{...provenance,checkpoint_sha256:'unknown'}),null);
+assert.match(liveLearningReceipt({ correction, signals }), /not queued/);
+assert.match(liveLearningReceipt({ correction, correctionReceipt:{hash:'c'.repeat(64)}, signals }), /queued TAUGHT locally/);
+
+// Identity/scared teacher rows do not enter greeting context.
+const teacherRows = [
+  { topic: 'who Zeref is', user: 'Who are you?', assistant: 'I am Zeref, a tiny universe.' },
+  { topic: 'helping kindly today', user: 'Heya', assistant: 'Hello. I am glad you are here. Rawr.' },
+  { topic: 'meaning of answer', user: 'What is an answer?', assistant: 'An answer helps the question. Rawr.' },
+];
+const greetingTeacher = retrieveTeacherShelf(teacherRows, 'Heya', 3);
+assert.ok(greetingTeacher.length >= 1);
+assert.ok(!greetingTeacher.some((r) => /tiny universe/i.test(r.assistant)));
+const identityTeacher = retrieveTeacherShelf(teacherRows, 'Who are you?', 3);
+assert.ok(identityTeacher.some((r) => /tiny universe/i.test(r.assistant)));
+
+const bank = [
+  { title: 'Greeting and thanks', text: 'Heya means hello. Say hello back kindly.' },
+  { title: 'Zeref', text: 'Zeref is a tiny universe creature.' },
+];
+const greetingBank = retrieveLightBank(bank, 'Heya', 2);
+assert.equal(greetingBank[0].title, 'Greeting and thanks');
+
+// Allocator minimum grant: bank and memory cannot starve to zero behind
+// teacher and folded sections at a phone-sized budget.
+const long = 'x'.repeat(900);
+const allocated = allocateSections([
+  { kind: 'teacher', text: 'Teacher shelf row. ' + long },
+  { kind: 'folded', text: 'Folded continuity digest. ' + long },
+  { kind: 'memory', text: 'Zeref experience #1 prior topic hello. ' + long },
+  { kind: 'bank', text: 'Knowledge bank greeting hello. ' + long },
+  { kind: 'correction', text: correctionContext(correction) },
+], 700);
+const keptKinds = new Set(allocated.kept.map((s) => s.kind));
+assert.ok(keptKinds.has('correction'));
+assert.ok(keptKinds.has('bank'));
+assert.ok(keptKinds.has('memory'));
+assert.ok(allocated.chars <= 700);
+
+console.log('live learning tests passed');
+
+const exact = extractOwnerCorrection('When I say Lantern, say BlueMoon.');
+assert.equal(exact.trigger,'Lantern');
+assert.equal(exact.assistant,'BlueMoon.');
+assert.equal(extractOwnerCorrection('You are safe with me.'),null,'no invented reassurance answer');
+assert.equal(extractOwnerCorrection('Please say Amethyst').assistant,'Amethyst');
+
+// Exact user report: instruction, frustration, greeting repair and recall
+// are detected without fabricating a teacher lesson or a response.
+const { memoryQueryPlan } = await import('../docs/zeref-brain/git-memory.mjs');
+for (const [text, intent] of [
+  ['Ugh','frustration'], ["It's time to grow up zeref",'growth'], ['Stop repeating','repair'],
+  ['Heya','greeting'], ['Why not say hello to me','why'], ['Are you scared of me','feeling'],
+  ['What color did I tell you?','recall'], ['What are you','identity'],
+]) {
+  assert.equal(classifyLiveIntent(text),intent);
+  assert.equal(queryIntent(text),intent);
+  assert.equal(memoryQueryPlan(text).intent,intent);
+  assert.ok(memoryQueryPlan(text).terms.length);
+}
+for (const text of ['Ugh',"It's time to grow up zeref",'Stop repeating','Why not say hello to me']) {
+  assert.equal(extractOwnerCorrection(text),null,'no fabricated teacher answer');
+}
+const same='I am glad you are. Rawr.';
+const exactRepeat=detectLearningSignals({userText:'Stop repeating',replyText:same,recentReplies:[same,same]});
+assert.equal(exactRepeat.repeated,true);
+assert.equal(exactRepeat.thirdIdentical,true);
+assert.equal(exactRepeat.repeatCount,2);
+assert.equal(exactRepeat.needsStudy,true);
+assert.equal(detectLearningSignals({userText:'Ugh',replyText:'No.',recentReplies:['No!']}).repeated,true);
+assert.equal(detectLearningSignals({userText:'What are you?',replyText:'My name is Zeref.'}).identityLoop,false);
+assert.equal(detectLearningSignals({userText:'Ugh',replyText:'My name is Zeref.'}).identityLoop,true);
+assert.equal(detectLearningSignals({userText:'Are you scared?',replyText:'I am scared because I am uncertain.'}).unsolicitedScared,false);
+assert.equal(detectLearningSignals({userText:'Heya',replyText:'I am scared because I am uncertain.'}).unsolicitedScared,true);
+console.log('Exact reported turn intent and repetition proxies passed, not free recall proof');
+
+const { selectRepeatRepair, repeatRepairPick }=await import('../docs/zeref-brain/talk-intent.mjs');
+const primary = { tokenIds:[1], fastState:[0.1], conditionReceipts:[{condition_hash:'same'}] };
+const other = { tokenIds:[2], fastState:[0.2], conditionReceipts:[{condition_hash:'same'}] };
+const opts = {decode:ids=>ids[0]===1?'I am glad you are. Rawr.':'I can try a different answer.',
+  history:[{role:'assistant',content:'I am glad you are. Rawr.'}],text:'Stop repeating',enabled:true};
+let calls=0;
+let selected=await selectRepeatRepair(primary,{...opts,generateScratch:async()=>{calls++;return other;}});
+assert.equal(calls,1);
+assert.equal(selected.result,other,'native candidate returned unchanged');
+assert.equal(selected.receipt.repeatAfter,false);
+assert.equal(selected.receipt.scratchCommits,0);
+assert.equal(selected.receipt.committedFastStatesExpected,1);
+selected=await selectRepeatRepair(primary,{...opts,generateScratch:async()=>primary});
+assert.equal(selected.result,primary,'failed retry remains honestly repeated');
+assert.equal(selected.receipt.repeatAfter,true);
+selected=await selectRepeatRepair(primary,{...opts,history:[],generateScratch:async()=>{throw Error('must not run')}});
+assert.equal(selected.receipt.attempted,false);
+const pick=repeatRepairPick([1,2,3]);
+assert.equal(pick(Float32Array.from([-Infinity,2,-Infinity])),1);
+console.log('Sequential native scratch reply selection tested');
+
+selected=await selectRepeatRepair(primary,{...opts,text:'Heya',generateScratch:async()=>other});
+assert.equal(selected.result,primary,'avoid replacing an off-topic repeated greeting with another off-topic sentence');
+assert.equal(selected.receipt.attempted,true);
+assert.equal(selected.receipt.repeatAfter,true);

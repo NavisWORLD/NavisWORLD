@@ -1,0 +1,9 @@
+# Zeref: exact production sprite and calm sections
+
+Cory Shane Davis requested the original Nova cat-dragon atlas for his Zeref public website, with signal-driven presentation, no decorative song, and a consistent cosmic interface. The original 1536 × 2288 RGBA atlas SHA256 `2c944933278b4000b930a9239c7ffdef08dae16f7c4f615542ca4dece8fd3be2` remains preserved. The same artwork is resized and encoded for the public web at 1024 × 1529 WebP (128 × 139 cells, 8 × 11). All frame coordinates, the neutral pose, and 16 gaze poses retain the validated arrangement. The 551,370-byte derivative is hash-checked before display. No external asset server is required. One shared blob supplies every avatar; the original Zeref image is the fallback.
+
+Fresh HER54 and cond62 receipts retain the existing motion numerical mapping. State RMS/energy determine breathing, Spark derivative and entropy influence frame cadence, verified fast-weight delta determines glow. Actual request/piece/voice events select atlas gestures; pointer gaze is UI interaction, not a camera or model input. Historical, stale, absent, off-screen, hidden and reduced-motion states do not animate. The 2D body uses the same fresh receipt and no independent RAF loop. The existing tap-to-start 3D model remains accessible; no changes to model weights or labels.
+
+The public soundtrack UI and player event are removed as requested. The original song, waveform, historical dance source and attribution remain in the repository; nothing plays by default or from a hidden control. Legitimate speech and opt-in senses are unchanged. Guide, Senses, Growth, Eternity, Receipts, Beasts, Settings, Call, Onyxx and Live Math retain their controls with consistent spacing, headings and compact surfaces. No model is loaded merely to render the atlas.
+
+Research attribution: Cory Shane Davis: Cosmic Synapse Theory.

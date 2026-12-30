@@ -1,0 +1,144 @@
+/* Shared, light cosmic shell. Static gradients, no extra render loop or font downloads. */
+:root{--galaxy-deep:#080b19;--galaxy-panel:#11162b;--galaxy-line:#303956;--galaxy-ink:#f4f5ff;--galaxy-muted:#bcc6e0;--galaxy-mint:#a3f1da;--galaxy-violet:#b8adff}
+body.galaxy-main,body.galaxy-onyxx,body.galaxy-math{background:radial-gradient(ellipse at 75% 0,#22254a 0,transparent 55%),var(--galaxy-deep);color:var(--galaxy-ink);background-attachment:scroll}
+.galaxy-main .app{max-width:1040px}
+.galaxy-main .hero-row,.galaxy-onyxx .hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(110deg,#141b35,#24234c 75%,#15182e);border:1px solid var(--galaxy-line);border-radius:24px;box-shadow:none}
+.galaxy-main .hero-row::after,.galaxy-onyxx .hero::after{content:"";position:absolute;z-index:-1;pointer-events:none;right:-22px;top:-42px;width:220px;height:150px;background:radial-gradient(circle at 60% 48%,#ecfaff 0, #98e6e7 7%,#9184df 19%,transparent 20%),radial-gradient(ellipse at 60% 48%,transparent 37%,#a3f1da50 38%,transparent 40%,transparent 52%,#b8adff50 53%,transparent 55%);transform:rotate(-23deg);opacity:.55}
+.galaxy-main .hero-row{padding:12px 16px}
+.galaxy-main .hero-row .avatar{width:48px;height:48px}
+.galaxy-main .avatar-ring,.galaxy-main .avatar{animation:none;box-shadow:none}
+.galaxy-main .hero-row h1{font-size:clamp(23px,4vw,31px);letter-spacing:-.035em}
+.galaxy-main .eyebrow,.galaxy-onyxx .eyebrow{color:var(--galaxy-mint);letter-spacing:.11em}
+.galaxy-main .plain-lede{margin:3px 0;color:var(--galaxy-muted)}
+.galaxy-main .hero-actions{gap:6px;margin-top:4px}
+.galaxy-main .hero-actions a,.galaxy-main .hero-actions button{font-size:12px;min-height:40px;padding:6px 10px}
+.galaxy-main .hero-talk,.galaxy-main #call-open{background:var(--galaxy-mint);color:#0c2a29;border-color:transparent;font-weight:700}
+.galaxy-main .section-bar,.galaxy-onyxx .section-bar{display:flex;gap:5px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;white-space:nowrap;border-block:1px solid var(--galaxy-line);padding:6px 0;margin:9px 0 5px}
+.galaxy-main .section-bar button,.galaxy-main .section-bar a,.galaxy-onyxx .section-bar button,.galaxy-onyxx .section-bar a{flex:none;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px;color:var(--galaxy-muted);background:transparent;border:1px solid transparent;border-radius:12px;padding:8px 13px;font:600 14px/1.3 system-ui;white-space:nowrap}
+.galaxy-main .section-bar [aria-current=true],.galaxy-onyxx .section-bar [aria-current=true]{background:#30395f;color:#fff;border-color:#4a567a}
+.galaxy-main .section-bar a:focus-visible,.galaxy-onyxx .section-bar a:focus-visible{outline:2px solid var(--galaxy-mint);outline-offset:-2px}
+.galaxy-main .section-note,.galaxy-onyxx .section-note{font-size:12px;margin:3px 0 7px;color:var(--galaxy-muted)}
+.galaxy-main .galaxy-details,.galaxy-onyxx .galaxy-details{border:1px solid var(--galaxy-line);border-radius:14px;background:var(--galaxy-panel);padding:6px 12px;margin:6px 0;color:var(--galaxy-muted)}
+.galaxy-details>summary{cursor:pointer;min-height:38px;display:flex;align-items:center;gap:8px;font-weight:600;color:var(--galaxy-muted)}
+.galaxy-details>summary::before{content:"+";color:var(--galaxy-mint);font-size:18px}
+.galaxy-details[open]>summary::before{content:"−"}
+.galaxy-details:not([open])>*:not(summary){display:none!important}
+.galaxy-main .galaxy-details .tabs,.galaxy-onyxx .galaxy-details .tabs{position:static;flex-wrap:wrap;overflow:visible}
+.galaxy-main .chat-head,.galaxy-main .chat-brain,.galaxy-main .bar,.galaxy-main .settings-group,.galaxy-onyxx .metric-card,.galaxy-onyxx .help-card,.galaxy-onyxx .settings-panel{border-color:var(--galaxy-line);background:var(--galaxy-panel);box-shadow:none}
+.galaxy-main .chat-head{border-radius:18px 18px 0 0}
+.galaxy-main .chat-who span{color:var(--galaxy-muted)}
+.galaxy-main .chat-brain{border-radius:12px}
+.galaxy-main #panel-talk .log{min-height:clamp(120px,24svh,280px)}
+.galaxy-main .bar{border-radius:18px;bottom:env(safe-area-inset-bottom);z-index:4}
+.galaxy-main .bar textarea{font-size:17px;min-width:0}
+.galaxy-main #send{background:var(--galaxy-mint);color:#0c2a29}
+.galaxy-main .grow-strip{background:transparent;border:0;padding:0;margin:0}
+.galaxy-main .grow-counter{background:#242d49}
+.galaxy-main .settings-group h3,.galaxy-onyxx .section-head h2{font-weight:600;letter-spacing:-.025em}
+.galaxy-onyxx .hero{padding:24px;margin:12px 0;align-items:center}
+.galaxy-onyxx .hero h1{font-size:clamp(28px,5vw,46px)}
+.galaxy-onyxx .hero h1 span{color:var(--galaxy-mint)}
+.galaxy-onyxx .metric-card{border-radius:20px;min-height:100px}
+.galaxy-onyxx .metric-card.feature{border-color:#587b84}
+.galaxy-onyxx .metric-card strong{color:var(--galaxy-ink);font-variant-numeric:tabular-nums}
+.galaxy-onyxx .status-strip{box-shadow:none;background:var(--galaxy-panel);border-color:var(--galaxy-line)}
+.galaxy-onyxx .section-head{margin:24px 0 10px}
+.galaxy-onyxx:not(.galaxy-ready) [data-section]:not([data-section~="overview"]){display:none}
+.galaxy-onyxx #starfield{display:none}
+.galaxy-shelf{display:grid;gap:6px;margin:10px 0}
+.galaxy-shelf a{display:block;color:var(--galaxy-mint);padding:9px 12px;border:1px solid var(--galaxy-line);border-radius:10px;text-decoration:none;overflow-wrap:anywhere}
+.galaxy-shelf p{margin:3px 0;color:var(--galaxy-muted)}
+.galaxy-math #nav button[aria-current=true]{background:#30395f;border-color:#4a567a}
+.galaxy-math .hero{box-shadow:none}
+@media(max-width:700px){
+ .galaxy-main .hero-row{padding:12px;gap:9px}
+ .galaxy-main .hero-row .avatar{width:42px;height:42px}
+ .galaxy-main .hero-actions{margin-top:2px}
+ .galaxy-main .hero-actions a,.galaxy-main .hero-actions button{padding:4px 8px}
+ .galaxy-main .section-bar,.galaxy-onyxx .section-bar{margin:7px 0 4px}
+ .galaxy-main .section-bar button,.galaxy-main .section-bar a,.galaxy-onyxx .section-bar button,.galaxy-onyxx .section-bar a{padding:8px 11px;font-size:13px}
+ .galaxy-main .chat-who span{font-size:11px}
+ .galaxy-main #panel-talk .log{min-height:130px}
+ .galaxy-onyxx .hero{padding:16px;display:block}
+ .galaxy-onyxx .connection{margin-top:10px;white-space:normal;display:inline-flex}
+ .galaxy-onyxx .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .galaxy-onyxx .metric-card{padding:12px;min-height:86px}
+ .galaxy-onyxx .metric-card strong{font-size:18px}
+ .galaxy-onyxx .metric-card p{font-size:12px}
+ .galaxy-onyxx .metric-card.feature{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){.galaxy-main *,.galaxy-onyxx *,.galaxy-math *{scroll-behavior:auto!important;animation:none!important}}
+
+/* Keep End call reachable in a short phone viewport, even with receipts. */
+.galaxy-main .call-screen{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;justify-content:flex-start;max-height:100dvh}
+.galaxy-main .call-screen>*{flex-shrink:0}
+.galaxy-main .call-actions{position:sticky;bottom:0;z-index:2;background:#0b1020;padding:8px 0 calc(8px + env(safe-area-inset-bottom));width:100%}
+@media(max-width:600px){.galaxy-main .call-screen{gap:8px;padding-top:calc(env(safe-area-inset-top) + 12px)}.galaxy-main .call-avatar{width:104px;height:104px}.galaxy-main .call-screen h2{margin:3px 0}.galaxy-main .call-screen p{margin:4px 0}}
+
+/* One public nav; internal routing controls never appear as duplicate tabs. */
+.routing-controls[hidden]{display:none!important}
+.galaxy-main .status-chips{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;mask-image:none;margin:6px 0;padding:4px 0;gap:5px}
+.galaxy-main .status-chip{white-space:nowrap;flex:0 0 auto;font-size:12px;min-height:38px;padding:7px 12px;background:var(--galaxy-panel);color:var(--galaxy-muted);border-color:var(--galaxy-line)}
+.galaxy-main .hero-actions button.command-link,.galaxy-main .hero-actions button.hero-help{font:inherit;font-size:12px;min-height:40px;padding:6px 10px;cursor:pointer;border-radius:12px;border:1px solid var(--galaxy-line);background:transparent;color:var(--galaxy-mint)}
+
+/* Lane W final visual polish: one cosmic shell, Talk first on phones,
+   duplicate rows scroll in place, receipts stay one tap away. */
+.galaxy-main .hero-row .sub{color:var(--galaxy-violet)}
+.galaxy-main .hero-actions a.command-link{color:var(--galaxy-mint);border:1px solid var(--galaxy-line);background:transparent;border-radius:12px}
+.galaxy-main .demo-path{line-height:1.7}
+@media(max-width:700px){
+ .galaxy-main .top{padding-top:8px}
+ .galaxy-main .hero-row{padding:10px 12px;gap:10px;border-radius:20px}
+ .galaxy-main .avatar-ring{width:52px;height:52px}
+ .galaxy-main .eyebrow{font-size:10px;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .galaxy-main .hero-row h1{font-size:23px}
+ .galaxy-main .plain-lede{font-size:13px}
+ .galaxy-main .hero-actions{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+ .galaxy-main .hero-actions::-webkit-scrollbar{display:none}
+ .galaxy-main .hero-actions>*{flex:0 0 auto}
+ .galaxy-main .hero-actions a,.galaxy-main .hero-actions button{min-height:38px;padding:6px 11px}
+ .galaxy-main .status-chips{margin:4px 0 2px;padding:2px 0}
+ .galaxy-main .status-chip{min-height:34px;padding:6px 10px;font-size:11.5px}
+ .galaxy-main .section-bar,.galaxy-onyxx .section-bar{margin:5px 0 3px;padding:4px 0}
+ .galaxy-main .section-bar button,.galaxy-main .section-bar a,.galaxy-onyxx .section-bar button,.galaxy-onyxx .section-bar a{min-height:40px;padding:7px 11px}
+ .galaxy-main .section-note,.galaxy-onyxx .section-note{font-size:11.5px;margin:2px 0 5px}
+ .galaxy-main .chat-head{padding:8px 10px;gap:8px}
+ .galaxy-main .chat-avatar{width:36px;height:36px}
+ .galaxy-main .chat-icon{min-height:38px;padding:7px 11px;font-size:13px}
+ .galaxy-main .demo-path{font-size:13px;line-height:1.55;padding:10px 12px;margin:8px 0;border-radius:16px}
+ .galaxy-main .demo-path a,.galaxy-main .demo-path button{min-height:34px;padding:4px 10px;margin:2px 0}
+ .galaxy-main #panel-talk .log{min-height:104px}
+ .galaxy-main .bar{padding:8px;border-radius:20px}
+ .galaxy-main .bar textarea{font-size:16px;line-height:1.35;padding:10px 12px}
+ .galaxy-main .bar textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .galaxy-main .composer-hint{font-size:11.5px}
+ .galaxy-onyxx .topbar{min-height:0;flex-direction:row;align-items:center;gap:10px;padding:8px 0}
+ .galaxy-onyxx .brand{gap:8px;white-space:nowrap}
+ .galaxy-onyxx .brand b{font-size:15px}
+ .galaxy-onyxx .brand small{display:none}
+ .galaxy-onyxx .topbar nav{flex-wrap:nowrap;overflow-x:auto;width:auto;scrollbar-width:none}
+ .galaxy-onyxx .topbar nav::-webkit-scrollbar{display:none}
+ .galaxy-onyxx .topbar nav a{min-height:38px;padding:7px 10px;white-space:nowrap}
+ .galaxy-onyxx .hero{padding:14px;margin:10px 0;border-radius:20px}
+ .galaxy-onyxx .hero h1{font-size:30px}
+ .galaxy-onyxx .hero .lede{font-size:14px;margin:6px 0 0}
+ .galaxy-onyxx .connection{margin-top:8px;padding:7px 10px;font-size:9.5px}
+ .galaxy-onyxx .section-head{margin:16px 0 8px}
+ .galaxy-onyxx .status-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .galaxy-onyxx .status-strip div{padding:10px 12px}
+ .galaxy-onyxx .status-strip b{font-size:12.5px;margin-top:3px}
+ .galaxy-onyxx .metric-card{min-height:78px;padding:11px}
+ .galaxy-math header{padding-block:10px}
+ .galaxy-math #nav{padding-block:4px}
+ .galaxy-math #nav button{min-height:40px;padding:7px 11px}
+ .galaxy-math main{padding-top:10px}
+ .galaxy-math .hero{min-height:0;padding:16px;border-radius:20px}
+ .galaxy-math .hero svg{opacity:.5;width:82%;right:-28%}
+ .galaxy-math .hero h1{font-size:30px;max-width:84%}
+ .galaxy-math .hero p{max-width:84%;font-size:14px;margin:6px 0 10px}
+ .galaxy-math .hero .row{gap:6px;justify-content:flex-start}
+ .galaxy-math .hero .row button{min-height:40px;padding:7px 12px}
+ .galaxy-math .grid{gap:12px;margin-top:12px}
+ .galaxy-math .card{padding:16px;border-radius:19px}
+ .galaxy-math .messages{max-height:34svh}
+}

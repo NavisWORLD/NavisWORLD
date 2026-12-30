@@ -1,0 +1,40 @@
+name: Zeref Git memory integrity
+
+on:
+  push:
+    paths:
+      - 'docs/zeref-memory/**/*.jsonl'
+      - 'docs/zeref-memory/*.jsonl'
+      - 'scripts/verify_zeref_git_memory.mjs'
+      - 'docs/zeref-brain/git-memory.mjs'
+  pull_request:
+    paths:
+      - 'docs/zeref-memory/**/*.jsonl'
+      - 'docs/zeref-memory/*.jsonl'
+      - 'scripts/verify_zeref_git_memory.mjs'
+      - 'docs/zeref-brain/git-memory.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-memory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify every committed memory snapshot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mapfile -d '' bundles < <(find docs/zeref-memory -type f -name '*.jsonl' -print0 2>/dev/null || true)
+          if [ "${#bundles[@]}" -eq 0 ]; then
+            echo "No committed memory snapshots yet; verifier is ready."
+            exit 0
+          fi
+          for bundle in "${bundles[@]}"; do
+            node scripts/verify_zeref_git_memory.mjs "$bundle"
+          done

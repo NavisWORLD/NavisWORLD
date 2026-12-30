@@ -1,0 +1,13 @@
+# Native worker parity, cycle 130
+
+Cory Shane Davis · Cosmic Synapse Theory. Node ONNX Runtime Web WASM, actual worker thread, immutable pin 59,824, checkpoint d4c0bb79cc24f187ab5139bf669ebe856b515c26cca42e959e19953b1ec70ea9, ONNX SHA 13739f0a8e69c5ccba038daa0dbd97226aba691a65d7ac2940cdb3b44b511530; all three chunks and aggregate digest verified. Two raw token fixtures, selected tokens 10/10 exact, final fast matrix SHA exact both, no durable write (disposable graph test). Not physical Safari, memory or latency evidence. Reproduce: `node scripts/test_native_worker_actual.mjs` after verifying release assets. Actual browser Pythia handoff separately required.
+
+```text
+SESSION false [ 'ids', 'pk', 'pv', 'ps', 'fast', 'condition62' ] [ 'logits', 'nk', 'nv', 'ns', 'nfast' ]
+false {"tokenIds":[297,290,262,419,474],"fast":"baacb9691bb1616a496e6d996252ead455eca002537b9f25fae919bd80c3ce0a","accounting":{"schema":"zeref-hebbian-token-accounting/v1","label":"DERIVED","prefillPositions":4,"evaluatedPositions":9,"diagnosticPositions":0,"selectedTokens":5,"evaluatedSelectedTokens":5,"terminalCommitted":true,"prefillReprocessesSuppliedPrompt":true,"graphContract":"one bounded Hebbian recurrence per evaluated graph position"}}
+false {"tokenIds":[686,686,15,334,1185],"fast":"e7e1f64f000eb8c607ae769684fe18ef31009c926af7956a2cbc6239a8cf60bb","accounting":{"schema":"zeref-hebbian-token-accounting/v1","label":"DERIVED","prefillPositions":5,"evaluatedPositions":10,"diagnosticPositions":0,"selectedTokens":5,"evaluatedSelectedTokens":5,"terminalCommitted":true,"prefillReprocessesSuppliedPrompt":true,"graphContract":"one bounded Hebbian recurrence per evaluated graph position"}}
+SESSION true [ 'ids', 'pk', 'pv', 'ps', 'fast', 'condition62' ] [ 'logits', 'nk', 'nv', 'ns', 'nfast' ]
+true {"tokenIds":[297,290,262,419,474],"fast":"baacb9691bb1616a496e6d996252ead455eca002537b9f25fae919bd80c3ce0a","accounting":{"schema":"zeref-hebbian-token-accounting/v1","label":"DERIVED","prefillPositions":4,"evaluatedPositions":9,"diagnosticPositions":0,"selectedTokens":5,"evaluatedSelectedTokens":5,"terminalCommitted":true,"prefillReprocessesSuppliedPrompt":true,"graphContract":"one bounded Hebbian recurrence per evaluated graph position"}}
+true {"tokenIds":[686,686,15,334,1185],"fast":"e7e1f64f000eb8c607ae769684fe18ef31009c926af7956a2cbc6239a8cf60bb","accounting":{"schema":"zeref-hebbian-token-accounting/v1","label":"DERIVED","prefillPositions":5,"evaluatedPositions":10,"diagnosticPositions":0,"selectedTokens":5,"evaluatedSelectedTokens":5,"terminalCommitted":true,"prefillReprocessesSuppliedPrompt":true,"graphContract":"one bounded Hebbian recurrence per evaluated graph position"}}
+MATCH true
+```
