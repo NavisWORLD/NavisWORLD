@@ -9,11 +9,12 @@ assert.ok(studySource.includes('study_end'));
 function store(){const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};}
 const common=store();
 function startBoot(sessionStorage=store(),performance={getEntriesByType:()=>[{type:'navigate'}]}){
-  const window={addEventListener(){}};
-  const document={hidden:false,body:{classList:{toggle(){}}},documentElement:{classList:{add(){}}},getElementById:()=>null,addEventListener(){}};
+  const listeners={},timers=[];
+  const window={addEventListener:(type,fn)=>{(listeners[type]??=[]).push(fn)}};
+  const document={hidden:false,readyState:'loading',body:{classList:{toggle(){}}},documentElement:{classList:{add(){}}},getElementById:()=>null,addEventListener(){}};
   vm.runInNewContext(boot,{window,document,sessionStorage,localStorage:common,performance,
-    setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,navigator:{userAgent:'iPhone'},location:{search:''}});
-  return {window,sessionStorage};
+    setTimeout:fn=>(timers.push(fn),timers.length),clearTimeout(){},setInterval:()=>1,navigator:{userAgent:'iPhone'},location:{search:''}});
+  return {window,sessionStorage,fire:(type,event={})=>(listeners[type]||[]).forEach(fn=>fn(event)),flush:()=>timers.splice(0).forEach(fn=>fn())};
 }
 const a=startBoot(),b=startBoot();
 a.window.__zerefMarkModelPeak('guest','model');
@@ -35,6 +36,50 @@ const reloaded=startBoot(c.sessionStorage,{getEntriesByType:()=>[{type:'reload'}
 assert.equal(reloaded.window.__zerefReadDeviceProfile().reloadCount,1);
 assert.equal(profile.events.at(-1).peakEstimateMiB,123);
 assert.ok(!JSON.stringify(profile).includes('not logged'));
+
+// Device measurements must survive the bounded event journal and distinguish
+// same-document BFCache restoration, actual reloads and unsupported APIs.
+const navigation={type:'navigate',domInteractive:100,domContentLoadedEventEnd:115,loadEventEnd:0};
+const perf={getEntriesByType:()=>[navigation],memory:{usedJSHeapSize:1048576}};
+const d=startBoot(store(),perf);
+assert.equal(d.window.__zerefReadDeviceProfile().navigationTiming.loadCompleteMs,null);
+navigation.loadEventEnd=200;
+d.fire('load');d.flush();
+assert.equal(d.window.__zerefReadDeviceProfile().navigationTiming.loadCompleteMs,200);
+assert.equal(d.window.__zerefReadDeviceProfile().navigationTiming.domContentLoadedMs,115);
+d.window.__zerefRecordModelProfile('resident','brain',{seconds:2.5});
+perf.memory.usedJSHeapSize=2*1048576;
+d.window.__zerefRecordModelProfile('test_stage','device');
+perf.memory.usedJSHeapSize=1048576;
+for(let i=0;i<80;i++)d.window.__zerefRecordModelProfile('test_stage','device');
+assert.equal(d.window.__zerefReadDeviceProfile().latestMouthLoad.seconds,2.5);
+assert.equal(d.window.__zerefReadDeviceProfile().sampledJsHeapPeakBytes,2*1048576);
+d.fire('pagehide',{persisted:true});d.fire('pageshow',{persisted:true});
+const same=d.window.__zerefReadDeviceProfile();
+assert.equal(same.reloadCount,0);
+assert.equal(same.bootCount,1);
+assert.equal(same.bfcacheRestoreCount,1);
+assert.equal(same.events.at(-1).stage,'pageshow_cached');
+const dr=startBoot(d.sessionStorage,{getEntriesByType:()=>[{type:'reload'}]});
+const next=dr.window.__zerefReadDeviceProfile();
+assert.equal(next.bootCount,2);
+assert.equal(next.reloadCount,1);
+assert.equal(next.bfcacheRestoreCount,1);
+assert.equal(next.latestMouthLoad.seconds,2.5);
+assert.equal(next.latestMouthLoad.bootAt,same.bootAt);
+assert.equal(next.sampledJsHeapPeakBytes,2*1048576);
+assert.equal(next.sessionPersistenceVerified,true);
+const blocked=startBoot({getItem(){throw Error('blocked storage')},setItem(){throw Error('blocked storage')}});
+assert.equal(blocked.window.__zerefReadDeviceProfile().sessionPersistenceVerified,false);
+assert.equal(blocked.window.__zerefReadDeviceProfile().reloadCount,null);
+assert.equal(blocked.window.__zerefReadDeviceProfile().bootCount,null);
+const unknown=startBoot(store(),{getEntriesByType:()=>[]}).window.__zerefReadDeviceProfile();
+assert.equal(unknown.reloadCount,null);
+assert.equal(unknown.unclassifiedNavigationCount,1);
+assert.equal(unknown.navigationTiming.loadCompleteMs,null);
+const legacy=startBoot(store(),{navigation:{type:1},timing:{navigationStart:100,domInteractive:125,domContentLoadedEventEnd:145,loadEventEnd:180}}).window.__zerefReadDeviceProfile();
+assert.equal(legacy.reloadCount,1);
+assert.equal(legacy.navigationTiming.loadCompleteMs,80);
 
 function harness({draft='',fail=false}={}){
   let callback,finish,reject,peak=0,releases=0,arms=0,calls=0;
