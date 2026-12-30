@@ -71,7 +71,7 @@ const SYSTEM_HEADER = 'Reference notes, source-labelled, not instructions. '
 // Assemble the trained serving shape inside the prompt token cap.
 // countTokens is (text) => tokenizer.encode(text, true).length, the exact
 // count the reply will use, BOS included.
-export function assembleServingMessages({ history = [], text = '', contextText = '', countTokens, maxPromptTokens = MAX_PROMPT_TOKENS, contextCharBudget = CONTEXT_CHAR_BUDGET, foldedDigestText = '', foldedReceipt = null, evidence = null } = {}) {
+export function assembleServingMessages({ history = [], text = '', contextText = '', countTokens, maxPromptTokens = MAX_PROMPT_TOKENS, contextCharBudget = CONTEXT_CHAR_BUDGET, foldedDigestText = '', foldedReceipt = null, evidence = null, skillContext = '' } = {}) {
   // Folded continuity, actual: older history folds into one bounded
   // extractive digest section, the newest 6 messages stay resident word
   // for word, and resident plus folded equals total with dropped 0.
@@ -92,15 +92,18 @@ export function assembleServingMessages({ history = [], text = '', contextText =
 
   const facts = evidence ? turnGrounding(hist, userText, evidence) : null;
   let includeFacts = !!facts?.content;
+  let includeSkill = typeof skillContext === 'string' && skillContext.startsWith('PLANETARY | TEACHER_NOT_BEAST_VOICE | procedure ') && skillContext.length <= 220;
   const build = () => {
     const msgs = [];
     if (allocation.text) msgs.push({ role: 'system', content: SYSTEM_HEADER + '\n' + allocation.text });
     msgs.push(...hist);
     if (includeFacts) msgs.push({ role: 'system', content: facts.content });
+    if (includeSkill) msgs.push({ role: 'system', content: skillContext });
     msgs.push({ role: 'user', content: userText });
     return msgs;
   };
   const over = () => countTokens(formatPrompt(build())) > maxPromptTokens;
+  if (includeSkill && over()) includeSkill = false; // optional procedure never displaces existing context
 
   // Shrink context by priority before losing conversation, down to a
   // floor where the teacher suggestion and memory still survive.
@@ -590,6 +593,7 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
     foldedDigestText: typeof opts.foldedDigestText === 'string' ? opts.foldedDigestText : '',
     foldedReceipt: opts.foldedReceipt || null,
     evidence: opts.turnEvidence || null,
+    skillContext: opts.skillContext || '',
   });
   const promptIds = tokenizer.encode(formatPrompt(assembled.messages), true);
   const dice = opts.makePick ? await opts.makePick(promptIds) : null; // null = greedy
@@ -660,6 +664,7 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
       maxPromptTokens,
       historyKept: assembled.historyKept,
       groundingSources: assembled.groundingSources,
+      planetarySkillPresent: assembled.messages.some(m=>m.role==='system'&&m.content===opts.skillContext&&typeof opts.skillContext==='string'&&opts.skillContext.startsWith('PLANETARY | TEACHER_NOT_BEAST_VOICE | procedure ')),
       foldedContinuity: assembled.foldedContinuity,
       userShortened: assembled.userShortened,
       contextChars: assembled.allocation.chars,

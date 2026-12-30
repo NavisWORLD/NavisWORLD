@@ -42,9 +42,9 @@ for (const id of ['tab-settings', 'tab-planetary', 'panel-settings', 'panel-plan
 }
 const liveTabs = live.match(/const tabs=\[[^\]]+\]/)[0];
 assert.strictEqual((liveTabs.match(/'Settings'/g) || []).length, 1, 'live Settings tab once');
-assert.strictEqual((liveTabs.match(/'Planetary'/g) || []).length, 1, 'live Planetary tab once');
+assert.strictEqual((liveTabs.match(/'Planetary'/g) || []).length, 0, 'no separate Planetary tab');
 assert.strictEqual((onyxx.match(/data-cosmic-section="settings"/g) || []).length, 1);
-assert.strictEqual((onyxx.match(/data-cosmic-section="planetary"/g) || []).length, 1);
+assert.strictEqual((onyxx.match(/data-cosmic-section="planetary"/g) || []).length, 0);
 
 // Settings contained: model and voice picks stay inside Settings on main.
 const settingsAt = index.indexOf('id="panel-settings"');

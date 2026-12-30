@@ -14,7 +14,7 @@ Scope: public Pages presentation and local device host. No production routing, g
 | Folded continuity | Local beast IndexedDB → bounded resident/digest + full on-disk turns | 10,000 fold contract; read-only shelf bounded at 8 names. Unbounded growth subject to device storage. |
 | Azure | Two independent storage peers, no cross-peer routing | [Recorded workflow](https://github.com/NavisWORLD/The-beast-box-/actions/runs/51481554108) on 24 Dec 2026: isolated write/read/hash/delete passed for both, canonical diary mirror passed. Not a current health probe. |
 | Rigetti | QVM simulator → spark receipt | SIMULATED, never QPU. IBM hardware respark RECORDED-derived. No live quantum link. |
-| Planetary | Local shadow scaffold | Tim / Farnsworth credited; no live integration or private sharing. Conversion proof owed. |
+| Local CST skills (PLANETARY) | Signed public procedure routing into native Talk / local beast prompt | Tim / Farnsworth concept credit; [local skill design](local-skills.md). No P2P or private sharing; behavioral conversion measured separately. |
 | Training / gate / pin | Existing separate workflows and Pages manifest | No change; same stable pin must pass all graduation checks. |
 | Door / recollection | Sealed verbatim evaluation | Senses label and secret word misses remained; taught vs control and physical phone verdict owed. Not awake. |
 

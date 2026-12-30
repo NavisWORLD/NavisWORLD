@@ -57,6 +57,7 @@ jobs:
         run: |
           node scripts/test_onyxx_physics_runtime.mjs
           node scripts/test_micro_continuity.mjs
+          node scripts/test_local_skills.mjs
       - name: Zeref CNS heartbeat contract tests
         run: node scripts/test_zeref_heartbeat.mjs
       - name: Zeref heartbeat observatory projection tests

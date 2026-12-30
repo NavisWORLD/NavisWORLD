@@ -26,7 +26,7 @@ with sync_playwright() as playwright:
     url = f"http://127.0.0.1:{server.server_port}/live-math.html"
     page.goto(url)
     page.wait_for_function("document.getElementById('send').disabled === false")
-    assert page.locator("#nav button").all_inner_texts() == ["Guide","Talk","Call","Create","Senses","Growth","Eternity","Planetary","Receipts","Settings"]
+    assert page.locator("#nav button").all_inner_texts() == ["Guide","Talk","Call","Create","Senses","Growth","Eternity","Receipts","Settings"]
     assert page.evaluate("!worker && !document.querySelector('iframe')")
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     assert page.locator("#talk").is_hidden()
