@@ -24,36 +24,95 @@
   // in another tab must not erase the interrupted allocation evidence.
   var ownPeak = null, markerNonce = Math.random().toString(36).slice(2);
   var PROFILE_KEY='zeref-device-profile-v1', priorProfile=null;
-  try { priorProfile=JSON.parse(sessionStorage.getItem(PROFILE_KEY)||'null'); } catch (_) {}
-  var navEntry=typeof performance!=='undefined' && performance.getEntriesByType
-    ? performance.getEntriesByType('navigation')[0] : null;
+  var persistence=false;
+  try { priorProfile=JSON.parse(sessionStorage.getItem(PROFILE_KEY)||'null'); persistence=true; } catch (_) {}
+  function navEntry() {
+    return typeof performance!=='undefined' && performance.getEntriesByType
+      ? performance.getEntriesByType('navigation')[0] : null;
+  }
+  function navType() {
+    var entry=navEntry();
+    if(entry && ['navigate','reload','back_forward','prerender'].includes(entry.type))return entry.type;
+    // Older WebKit may expose only Navigation Timing Level 1.
+    var legacy=typeof performance!=='undefined'&&performance.navigation;
+    return legacy ? ({0:'navigate',1:'reload',2:'back_forward'}[legacy.type]||null) : null;
+  }
+  var finite=function(v){return typeof v==='number'&&Number.isFinite(v)?v:null};
+  var positive=function(v){return finite(v)!==null&&v>0?v:null};
+  var counter=function(v){return Number.isSafeInteger(v)&&v>=0?v:null};
+  function readNavigationTiming(){
+    var entry=navEntry(), timing=typeof performance!=='undefined'&&performance.timing;
+    var relative=function(key){
+      if(entry)return positive(entry[key]);
+      return timing&&positive(timing[key])&&positive(timing.navigationStart)
+        ?positive(timing[key]-timing.navigationStart):null;
+    };
+    return {type:navType(),domInteractiveMs:relative('domInteractive'),
+      domContentLoadedMs:relative('domContentLoadedEventEnd'),
+      loadCompleteMs:relative('loadEventEnd'),
+      basis:entry?'Navigation Timing Level 2':timing?'Navigation Timing Level 1':'unavailable'};
+  }
+  var observedType=navType(), priorCount=function(key){return priorProfile?counter(priorProfile[key]):0};
+  function accumulate(key,n){var prior=priorCount(key);return prior===null?null:prior+n}
+  var previousMouth=priorProfile?.latestMouthLoad;
+  if(!previousMouth&&Array.isArray(priorProfile?.events)){
+    var lastResident=[...priorProfile.events].reverse().find(e=>e.stage==='resident'&&e.owner==='brain'&&positive(e.loadSeconds)!==null);
+    if(lastResident)previousMouth={seconds:lastResident.loadSeconds,at:lastResident.at,bootAt:priorProfile.bootAt};
+  }
   var profile={schema:'zeref-device-profile/v1',bootAt:now,
-    navigationType:navEntry&&navEntry.type||null,
-    reloadCount:navEntry ? (Number.isInteger(priorProfile?.reloadCount)?priorProfile.reloadCount:0)+(navEntry.type==='reload'?1:0) : null,
-    bootCount:(Number.isInteger(priorProfile?.bootCount)?priorProfile.bootCount:0)+1,
+    navigationType:observedType,navigationTiming:readNavigationTiming(),
+    reloadCount:observedType?accumulate('reloadCount',observedType==='reload'?1:0):null,
+    bootCount:accumulate('bootCount',1),
+    // v1 did not count bfcache restores or unclassified navigations. Start
+    // these observations on upgrade, without inventing older events.
+    bfcacheRestoreCount:(counter(priorProfile?.bfcacheRestoreCount)??0),
+    unclassifiedNavigationCount:(counter(priorProfile?.unclassifiedNavigationCount)??0)+(observedType?0:1),
     previousClean:prev?prev.clean===true:null,previousBootAt:priorProfile&&priorProfile.bootAt||null,
     previousEvents:priorProfile&&Array.isArray(priorProfile.events)?priorProfile.events.slice(-24):[],
     interrupted:interrupted?{kind:interrupted.kind,at:interrupted.at}:null,
+    latestMouthLoad:previousMouth&&positive(previousMouth.seconds)!==null
+      ?{seconds:previousMouth.seconds,at:finite(previousMouth.at),bootAt:finite(previousMouth.bootAt)}:null,
+    sampledJsHeapPeakBytes:positive(priorProfile?.sampledJsHeapPeakBytes),
     events:[]};
-  var finite=function(v){return typeof v==='number'&&Number.isFinite(v)?v:null};
+  function persistProfile(){
+    if(!persistence)return;
+    try {
+      var data=JSON.stringify(profile);
+      sessionStorage.setItem(PROFILE_KEY,data);
+      persistence=sessionStorage.getItem(PROFILE_KEY)===data;
+    } catch (_) {persistence=false}
+  }
   window.__zerefRecordModelProfile=function(stage,owner,details){
     // No chat text, identity, credentials or device fingerprint. Numeric
     // stages only; no polling, allocation or network request.
     details=details||{};
     var memory=typeof performance!=='undefined'&&performance.memory;
-    profile.events.push({at:Date.now(),stage:String(stage).slice(0,48),owner:owner,
-      jsHeapBytes:finite(memory&&memory.usedJSHeapSize),
-      jsHeapLimit:finite(memory&&memory.jsHeapSizeLimit),
+    var heap=positive(memory&&memory.usedJSHeapSize), at=Date.now();
+    if(heap!==null)profile.sampledJsHeapPeakBytes=Math.max(profile.sampledJsHeapPeakBytes??0,heap);
+    if(stage==='resident'&&owner==='brain'&&positive(details.seconds)!==null)
+      profile.latestMouthLoad={seconds:details.seconds,at:at,bootAt:profile.bootAt};
+    profile.navigationTiming=readNavigationTiming();
+    profile.events.push({at:at,stage:String(stage).slice(0,48),owner:owner,
+      jsHeapBytes:heap,jsHeapLimit:finite(memory&&memory.jsHeapSizeLimit),
       peakEstimateMiB:finite(details.peakMB),budgetMiB:finite(details.budgetMB),
       storageAvailableBytes:finite(details.storageAvailable),downloadBytes:finite(details.downloadBytes),
       loadSeconds:finite(details.seconds)});
     profile.events=profile.events.slice(-24);
-    try {sessionStorage.setItem(PROFILE_KEY,JSON.stringify(profile));} catch (_) {}
+    persistProfile();
     if(typeof Event==='function'&&typeof window.dispatchEvent==='function')window.dispatchEvent(new Event('zeref-device-profile-change'));
   };
   window.__zerefReadDeviceProfile=function(){
-    return { ...profile, safeMode:window.__zerefSafeMode===true,
-      memoryBasis:'Browser JS heap only when exposed, not physical process RAM; null means unavailable.',
+    return { ...profile,navigationTiming:readNavigationTiming(),
+      // Null, not a fictitious zero, if an unknown navigation or blocked
+      // session store prevents an honest same-tab cumulative count.
+      reloadCount:persistence?profile.reloadCount:null,
+      bootCount:persistence?profile.bootCount:null,
+      bfcacheRestoreCount:persistence?profile.bfcacheRestoreCount:null,
+      unclassifiedNavigationCount:persistence?profile.unclassifiedNavigationCount:null,
+      sessionPersistenceVerified:persistence,
+      counterBasis:'Observed in this retained tab session only; cannot count lost sessions, unobserved OS process exits or other tabs.',
+      safeMode:window.__zerefSafeMode===true,
+      memoryBasis:'Browser JS heap samples only when exposed, not physical process RAM; null means unavailable.',
       pressureBasis:'Observable browser events, not iOS jetsam diagnostics.',
       userAgentFamily:/iPhone|iPad|iPod/.test(navigator.userAgent||'')?'iOS-like':'other'};
   };
@@ -143,20 +202,35 @@
   // heartbeat, and only a real pagehide marks it clean. A kill leaves an
   // unclean recent boot behind, two in a row engage safe mode, and safe
   // mode still lets every layer load on its tap, just never on its own.
-  window.addEventListener('pagehide', function () {
-    window.__zerefRecordModelProfile('pagehide','device'); save(true);
+  window.addEventListener('pagehide', function (event) {
+    window.__zerefRecordModelProfile(event.persisted?'pagehide_cached':'pagehide','device'); save(true);
   });
+  window.addEventListener('pageshow',function(event){
+    if(!event.persisted)return;
+    profile.bfcacheRestoreCount++;
+    // BFCache restoration is the original document, not a reload.
+    save(false);
+    window.__zerefRecordModelProfile('pageshow_cached','device');
+  });
+  function recordNavigationComplete(){
+    // loadEventEnd is unavailable until the load event has returned.
+    setTimeout(function(){window.__zerefRecordModelProfile('navigation_load_complete','device')},0);
+  }
+  if(document.readyState==='complete')recordNavigationComplete();
+  else window.addEventListener('load',recordNavigationComplete,{once:true});
   if(document.addEventListener)document.addEventListener('visibilitychange',function(){
     window.__zerefRecordModelProfile(document.hidden?'hidden':'visible','device');
   });
   var profileDetail=document.getElementById('device-profile-read');
   var profileText=document.getElementById('device-profile-receipt');
   var profileIntro=profileText&&profileText.textContent;
-  if(profileDetail)profileDetail.addEventListener('toggle',function(){
-    if(profileDetail.open&&profileText)profileText.textContent=profileIntro+
+  function renderProfileReceipt(){
+    if(profileDetail?.open&&profileText)profileText.textContent=profileIntro+
       '\n\nLocal load and refresh receipt (copy after phone test; physical process RAM is unavailable in Safari):\n'+
       JSON.stringify(window.__zerefReadDeviceProfile(),null,2);
-  });
+  }
+  if(profileDetail)profileDetail.addEventListener('toggle',renderProfileReceipt);
+  window.addEventListener('zeref-device-profile-change',renderProfileReceipt);
   setInterval(function () { if (!document.hidden) save(false); }, 15000);
   // One group per need. Bounded resident: a layer joins only when its tab
   // or composer is actually used, never all seven at idle on a phone.
