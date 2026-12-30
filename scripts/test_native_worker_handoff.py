@@ -5,6 +5,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 import json
+import uuid
 from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parents[1]/"docs"
 server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(root)))
@@ -44,8 +45,18 @@ try:
    assert x["accounting"]["finalFastSha256"]==y["accounting"]["finalFastSha256"]
   # Actual app route and model shelf, not a synthetic allocation.
   page=browser.new_page(**pw.devices["iPhone 15 Pro"])
-  page.goto(url+"/index.html",wait_until="domcontentloaded")
-  navs=[];crashes=[]
+  page.goto(url+"/index.html",wait_until="load")
+  # Playwright framenavigated also fires on history.replaceState/hash routes.
+  # CDP distinguishes those from real document replacement. Independently
+  # retain a JS sentinel and time origin, so a reload cannot pass.
+  navs=[];crashes=[];documents=[];within=[];loads=[]
+  cdp=page.context.new_cdp_session(page)
+  cdp.send("Page.enable")
+  cdp.on("Page.frameNavigated",lambda e: documents.append(e["frame"]["url"]) if not e["frame"].get("parentId") else None)
+  cdp.on("Page.navigatedWithinDocument",lambda e: within.append(e["url"]))
+  page.on("load",lambda _:loads.append(True))
+  sentinel=uuid.uuid4().hex
+  origin=page.evaluate("(key)=>{window.__handoffTestDocument=key;return performance.timeOrigin}",sentinel)
   page.on("framenavigated",lambda f:navs.append(f.url) if f==page.main_frame else None)
   page.on("crash",lambda _:crashes.append(True))
   page.locator("#brain-go").click(timeout=30000)
@@ -69,7 +80,10 @@ try:
   assert isinstance(reply,str) and reply.strip(), "Pythia produced no first-token text"
   awaitable=page.evaluate("()=>window.__zerefLocalModel.unloadAsync()")
   assert awaitable is True
-  assert not navs and not crashes
+  final=page.evaluate("()=>({sentinel:window.__handoffTestDocument,origin:performance.timeOrigin})")
+  print("PYTHIA_DOCUMENT_LIFECYCLE",json.dumps({"documentNavigations":documents,"sameDocumentNavigations":within,"playwrightFrameEvents":navs,"loadEvents":len(loads),"crashes":len(crashes),"sameSentinel":final.get("sentinel")==sentinel,"sameTimeOrigin":final["origin"]==origin}),flush=True)
+  assert not documents and not loads and not crashes
+  assert final.get("sentinel")==sentinel and final["origin"]==origin
   browser.close()
 finally:
  server.shutdown()
