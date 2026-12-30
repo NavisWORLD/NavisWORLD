@@ -37,6 +37,8 @@ try:
         page.click("#habit-talk")
         assert page.evaluate("window.__policySameDocument") is True
         navigations, crashes = [], []
+        document_origin = page.evaluate("performance.timeOrigin")
+        document_url = page.url.split("#")[0]
         page.on("framenavigated", lambda f: navigations.append(f.url) if f == page.main_frame else None)
         page.on("crash", lambda p: crashes.append(True))
         stats = page.evaluate("""async () => {
@@ -77,9 +79,7 @@ try:
             # subsequent inference/release checks still expect zero navigation.
             assert page.evaluate("window.__policySameDocument") is True
             assert all(url.split("#")[0] == page.url.split("#")[0] for url in navigations), navigations
-            consent_hash_routes = list(navigations)
-            navigations.clear()
-            print("MOBILE_CONSENT_HASH_ROUTES", json.dumps(consent_hash_routes),flush=True)
+            print("MOBILE_CONSENT_HASH_ROUTES", json.dumps(navigations),flush=True)
             print("MOBILE_DEFAULT_REFUSED", json.dumps({"peak":plan["peakMB"],"budget":plan["budgetMB"],"fixtureExplicitHostConsent":True,"physicalDevice":False}),flush=True)
         for n in range(2):
             start = monotonic()
@@ -105,7 +105,7 @@ try:
             assert avatar["sources"]["verifiedFastDelta"] is not None
             print("MOBILE_ONNX", json.dumps({"iteration": n, "load_s": seconds, "receipt": loaded,
                   "nodes": page.locator("*").count(), "heap_bytes": page.evaluate("performance.memory?.usedJSHeapSize ?? null"),
-                  "archive": stats, "avatar": avatar, "refreshes": len(navigations), "crashes": len(crashes)}))
+                  "archive": stats, "avatar": avatar, "same_document_route_events": len(navigations), "refreshes": int(page.evaluate("performance.timeOrigin") != document_origin), "crashes": len(crashes)}))
             if n:
                 page.evaluate("dispatchEvent(new Event('memorypressure'))")
             else:
@@ -119,7 +119,15 @@ try:
         assert stages.count("allocation_released") >= 1
         assert len(profile["events"]) <= 24
         print("MOBILE_PROFILE", json.dumps(profile))
-        assert not navigations and not crashes
+        # framenavigated fires for same-document hash changes too, sometimes
+        # after the Settings close click returns. Neither event is a reload.
+        # Check the original document identity and timing, zero actual reloads,
+        # unchanged base URL, and no crashes across both inference cycles.
+        assert page.evaluate("window.__policySameDocument") is True
+        assert page.evaluate("performance.timeOrigin") == document_origin
+        assert all(url.split("#")[0] == document_url for url in navigations), navigations
+        assert profile["reloadCount"] == 0 and profile["bootCount"] == 1
+        assert not crashes
         browser.close()
 finally:
     server.shutdown()
