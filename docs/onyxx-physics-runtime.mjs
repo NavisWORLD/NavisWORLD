@@ -19,6 +19,16 @@ function bounded(value, scale) {
   return finite(value) ? Math.tanh(value / scale) : null;
 }
 
+// Fresh device producers already normalize luma, motion and RMS to [0,1].
+// Only the explicitly MEASURED numeric contract changes scale. Legacy or
+// unlabelled callers retain their existing path, and out-of-range measured
+// values are absent rather than clipped into a fabricated measurement.
+function observedUnit(block, key, legacyScale) {
+  const value=block?.[key];
+  if(block?.label!=='MEASURED')return bounded(value,legacyScale);
+  return finite(value)&&value>=0&&value<=1?Math.tanh(value):null;
+}
+
 function hashFeatures(value, count) {
   const bytes = new TextEncoder().encode(String(value || ''));
   if (!bytes.length) return Array(count).fill(null);
@@ -60,12 +70,12 @@ function projectObservation(observation, message) {
   ];
 
   const senseValues = [
-    bounded(sight.brightness, 255),
+    observedUnit(sight, "brightness", 255),
     bounded(sight.hue, 360),
-    bounded(sight.motion, 10),
+    observedUnit(sight, "motion", 10),
     bounded(sight.gazeX, 1),
     bounded(sight.gazeY, 1),
-    bounded(sound.loudness, 255),
+    observedUnit(sound, "loudness", 255),
     bounded(sound.pitchHz, 4000),
   ];
   const textFeatures = hashFeatures(message, 35);
