@@ -2343,6 +2343,14 @@
     setTimeout(bootCounters, 45000);
   } else bootCounters();
   const retryButton = $('status-retry-button');
+  $('system-signal-read')?.addEventListener('click',async()=>{
+    const button=$('system-signal-read');
+    if(document.hidden||peakBusy()||loading||releasing||busy){button.textContent='Wait for the current turn';return;}
+    button.disabled=true;button.textContent='Reading verified signals';
+    // Explicit request: one small single-flight signal pair. No reload or model allocation.
+    try {await sparkPoll(true);}
+    finally {button.disabled=false;button.textContent='Read live signals';}
+  });
   if (retryButton) retryButton.addEventListener('click', () => { status(); shelf(); learning(); sparkPoll(); her54ReceiptPoll(); });
   document.querySelectorAll('[data-focus-msg]').forEach(function (button) {
     button.addEventListener('click', function () {
