@@ -14,6 +14,7 @@ import { fileURLToPath } from 'url';
 import { ZerefTokenizer } from '../docs/zeref-brain/tokenizer.mjs';
 import { verifyLoop46 } from '../docs/zeref-brain/loop46.mjs';
 import { reply, MAX_NEW_TOKENS, resolveConditioningSpec } from '../docs/zeref-brain/core.mjs';
+import { currentServingMatch } from '../docs/zeref-brain/current-serving-match.mjs';
 import { assembleConditionVector } from '../docs/zeref-brain/conditioning.mjs';
 import { evaluateSparkSignal } from '../docs/zeref-brain/spark-signal.mjs';
 import { evaluateStepSignal, stepSignalVectorFromCounters } from '../docs/zeref-brain/step-signal.mjs';
@@ -21,6 +22,7 @@ import { evaluateStepSignal, stepSignalVectorFromCounters } from '../docs/zeref-
 const D = fileURLToPath(new URL('../docs/zeref-brain/', import.meta.url));
 const man = JSON.parse(fs.readFileSync(D + 'manifest.json', 'utf8'));
 const ref = JSON.parse(fs.readFileSync(D + 'parity-reference.json', 'utf8'));
+const currentRef = fs.existsSync(D + 'current-serving-reference.json') ? JSON.parse(fs.readFileSync(D + 'current-serving-reference.json', 'utf8')) : null;
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 let fail = 0;
 const parts = man.onnx.chunks.map((c) => { const b = fs.readFileSync(D + c.file); if (b.length !== c.bytes || sha(b) !== c.sha256) { fail++; console.log('chunk sha FAIL', c.file); } return b; });
@@ -42,7 +44,7 @@ const t0 = performance.now();
 const session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: man.browser_session_options.graphOptimizationLevel });
 const loop46 = verifyLoop46(man, session.outputNames);
 console.log(`session create ${Math.round(performance.now() - t0)} ms`);
-let gOk = 0;
+let gOk = 0, currentOk = 0, currentCount = 0;
 const cases = [];
 for (let i = 0; i < ref.greedy.length; i++) {
   const g = ref.greedy[i];
@@ -52,11 +54,14 @@ for (let i = 0; i < ref.greedy.length; i++) {
   const same = !assemblyChanged && JSON.stringify(r.promptIds) === JSON.stringify(g.prompt_ids)
     && JSON.stringify(r.tokenIds) === JSON.stringify(g.torch_ids) && r.text === g.reply;
   gOk += same;
-  cases.push({ i, assembly_changed: assemblyChanged, match: same, prompt_tokens: r.promptIds.length, reply: r.text });
+  const currentMatch = currentServingMatch(currentRef, man, g, r);
+  if (currentMatch !== null) { currentCount++; currentOk += currentMatch; if (!currentMatch) fail++; }
+  cases.push({ i, current_match: currentMatch, assembly_changed: assemblyChanged, match: same, prompt_tokens: r.promptIds.length, reply: r.text });
   console.log(`${same ? 'OK  ' : assemblyChanged ? 'CHANGED' : 'DIFF'} ${JSON.stringify(g.text.slice(0, 48))} -> ${JSON.stringify(r.text)} (${Math.round(performance.now() - t1)} ms)`);
 }
 console.log(`greedy full-pipeline parity ${gOk}/${ref.greedy.length} (pin step ${man.provenance.training_steps}, checkpoint ${man.provenance.checkpoint_sha256.slice(0, 12)})`);
 
+console.log(currentCount ? 'matched-current native parity '+currentOk+'/'+currentCount : 'matched-current native parity UNMEASURED for this pin/graph');
 // Nonzero conditioning parity case: one fixed vector with HER54,
 // spark, and (on a 62 pin) step slots all nonzero, through the same
 // browser core the page serves, frozen per turn. When the reference
@@ -115,7 +120,7 @@ if (spec) {
       : 'fixture tokens ' + (fixtureSame ? 'OK' : 'DIFF')));
   if (!replaySame || nonzero < 18 || fixtureSame === false) fail++;
 }
-console.log('SUMMARY ' + JSON.stringify({ tokenizer: tOk + '/' + ref.tokenizer.length, greedy: cases }));
+console.log('SUMMARY ' + JSON.stringify({ tokenizer: tOk + '/' + ref.tokenizer.length, greedy: cases, current_serving: currentCount ? currentOk+'/'+currentCount : 'unmeasured' }));
 // Verdict. The reference was generated from the server's old 6-message / 1900-byte assembly, so
 // a case whose assembly changed under the new token-budgeted window cannot match the old
 // reference and is not a regression. It passes when its prompt fits the window (prompt tokens
