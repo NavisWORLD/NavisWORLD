@@ -75,6 +75,7 @@ jobs:
         run: |
           node scripts/test_onyxx_model_policy.mjs
           node scripts/test_model_preflight.mjs
+          node scripts/test_verified_model_chunks.mjs
       - name: Device compute opt-in tests
         run: node scripts/test_onyxx_device_compute.mjs
       - name: Talking presence and fold receipt tests
