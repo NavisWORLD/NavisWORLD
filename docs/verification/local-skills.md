@@ -12,8 +12,10 @@ raw device storage, private sharing or independent writes. The module is lazy
 loaded; the signed catalog is fetched only from its own fixed public site
 URL on a matching task. Nothing sends the user's request to another provider.
 The normal native prompt gets at most one short PLANETARY /
-TEACHER_NOT_BEAST_VOICE procedure. It is dropped if it would crowd the
-existing prompt. The actual selected native token path and the canonical
+TEACHER_NOT_BEAST_VOICE procedure. It may replace low-priority public feed excerpts, generic skill boilerplate,
+and surplus public-bank excerpts while retaining the first bank. It never
+displaces existing memory, history, grounding, teacher or correction lanes.
+If the entire procedure cannot fit, the ordinary prompt is restored. The actual selected native token path and the canonical
 model checkpoint remain unchanged.
 
 The old public Planetary tab is retired; its prior URL still opens skill

@@ -397,6 +397,25 @@ try:
             if(skillOff.present||!skillOn.present||!(skillLogitDelta>0))throw Error('actual native prompt procedure did not affect logits');
             signalReplay.planetarySkill={receipt:localSkills.skillReceipt(skill,skillOn.present),onReply:skillOn.reply,offReply:skillOff.reply,
               onPromptTokens:skillOn.promptTokens,offPromptTokens:skillOff.promptTokens,maxLogitDelta:skillLogitDelta,nativePersistenceWrites:0};
+            const crowdedContext=[
+              '[OPEN-LICENSE KNOWLEDGE | Light | bank1 | https://example.org/a | public] Light has brightness and color. The sensor reports a bounded intensity value.',
+              '[OPEN-LICENSE KNOWLEDGE | Optics | bank2 | https://example.org/b | public] Ordinary light reflects from a surface. A camera may measure brightness without knowing the object.',
+              '[OPEN-LICENSE KNOWLEDGE | Reading | bank3 | https://example.org/c | public] Reading a light meter needs units, a fresh observation, and a comparison.',
+              '[APPROVED READING FEED | READ, NOT TRAINED | General color | public] A hobby reading shelf describes spectral colors and lamps used in many rooms. No specific device is described.',
+              '[APPROVED READING FEED | READ, NOT TRAINED | Weather | public] Sunlight can change slowly during a day when clouds move overhead; light levels vary by location.',
+              'Conversation skill: answer the actual request directly. Teacher material is TEACHER_NOT_BEAST_VOICE: learn from it, decipher it, answer in your own words, never present teacher words as your own.',
+              'Retrieved persistent memory: The current local test is a camera question, not an object identification request.',
+              '[TEACHER_NOT_BEAST_VOICE | landed teacher lesson] Observe the measured source and name unknown signals honestly. This does not supply the owner camera data.',
+              'HER54 state DERIVED: brightness 0.2, motion 0.1, hypothetical fixture not a real device measurement.'
+            ].join('\\n\\n');
+            const crowded=await core.reply(ort,session,manifest.dims,tokenizer,
+              [{role:'user',content:'I am asking about a numerical observation.'},{role:'assistant',content:'Rawr.'}],
+              skillQuery,{...opts,maxNewTokens:16,skillContext:skill.guidance,contextText:crowdedContext,turnEvidence:{spark,derived:true}});
+            const csr=crowded.servingReceipt;
+            if(!csr.planetarySkillPresent||!csr.planetarySkillContextDisplaced.length||csr.planetarySkillContextDisplaced.some(k=>!['feed','skill','bank'].includes(k))||csr.promptTokens>csr.maxPromptTokens)
+              throw Error('signed procedure did not survive realistic full context without protected-lane loss');
+            signalReplay.planetarySkill.crowded={reply:crowded.text,promptTokens:csr.promptTokens,donors:csr.planetarySkillContextDisplaced,historyKept:csr.historyKept,nativePersistenceWrites:0};
+
             // Same pin, fresh fast state, same question. No admission or
             // scoring. Preserve the actual output even on a miss.
             for (const [history,text] of [

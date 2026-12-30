@@ -92,7 +92,8 @@ export function assembleServingMessages({ history = [], text = '', contextText =
 
   const facts = evidence ? turnGrounding(hist, userText, evidence) : null;
   let includeFacts = !!facts?.content;
-  let includeSkill = typeof skillContext === 'string' && skillContext.startsWith('PLANETARY | TEACHER_NOT_BEAST_VOICE | procedure ') && skillContext.length <= 220;
+  const skillEligible = typeof skillContext === 'string' && skillContext.startsWith('PLANETARY | TEACHER_NOT_BEAST_VOICE | procedure ') && skillContext.length <= 220;
+  let includeSkill = false, skillContextDisplaced = [];
   const build = () => {
     const msgs = [];
     if (allocation.text) msgs.push({ role: 'system', content: SYSTEM_HEADER + '\n' + allocation.text });
@@ -103,7 +104,6 @@ export function assembleServingMessages({ history = [], text = '', contextText =
     return msgs;
   };
   const over = () => countTokens(formatPrompt(build())) > maxPromptTokens;
-  if (includeSkill && over()) includeSkill = false; // optional procedure never displaces existing context
 
   // Shrink context by priority before losing conversation, down to a
   // floor where the teacher suggestion and memory still survive.
@@ -144,6 +144,37 @@ export function assembleServingMessages({ history = [], text = '', contextText =
     const head = Math.ceil(lo / 2);
     userText = userText.slice(0, head) + ' [shortened to fit] ' + userText.slice(userText.length - (lo - head));
   }
+  // First settle the exact ordinary prompt with the existing allocator.
+  // A selected signature-checked procedure may use unused tokens, or
+  // replace optional reading-feed excerpts, generic skill boilerplate,
+  // and surplus public-bank excerpts (retain at least one bank). It
+  // cannot remove a user turn, a grounding fact, folded memory, a local
+  // memory, a teacher/correction, physics, or the first bank passage.
+  // Revert to the ordinary prompt if the entire procedure cannot fit.
+  if (skillEligible && userText === String(text || '') && (!facts?.content || includeFacts)) {
+    const baseline = allocation;
+    includeSkill = true;
+    if (over()) {
+      const kept = baseline.kept;
+      const bank = kept.filter(unit=>unit.kind==='bank');
+      const candidates = [
+        ...kept.filter(unit=>unit.kind==='feed').reverse(),
+        ...kept.filter(unit=>unit.kind==='skill' && /^(Conversation skill:|Task skill:)/.test(unit.text)),
+        ...bank.slice(1).reverse(),
+      ];
+      let removed=[];
+      for (const donor of candidates) {
+        removed.push(donor);
+        const remaining=kept.filter(unit=>!removed.includes(unit));
+        const context=remaining.map(unit=>unit.allocatedText).join('\n');
+        allocation={...baseline,kept:remaining,dropped:[...baseline.dropped,...removed],text:context,chars:context.length};
+        if (!over()) break;
+      }
+      if (over()) {
+        allocation=baseline;includeSkill=false;
+      } else skillContextDisplaced=removed.map(unit=>unit.kind);
+    }
+  }
   const messages = build();
   return {
     messages,
@@ -152,6 +183,7 @@ export function assembleServingMessages({ history = [], text = '', contextText =
     maxPromptTokens,
     historyKept: hist.length,
     groundingSources: includeFacts ? facts.sources : [],
+    skillContextDisplaced,
     foldedContinuity: continuityReceipt,
     userShortened: userText !== String(text || ''),
   };
@@ -664,6 +696,7 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
       maxPromptTokens,
       historyKept: assembled.historyKept,
       groundingSources: assembled.groundingSources,
+      planetarySkillContextDisplaced: assembled.skillContextDisplaced,
       planetarySkillPresent: assembled.messages.some(m=>m.role==='system'&&m.content===opts.skillContext&&typeof opts.skillContext==='string'&&opts.skillContext.startsWith('PLANETARY | TEACHER_NOT_BEAST_VOICE | procedure ')),
       foldedContinuity: assembled.foldedContinuity,
       userShortened: assembled.userShortened,
