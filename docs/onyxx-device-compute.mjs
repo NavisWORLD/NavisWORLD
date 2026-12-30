@@ -210,6 +210,22 @@ export class DeviceComputeRunner {
   }
 }
 
+// These are curriculum domains, not evaluation questions or answers.
+export const WORLD_STUDY_DOMAINS=Object.freeze(['reading and grammar','arithmetic and geometry','plants and animals','weather and Earth','stars and planets','matter and chemistry','energy and physics','history and geography','computers and logic','art and poetry','health and safety','civics and cooperation','everyday conversations','observing and uncertainty']);
+export const DEVICE_STUDY_KEY='zeref-device-study-domains-v1';
+export async function prepareDeviceStudy(runner,seen=[],clock=()=>performance.now()){
+  const prior=Array.isArray(seen)?seen.filter(t=>WORLD_STUDY_DOMAINS.includes(t)).slice(-WORLD_STUDY_DOMAINS.length):[];
+  const at=clock();
+  const r=await runner.run('novelty',[{topics:[...WORLD_STUDY_DOMAINS],seen:prior}]);
+  if(r.status!=='done')return null;
+  const scores=r.results?.[0]?.scores;
+  if(!Array.isArray(scores)||scores.length!==WORLD_STUDY_DOMAINS.length||scores.some(x=>!Number.isFinite(x)||x<0||x>1))throw Error('Device novelty worker result invalid');
+  // Measure actual worker results against the existing pure implementation.
+  if(scores.some((x,i)=>Math.abs(x-noveltyScore(WORLD_STUDY_DOMAINS[i],prior))>1e-12))throw Error('Device novelty worker parity failed');
+  const order=scores.map((value,i)=>({value,i,last:prior.lastIndexOf(WORLD_STUDY_DOMAINS[i])})).sort((a,b)=>b.value-a.value||a.last-b.last||a.i-b.i);
+  return {schema:'zeref-device-study-proposal/v1',label:'DERIVED',topic:WORLD_STUDY_DOMAINS[order[0].i],scores,workerTasks:1,elapsedMs:Math.max(0,clock()-at),trainingStatus:'candidate_not_trained',parityVerified:true};
+}
+
 // Browser UI wiring. Guarded so node tests can import the pure parts.
 if (typeof document !== 'undefined' && !window.__zerefDeviceComputeWired) {
   window.__zerefDeviceComputeWired = true;
@@ -227,7 +243,23 @@ if (typeof document !== 'undefined' && !window.__zerefDeviceComputeWired) {
         if (progress) progress.textContent = 'Device compute progress: ' + done + ' of ' + total + ' pieces done. The page did not refresh.';
       },
     });
-    let consent=deviceComputeConsent(storage),facts=null,probe=null;
+    let consent=deviceComputeConsent(storage),facts=null,probe=null,proposal=null,planning=false,planAt=0;
+    let studied=[];try{studied=JSON.parse(storage?.getItem(DEVICE_STUDY_KEY)||'[]');}catch{}
+    if(!Array.isArray(studied))studied=[];
+    const eligible=()=>deviceComputeConsent(storage).enabled&&!document.hidden&&!window.__zerefSafeMode&&!window.__zerefPeakBusy&&!window.__zerefModelResident&&!window.__zerefDeviceRuntimeStatus?.().modelResident&&!!probe&&governorAllows(probe).allowed&&!facts?.saveData;
+    async function idleStudy(){
+      if(!eligible()||planning||proposal||Date.now()-planAt<30000)return;
+      planAt=Date.now();planning=true;
+      try{const result=await prepareDeviceStudy(runner,studied);if(result&&eligible()){proposal=result;window.__zerefDeviceStudyReceipt=result;}}
+      catch(e){if(progress)progress.textContent='Device study proposal unavailable; local conversation unaffected.';}
+      finally{planning=false;paint();}
+    }
+    window.__zerefTakeDeviceStudyProposal=()=>{
+      if(!proposal||!deviceComputeConsent(storage).enabled)return null;
+      const result=proposal;proposal=null;studied=[...studied.filter(t=>t!==result.topic),result.topic].slice(-WORLD_STUDY_DOMAINS.length);
+      try{storage?.setItem(DEVICE_STUDY_KEY,JSON.stringify(studied));}catch{}
+      paint();return result;
+    };
     const paint=()=>{
       consent=deviceComputeConsent(storage);
       toggle.textContent='Use this device to help Zeref think: '+(consent.enabled?'on':'off');
@@ -239,17 +271,17 @@ if (typeof document !== 'undefined' && !window.__zerefDeviceComputeWired) {
       const ram=Number.isFinite(facts?.deviceMemory)?facts.deviceMemory+' GiB coarse device report':'physical free RAM unavailable';
       const quota=Number.isFinite(facts?.quota)&&Number.isFinite(facts?.usage)?Math.floor(facts.usage/1048576)+' / '+Math.floor(facts.quota/1048576)+' MiB origin storage':'storage quota unavailable';
       const cap=probe?'CPU: '+(probe.hardwareConcurrency||'Unavailable')+' reported logical processors, up to '+probe.workers+' auxiliary workers, '+runner.workers.length+' active. WebGPU adapter: '+probe.webgpu+(Number.isFinite(probe.gpuMaxBuffer)?' (max buffer '+Math.floor(probe.gpuMaxBuffer/1048576)+' MiB)':'')+'. WASM threads: '+probe.wasmThreads+'. Battery: '+probe.battery+'. Thermal: '+probe.thermal+'. Governor: '+governorAllows(probe).reason+'.':'Checking browser capabilities.';
-      status.textContent=(consent.enabled?'On for this device, only while a page is open.':'Off: extra device help is disabled. Explicit Wake/Talk may still use the normal bounded budget.')+' '+route+'. '+(budget===null?'RAM budget checking':budget+' MiB policy budget')+', '+ram+'. Last storage check: '+quota+'. '+cap+(live.plan?.peakMB?' Last model peak estimate '+live.plan.peakMB+' MiB.':'')+(live.stopPending?' Release pending until the reply finishes.':'');
+      status.textContent=(consent.enabled?'On for this device, only while a page is open.':'Off: extra device help is disabled. Explicit Wake/Talk may still use the normal bounded budget.')+' '+route+'. '+(budget===null?'RAM budget checking':budget+' MiB policy budget')+', '+ram+'. Last storage check: '+quota+'. '+cap+(live.plan?.peakMB?' Last model peak estimate '+live.plan.peakMB+' MiB.':'')+(live.stopPending?' Release pending until the reply finishes.':'')+(proposal?' Device study proposed: '+proposal.topic+' · '+proposal.workerTasks+' measured CPU task · '+Math.round(proposal.elapsedMs)+' ms (not trained).':'');
       // Checkpoints require their original producer to supply input again.
       if(resumeBtn)resumeBtn.hidden=true;
     };
-    window.__zerefDeviceCompute={run:async(kind,chunks,opts)=>{const guard=governorAllows(probe);if(!guard.allowed||facts?.saveData)return {status:'denied',reason:guard.allowed?'Data saver is on':guard.reason};const task=runner.run(kind,chunks,opts);paint();try{return await task}finally{paint()}},stop:()=>stop(),get activeWorkers(){return runner.workers.length}};
+    window.__zerefDeviceCompute={run:async(kind,chunks,opts)=>{const guard=governorAllows(probe);if(!guard.allowed||facts?.saveData)return {status:'denied',reason:guard.allowed?'Data saver is on':guard.reason};const task=runner.run(kind,chunks,opts);paint();try{return await task}finally{paint()}},stop:()=>stop(),pauseForModel:()=>runner.cancel(),get activeWorkers(){return runner.workers.length}};
     async function refresh(){
       [probe,facts]=await Promise.all([probeDeviceCompute(),collectDeviceInputs()]);
-      paint();
+      paint();void idleStudy();
     }
     async function stop(){
-      runner.cancel();
+      runner.cancel();proposal=null;window.__zerefDeviceStudyReceipt=null;
       if(progress)progress.textContent='Stopping device work and releasing model sessions. Saved history stays.';
       try{
         const receipt=await window.__zerefStopDeviceModels?.();
@@ -270,8 +302,9 @@ if (typeof document !== 'undefined' && !window.__zerefDeviceComputeWired) {
     });
     if(resumeBtn)resumeBtn.addEventListener('click',()=>{if(progress)progress.textContent='Saved work waits for its original task to resume.'});
     const timer=setInterval(()=>{if(!document.hidden&&!toggle.closest('[hidden]'))paint()},1000);
+    const studyTimer=setInterval(()=>{void idleStudy()},30000);
     window.addEventListener('visibilitychange',()=>{if(document.hidden)runner.cancel();else void refresh()});
-    window.addEventListener('pagehide',()=>{runner.cancel();clearInterval(timer)});
+    window.addEventListener('pagehide',()=>{runner.cancel();clearInterval(timer);clearInterval(studyTimer)});
     void refresh();
   }
 }

@@ -557,7 +557,7 @@
       <details class="galaxy-details" id="advanced-providers"><summary>Advanced: Model connections</summary>
       <div class="settings-group" id="settings-providers">
 
-        <details class="more-detail"><summary>More detail</summary><p class="small">Everything is modular. Local free models are the default and need no key: SmolLM2 runs on this device. You can also connect Ollama on your computer, Ollama cloud with your own API key, any OpenAI-compatible API with your key, or a custom endpoint. Only models that pass device preflight can load. Before any reply, context is folded to a bounded resident set with a labelled digest, 0 turns dropped.</p></details>
+        <details class="more-detail"><summary>More detail</summary><p class="small">Everything is modular. Local free models are the default and need no key: SmolLM2 runs on this device. Cloud lessons run through the existing backend teacher workflow when access is available. An HTTPS gateway you control or a compatible browser-enabled provider can teach here. Direct Ollama Cloud rejects this browser origin; never paste a key into a public proxy. Only models that pass device preflight can load. Before any reply, context is folded to a bounded resident set with a labelled digest, 0 turns dropped.</p></details>
         <div class="settings-row">
           <label class="small" for="provider-select">Provider</label>
           <select id="provider-select" aria-label="Model provider"></select>
@@ -575,8 +575,8 @@
           <button type="button" class="brain-go" id="provider-test">Test connection and list models</button>
         </div>
         <div class="settings-row">
-          <input id="provider-prompt" type="text" maxlength="500" placeholder="Test prompt for this provider" aria-label="Provider test prompt">
-          <button type="button" class="brain-go" id="provider-ask">Ask</button>
+          <input id="provider-prompt" type="text" maxlength="500" placeholder="Public lesson question" aria-label="Provider lesson question">
+          <button type="button" class="brain-go" id="provider-ask">Ask teacher &amp; queue</button>
           <button type="button" class="link" id="provider-cancel">cancel</button>
         </div>
         <p class="small" id="provider-reply" role="status"></p>
@@ -698,8 +698,8 @@
   </dialog>
 
 </div>
-<script src="boot-guard.js?v=devicewire1-profile3-chatfirst4-continuity1-bio1"></script>
-<script src="chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4-link1-continuity1-skill2-worker1-bio1" defer></script>
+<script src="boot-guard.js?v=devicewire1-profile3-chatfirst4-continuity1-bio1-cloud1"></script>
+<script src="chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4-link1-continuity1-skill2-worker1-bio1-cloud1" defer></script>
 <script type="module" src="zeref-avatar.mjs?v=3"></script>
 <script type="module" src="zeref-permissions.mjs?v=3"></script>
 <script type="module" src="zeref-live-measurements.mjs?v=4"></script>
