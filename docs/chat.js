@@ -956,7 +956,7 @@
     if (failure && detail && !detail.open) detail.open = true;
   }
   async function hasCached(man) {
-    try { return 'caches' in window && !!(await (await caches.open('zeref-brain-v1')).match(new URL('zeref-brain/zeref-step.onnx?sha256=' + man.onnx.sha256, location.href).href)); } catch { return false; }
+    try { const m=await import('./model-preflight.mjs?v=profile2-chunks1'); return await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href))===man.onnx.bytes; } catch { return false; }
   }
   async function pinnedPreflight(man) {
     const m = await import('./model-preflight.mjs?v=profile2-chunks1');
@@ -1106,7 +1106,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1116,7 +1116,7 @@
       brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; mouthCached = b.from === 'cache' || b.cached === true; wakeCompleted = true; saveUI(uiWakeKey, '1'); rememberVisit(); setResident(true, 'brain');window.__zerefRecordModelProfile?.('resident','brain',{seconds:b.seconds,runtimeIsolation:b.runtimeIsolation});armBrainIdle();
       bLine.textContent = 'Pinned mouth loaded in this browser · step ' + manifest.provenance.training_steps.toLocaleString('en-US') +
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
-        ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser would not keep a saved copy, so the next wake downloads again.' : '.');
+        ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser did not confirm a complete saved copy; verified saved chunks can resume next wake.' : '.');
       if (b.from === 'download') bLine.textContent += ' Verified chunks: ' + b.resumedChunks + ' resumed, ' + b.downloadedChunks + ' downloaded.';
       const adaptive = b.adaptiveState || {};
       bLine.textContent += ' · Hebbian state ' + (adaptive.status === 'MIGRATED' ? 'migrated from pin ' + adaptive.previousPin + ', archived, turn ' + adaptive.turn : adaptive.restored ? 'restored, turn ' + adaptive.turn : 'new local state (' + (adaptive.status || 'not found') + (adaptive.archiveKey ? ', old state archived' : '') + ')');

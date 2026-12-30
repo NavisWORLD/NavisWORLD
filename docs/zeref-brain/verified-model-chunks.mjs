@@ -112,5 +112,8 @@ export async function readVerifiedModelChunks(man,base,onProgress=()=>{},{
   stopped(signal);if(off!==spec.bytes)throw Error('rebuilt brain size mismatch');
   onProgress({phase:'checking sha256',loaded:off,total:spec.bytes,resumedChunks,downloadedChunks});
   if(await hashBytes(bytes)!==spec.sha256)throw Error('rebuilt brain sha256 mismatch');
-  stopped(signal);return {bytes,buf:bytes,blob:null,from:'download',resumedChunks,downloadedChunks};
+  // Keep the verified parts as the sole new persistent representation. A
+  // second full-file Response doubles storage and temporarily copies weights.
+  const cacheComplete=useCache&&await cachedVerifiedPartBytes(man,root,storage)===spec.bytes;
+  stopped(signal);return {bytes,buf:bytes,blob:null,from:downloadedChunks===0?'cache':'download',resumedChunks,downloadedChunks,cacheComplete};
 }
