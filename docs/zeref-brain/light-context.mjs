@@ -25,7 +25,7 @@
 // her pinned brain writes the only visible reply, verbatim.
 
 import { allocateSections } from './context-budget.mjs?v=payload1';
-import { classifyTalkIntent } from './talk-intent.mjs?v=repair1';
+import { classifyTalkIntent } from './talk-intent.mjs?v=senses2';
 
 export const LIGHT_CONTEXT_BUDGET = Object.freeze({
   packMaxBytes: 262144,        // compact pack fetch cap (actual pack about 99 KB)
