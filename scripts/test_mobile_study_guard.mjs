@@ -31,19 +31,22 @@ assert.equal(common.getItem('zeref-model-peak-v1'),null);
 for(let i=0;i<80;i++)c.window.__zerefRecordModelProfile('test_stage','device',{peakMB:123,secret:'not logged'});
 const profile=c.window.__zerefReadDeviceProfile();
 assert.equal(profile.events.length,24);
+const reloaded=startBoot(c.sessionStorage,{getEntriesByType:()=>[{type:'reload'}]});
+assert.equal(reloaded.window.__zerefReadDeviceProfile().reloadCount,1);
 assert.equal(profile.events.at(-1).peakEstimateMiB,123);
 assert.ok(!JSON.stringify(profile).includes('not logged'));
 
 function harness({draft='',fail=false}={}){
   let callback,finish,reject,peak=0,releases=0,arms=0,calls=0;
   const ctx={
-    document:{hidden:false},busy:false,studyBusy:false,loading:null,releasing:null,deviceStopPending:false,
+    document:{hidden:false,getElementById:()=>null},busy:false,studyBusy:false,loading:null,releasing:null,deviceStopPending:false,
     liveLearningStudyCount:0,liveLearningStudyTimer:null,lastLiveLearningStudyAt:0,brainIdleTimer:123,
     msg:{value:draft},send:{disabled:false},
     setTimeout:fn=>(callback=fn,1),clearTimeout(){},
-    brain:{talk:()=>{calls++;return new Promise((a,b)=>{finish=a;reject=b;});}},
+    brain:{conditioning:{dimensions:62},talk:(h,t,o)=>{assert.equal(o.condition.length,62);assert.equal(o.adaptiveCommit,false);calls++;return new Promise((a,b)=>{finish=a;reject=b;});}},
     manifest:{provenance:{training_steps:58224}},
-    window:{__zerefPeakBusy:false,__zerefUnloadBrain:async()=>{assert.equal(ctx.busy,false,'release only after study settled');releases++;ctx.brain=null;return true;}},
+    window:{__onyxxPhysicsRuntime:{prepareTurn(){},snapshot:()=>({state:Array(54).fill(0)})},__zerefPeakBusy:false,__zerefUnloadBrain:async()=>{assert.equal(ctx.busy,false,'release only after study settled');releases++;ctx.brain=null;return true;}},
+    sparkSignalForTurn:async()=>({conditioningModule:{assembleConditionVector:()=>Array(62).fill(0),capturePrefillCondition62:()=>({vector62:Array(62).fill(0),receipt:{vector_sha256:'fixture'},presentMask:Array(62).fill(false)})}}),freshSensorSummary:()=>null,
     setPeak(on){peak+=on?1:-1;ctx.window.__zerefPeakBusy=peak>0;},
     guestMouth:()=>false,armBrainIdle(){arms++;},LIGHT_TALK:true,
     loadLiveLearning:async()=>({screenStudyCandidate:()=>({text:'candidate',accepted:true}),liveLearningReceipt:()=>''}),
@@ -60,11 +63,11 @@ assert.equal(h.ctx.send.disabled,true);
 assert.equal(h.ctx.window.__zerefPeakBusy,true,'helper load and poller must pause');
 h.ctx.deviceStopPending=true;
 assert.equal(h.counts().releases,0);
-h.finish();await run;
+await new Promise(r=>setImmediate(r));h.finish();await run;
 assert.deepEqual(h.counts(),{calls:1,releases:1,arms:0,peak:0});
 assert.equal(h.ctx.deviceStopPending,false);
 assert.equal(h.ctx.send.disabled,true);
-const error=harness({fail:true}),er=error.run();error.finish();await er;
+const error=harness({fail:true}),er=error.run();await new Promise(r=>setImmediate(r));error.finish();await er;
 assert.deepEqual(error.counts(),{calls:1,releases:0,arms:1,peak:0});
 assert.equal(error.ctx.busy,false);
 assert.equal(error.ctx.send.disabled,false);
