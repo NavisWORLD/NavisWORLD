@@ -364,6 +364,10 @@ export async function generate(ort, session, dims, promptIds, opts = {}) {
   let logits = null;
   const gen = [];
   let stopReason = 'cap';
+  // Count actual positions accepted by the ONNX graph, rather than
+  // estimating from emitted strings. Diagnostics use a separate cache.
+  let evaluatedPositions = 0, diagnosticPositions = 0, terminalCommitted = false;
+  let selectedTokens = 0;
 
   const runCache = async (cache, tokenIds, condition) => {
     const idsTensor = new ort.Tensor('int64', BigInt64Array.from(tokenIds.map(BigInt)), [1, tokenIds.length]);
@@ -393,6 +397,8 @@ export async function generate(ort, session, dims, promptIds, opts = {}) {
         disposeTensor(output.loop46_depth);
       }
     }
+    if (cache === primary) evaluatedPositions += tokenIds.length;
+    else diagnosticPositions += tokenIds.length;
     const nextLogits = Float32Array.from(output.logits.data);
     disposeTensor(output.logits);
     for (const key of ['pk', 'pv', 'ps', 'fast']) disposeTensor(cache[key]);
@@ -506,9 +512,21 @@ export async function generate(ort, session, dims, promptIds, opts = {}) {
         break;
       }
       gen.push(t);
+      selectedTokens++;
       if (onPiece) onPiece(t, gen);
-      if (t === eos_id) { stopReason = 'eos'; break; }
-      if (i === maxNewTokens - 1) { stopReason = 'cap'; break; }
+      if (t === eos_id || i === maxNewTokens - 1) {
+        stopReason = t === eos_id ? 'eos' : 'cap';
+        // Generation normally skips evaluating the final selected token
+        // since no next logit is needed. On a durable learning turn we
+        // still feed that exact token (including a selected EOS), once,
+        // through the same native recurrence. No extra token is sampled.
+        if (opts.commitFinalToken === true) {
+          if (opts.yieldBetweenSteps === true) await new Promise(resolve => setTimeout(resolve, 0));
+          await step([t], 'terminal_committed_token', i + 1);
+          terminalCommitted = true;
+        }
+        break;
+      }
       // Phone lane: yield to the browser between decode steps. The
       // session calls, order, and conditioning are identical; typing,
       // paint, and presence get a turn instead of one long main-thread
@@ -527,6 +545,17 @@ export async function generate(ort, session, dims, promptIds, opts = {}) {
         her54Written: false,
       } : null,
       stopReason,
+      hebbianAccounting: {
+        schema: 'zeref-hebbian-token-accounting/v1', label: 'DERIVED',
+        prefillPositions: promptIds.length,
+        evaluatedPositions, diagnosticPositions,
+        selectedTokens, evaluatedSelectedTokens: evaluatedPositions - promptIds.length,
+        terminalCommitted,
+        // Replayed context is evaluated again because the graph prefill
+        // starts with empty KV; this is not a count of novel text tokens.
+        prefillReprocessesSuppliedPrompt: true,
+        graphContract: 'one bounded Hebbian recurrence per evaluated graph position',
+      },
       fastState: Float32Array.from(primary.fast.data),
       conditionReceipts: receipts,
       condition54Receipts: receipts,
@@ -582,14 +611,19 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
     primaryOpts.onCondition54Receipt = null;
   }
   const primary = await generate(ort, session, dims, promptIds, primaryOpts);
+  let scratchAccounting = null;
   const repair = await selectRepeatRepair(primary, {
     decode: (ids) => tokenizer.decode(ids), history, text, enabled: repeatRepairEnabled,
-    generateScratch: () => generate(ort, session, dims, promptIds, {
-      ...opts, maxNewTokens, conditionProvider: null, condition54Provider: null,
-      initialCondition: frozenInput, initialCondition54: frozenInput,
-      onPiece: null, onConditionReceipt: null, onCondition54Receipt: null,
-      pick: repeatRepairPick(promptIds),
-    }),
+    generateScratch: async () => {
+      const candidate = await generate(ort, session, dims, promptIds, {
+        ...opts, maxNewTokens, conditionProvider: null, condition54Provider: null,
+        initialCondition: frozenInput, initialCondition54: frozenInput,
+        onPiece: null, onConditionReceipt: null, onCondition54Receipt: null,
+        pick: repeatRepairPick(promptIds),
+      });
+      scratchAccounting = candidate.hebbianAccounting;
+      return candidate;
+    },
   });
   const generated = repair.result;
   if (repeatRepairEnabled) {
@@ -608,6 +642,14 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
     tokenIds: generated.tokenIds,
     stopReason: generated.stopReason,
     fastState: generated.fastState,
+    hebbianAccounting: {
+      ...generated.hebbianAccounting,
+      selectedBranch: repair.receipt.selected,
+      discardedEvaluatedPositions: repair.receipt.selected === 'alternate'
+        ? primary.hebbianAccounting.evaluatedPositions
+        : scratchAccounting?.evaluatedPositions ?? 0,
+      discardedBranchIncomplete: repair.receipt.attempted === true && scratchAccounting === null,
+    },
     conditionReceipts: generated.conditionReceipts,
     condition54Receipts: generated.condition54Receipts,
     conditioning: generated.conditioning,

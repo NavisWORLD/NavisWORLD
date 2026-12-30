@@ -48,7 +48,7 @@ function txDone(tx) {
     tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
   });
 }
-export async function saveHebbianFastState({ sessionKey = DEFAULT_SESSION_KEY, checkpointPin, stepCount, fastState }) {
+export async function saveHebbianFastState({ sessionKey = DEFAULT_SESSION_KEY, checkpointPin, stepCount, fastState, expectedPreviousSha256 = undefined }) {
   if (typeof sessionKey !== 'string' || !sessionKey.trim()) throw new Error('invalid session key');
   const id = identity(checkpointPin, stepCount);
   const typed = fastState instanceof Float32Array ? fastState : Float32Array.from(fastState || []);
@@ -58,8 +58,28 @@ export async function saveHebbianFastState({ sessionKey = DEFAULT_SESSION_KEY, c
   const db = await openDB();
   try {
     const tx = db.transaction(STORE, 'readwrite'), done = txDone(tx);
-    tx.objectStore(STORE).put({ sessionKey, checkpointPin: id.pin, stepCount: id.step, length: typed.length, buffer, sha256, updatedAt: new Date().toISOString() });
-    await done;
+    const store = tx.objectStore(STORE);
+    const record = { sessionKey, checkpointPin: id.pin, stepCount: id.step, length: typed.length, buffer, sha256, updatedAt: new Date().toISOString() };
+    let conflict = false;
+    if (expectedPreviousSha256 === undefined) store.put(record);
+    else {
+      // Read and compare under the SAME IndexedDB readwrite transaction.
+      // A stale tab must not replace a newer matrix with its own branch.
+      const req = store.get(sessionKey);
+      req.onsuccess = () => {
+        if ((req.result ? req.result.sha256 : null) !== expectedPreviousSha256) {
+          conflict = true;
+          tx.abort();
+          return;
+        }
+        store.put(record);
+      };
+    }
+    try { await done; }
+    catch (error) {
+      if (conflict) throw new Error('Hebbian predecessor changed: stale turn not committed');
+      throw error;
+    }
     return { sessionKey, checkpointPin: id.pin, stepCount: id.step, sha256, length: typed.length };
   } finally { db.close(); }
 }
@@ -119,6 +139,11 @@ export async function restoreHebbianFastState({ sessionKey = DEFAULT_SESSION_KEY
       previousPin: record.checkpointPin, stepCount: record.stepCount,
       sha256: actual, archiveKey, fastState };
   }
+  if (expectedLength !== null && record.length !== expectedLength) {
+    const archiveKey = await archiveHebbianRecord(record, 'shape_mismatch');
+    return { status: 'SHAPE_MISMATCH_ARCHIVED', fastState: null, previousPin: record.checkpointPin,
+      stepCount: record.stepCount, sha256: actual, archiveKey };
+  }
   return { status: 'OK', checkpointPin: record.checkpointPin, stepCount: record.stepCount, sha256: actual, fastState };
 }
 
@@ -144,13 +169,15 @@ export function measureFastTurn(before, after) {
 
 // Verify the actual durable readback before a turn is called persisted.
 // No additional model, no tensor retention, only the bounded fast matrix.
-export async function saveVerifiedHebbianTurn({sessionKey, checkpointPin, stepCount, before, after}) {
+export async function saveVerifiedHebbianTurn({sessionKey, checkpointPin, stepCount, before, after, expectedPreviousSha256 = undefined}) {
   const growth = measureFastTurn(before, after);
-  const saved = await saveHebbianFastState({sessionKey, checkpointPin, stepCount, fastState: after});
+  const saved = await saveHebbianFastState({sessionKey, checkpointPin, stepCount, fastState: after, expectedPreviousSha256});
   const readback = await restoreHebbianFastState({sessionKey, expectedCheckpointPin: checkpointPin});
   if (readback.status !== 'OK' || readback.stepCount !== stepCount ||
       readback.sha256 !== saved.sha256 || readback.fastState.length !== after.length) {
     throw new Error('Hebbian IndexedDB readback did not match committed turn');
   }
-  return {...saved, growth, readback_verified: true};
+  return {...saved, growth, readback_verified: true,
+    predecessor_sha256: expectedPreviousSha256 === undefined ? null : expectedPreviousSha256,
+    predecessor_checked: expectedPreviousSha256 !== undefined};
 }

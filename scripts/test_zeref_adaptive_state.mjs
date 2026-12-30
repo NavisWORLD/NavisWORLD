@@ -158,3 +158,75 @@ assert.equal(verifiedTurn.growth.applied_delta_norm, Math.sqrt(0.5));
 assert.equal((await restoreHebbianFastState({sessionKey: 'verified-test'})).sha256, verifiedTurn.sha256);
 assert.equal((await restoreHebbianFastState({sessionKey: 'other-test'})).status, 'EMPTY');
 console.log('FAST TURN DELTA AND READBACK VERIFIED');
+
+
+// A real learning turn evaluates the selected terminal token even when
+// no next token will be sampled. Preview/diagnostic decoding remains
+// unchanged. Count positions accepted by the graph, not text length.
+const terminalProbe = async (eos, commitFinalToken, conditionDiagnostics = false) => {
+  const calls = [];
+  const mock = { ...(conditionDiagnostics ? {inputNames:['condition54']} : {}), async run(inputs) {
+    const tokenIds = Array.from(inputs.ids.data, Number);
+    calls.push({ tokenIds, condition: inputs.condition54 ? Array.from(inputs.condition54.data) : null });
+    // First pass chooses lexical token 5; evaluating it yields EOS if
+    // requested. The terminal pass is deliberately not sampled.
+    const last = tokenIds.at(-1);
+    const logits = eos && last === 5
+      ? new Float32Array([0, 0, 6, 0, 0, 1, 0, 0])
+      : new Float32Array([0, 0, 0, 0, 0, 6, 0, 0]);
+    return {
+      nk:new Tensor('float32',new Float32Array(0),[1]),nv:new Tensor('float32',new Float32Array(0),[1]),
+      ns:new Tensor('float32',new Float32Array(0),[1]),
+      nfast:new Tensor('float32',Float32Array.from(inputs.fast.data,x => x+.01*tokenIds.length),[1,2,2]),
+      logits:new Tensor('float32',logits,[1,8]),
+    };
+  }};
+  const res=await generate({Tensor},mock,{
+    n_layers:1,n_heads:1,head_dim:1,state_width:1,hebbian_dim:2,bos_id:1,eos_id:2,max_seq_len:8,
+  },[1,4],{
+    maxNewTokens:eos?4:1, initialFastState:new Float32Array(4),
+    commitFinalToken, ...(conditionDiagnostics?{initialCondition54:new Array(54).fill(.1),conditionDiagnostics:true}:{}),
+  });
+  return {res,calls};
+};
+for (const eos of [false,true]) {
+  const preview = await terminalProbe(eos,false);
+  const commit = await terminalProbe(eos,true);
+  const expected = eos ? [5,2] : [5];
+  assert.deepEqual(preview.res.tokenIds,expected);
+  assert.deepEqual(commit.res.tokenIds,expected);
+  assert.deepEqual(commit.calls.map(x=>x.tokenIds),eos?[[1,4],[5],[2]]:[[1,4],[5]]);
+  assert.equal(commit.res.hebbianAccounting.selectedTokens,expected.length);
+  assert.equal(commit.res.hebbianAccounting.evaluatedSelectedTokens,expected.length);
+  assert.equal(commit.res.hebbianAccounting.evaluatedPositions,2+expected.length);
+  assert.equal(commit.res.hebbianAccounting.terminalCommitted,true);
+  assert.equal(preview.res.hebbianAccounting.terminalCommitted,false);
+  assert.equal(preview.res.hebbianAccounting.evaluatedSelectedTokens,expected.length-1);
+  assert.ok(measureFastTurn(preview.res.fastState,commit.res.fastState).applied_delta_norm>0);
+}
+const diagnostic = await terminalProbe(true,true,true);
+assert.equal(diagnostic.res.hebbianAccounting.evaluatedPositions,4);
+assert.equal(diagnostic.res.hebbianAccounting.diagnosticPositions,4);
+assert.equal(diagnostic.calls.length,6);
+assert.equal(diagnostic.res.hebbianAccounting.selectedTokens,2);
+console.log('Terminal cap and real EOS each evaluated once; scratch and diagnostic positions separate');
+
+// A stale local turn must not overwrite a later committed matrix. The
+// supplied predecessor is checked under the same readwrite transaction.
+const casKey='cas-isolated-test';
+const casState = await saveVerifiedHebbianTurn({sessionKey:casKey,checkpointPin:56624,stepCount:1,
+  before:new Float32Array(4),after:from,expectedPreviousSha256:null});
+assert.equal(casState.predecessor_checked,true);
+const newer=await saveVerifiedHebbianTurn({sessionKey:casKey,checkpointPin:56624,stepCount:2,
+  before:from,after:to,expectedPreviousSha256:casState.sha256});
+await assert.rejects(saveVerifiedHebbianTurn({sessionKey:casKey,checkpointPin:56624,stepCount:2,
+  before:from,after:new Float32Array([0,0,.5,0]),expectedPreviousSha256:casState.sha256}),/stale turn not committed/);
+const verifiedNewer=await restoreHebbianFastState({sessionKey:casKey,expectedCheckpointPin:56624,expectedLength:4});
+assert.equal(verifiedNewer.sha256,newer.sha256);
+assert.deepEqual(Array.from(verifiedNewer.fastState),Array.from(to));
+const badShape=await restoreHebbianFastState({sessionKey:casKey,expectedCheckpointPin:56624,expectedLength:9});
+assert.equal(badShape.status,'SHAPE_MISMATCH_ARCHIVED');
+assert.equal(badShape.fastState,null);
+assert.ok(badShape.archiveKey);
+assert.equal((await restoreHebbianFastState({sessionKey:casKey})).sha256,newer.sha256);
+console.log('Readwrite predecessor check refused stale state; shape mismatch archived without replacing source');
