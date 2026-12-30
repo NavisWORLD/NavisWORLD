@@ -32,6 +32,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 TRACK_REQUESTS = """
 (() => {
+  Object.defineProperty(window,"FaceDetector",{value:undefined,configurable:true}); // Safari-like fixture
   window.__permRequests = [];
   window.__permTracks = [];
   window.__permDelay = false;
@@ -107,6 +108,12 @@ def check():
             page.wait_for_function("window.__permTracks.some(t=>t.kind==='video'&&t.readyState==='live')")
             page.wait_for_function("window.__zerefOnyxx?.summary?.sight?.label === 'MEASURED'")
             case("re-ask granted camera", requests=2, sense="MEASURED fake-device fixture sample")
+            bio=page.locator('[data-permission-action="bio"]')
+            assert bio.is_enabled() and "fingertip" in bio.inner_text().lower()
+            bio.click()
+            page.wait_for_function("document.querySelector('[data-permission-action=bio]').textContent==='Stop bio preview'")
+            assert page.evaluate("window.__permRequests.length")==2
+            case("No FaceDetector: explicit fingertip preview starts without second media request", requests=2, physicalPulse=False)
             page.locator('[data-permission-action="microphone"]').click()
             page.wait_for_function("window.__permTracks.some(t=>t.kind==='audio'&&t.readyState==='live')")
             page.wait_for_function("window.__zerefOnyxx?.summary?.sound?.label === 'MEASURED'")
@@ -122,7 +129,9 @@ def check():
             page.evaluate("window.dispatchEvent(new Event('focus'))")
             page.wait_for_function("window.__permTracks.filter(t=>t.kind==='video').every(t=>t.readyState==='ended')&&window.__zerefOnyxx?.summary?.sight===null")
             assert page.locator("#senses-preview").evaluate("e=>e.srcObject===null")
-            case("OS revoke camera", requests=3, liveVideoTracks=0, summaryNull=True)
+            assert bio.is_disabled()
+            assert "Stop bio preview" not in bio.inner_text()
+            case("OS revoke camera", requests=3, liveVideoTracks=0, summaryNull=True, bioStopped=True)
 
             c.grant_permissions(["camera","microphone"],origin=origin)
             page.evaluate("window.dispatchEvent(new Event('focus'))")

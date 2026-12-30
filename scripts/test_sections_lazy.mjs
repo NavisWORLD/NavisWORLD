@@ -80,6 +80,15 @@ const tags = html => (html.match(/<[a-zA-Z]/g) || []).length;
 assert.ok(tags(index) <= 750, 'index DOM budget ' + tags(index));
 assert.ok(tags(onyxx) <= 900, 'onyxx DOM budget ' + tags(onyxx));
 
+// Installed app is scoped to this repository, with valid actual icon sizes.
+const app=JSON.parse(read('docs/manifest.webmanifest'));
+assert.equal(app.display,'standalone'); assert.equal(app.start_url,'./'); assert.equal(app.scope,'./');
+assert.match(index, /rel="manifest" href="manifest.webmanifest"/);
+assert.match(index, /rel="apple-touch-icon" href="zeref-app-192.png"/);
+for(const icon of app.icons){
+  const png=readFileSync(new URL('../docs/'+icon.src,import.meta.url));
+  assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),icon.sizes);
+}
 // No em dashes in the changed surfaces.
 for (const [name, text] of [['index',index],['chat',chat],['boot',boot],['onyxx',onyxx],['console',consoleJs]]) {
   assert.doesNotMatch(text, /—/, 'no em dash in ' + name);
