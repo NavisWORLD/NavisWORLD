@@ -50,16 +50,17 @@ async function removePart(cache,ch,key){
 async function readPart(cache,ch,key,view,signal){
   const hit=await cache.match(key);
   if(hit){await fill(hit,view,signal,()=>{});return {whole:true,reusedBytes:ch.bytes,missing:[]};}
-  const missing=[];let reusedBytes=0;
+  const missing=[],present=[];let reusedBytes=0;
   for(const page of pagePlan(ch,key)){
     const saved=await cache.match(page.key);
     if(!saved){missing.push(page);continue;}
     try{
       await fill(saved,view.subarray(page.offset,page.offset+page.bytes),signal,()=>{});
+      present.push({...page,sha256:await hashBytes(view.subarray(page.offset,page.offset+page.bytes))});
       reusedBytes+=page.bytes;
     }catch(e){stopped(signal);try{await cache.delete(page.key);}catch{}missing.push(page);}
   }
-  return {whole:missing.length===0,reusedBytes,missing};
+  return {whole:missing.length===0,reusedBytes,missing,present};
 }
 // Adjacent missing pages are a single HTTP range, not one request per page.
 // Only exact HTTP 206 geometry is accepted. If the server ignores Range,
@@ -77,15 +78,22 @@ async function rangedPart(ch,root,view,missing,fetcher,signal,onBytes,stats){
   let full=false;const runs=missingRuns(missing);
   for(const r of runs){
     const first=r.offset,last=r.offset+r.bytes-1;
-    const response=await fetcher(new URL(ch.file,root),{cache:'no-cache',signal:signal||undefined,headers:{Range:'bytes='+first+'-'+last}});
+    const url=new URL(ch.file,root);
+    // Avoid shared intermediary caches returning an earlier different range
+    // under the same URL. The public digest and offsets are not credentials.
+    url.searchParams.set('zeref-range',first+'-'+last);
+    url.searchParams.set('sha256',ch.sha256);
+    stats.rangeAttempts++;
+    let response;
+    try{response=await fetcher(url,{cache:'no-store',signal:signal||undefined,headers:{Range:'bytes='+first+'-'+last}});}catch(e){stopped(signal);throw Object.assign(Error('range network failure'),{rangeFault:'Network'});}
     if(response.status===200){
       await fill(response,view,signal,onBytes);stats.networkBytes+=ch.bytes;full=true;break;
     }
     if(response.status!==206||response.headers?.get('content-range')!=='bytes '+first+'-'+last+'/'+ch.bytes){
       try{await response.body?.cancel();}catch{}
-      throw Error('model range geometry mismatch');
+      throw Object.assign(Error('model range geometry mismatch'),{rangeFault:response.status!==206?'HTTP_'+(Number.isInteger(response.status)?response.status:'unknown'):'RangeGeometry'});
     }
-    await fill(response,view.subarray(first,last+1),signal,n=>onBytes(first+n));
+    try{await fill(response,view.subarray(first,last+1),signal,n=>onBytes(first+n));}catch(e){stopped(signal);throw Object.assign(Error('range payload failed'),{rangeFault:'RangeSizeOrRead'});}
     stats.networkBytes+=r.bytes;stats.rangeRequests++;
   }
   return full;
@@ -163,7 +171,7 @@ export async function readVerifiedModelChunks(man,base,onProgress=()=>{},{
   stopped(signal);const spec=validateChunkManifest(man),root=new URL(base);
   const cache=useCache?await partCache(root,spec.sha256,storage):null;
   stopped(signal);const bytes=new Uint8Array(spec.bytes);let off=0,resumedChunks=0,downloadedChunks=0;
-  const cacheStats={storagePageBytes:STORAGE_PAGE_BYTES,opened:!!cache,savedPages:0,writtenBytes:0,failedPages:0,failures:{},networkBytes:0,reusedBytes:0,rangeRequests:0,rangeFallbacks:0};
+  const cacheStats={storagePageBytes:STORAGE_PAGE_BYTES,opened:!!cache,savedPages:0,writtenBytes:0,failedPages:0,failures:{},networkBytes:0,reusedBytes:0,rangeRequests:0,rangeAttempts:0,rangeFallbacks:0,rangeFaults:{}};
   for(const [i,ch] of spec.chunks.entries()){
     stopped(signal);const view=bytes.subarray(off,off+ch.bytes),key=partKey(root,spec.sha256,i,ch);
     let restored=false,partial=null;
@@ -191,11 +199,11 @@ export async function readVerifiedModelChunks(man,base,onProgress=()=>{},{
         try{
           const gotFull=await rangedPart(ch,root,view,partial.missing,fetcher,signal,progress,cacheStats);
           stopped(signal);
-          if(await hashBytes(view)!==ch.sha256)throw Error('mixed range digest mismatch');
+          if(await hashBytes(view)!==ch.sha256)throw Object.assign(Error('mixed range digest mismatch'),{rangeFault:'RangeDigest'});
           rangeComplete=true;usedRange=!gotFull;
           if(usedRange)cacheStats.reusedBytes+=partial.reusedBytes;
         }catch(e){
-          stopped(signal);cacheStats.rangeFallbacks++;await removePart(cache,ch,key);
+          stopped(signal);cacheStats.rangeFallbacks++;const fault=e?.rangeFault||'FullRangeRead';cacheStats.rangeFaults[fault]=(cacheStats.rangeFaults[fault]||0)+1;
         }
       }
       if(!rangeComplete){
@@ -206,7 +214,21 @@ export async function readVerifiedModelChunks(man,base,onProgress=()=>{},{
       downloadedChunks++;
       // Write just missing pages after a verified successful range fill;
       // previously saved pages are not rewritten when quota is tight.
-      if(cache)await savePart(cache,ch,key,view,signal,cacheStats,usedRange?partial.missing:pagePlan(ch,key));
+      if(cache){
+        let write=pagePlan(ch,key);
+        if(usedRange)write=partial.missing;
+        else if(partial?.present?.length){
+          // The full authoritative chunk has now passed SHA. Compare each
+          // saved page's prior digest, and preserve the correct pages even
+          // when the network range protocol was unavailable.
+          const good=new Set();
+          for(const p of partial.present){
+            if(await hashBytes(view.subarray(p.offset,p.offset+p.bytes))===p.sha256)good.add(p.key);
+          }
+          write=write.filter(p=>!good.has(p.key));
+        }
+        await savePart(cache,ch,key,view,signal,cacheStats,write);
+      }
     }
     off+=ch.bytes;await new Promise(resolve=>setTimeout(resolve,0));
   }
