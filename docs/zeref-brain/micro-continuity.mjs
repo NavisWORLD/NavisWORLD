@@ -2,6 +2,7 @@
 // sensor or creates a token. Every executed state transition has a receipt;
 // fold blocks are appended to the existing local ledger, never uploaded.
 import {buildCond62,her54BodySummary,vectorSha256} from './cond62.mjs';
+import {chooseOuterAction,idleFeatures,entropyProxy} from './outer-choice.mjs';
 const finite = Number.isFinite;
 const hex = value => typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
 const vec = (value, n) => Array.isArray(value) && value.length===n && value.every(x=>finite(x)&&Math.abs(x)<=1);
@@ -54,11 +55,11 @@ export function microObservation(pair,senses,card,now) {
   }
   return {observation,source:{publicTick:pair?.meta.tick??null,publicAgeS:publicAge,publicChainHead:pair?.meta.chain_head??null,
     publicVectorAtReceipt:pair?.meta.cond62?.vector_sha256??null,publicVectorAtUse:b?.receipt.vector_sha256??null,
-    publicPresentMask:mask.map(Boolean),sparkPresent:present(mask.slice(18,54)),stepPresent:present(mask.slice(54)),sight:senses?.receipt?.sight??null,sound:senses?.receipt?.sound??null}};
+    publicPresentMask:mask.map(Boolean),sparkPresent:present(mask.slice(18,54)),stepPresent:present(mask.slice(54)),resparkEntropy:b?entropyProxy(b.vector62.slice(42,54),mask.slice(42,54)):null,sight:senses?.receipt?.sight??null,sound:senses?.receipt?.sound??null}};
 }
 const defaultHash = async value => Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)))),b=>b.toString(16).padStart(2,'0')).join('');
 export function createMicroContinuityClock({prepare=async()=>{},canRun,read,advance,snapshot,persist,onReceipt=()=>{},now=Date.now,
-  monotonic=()=>performance.now(),hash=defaultHash,setTimer=setTimeout,clearTimer=clearTimeout,blockSize=16}={}) {
+  monotonic=()=>performance.now(),hash=defaultHash,setTimer=setTimeout,clearTimer=clearTimeout,blockSize=16,choiceCapabilities=()=>({})}={}) {
   if(!Number.isInteger(blockSize)||blockSize<1||blockSize>32||![canRun,read,advance,snapshot,persist].every(f=>typeof f==='function'))throw new Error('invalid bounded micro clock');
   let timer=null,wanted=false,inFlight=false,pending=[],count=0,folded=0,head=null,lastState=null,last=null,ledgerHead=null,storageError=null;
   const status=()=>({schema:'zeref-micro-continuity-status/v1',label:'DERIVED',scope:'local-document',intervalMs:1000,blockSize,
@@ -97,6 +98,13 @@ export function createMicroContinuityClock({prepare=async()=>{},canRun,read,adva
       const computeMs=Math.max(0,monotonic()-computeStart);
       const after=result.snapshot;
       const afterHash=await hash({state:after.state,tick:after.tick,gain:after.gain});
+      // Same microtick and existing append. The outer choice is shadow only.
+      let choice={schema:'zeref-outer-choice/v1',policy:'shadow',status:'unavailable',executed:false};
+      try {
+        const choiceSeed=await hash({chainHead:source.source.publicChainHead??head??beforeHash,fromTick:before.tick,toTick:after.tick});
+        const choiceValues=idleFeatures({observation:source.observation,source:source.source,stateDelta:result.deltaL2});
+        choice=chooseOuterAction({mode:'idle',values:choiceValues,capabilities:{...choiceCapabilities(),sense:choiceValues.sensorFreshness===1},seed:choiceSeed,source:{chainHash:source.source.publicChainHead??head??beforeHash,tick:after.tick}});
+      } catch { /* Shadow policy never suppresses the original receipt. */ }
       const data={schema:'zeref-micro-continuity-step/v1',label:'DERIVED',microIndex:count+1,atMs:at,observedIntervalMs:last&&at>=last.atMs?at-last.atMs:null,computeMs,
         previousMicroHash:head??beforeHash,stateBeforeSha256:beforeHash,stateAfterSha256:afterHash,
         fromTick:before.tick,toTick:after.tick,computedChannels:result.computedChannels,deltaL2:result.deltaL2,
@@ -104,7 +112,7 @@ export function createMicroContinuityClock({prepare=async()=>{},canRun,read,adva
         publicTick:source.source.publicTick,publicAgeS:source.source.publicAgeS,publicChainHead:source.source.publicChainHead,
         publicVectorAtReceipt:source.source.publicVectorAtReceipt,publicVectorAtUse:source.source.publicVectorAtUse,
         sparkPresent:source.source.sparkPresent,stepPresent:source.source.stepPresent,
-        sight:source.source.sight,sound:source.source.sound,
+        sight:source.source.sight,sound:source.source.sound,outerChoice:choice,
         nativeModelInvocations:0,nativeTokensGenerated:0,committedHebbianTokenWrites:0};
       const receiptSha256=await hash(data);
       last={...data,receiptSha256};head=receiptSha256;lastState=after;count++;pending.push(last);

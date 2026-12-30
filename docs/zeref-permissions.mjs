@@ -1,7 +1,7 @@
 // Zeref's one permission sheet. Permission != active capture != stored choice.
 // Only a contextual tap starts a browser permission request. Status reads,
 // reopening, visibility restoration and storage preference changes never do.
-import { getLocalSenseStatus, setLocalSense } from './onyxx-sender.mjs?v=senses2';
+import { getLocalSenseStatus, setLocalSense, getLocalBioStatus, setLocalBio } from './onyxx-sender.mjs?v=senses2';
 
 export const PERMISSION_PREF_KEY = 'zeref-permissions-v1';
 const FRESH_MS = 5000;
@@ -102,6 +102,7 @@ function mountPermissions() {
     ['microphone', 'Microphone', 'Loudness and pitch numbers only in the local senses feed. Mic / Listen starts dictation separately.'],
     ['camera', 'Camera', 'Brightness, colour, image motion and gaze numbers only. Preview stays on this device.'],
     ['light', 'Light / visual senses', 'Uses the camera permission, not a second request. Engine sky values without a fresh camera sample are DERIVED.'],
+    ['bio', 'Optional bio preview', 'Uses an already active camera only, with a separate tap. Pulse is ESTIMATE, unvalidated. No raw video, readings, or biometric template saved or sent. Not a trained cond62 channel.'],
     ['motion', 'Device motion', 'Local acceleration magnitude only; not a new cond62 input. Camera-derived motion uses the camera switch instead.'],
     ['notifications', 'Notifications', 'Optional browser permission. No automatic push alerts are scheduled by this sheet.'],
     ['storage', 'Storage / download', 'Keep the checked mouth and local memory on this device. Wake or the model picker starts downloads, not this sheet.'],
@@ -170,6 +171,7 @@ function mountPermissions() {
     render();
   }
   function permissionChanged() { syncMedia(); }
+  window.addEventListener('zeref-bio-preview-state',()=>{if(open)render();});
   async function syncStorage() {
     try {
       const manager = navigator.storage;
@@ -212,6 +214,11 @@ function mountPermissions() {
         light.button.disabled = (!mediaSupported || pendingAny) && !item.active && !item.pending;
       }
     }
+    const bio=getLocalBioStatus(),br=rows.bio;
+    br.label.textContent=!bio.supported?'Local face detector unavailable in this browser · no estimate':bio.pending?'Starting local preview':bio.estimate?'ESTIMATE · '+bio.estimate.bpm+' bpm · SQI '+bio.estimate.sqi.toFixed(2)+' · unvalidated'+(bio.choice?' · local shadow '+bio.choice.authentic+' (no bio stored or applied)':''):bio.active?bio.state:'Bio preview off';
+    br.button.textContent=bio.pending?'Cancel bio preview':bio.active?'Stop bio preview':!bio.cameraActive?'Start camera first':'Opt in to local pulse estimate';
+    br.button.disabled=!bio.supported||(!bio.cameraActive&&!bio.active&&!bio.pending);
+    br.button.setAttribute('aria-pressed',String(bio.active));
     const ms = motion.status(), m = rows.motion;
     m.label.textContent = permissionLabel(null, ms.lastResult || prefs.last.motion, ms.supported)
       + (ms.pending ? ' · request pending' : ms.sample ? ' · MEASURED ' + ms.sample.magnitude + ' m/s²'
@@ -255,6 +262,10 @@ function mountPermissions() {
       const result = await setLocalSense(item.sense,true);
       remember(kind,result.lastResult);
       await syncMedia();
+    } else if (kind === 'bio') {
+      const b=getLocalBioStatus();
+      if(b.active||b.pending)await setLocalBio(false);
+      else if(allowTap())await setLocalBio(true);
     } else if (kind === 'motion') {
       if (motion.status().pending || motion.status().active) motion.stop();
       else if (allowTap()) {

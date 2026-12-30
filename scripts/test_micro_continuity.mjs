@@ -51,6 +51,7 @@ now+=1000;await clock.step();assert.equal(clock.status().executed,2,'blocked sto
 storageOK=true;await clock.step();assert.equal(clock.status().executed,3);assert.equal(clock.status().persisted,2);assert.equal(clock.status().pending,1);
 assert.equal(blocks[0].records.length,2);assert.equal(blocks[0].records[1].previousMicroHash,blocks[0].records[0].receiptSha256);
 assert.equal(blocks[0].head,blocks[0].records[1].receiptSha256);assert.equal(blocks[0].committedHebbianTokenWrites,0);
+assert.equal(clock.status().last.outerChoice.schema,'zeref-outer-choice/v1');assert.equal(clock.status().last.outerChoice.executed,false);assert.equal(blocks[0].records[0].outerChoice.policy,'shadow');
 assert.equal(clock.status().last.nativeTokensGenerated,0);assert.equal(clock.status().last.committedHebbianTokenWrites,0);
 const t=runtime.snapshot().tick;visible=false;await clock.step();assert.equal(runtime.snapshot().tick,t);
 clock.pause();assert.ok(cancelled>0);visible=true;await clock.step();assert.equal(runtime.snapshot().tick,t);
@@ -61,3 +62,15 @@ assert.match(host,/type:'her54_micro_fold'/);assert.match(host,/canRun:\(\)=>!do
 assert.match(host,/document.addEventListener\('visibilitychange',microVisibility\)/);
 assert.match(boot,/import\('\.\/her54-runtime-host\.mjs\?v=units3/);
 console.log('Micro continuity: exact public source parity, freshness, bounded DERIVED recurrence, single-flight, stopped hidden, verified local fold, no token writes.');
+// 1,000 actual numerical recurrence steps using a time-advanced SIMULATED
+// receipt fixture, not a physical/live idle observation. The source is left
+// to age naturally; no fake inputs or new tokens are manufactured.
+const longRuntime=createOnyxxRuntime();let fixtureNow=at;let foldCount=0,foldHead=null,choiceCount={};
+const longClock=createMicroContinuityClock({blockSize:16,canRun:()=>true,read:t=>microObservation(pair,null,null,t),
+  advance:o=>longRuntime.advanceMicro(o),snapshot:()=>longRuntime.snapshot(),
+  persist:async block=>{foldCount+=block.records.length;for(const rec of block.records){assert.equal(rec.outerChoice.executed,false);assert.equal(rec.committedHebbianTokenWrites,0);}foldHead=createHash('sha256').update(JSON.stringify(block)).digest('hex');return {hash:foldHead,sequence:foldCount/16};},
+  now:()=>fixtureNow,monotonic:()=>fixtureNow,hash:async v=>createHash('sha256').update(JSON.stringify(v)).digest('hex'),
+  setTimer:()=>1,clearTimer:()=>{}});
+longClock.start();for(let i=0;i<1000;i++){await longClock.step();const r=longClock.status().last;choiceCount[r.outerChoice.chosen]=(choiceCount[r.outerChoice.chosen]||0)+1;fixtureNow+=1000;}longClock.pause();
+const long=longClock.status();assert.equal(long.executed,1000);assert.equal(foldCount,992);assert.equal(long.pending,8);assert.equal(long.nativeModelInvocations,0);
+console.log(JSON.stringify({label:'SIMULATED',test:'1000 actual numerical microticks using aged fixture, sensorless and mouthless',executed:long.executed,persisted:foldCount,pending:long.pending,choices:choiceCount,nativeTokens:0,committedWrites:0}));

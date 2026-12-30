@@ -8,7 +8,7 @@
 // Values come from pollers the page already runs. A value the page does
 // not have stays unavailable; nothing here invents a number.
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs?v=units3-micro1';
-import {createMicroContinuityClock,microObservation,validateMicroPublicPair} from './zeref-brain/micro-continuity.mjs?v=1';
+import {createMicroContinuityClock,microObservation,validateMicroPublicPair} from './zeref-brain/micro-continuity.mjs?v=2-choice';
 import { selectFreshDeviceSenses } from './zeref-device-sense.mjs?v=senses2';
 
 export const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
@@ -134,6 +134,7 @@ export const microContinuityClock=createMicroContinuityClock({
   read:now=>microObservation(microPair,currentSenses(now),liveCard(),now),
   advance:observation=>physicsRuntime.advanceMicro(observation),
   snapshot:()=>physicsRuntime.snapshot(),
+  choiceCapabilities:()=>window.__zerefShadowChoiceCapabilities?.()||{},
   persist:async block=>{
     const {appendMemoryEvent}=await import('./zeref-brain/git-memory.mjs');
     return appendMemoryEvent({type:'her54_micro_fold',content:block,

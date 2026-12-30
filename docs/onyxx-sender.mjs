@@ -55,6 +55,8 @@ import {
   noticePrompt,
 } from './field-perception.mjs?v=senses2';
 
+import {previewBioChoice} from './zeref-brain/outer-choice.mjs';
+
 const SIGHT_MS = 1000;
 const SOUND_MS = 500;
 const SAMPLE_W = 64;
@@ -91,6 +93,27 @@ const sound = {
   lastResult: null,
 };
 
+let bioPreview=null,bioEpoch=0,bioPending=false;
+function bioNotify(){window.dispatchEvent(new CustomEvent('zeref-bio-preview-state'));}
+export function getLocalBioStatus(){
+ const b=bioPreview?.status()||{active:false,state:'off',estimate:null,label:'ABSENT',quality:null};
+ const last=window.__zerefMicroContinuityReceipt?.last;
+ const age=Number.isFinite(last?.atMs)?Date.now()-last.atMs:Infinity;
+ const choice=b.active&&b.estimate&&age>=0&&age<=2500?previewBioChoice(last.outerChoice,b.quality,true):null;
+ return {...b,pending:bioPending,supported:typeof window.FaceDetector==='function',cameraActive:usableTrack(sight),choice};
+}
+export async function setLocalBio(on){
+ if(!on){bioEpoch++;bioPending=false;bioPreview?.stop();bioPreview=null;bioNotify();return getLocalBioStatus();}
+ if(bioPending||bioPreview?.status().active||!usableTrack(sight)||document.hidden||navigator.userActivation?.isActive===false||typeof window.FaceDetector!=='function')return getLocalBioStatus();
+ const epoch=++bioEpoch;bioPending=true;bioNotify();
+ try{
+  const {createBioPreview}=await import('./zeref-bio/preview.mjs');
+  if(epoch!==bioEpoch||document.hidden||!usableTrack(sight))return getLocalBioStatus();
+  bioPreview=createBioPreview({video:()=>sight.video,allowed:()=>usableTrack(sight),visible:()=>!document.hidden,makeDetector:()=>new window.FaceDetector({fastMode:true,maxDetectedFaces:2}),makeCanvas:()=>document.createElement('canvas'),onChange:bioNotify});
+  bioPreview.start(true);
+ }finally{if(epoch===bioEpoch){bioPending=false;bioNotify();}}
+ return getLocalBioStatus();
+}
 let latestSummary = null;
 let latestSummaryAt = 0;
 let latestNotice = '';
@@ -268,6 +291,7 @@ async function startSound(epoch) {
 }
 
 function stopSight() {
+  void setLocalBio(false);
   if (sight.timer) { clearInterval(sight.timer); sight.timer = null; }
   stopTracks(sight.stream); sight.stream = null;
   const video = $('senses-preview');
