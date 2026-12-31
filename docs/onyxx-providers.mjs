@@ -313,7 +313,7 @@ export function turnTeacherStatus(storage) {
     const keyReady=!p.needsKey||!!loadProviderKey(storage,p.id,saved.endpoint);
     const reason=saved.paused===true?saved.pauseReason||'paused':!same?'configuration-changed':!keyReady?'key-cleared':null;
     return {providerId:p.id,endpoint:saved.endpoint,model:saved.model,
-      state:reason?'paused':'active',reason,canResume:same&&keyReady&&(!reason||/^http-(401|402|403|429)$/.test(reason))};
+      state:reason?'paused':'active',reason,canResume:same&&keyReady&&(!reason||/^http-(?:401(?:-relay-key|-ollama-chat|-ollama-catalog)?|402|403|429)$/.test(reason))};
   }catch{return null;}
 }
 export function configuredTurnTeacher(storage) {
@@ -322,7 +322,10 @@ export function configuredTurnTeacher(storage) {
 }
 export function turnTeacherPauseText(reason){
   const explanations={
-    'http-401':'HTTP 401: provider key rejected',
+    'http-401':'HTTP 401: authentication rejected; source not established',
+    'http-401-relay-key':'HTTP 401: relay did not receive a valid API key format',
+    'http-401-ollama-chat':'HTTP 401: Ollama rejected authentication for generation',
+    'http-401-ollama-catalog':'HTTP 401: Ollama rejected authentication for the catalog',
     'http-402':'HTTP 402: provider credits or plan required',
     'http-403':'HTTP 403: provider denied access or tag',
     'http-429':'HTTP 429: rate or usage limit',
@@ -367,8 +370,8 @@ export async function assistTurn(storage,userText,opts={}) {
     // Protect credit/usage limits: requires explicit re-enable.
     if([401,402,403,429].includes(status)){
       const active=configuredTurnTeacher(storage);
-      if(active?.providerId===settings.providerId&&active.endpoint===settings.endpoint&&active.model===settings.model){pauseTurnTeacher(storage,'http-'+status);notifyTurnTeacher();}
-      return {...base,status:'paused-http-'+status,candidate:null};
+      if(active?.providerId===settings.providerId&&active.endpoint===settings.endpoint&&active.model===settings.model){pauseTurnTeacher(storage,error?.pauseReason||'http-'+status);notifyTurnTeacher();}
+      return {...base,status:'paused-'+(error?.pauseReason||'http-'+status),candidate:null};
     }
     return {...base,status:error?.name==='AbortError'?'deadline':'unavailable',candidate:null};
   }
@@ -431,6 +434,34 @@ export function generate(settings, key, model, turns, opts = {}) {
   return run;
 }
 
+// The NavisWORLD relay emits fixed error strings. Only recognize these exact
+// values on its configured origin; never echo upstream error bodies or keys.
+async function providerHTTPError(settings,res) {
+  const error=new Error('Provider answered HTTP '+res.status);
+  error.httpStatus=res.status;
+  if(res.status!==401||settings.providerId!=='ollama-byok-relay'||
+     resolveEndpoint(settings)!==providerById('ollama-byok-relay').defaultEndpoint){
+    try{await res.body?.cancel();}catch{} return error;
+  }
+  const reader=res.body?.getReader?.();
+  if(!reader)return error;
+  try{
+    const decoder=new TextDecoder();let raw='',n=0;
+    for(;;){const {done,value}=await reader.read();if(done)break;
+      n+=value.byteLength;if(n>1024){await reader.cancel();return error;}
+      raw+=decoder.decode(value,{stream:true});
+    }
+    const code=JSON.parse(raw+decoder.decode())?.error;
+    const reasons=new Map([
+      ['A valid BYOK bearer is required','http-401-relay-key'],
+      ['Ollama teacher unavailable','http-401-ollama-chat'],
+      ['Ollama catalog unavailable','http-401-ollama-catalog'],
+    ]);
+    if(reasons.has(code))error.pauseReason=reasons.get(code);
+  }catch{}finally{reader.releaseLock();}
+  return error;
+}
+
 async function generateOnce(settings, key, model, turns, opts) {
   const fetchImpl = opts.fetchImpl || fetch;
   const storage = opts.storage || null;
@@ -450,7 +481,7 @@ async function generateOnce(settings, key, model, turns, opts) {
   let text = '';
   try {
     const res = await fetchImpl(req.url, { ...req.init, signal: activeController.signal });
-    if (!res.ok) {const error=new Error('Provider answered HTTP '+res.status);error.httpStatus=res.status;throw error;}
+    if (!res.ok) throw await providerHTTPError(settings,res);
     if (res.body && typeof res.body.getReader === 'function') {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -486,7 +517,7 @@ export async function listModels(settings, key, opts = {}) {
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
   try {
     const res=await fetchImpl(req.url,{...req.init,signal:controller.signal});
-    if (!res.ok) {const error=new Error('Provider answered HTTP '+res.status+' listing models');error.httpStatus=res.status;throw error;}
+    if (!res.ok) throw await providerHTTPError(settings,res);
     // Keep untrusted model catalogs bounded on mobile, including body time.
     const reader=res.body?.getReader?.();
     if(!reader)return [];
@@ -502,7 +533,7 @@ export async function listModels(settings, key, opts = {}) {
 // 2026-12-30; don't send a user's key through an untrusted relay.
 export function describeProviderFailure(settings,error){
   const status=error?.httpStatus;
-  if(status===401)return 'Provider rejected the key (HTTP 401). Check it in your provider account.';
+  if(status===401)return error?.pauseReason?turnTeacherPauseText(error.pauseReason)+'. Check the raw API key and account; no lesson was queued.':'Authentication rejected (HTTP 401). The source was not established; check the key and endpoint.';
   if(status===402)return 'Provider requires credits or a paid plan (HTTP 402). No purchase was made; use the free local teacher.';
   if(status===403)return 'Provider denied access (HTTP 403). Check the account and selected model.';
   if(status===404)return 'Endpoint or model was not found (HTTP 404). Test the model list and choose its exact tag.';
@@ -568,8 +599,9 @@ if (typeof document !== 'undefined') {
       els.endpoint.value = settings.endpoint || p.defaultEndpoint;
       els.endpoint.disabled = p.kind === 'local';
       els.keyRow.hidden = !p.needsKey && p.id !== 'custom';
-      els.key.value = loadProviderKey(storage, p.id, settings.endpoint) ? 'saved-on-this-device' : '';
-      els.key.placeholder = p.id==='ollama-gateway'?'Separate gateway token':p.id==='ollama-byok-relay'?'Your own Ollama API key':p.needsKey ? 'Paste your API key' : 'API key (optional)';
+      els.key.value = '';
+      const keySaved=!!loadProviderKey(storage,p.id,settings.endpoint);
+      els.key.placeholder = keySaved?'Key saved · paste to replace':p.id==='ollama-gateway'?'Separate gateway token':p.id==='ollama-byok-relay'?'Your own Ollama API key':p.needsKey ? 'Paste your API key' : 'API key (optional)';
       els.note.textContent = p.note + (p.kind!=='local'?' Remote teachers run without downloading their model on this device. Zeref remains the native speaker. Only the public lesson you enter is sent.':'')
         + (p.id==='ollama-gateway'?' The gateway token stays on this device and is sent only to your selected gateway. Clear it any time.':p.id==='ollama-byok-relay'?' Saved separately from the direct-cloud key, bound to this relay origin. Clear it any time.':' Your key is stored only in this browser on this device, sent only to the provider you chose, never in a web address, never logged. Clear it any time.');
       els.model.value = settings.model || '';
@@ -594,14 +626,26 @@ if (typeof document !== 'undefined') {
     els.endpoint.addEventListener('change', () => {persist();notifyTurnTeacher();resetCatalog();render();});
     els.model.addEventListener('change',()=>{persist();notifyTurnTeacher();showCatalog();syncTurnCheckbox();if(els.charge)els.charge.checked=false;});
     els.catalog?.addEventListener('change',()=>{if(listed.includes(els.catalog.value)){els.model.value=els.catalog.value;persist();notifyTurnTeacher();syncTurnCheckbox();if(els.charge)els.charge.checked=false;}});
-    els.key.addEventListener('change', () => {
-      const v = els.key.value.trim();
-      if (v && v !== 'saved-on-this-device') {
-        saveProviderKey(storage, settings.providerId, v, settings.endpoint);
-        resetCatalog();notifyTurnTeacher();els.status.textContent = 'Key saved on this device only.';
-        render();
+    // Never put a fake password in the input or save silently on focus loss.
+    // iOS autofill/change events are not reliable; an explicit test or teacher request
+    // reads the current field directly, then leaves the field empty.
+    const commitEnteredKey=()=>{
+      const raw=els.key.value.trim();
+      if(!raw)return true;
+      const key=raw.replace(/^Bearer +/i,'');
+      if(key==='saved-on-this-device'||/^ssh-|^-----BEGIN/i.test(key)||
+         !/^[\x21-\x7e]+$/.test(key)||
+         (settings.providerId==='ollama-byok-relay'&&key.length<16)){
+        els.status.textContent='Paste the raw API key, not a password, SSH key or saved placeholder. Nothing was sent.';return false;
       }
-    });
+      if(key!==loadProviderKey(storage,settings.providerId,settings.endpoint)){
+        saveProviderKey(storage,settings.providerId,key,settings.endpoint);
+        resetCatalog();notifyTurnTeacher();
+      }
+      render();
+      els.status.textContent='Key saved on this device only. Test the connection before using it.';
+      return true;
+    };
     els.clearKey.addEventListener('click', () => {
       saveProviderKey(storage, settings.providerId, '');
       resetCatalog();notifyTurnTeacher();els.status.textContent = 'Key cleared from this device.';
@@ -626,6 +670,7 @@ if (typeof document !== 'undefined') {
         els.status.textContent = 'Local free models need no key. Pick one in the Models tab; SmolLM2 runs on this device.';
         return;
       }
+      if(!commitEnteredKey())return;
       if(providerById(settings.providerId).needsKey&&!loadProviderKey(storage,settings.providerId,settings.endpoint)){els.status.textContent=settings.providerId==='ollama-gateway'?'Enter your separate gateway token first.':settings.providerId==='ollama-byok-relay'?'Enter your own Ollama key only for this trusted BYOK relay.':'Enter your own provider key first.';return;}
       resetCatalog();
       const snapshot={...settings}, epoch=++catalogEpoch;
@@ -649,6 +694,7 @@ if (typeof document !== 'undefined') {
       const problem = validateEndpoint(settings);
       if (problem) { els.status.textContent = problem; return; }
       if (providerById(settings.providerId).kind==='local'){els.status.textContent='Pick a free local teacher in the model shelf.';return;}
+      if(!commitEnteredKey())return;
       if(providerById(settings.providerId).needsKey&&!loadProviderKey(storage,settings.providerId,settings.endpoint)){els.status.textContent=settings.providerId==='ollama-gateway'?'Enter your separate gateway token first.':settings.providerId==='ollama-byok-relay'?'Enter your own Ollama key only for this trusted BYOK relay.':'Enter your own provider key first.';return;}
       if (!settings.model) { els.status.textContent = 'Add a model name first, or test the connection to list models.'; return; }
       if(listed.length&&!listed.includes(settings.model)){els.status.textContent='Choose the exact model tag from the list first.';return;}
