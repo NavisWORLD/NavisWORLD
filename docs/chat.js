@@ -207,7 +207,7 @@
   // Opt-in provider help runs on the same real Talk/Call path, not
   // from a background tick. The native mouth stays the visible speaker.
   let cloudTeacherModule=null;
-  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok4-shelf';
+  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent';
   const cloudTurnConfigured=()=>{try{return !!localStorage.getItem('zeref.turnTeacher.v1');}catch{return false;}};
   async function cloudTeacherConfig() {
     if(!cloudTurnConfigured())return null;
@@ -215,22 +215,26 @@
     catch{return null;}
   }
   async function paintCloudTeacher() {
-    const config=await cloudTeacherConfig();
-    const line=config?'Speaker: Zeref, always, from her pinned brain. Cloud teacher assist enabled: '+config.model+' (TEACHER_NOT_BEAST_VOICE). No local helper weights; eligible Talk/Call messages only.':
-      'Speaker: Zeref, always, from her pinned brain. Teacher assist: none active. Enable a cloud teacher in Settings or a local helper in Models.';
-    window.__zerefCloudTeacherLabel=config?line:null;
-    if(config||!guestMouth()){
-      for(const id of ['mouth-line','models-mouth'])if($(id))$(id).textContent=line;
-    }
-    return config;
+    await cloudTeacherConfig();
+    const status=cloudTeacherModule?.turnTeacherStatus(localStorage);
+    const prefix='Speaker: Zeref, always, from her pinned brain. ';
+    const line=status?.state==='active'?prefix+'Cloud teacher assist enabled: '+status.model+' (TEACHER_NOT_BEAST_VOICE). Eligible Talk/Call messages; no local helper weights.':
+      status?.state==='paused'?prefix+'Cloud teacher selected: '+status.model+' · PAUSED: '+cloudTeacherModule.turnTeacherPauseText(status.reason)+'. Zeref answers locally; resume cloud mode when ready.':
+      guestMouth()?prefix+'Local teacher assist: '+(window.__zerefLocalModel?.name||'selected model')+' behind glass.':
+      prefix+'Teacher assist: none active. Enable a cloud teacher in Settings or a local helper in Models.';
+    window.__zerefCloudTeacherLabel=status?line:null;
+    window.__zerefCloudTeacherState=status?.state||null;
+    for(const id of ['mouth-line','models-mouth'])if($(id))$(id).textContent=line;
+    paintMouthChip();
+    return status;
   }
   window.addEventListener('zeref-cloud-teacher-changed',()=>void paintCloudTeacher());
   window.addEventListener('storage',e=>{if(e.key==='zeref.turnTeacher.v1'||e.key==='zeref.providers.v1'||e.key==='zeref.providerKeys.v1')void paintCloudTeacher();});
   // Last selected native mouth remains unchanged; no model loads here.
   if(cloudTurnConfigured())void paintCloudTeacher();
   async function collectCloudTeacher(text,turnOptions) {
-    const config=await cloudTeacherConfig();
-    if(!config)return null;
+    await cloudTeacherConfig();
+    if(!cloudTeacherModule?.turnTeacherStatus(localStorage))return null;
     const result=await cloudTeacherModule.assistTurn(localStorage,text,{
       evaluation:new URLSearchParams(location.search).has('evaluation'),
       resumed:turnOptions.recovered,turnId:turnOptions.turnId,
@@ -989,7 +993,8 @@
       : planTrouble ? 'Mouth: ' + lastDevicePlan.status + ' · check smaller helper'
       : mouthCached === true ? 'Mouth: saved on device'
       : mouthCached === false ? 'Mouth: ' + size + ' download' : 'Mouth: checking saved copy';
-    if (chip) chip.textContent = compact;
+    const cloudHint=window.__zerefCloudTeacherState==='active'?' · Cloud teacher ready':window.__zerefCloudTeacherState==='paused'?' · Cloud teacher paused':'';
+    if(chip)chip.textContent=compact+cloudHint;
     if (intro) {
       intro.hidden = wakeCompleted || mouthCached !== false || !Number.isFinite(bytes);
       intro.textContent = 'First wake downloads her mouth once, ' + size + ', then checks and saves it if this browser allows.';
@@ -1421,7 +1426,7 @@
     const tick = setInterval(show, 500);
     if (guestMouth()) {
       clearInterval(tick);
-      const teacherText = await cloudTeacherConfig() ? null : await talkGuest(text, started);
+      const teacherText = cloudTurnConfigured() ? null : await talkGuest(text, started);
       state.textContent = '';
       busy = false;
       if (teacherText) {
