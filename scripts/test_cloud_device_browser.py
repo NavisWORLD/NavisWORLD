@@ -83,6 +83,22 @@ try:
   assert "fixture-visitor-own-key" not in page.evaluate("localStorage.getItem('zeref-pending-teacher-v1')")
   page.select_option("#provider-catalog","other:4b")
   assert page.input_value("#provider-model")=="other:4b"
+  # New cloud card appears above resident models, shares the exact verified
+  # provider selection, and only enables the already disclosed turn consent.
+  page.locator("#model-shelf-settings > summary").click()
+  shelf=page.locator("#cloud-mode-card")
+  expect(shelf).to_be_visible(timeout=20000)
+  expect(shelf.locator("button")).to_have_text("Load cloud mode")
+  expect(shelf.locator(".cloud-mode-status")).to_contain_text("ready to enable")
+  shelf.locator("button").click()
+  expect(shelf.locator("button")).to_have_text("Stop cloud mode")
+  expect(page.locator("#provider-turn-teacher")).to_be_checked()
+  assert not any(r["method"]=="POST" for r in requests)
+  assert page.evaluate("window.__zerefLocalModel?.active!==true")
+  shelf.locator("button").click()
+  expect(shelf.locator("button")).to_have_text("Load cloud mode")
+  assert not page.locator("#provider-turn-teacher").is_checked()
+
   page.select_option("#provider-select","ollama-gateway")
   assert page.input_value("#provider-endpoint")=="https://teacher.test"
   assert page.input_value("#provider-model")=="fixture-teacher:2"
@@ -90,6 +106,11 @@ try:
   assert page.input_value("#provider-model")=="other:4b"
   assert page.evaluate("window.__zerefLocalModel?.active!==true")
   assert page.evaluate("window.__cloudDeviceDocument===true")
+  # A cold provider/profile has no cached list; the shelf opens Settings
+  # and never submits a request or enables a credential automatically.
+  shelf.locator("button").click()
+  expect(page.locator("#provider-status")).to_contain_text("Choose your cloud model and test connection")
+  assert not page.locator("#provider-turn-teacher").is_checked()
   print("DEVICE_STUDY_BROWSER",json.dumps({"proposal":proposal,"consented":True,"revoked":True,"providerFixtureQueued":True,"physicalDevice":False,"noReload":True}),flush=True)
   browser.close()
 finally:server.shutdown()
