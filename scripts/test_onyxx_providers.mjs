@@ -6,6 +6,7 @@ import {
   validateEndpoint, foldContext, generateRequest, listModelsRequest,
   parseModelList, parseStreamChunk, generate, redactKey, describeProviderFailure, providerLessonCandidate,
   loadProviderProfile, exactCatalogSelection, publicLessonEligible, listModels,
+  enableTurnTeacher, configuredTurnTeacher, disableTurnTeacher, assistTurn,
 } from '../docs/onyxx-providers.mjs';
 
 function fakeStorage() {
@@ -185,3 +186,40 @@ assert.equal(publicLessonEligible('own-relay-key','own-relay-key'),false);
 assert.deepEqual(await listModels(byokRelay,'own-relay-key',{fetchImpl:async()=>Response.json({models:[{name:'gemma4:31b'},{name:'other:1'}]})}),['gemma4:31b','other:1']);
 await assert.rejects(listModels(byokRelay,'own-relay-key',{fetchImpl:async()=>new Response('x'.repeat(262145))}),/bounded preview/);
 console.log('catalog/profile privacy, exact aliases and bounded parse PASS');
+
+const auto=fakeStorage();
+const cloud={providerId:'ollama-byok-relay',endpoint:'https://relay.test',model:'gemma4:31b'};
+saveProviderSettings(auto,cloud);
+saveProviderKey(auto,cloud.providerId,'fixture-turn-key',cloud.endpoint);
+let turnRequests=[];
+const lessonFetch=async(url,init)=>{turnRequests.push({url,body:JSON.parse(init.body)});return Response.json({message:{content:'Trees use light to make sugars.'},done:true});};
+assert.equal((await assistTurn(auto,'Explain a tree.',{turnId:'off',fetchImpl:lessonFetch})).status,'off');
+assert.equal(turnRequests.length,0);
+assert.ok(enableTurnTeacher(auto,cloud));
+assert.deepEqual(configuredTurnTeacher(auto),cloud);
+assert.ok(!auto.getItem('zeref.turnTeacher.v1').includes('fixture-turn-key'));
+const helped=await assistTurn(auto,'Explain a tree.',{turnId:'one',fetchImpl:lessonFetch});
+assert.equal(helped.status,'candidate');
+assert.equal(helped.candidate.label,'TEACHER_NOT_BEAST_VOICE');
+assert.equal(helped.candidate.trainingStatus,'candidate_not_trained');
+assert.deepEqual(turnRequests[0].body.messages,[{role:'user',content:'Explain a tree.'}]);
+assert.equal(turnRequests[0].body.model,cloud.model);
+assert.equal(turnRequests[0].url,'https://relay.test/api/chat');
+assert.equal((await assistTurn(auto,'Explain a tree.',{turnId:'one',fetchImpl:lessonFetch})).status,'already-attempted');
+assert.equal((await assistTurn(auto,'My password is banana.',{turnId:'secret',fetchImpl:lessonFetch})).status,'private-or-over-limit');
+assert.equal((await assistTurn(auto,'x'.repeat(501),{turnId:'long',fetchImpl:lessonFetch})).status,'private-or-over-limit');
+assert.equal((await assistTurn(auto,'What is light?',{turnId:'reload',resumed:true,fetchImpl:lessonFetch})).status,'local-only');
+assert.equal((await assistTurn(auto,'What is light?',{turnId:'evaluation',evaluation:true,fetchImpl:lessonFetch})).status,'local-only');
+assert.equal(turnRequests.length,1);
+const quota=await assistTurn(auto,'What is light?',{turnId:'two',fetchImpl:async()=>new Response('',{status:402})});
+assert.equal(quota.status,'paused-http-402');assert.equal(configuredTurnTeacher(auto),null);
+assert.equal((await assistTurn(auto,'What is light?',{turnId:'three',fetchImpl:lessonFetch})).status,'off');
+assert.ok(enableTurnTeacher(auto,cloud));
+saveProviderKey(auto,cloud.providerId,'new-fixture-key',cloud.endpoint);
+assert.equal(configuredTurnTeacher(auto),null);
+assert.ok(enableTurnTeacher(auto,cloud));
+saveProviderSettings(auto,{...cloud,model:'different:1'});
+assert.equal(configuredTurnTeacher(auto),null);
+disableTurnTeacher(auto);
+assert.equal(auto.getItem('zeref.turnTeacher.v1'),null);
+console.log('Turn teacher opt-in, exact provider, single public request, no retry, quota pause, revocation PASS');
