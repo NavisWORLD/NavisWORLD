@@ -123,6 +123,8 @@ try:
   page.check("#provider-turn-teacher")
   expect(shelf.locator("button.brain-go")).to_have_text("Stop cloud mode")
   old_posts=len([r for r in requests if r["method"]=="POST"])
+  page.locator("#settings-close").click()
+  expect(page.locator("#settings-sheet")).not_to_be_visible()
   page.reload(wait_until="load")
   expect(page.locator("#mouth-line")).to_contain_text("Cloud teacher assist enabled",timeout=20000)
   page.click("#settings-open")
