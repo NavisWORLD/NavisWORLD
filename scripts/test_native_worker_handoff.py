@@ -206,6 +206,33 @@ try:
   # The candidate and native turn link exist in the verified local hash chain.
   cloud_memory=page.evaluate("""async()=>{const M=await import('./zeref-brain/git-memory.mjs');const rows=await M.readMemoryEvents();const teacher=rows.findLast(x=>x.metadata?.source==='cloud_turn_teacher');const turn=rows.findLast(x=>x.type==='zeref_turn');return {verified:(await M.verifyMemoryLedger(rows)).valid,teacher:teacher?.hash,linked:turn?.metadata?.cloudTeacherCandidateHash===teacher?.hash,kept:turn?.metadata?.cloudTeacherPromptKept===true};}""")
   assert cloud_memory["verified"] and cloud_memory["teacher"] and cloud_memory["linked"] and cloud_memory["kept"],cloud_memory
+  # Real cloud-assisted native turn: separate exact public review and rights
+  # consent; no additional provider call, public post or native training.
+  page.locator("#settings-open").click()
+  if not page.locator("#advanced-memory").evaluate("(e)=>e.open"):
+   page.locator("#advanced-memory > summary").click()
+  page.locator("#public-teacher-review").wait_for(state="attached",timeout=15000)
+  expect(page.locator("#public-teacher-review")).to_be_enabled()
+  page.locator("#public-teacher-review").click()
+  expect(page.locator("#public-teacher-source")).to_contain_text("TEACHER_NOT_BEAST_VOICE")
+  expect(page.locator("#public-teacher-source")).to_contain_text(teacher_text)
+  expect(page.locator("#public-teacher-preview")).to_be_disabled()
+  page.check("#public-teacher-consent")
+  expect(page.locator("#public-teacher-preview")).to_be_disabled()
+  page.check("#public-teacher-rights")
+  page.locator("#public-teacher-preview").click()
+  expect(page.locator("#public-teacher-submit")).to_be_visible()
+  from urllib.parse import urlparse,parse_qs
+  body=parse_qs(urlparse(page.locator("#public-teacher-submit").get_attribute("href")).query)["body"][0]
+  fence=chr(96)*3
+  payload=json.loads(body.split(fence+"json\n")[1].split(fence)[0])
+  assert payload["schema"]=="zeref-public-teacher-consent/v2" and payload["question"]=="What is a tree?" and payload["answer"]==teacher_text,payload
+  assert payload["teacher_provider"]=="ollama-byok-relay" and payload["teacher_model"]=="fixture-cloud:1" and payload["rights_attested"] is True,payload
+  assert "fixture-turn-help-key" not in str(payload) and len(teacher_posts)==1
+  page.uncheck("#public-teacher-rights")
+  expect(page.locator("#public-teacher-submit")).to_be_hidden()
+  page.locator("#settings-close").click()
+  print("PUBLIC_TEACHER_OFFER",json.dumps({"schema":payload["schema"],"teacher":payload["teacher_provider"],"exact_candidate":True,"digest":payload["sha256"],"rights_required":True,"no_extra_provider_request":True,"public_posted":False}),flush=True)
   teacher_status[0]=402
   before=page.locator("#log .msg.him").count()
   page.locator("#msg").fill("What is a flower?")
