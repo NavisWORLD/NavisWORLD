@@ -48,12 +48,17 @@ try:
           const m=await import('./zeref-voice/preview.mjs');
           const a=await m.renderPreview(),b=await m.renderPreview(),c=await m.renderPreview('calm');
           const bytes=Uint8Array.from(atob(a),x=>x.charCodeAt(0)),v=new DataView(bytes.buffer);
-          let peak=0;for(let i=44;i+1<bytes.length;i+=2)peak=Math.max(peak,Math.abs(v.getInt16(i,true)));
-          return {same:a===b,different:a!==c,peak,rate:v.getUint32(24,true),receipt:m.VOICE_RECEIPT};
+          const other=new DataView(Uint8Array.from(atob(b),x=>x.charCodeAt(0)).buffer);
+          let peak=0,delta=0,sum=0,energy=0;
+          for(let i=44;i+1<bytes.length;i+=2){const x=v.getInt16(i,true),y=other.getInt16(i,true);peak=Math.max(peak,Math.abs(x));delta=Math.max(delta,Math.abs(x-y));sum+=(x-y)**2;energy+=x*x;}
+          return {same:a===b,sameSpec:JSON.stringify(m.previewSpec())===JSON.stringify(m.previewSpec()),different:a!==c,peak,delta,relativeRms:Math.sqrt(sum/Math.max(1,energy)),rate:v.getUint32(24,true),receipt:m.VOICE_RECEIPT};
         }""")
-        assert voice["same"] and voice["different"] and 0 < voice["peak"] <= 32767 and voice["rate"] == 22050
-        assert not voice["receipt"]["rawRecordingUsed"] and not voice["receipt"]["currentSensorsUsed"]
         print("CST_VOICE_PREVIEW", voice, flush=True)
+        # The seeded synthesis plan is exact. WebAudio's floating-point DSP is
+        # browser-dependent: test repeat renders numerically, not encoded-string identity.
+        assert voice["sameSpec"] and voice["different"] and 0 < voice["peak"] <= 32767 and voice["rate"] == 22050
+        assert voice["relativeRms"] < .001 and voice["delta"] <= 32, voice
+        assert not voice["receipt"]["rawRecordingUsed"] and not voice["receipt"]["currentSensorsUsed"]
         page.click("#habit-explore")
         page.click('#explore-sheet [data-open-section="growth"]')
         assert page.locator("#status-chips").is_visible()
