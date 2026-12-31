@@ -67,3 +67,11 @@ for(const q of ['Do you see anything','No do you see me in the camera']){
   assert.doesNotMatch(seen.content,/frame motion/);
   assert.match(sensorObservations({sight:{...active.sight,motionObserved:true}},q).facts.join(' '),/frame motion 0.000/);
 }
+
+const acoustic=turn('What noise can you hear?',{device:{sound:{label:'MEASURED',loudness:.4,pitchHz:231}}});
+assert.deepEqual(acoustic.groundingSources,['MEASURED sound','DERIVED rough pitch']);
+assert.match(acoustic.messages.at(-2).content,/231 Hz/);
+assert.match(acoustic.messages.at(-2).content,/cannot transcribe words/);
+assert.match(turnGrounding([], 'What am I wearing?', {device:null}).content,/cannot be identified/);
+assert.match(turnGrounding([], 'What do you notice?', {device:{sound:{label:'MEASURED',loudness:0,pitchHz:0}}}).content,/sound loudness 0.000/);
+assert.doesNotMatch(turnGrounding([], 'What do you notice?', {device:{sound:{label:'MEASURED',loudness:0,pitchHz:0}}}).content,/rough pitch/);

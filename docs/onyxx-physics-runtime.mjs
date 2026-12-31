@@ -75,14 +75,22 @@ function projectObservation(observation, message) {
       finite(o.bodyBias) && Math.abs(o.bodyBias) <= .35) {
     core[11] = Math.max(-1,Math.min(1,(messageBias ?? 0) + o.bodyBias));
   }
+  // The local v1 selector attaches explicit frame evidence. Keep legacy
+  // unlabeled callers unchanged, but undefined hue, first-frame motion,
+  // stationary centroid and undetected pitch are not new observations.
+  const hasFrameEvidence = sight.label === 'MEASURED' && Object.hasOwn(sight,'motionObserved');
+  const hueKnown = !hasFrameEvidence || (finite(sight.saturation) && sight.saturation >= .15);
+  const motionKnown = !hasFrameEvidence || sight.motionObserved === true;
+  const centroidKnown = !hasFrameEvidence || (motionKnown && sight.motion > 0);
+  const pitchKnown = sound.label !== 'MEASURED' || (finite(sound.pitchHz) && sound.pitchHz > 0);
   const senseValues = [
     observedUnit(sight, "brightness", 255),
-    bounded(sight.hue, 360),
-    observedUnit(sight, "motion", 10),
-    bounded(sight.gazeX, 1),
-    bounded(sight.gazeY, 1),
+    hueKnown ? bounded(sight.hue, 360) : null,
+    motionKnown ? observedUnit(sight, "motion", 10) : null,
+    centroidKnown ? bounded(sight.gazeX, 1) : null,
+    centroidKnown ? bounded(sight.gazeY, 1) : null,
     observedUnit(sound, "loudness", 255),
-    bounded(sound.pitchHz, 4000),
+    pitchKnown ? bounded(sound.pitchHz, 4000) : null,
   ];
   const textFeatures = hashFeatures(message, 35);
   return [...core, ...senseValues, ...textFeatures];

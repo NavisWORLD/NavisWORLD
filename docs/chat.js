@@ -1194,7 +1194,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1425,11 +1425,11 @@
           try{localStorage.setItem(m.PRIVATE_DELETE_EPOCH,crypto.randomUUID());}catch{}
           clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
           window.__zerefStopCallMedia?.('all');
-          const sender=await import('./onyxx-sender.mjs?v=senses3-bio');
+          const sender=await import('./onyxx-sender.mjs?v=senses3-bio-sourceage1');
           await sender.setLocalSense('sight',false);await sender.setLocalSense('sound',false);await sender.setLocalBio(false);
           const released=await window.__zerefStopDeviceModels();
           if(released.pending)throw Error('Model release not confirmed; close and reopen before trying again.');
-          const host=await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1');
+          const host=await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1');
           host.microContinuityClock.pause();
           for(let i=0;i<80&&host.microContinuityClock.status().inFlight;i++)await sleep(50);
           if(host.microContinuityClock.status().inFlight)throw Error('Local memory writer still active. No deletion attempted.');
@@ -1753,7 +1753,7 @@
         // The HER54 host is a small shared module. On iOS the guest shelf
         // (onyxx-models.mjs) loads only on a Models tab tap, so Talk must
         // load the host itself or the pinned brain gets no condition54.
-        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1');
+        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1');
         physicsRuntime = window.__onyxxPhysicsRuntime || null;
         if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
         if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
@@ -2244,7 +2244,7 @@
         if (liveStudyPlan) receiptLines.push('autonomous study eligible between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
       } catch { /* receipt only */ }
       if(liveSignals?.intent==='senses'){
-        const {sensorObservations}=await import('./zeref-brain/turn-grounding.mjs?v=senses2');
+        const {sensorObservations}=await import('./zeref-brain/turn-grounding.mjs?v=senses2-focus1-sourceage1');
         const observation=sensorObservations(turnDevice,text);
         if(observation.facts.length)receiptLines.push('Prefill device observation (not Zeref speech): '+observation.facts.join(' '));
       }
@@ -2972,7 +2972,7 @@
     if (openBtn && screen) openBtn.addEventListener('click', function () {
       window.__zerefOpenSection?.('talk', false);
       callOpen = true; screen.hidden = false;
-      import('./call-world.mjs?v=1-sense1-private1').then(({openWorld}) => {
+      import('./call-world.mjs?v=1-sense1-private1-sourceage1').then(({openWorld}) => {
         if (callOpen) openWorld(() => speakingNow ? 'speak' : listening ? 'listen' : busy ? 'think' : null);
       }).catch(() => { if (callOpen) setCallState('Movement unavailable. Call controls still work.', ''); });
       try {

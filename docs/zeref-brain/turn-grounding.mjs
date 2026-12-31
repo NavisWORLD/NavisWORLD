@@ -25,9 +25,14 @@ export function residentSecret(history, text) {
 }
 
 // Only a fresh opt-in numeric snapshot, never raw media or recognition.
+// Recognize visual and acoustic questions that don't name a sensor.
+const ambientAsked=text=>/\b(?:what do you notice|what can you notice|notice anything)\b/i.test(text);
+const implicitVisualAsked=text=>/\b(?:what am i wearing|what is around me|what's around me|who is in front of you|look at me)\b/i.test(text);
+const visualAsked=text=>ambientAsked(text)||implicitVisualAsked(text)||/\b(see|sight|camera|view|look|describe|light|colour|color|surroundings)\b/i.test(text);
+const acousticAsked=text=>ambientAsked(text)||/\b(hear|sound|mic|microphone|loudness|pitch|noise)\b/i.test(text);
 export function sensorObservations(device, text) {
-  const sightAsked = /\b(see|sight|camera|view|look|describe|light|colour|color)\b/i.test(text);
-  const soundAsked = /\b(hear|sound|mic|microphone)\b/i.test(text);
+  const sightAsked = visualAsked(text);
+  const soundAsked = acousticAsked(text);
   const unit = v => Number.isFinite(v) && v >= 0 && v <= 1;
   const facts = [], sources = [];
   if (device?.sight?.label === 'MEASURED' && unit(device.sight.brightness)) {
@@ -43,15 +48,23 @@ export function sensorObservations(device, text) {
     if (sightAsked) facts.push('Numeric camera measurements cannot identify people or objects.');
   } else if (sightAsked) facts.push('No current MEASURED camera observation; people and objects cannot be identified.');
   if (device?.sound?.label === 'MEASURED' && unit(device.sound.loudness)) {
-    facts.push('MEASURED sound ' + device.sound.loudness.toFixed(3) + '.');
+    facts.push('MEASURED sound loudness ' + device.sound.loudness.toFixed(3) + '.');
     sources.push('MEASURED sound');
+    // Unlike loudness, the original HER54 pitch coordinate is outside
+    // the six exported body slots. Send a bounded local textual estimate
+    // as input evidence, not a new cond62 slot or a voice transcript.
+    if (Number.isFinite(device.sound.pitchHz) && device.sound.pitchHz > 0 && device.sound.pitchHz <= 4000) {
+      facts.push('DERIVED rough pitch from measured audio: ' + Math.round(device.sound.pitchHz) + ' Hz.');
+      sources.push('DERIVED rough pitch');
+    }
+    if (soundAsked) facts.push('These numeric microphone measurements cannot transcribe words or identify a speaker.');
   } else if (soundAsked) facts.push('No current MEASURED microphone observation.');
   return { facts, sources };
 }
 
 export function turnGrounding(history, text, { device, spark, derived, declaration } = {}) {
   const facts = [], sources = [];
-  if (classifyTalkIntent(text) === 'senses' || /\b(?:sense[sd]?|sensing|sensors?|measure[ds]?|simulated|derived|light|sound)\b/i.test(text)) {
+  if (classifyTalkIntent(text) === 'senses' || ambientAsked(text) || implicitVisualAsked(text) || /\b(?:sense[sd]?|sensing|sensors?|measure[ds]?|simulated|derived|light|sound)\b/i.test(text)) {
     const observed = sensorObservations(device, text);
     facts.push(...observed.facts); sources.push(...observed.sources);
     if (spark?.applied === true && spark.status === 'fresh') {

@@ -144,7 +144,7 @@ function optIn() {
 export function getLocalSenseStatus() {
   return Object.fromEntries(Object.entries(channels).map(([key, channel]) => [key, {
     active: live(channel), pending: channel.pending, lastResult: channel.lastResult,
-    fresh: !!freshAnalysis(channel), preferred: getOptIn()[key] === true,
+    fresh: !!freshAnalysis(channel), sampleAt: freshAnalysis(channel) ? channel.analysisAt : null, preferred: getOptIn()[key] === true,
     // Local-only picture detail; not part of the external numeric v1 summary.
     picture: key==='sight' && freshAnalysis(channel) ? {saturation:channel.analysis.saturation,motionObserved:channel.analysis.motionObserved===true,at:channel.analysisAt} : null,
   }]));
@@ -153,9 +153,12 @@ function notify() {
   window.dispatchEvent(new CustomEvent('zeref-senses-state', { detail: getLocalSenseStatus() }));
 }
 function publish() {
+  const sightAnalysis = freshAnalysis(sight);
+  const soundAnalysis = freshAnalysis(sound);
+  const sampledAt = { sight: sightAnalysis ? sight.analysisAt : null, sound: soundAnalysis ? sound.analysisAt : null };
   const summary = buildOnyxxSummary({
-    sightAnalysis: freshAnalysis(sight),
-    soundAnalysis: freshAnalysis(sound),
+    sightAnalysis,
+    soundAnalysis,
     worldLight: null,
     optIn: optIn(),
   });
@@ -163,7 +166,7 @@ function publish() {
   latestSummary = summary;
   latestSummaryAt = Date.now();
   try {
-    window.__zerefOnyxx = { summary, notice: Date.now() - latestNoticeAt <= FRESH_MS ? latestNotice : '', updatedAt: Date.now() };
+    window.__zerefOnyxx = { summary, sampledAt, notice: Date.now() - latestNoticeAt <= FRESH_MS ? latestNotice : '', updatedAt: Date.now() };
     window.dispatchEvent(new CustomEvent('zeref-onyxx-summary', { detail: summary }));
   } catch { /* no window event path: the panel readout below still updates */ }
   renderReadout();

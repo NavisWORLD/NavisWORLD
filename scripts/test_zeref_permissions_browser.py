@@ -121,6 +121,25 @@ def check():
             page.wait_for_function("window.__permTracks.some(t=>t.kind==='audio'&&t.readyState==='live')")
             page.wait_for_function("window.__zerefOnyxx?.summary?.sound?.label === 'MEASURED'")
             case("grant microphone", requests=3)
+            # Native Talk and Call use this same versioned HER54 host. The
+            # isolated permission fixture does not load a model, but it
+            # executes the actual host, recurrence and condition builder.
+            sensed=page.evaluate("""async () => {
+              const host=await import('/her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1');
+              const rt=window.__onyxxPhysicsRuntime;
+              await rt.prepareTurn('What do you see and hear?');
+              const summary=rt.turnSenses(), receipt=rt.sensorReceipt();
+              const state=rt.snapshot().state.map(x=>Number.isFinite(x)?x:0);
+              const {assembleCondition62}=await import('/zeref-brain/conditioning.mjs');
+              const condition=assembleCondition62({her54:state});
+              host.microContinuityClock.pause();
+              return {summary,receipt,body:condition.vector62.slice(12,18),width:condition.vector62.length};
+            }""")
+            assert sensed["summary"]["sight"]["label"]==sensed["summary"]["sound"]["label"]=="MEASURED"
+            assert sensed["receipt"]["sight"]["source_time_verified"] and sensed["receipt"]["sound"]["source_time_verified"],sensed
+            assert sensed["receipt"]["observation_mask_12_18"][0] and sensed["receipt"]["observation_mask_12_18"][5]
+            assert sensed["width"]==62 and len(sensed["body"])==6
+            case("fresh fake-device camera and microphone reach shared native HER54 condition input", sourceTimeVerified=True, conditionWidth=62, observed=sensed["receipt"]["observation_mask_12_18"])
             page.locator('[data-permission-action="microphone"]').click()
             page.wait_for_function("window.__permTracks.filter(t=>t.kind==='audio').every(t=>t.readyState==='ended')&&window.__zerefOnyxx?.summary?.sound===null")
             assert page.evaluate("window.__zerefOnyxx?.summary?.sight!==null")
@@ -136,6 +155,13 @@ def check():
             assert page.locator('[data-permission-action="face"]').is_disabled()
             assert "Stop bio preview" not in bio.inner_text()
             case("OS revoke camera", requests=3, liveVideoTracks=0, summaryNull=True, bioStopped=True)
+            absent=page.evaluate("""async () => {
+              const rt=window.__onyxxPhysicsRuntime;
+              await rt.prepareTurn('What do you see and hear?');
+              return {summary:rt.turnSenses(),mask:rt.sensorReceipt().observation_mask_12_18};
+            }""")
+            assert absent=={"summary":None,"mask":[False]*7},absent
+            case("revoked camera and microphone removed from shared turn snapshot", observed=absent["mask"])
 
             c.grant_permissions(["camera","microphone"],origin=origin)
             page.evaluate("window.dispatchEvent(new Event('focus'))")

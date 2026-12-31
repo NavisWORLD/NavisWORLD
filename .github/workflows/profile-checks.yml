@@ -58,6 +58,7 @@ jobs:
       - name: Onyxx physics-first runtime tests
         run: |
           node scripts/test_onyxx_physics_runtime.mjs
+          node scripts/test_turn_grounding.mjs
           node scripts/test_micro_continuity.mjs
           mkdir -p build/outer-choice-fixtures
           OUTER_CHOICE_EVIDENCE=build/outer-choice-fixtures/shadow.jsonl node scripts/test_outer_choice.mjs
@@ -114,6 +115,7 @@ jobs:
         run: |
           node scripts/test_zeref_permissions.mjs
           python scripts/test_zeref_permissions_browser.py
+          python scripts/test_sensor_call_browser.py
           python scripts/test_cloud_device_browser.py
           python scripts/test_workers_ai_browser.py
       - name: Test Live Math in a phone-sized browser
@@ -165,6 +167,8 @@ jobs:
           assert hashlib.sha256(tok).hexdigest() == manifest["tokenizer"]["sha256"], "tokenizer SHA mismatch"
           print(f"Verified release {tag}, ONNX SHA {manifest['onnx']['sha256']}, parity 9/9 reference")
           PY
+      - name: Actual pinned numeric device source controls
+        run: node scripts/probe_live_device_sources_actual.mjs
       - name: Actual pinned context survival and verbatim copy controls
         run: node scripts/test_context_copy_actual.mjs
       - name: Verify Token Infinity IndexedDB transcript

@@ -1,7 +1,7 @@
 // Zeref's one permission sheet. Permission != active capture != stored choice.
 // Only a contextual tap starts a browser permission request. Status reads,
 // reopening, visibility restoration and storage preference changes never do.
-import { getLocalSenseStatus, setLocalSense, getLocalBioStatus, setLocalBio } from './onyxx-sender.mjs?v=senses3-bio';
+import { getLocalSenseStatus, setLocalSense, getLocalBioStatus, setLocalBio } from './onyxx-sender.mjs?v=senses3-bio-sourceage1';
 import {getLocalFaceStatus,setLocalFace} from './zeref-bio/face-mapping-controller.mjs';
 
 export const PERMISSION_PREF_KEY = 'zeref-permissions-v1';
