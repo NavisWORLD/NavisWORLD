@@ -71,7 +71,13 @@ try:
   receipt=page.locator('#log details').last.text_content()
   assert 'HF causal loop · DERIVED' in receipt,receipt
   assert page.evaluate('performance.timeOrigin')==origin
+  print('HF_ROUTE_GUEST_TALK',json.dumps({'isolatedGuest':True,'visibleReceipt':True,'sameDocument':True}),flush=True)
+  expect(page.locator('#brain-go')).to_have_text('Switch native')
   page.locator('#brain-go').click()
+  # Send is still enabled during the asynchronous preflight of the resident HF model.
+  # Wait for the real native session, not the former session's enabled composer.
+  page.wait_for_function("()=>{const s=window.__zerefDeviceRuntimeStatus();return s.route==='native'&&!s.brainLoading;}",timeout=180000)
+  expect(page.locator('#brain-line')).to_contain_text('Pinned mouth loaded in this browser')
   expect(page.locator('#send')).to_be_enabled(timeout=180000)
   assert page.evaluate("()=>window.__zerefDeviceRuntimeStatus().route")=='native'
   assert page.evaluate("()=>window.__zerefLastModelRelease?.method")=='dedicated inference worker terminated'
