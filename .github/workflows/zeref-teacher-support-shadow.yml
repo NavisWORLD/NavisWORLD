@@ -1,0 +1,39 @@
+name: Native teacher support shadow
+on:
+  pull_request:
+    paths:
+      - 'docs/zeref-brain/teacher-support-shadow.mjs'
+      - 'scripts/test_teacher_support_shadow*.mjs'
+      - '.github/workflows/zeref-teacher-support-shadow.yml'
+permissions:
+  contents: read
+jobs:
+  native-support:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/test_teacher_support_shadow.mjs
+      - name: Matched native support replay, no durable writes
+        run: |
+          node scripts/test_teacher_support_shadow_actual.mjs > /tmp/native-support.jsonl
+          python - <<'PY'
+          import json
+          rows=[json.loads(x) for x in open('/tmp/native-support.jsonl')]
+          assert rows[0]['pin']==60144
+          assert rows[0]['onnx']=='b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57'
+          cases=rows[1:-1]
+          assert len(cases)==24
+          assert all(x['measured']['durableWrites']==0 for x in cases)
+          assert all(x['support']['deltaNorm']<=.500001 and x['support']['teacherVoiceTokensEmitted']==0 for x in cases if x['support'])
+          assert rows[-1]['productionRouted'] is False and rows[-1]['durableWrites']==0
+          print(json.dumps(rows[-1],sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-teacher-support-shadow
+          path: /tmp/native-support.jsonl
