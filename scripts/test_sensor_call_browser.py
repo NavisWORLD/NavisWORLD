@@ -19,6 +19,14 @@ def run():
                 args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
             page=browser.new_page(viewport={'width':390,'height':844},has_touch=True)
             page.set_default_timeout(20000)
+            # The actual page CSP disallows unsafe-eval used by
+            # wait_for_function's string poller. Use Playwright's normal
+            # evaluation call with a bounded poll, not a CSP bypass.
+            def wait(expr):
+                for _ in range(200):
+                    if page.evaluate(expr): return
+                    page.wait_for_timeout(50)
+                raise AssertionError((expr,page.locator('#call-screen').inner_text()))
             page.route('https://**/*',lambda route: route.abort())
             page.add_init_script("""
               window.sensorTracks=[]; window.sensorRequests=0;
@@ -30,14 +38,14 @@ def run():
             page.goto(f'http://127.0.0.1:{server.server_port}/')
             page.fill('#msg','retained draft')
             page.click('#call-open')
-            page.wait_for_function('!!window.__zerefCallBody?.read() && !!window.__onyxxPhysicsRuntime')
+            wait('!!window.__zerefCallBody?.read() && !!window.__onyxxPhysicsRuntime')
             assert page.evaluate('sensorRequests')==0
             page.click('#call-camera')
-            page.wait_for_function('!!window.__zerefFreshCallSight()')
+            wait('!!window.__zerefFreshCallSight()')
             page.click('#moon-settings')
             page.check('#body-teach')
             page.click('#call-mic-numbers')
-            page.wait_for_function('!!window.__zerefCall.freshAudioSummary()')
+            wait('!!window.__zerefCall.freshAudioSummary()')
             seen=page.evaluate("""async () => {
               const rt=window.__onyxxPhysicsRuntime;
               await rt.prepareTurn('What do you see and hear?');
@@ -51,7 +59,7 @@ def run():
             assert seen['receipt']['sight']['source_time_verified'] and seen['receipt']['sound']['source_time_verified']
             assert 'MEASURED light' in seen['grounding'] and 'MEASURED sound' in seen['grounding'],seen
             page.uncheck('#body-teach')
-            page.wait_for_function('sensorTracks.every(t=>t.readyState==="ended")&&!window.__zerefFreshCallSight()&&!window.__zerefCall.freshAudioSummary()')
+            wait('sensorTracks.every(t=>t.readyState==="ended")&&!window.__zerefFreshCallSight()&&!window.__zerefCall.freshAudioSummary()')
             off=page.evaluate("""async () => {
               const rt=window.__onyxxPhysicsRuntime;
               await rt.prepareTurn('What do you see and hear?');
