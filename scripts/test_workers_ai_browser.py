@@ -24,8 +24,14 @@ try:
    assert json.loads(r.post_data)['messages']==[{'role':'user','content':'Explain photosynthesis.'}]
    return route.fulfill(status=200,headers={**headers,'content-type':'text/event-stream'},body='data: {"choices":[{"delta":{"content":"Plants use sunlight to make sugars."}}]}\n\ndata: [DONE]\n\n')
   page.route('https://zeref-workers-ai-relay.pheras-king.workers.dev/**',relay)
-  page.goto(origin+'/index.html');page.click('#settings-open');page.locator('#advanced-providers > summary').click()
-  expect(page.locator('#provider-select option').first).to_be_attached();page.select_option('#provider-select','cloudflare-workers-ai')
+  page.goto(origin+'/index.html');page.click('#settings-open')
+  expect(page.locator('#settings-cloudflare-setup')).to_be_visible()
+  assert not page.locator('#advanced-providers').evaluate('(e)=>e.open')
+  page.click('#settings-cloudflare-setup')
+  expect(page.locator('#provider-select')).to_have_value('cloudflare-workers-ai')
+  expect(page.locator('#settings-cloudflare-status')).to_contain_text('Cloudflare setup open')
+  assert page.locator('#advanced-providers').evaluate('(e)=>e.open')
+  assert not requests and page.evaluate("localStorage.getItem('zeref.turnTeacher.v1')") is None
   expect(page.locator('#provider-model')).to_have_value(model);page.fill('#provider-endpoint',endpoint);page.fill('#provider-key',key)
   page.click('#provider-test');expect(page.locator('#provider-status')).to_contain_text('Connected',timeout=15000)
   page.click('#provider-turn-teacher');expect(page.locator('#provider-status')).to_contain_text('First ask one public lesson');assert not page.locator('#provider-turn-teacher').is_checked()
