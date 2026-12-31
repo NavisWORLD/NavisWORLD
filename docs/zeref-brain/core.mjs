@@ -392,10 +392,14 @@ export async function generate(ort, session, dims, promptIds, opts = {}) {
   const diagnostics = diagnosticsWanted && conditionValues !== null;
   const loopEnabled = session.outputNames?.includes('loop46_depth') === true;
   if (Boolean(opts.loop46) !== loopEnabled) throw new Error('Mismatched declared loop46 output');
+  const actualLoopPasses = session.outputNames?.includes('loop46_executed') === true;
+  if (actualLoopPasses !== (opts.loop46?.executed_output === 'loop46_executed') || (actualLoopPasses && !loopEnabled))
+    throw new Error('Mismatched declared loop46 executed-pass output');
   const primary = makeCache(ort, L, H, Dh, W, n, fastValues);
   const baseline = diagnostics ? makeCache(ort, L, H, Dh, W, n, fastValues) : null;
   const receipts = [];
   const loopBins = [0, 0, 0, 0];
+  let loopExecuted = 0;
   let logits = null;
   const gen = [];
   let stopReason = 'cap';
@@ -417,19 +421,30 @@ export async function generate(ort, session, dims, promptIds, opts = {}) {
       disposeTensor(idsTensor);
       disposeTensor(conditionTensor);
     }
-    if (loopEnabled || output.loop46_depth) {
+    if (loopEnabled || output.loop46_depth || output.loop46_executed) {
       try {
         const depths = output.loop46_depth?.data;
         if (!loopEnabled || !depths || depths.length !== tokenIds.length
             || !depths.every(k => Number.isInteger(k) && k >= 1 && k <= 4)) {
           throw new Error('Invalid loop46 per-token depth');
         }
-        if (cache === primary) for (const k of depths) loopBins[k - 1]++;
+        const executed = output.loop46_executed?.data;
+        if (actualLoopPasses !== Boolean(executed)
+            || (actualLoopPasses && (executed.length !== depths.length
+              || !executed.every((k,i) => Number.isInteger(k) && k >= depths[i] && k <= 4))))
+          throw new Error('Invalid loop46 executed-pass receipt');
+        if (cache === primary) {
+          for (const k of depths) loopBins[k - 1]++;
+          // Legacy graph always evaluates all four; the causal split graph
+          // explicitly reports the number of shared-pass calls per position.
+          loopExecuted += actualLoopPasses ? executed.reduce((sum,k)=>sum+k,0) : 4 * depths.length;
+        }
       } catch (error) {
         for (const k of ['logits','nk','nv','ns','nfast']) disposeTensor(output[k]);
         throw error;
       } finally {
         disposeTensor(output.loop46_depth);
+        disposeTensor(output.loop46_executed);
       }
     }
     if (cache === primary) evaluatedPositions += tokenIds.length;
@@ -575,7 +590,8 @@ export async function generate(ort, session, dims, promptIds, opts = {}) {
         schema: 'zeref-loop46-turn/v1', label: 'DERIVED', afterLayer: 46,
         depthHistogram: loopBins,
         selectedPasses: loopBins.reduce((n, count, i) => n + count * (i + 1), 0),
-        executedPasses: 4 * loopBins.reduce((n, count) => n + count, 0),
+        executedPasses: loopExecuted,
+        executedPassesMeasured: actualLoopPasses,
         hebbianWrites: loopBins.reduce((n, count) => n + count, 0),
         her54Written: false,
       } : null,
@@ -730,3 +746,4 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
       : (dice ? dice.receipt : { mode: 'greedy' }),
   };
 }
+

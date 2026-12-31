@@ -48,3 +48,23 @@ test('a graph without declaration or a missing output fails before allocating ca
   await assert.rejects(generate(ort,{outputNames:names},d,[1],{maxNewTokens:1}), /declared loop46/);
   await assert.rejects(generate(ort,{outputNames:[]},d,[1],{maxNewTokens:1,loop46}), /declared loop46/);
 });
+
+
+test('genuine split pass counts are measured and fail closed; legacy keeps four', async () => {
+  const ort = {Tensor:class { dispose() {} }};
+  const declaration={...loop46,executed_output:'loop46_executed'};
+  const graphNames=[...names,'loop46_executed'];
+  let freed=0;
+  const run=(arr, declared=declaration, outs=graphNames)=>generate(ort,{outputNames:outs,run:async()=>({
+    logits:{data:new Float32Array([0,0,0,0,0,10])},nk:{},nv:{},ns:{},
+    nfast:{data:new Float32Array(1024)},
+    loop46_depth:{data:Int32Array.from([1,3]),dispose(){freed++;}},
+    ...(arr===null?{}:{loop46_executed:{data:Int32Array.from(arr),dispose(){freed++;}}})
+  })},{...dims,cond_width:undefined},[1,5],{maxNewTokens:1,loop46:declared});
+  const x=await run([1,3]);assert.equal(x.loop46.executedPasses,4);assert.equal(x.loop46.selectedPasses,4);
+  assert.equal(x.loop46.executedPassesMeasured,true);
+  for(const bad of [[0,3],[1,2],[1,5],[1],null]) await assert.rejects(run(bad),/executed-pass/);
+  await assert.rejects(run([1,3],loop46),/declared loop46 executed/);
+  await assert.rejects(run([1,3],declaration,names),/declared loop46 executed/);
+  assert.equal(freed,11);
+});
