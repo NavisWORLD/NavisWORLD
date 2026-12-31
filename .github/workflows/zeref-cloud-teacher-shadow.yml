@@ -1,0 +1,37 @@
+name: Native teacher memory shadow
+on:
+  pull_request:
+    paths:
+      - 'scripts/test_cloud_teacher_causal_actual.mjs'
+      - 'evidence/zeref-cloud-teacher-memory-shadow/**'
+      - '.github/workflows/zeref-cloud-teacher-shadow.yml'
+permissions:
+  contents: read
+jobs:
+  matched-shadow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run matched actual native pin, no network provider or writes
+        run: |
+          node scripts/test_cloud_teacher_causal_actual.mjs > /tmp/teacher-shadow.jsonl
+          python - <<'PY'
+          import json
+          rows=[json.loads(x) for x in open('/tmp/teacher-shadow.jsonl')]
+          assert rows[0]['pin']==60144 and rows[0]['onnx']=='b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57'
+          arms=[x for x in rows if 'arm' in x]
+          assert len(arms)==18 and all(x['direct']['durableWrites']==x['recalled']['durableWrites']==0 for x in arms)
+          assert all(x['direct']['teacherKept']==(x['arm']!='zero') for x in arms)
+          assert len([x for x in rows if 'name' in x and 'lateRead' in x])==6
+          assert len([x for x in rows if 'curve' in x.get('summary',{})])==6
+          assert rows[-1]['durableWrites']==0
+          # Behavior is a measurement, not a technical release threshold.
+          print(json.dumps(rows[-1],sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: actual-teacher-shadow-60144
+          path: /tmp/teacher-shadow.jsonl
