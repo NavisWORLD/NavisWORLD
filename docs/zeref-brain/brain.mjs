@@ -102,7 +102,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     if(opts.isolatedWorker===false)throw Error('HF split needs the dedicated native worker');
   }
   let bytes=null,from='cache',resumedChunks=0,downloadedChunks=0,cacheComplete=true,cacheStats=null;
-  if(!split)({bytes,from,resumedChunks,downloadedChunks,cacheComplete,cacheStats}=await modelBytes(man,onProgress,{signal:opts.signal||null}));
+  if(!split)({bytes,from,resumedChunks,downloadedChunks,cacheComplete,cacheStats}=await modelBytes(man, onProgress, { signal: opts.signal || null }));
   if (opts.signal && opts.signal.aborted) { bytes = null; throw new Error('Stopped before tokenizer'); }
   let tokenizer = await verifiedTokenizer(man);
   // The quantum-record dice (default reply mode). If the record can't be read or verified, the page says so
