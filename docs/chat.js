@@ -2626,7 +2626,7 @@
       create: ['create', 'create-continuant'], senses: ['zeref', 'senses'],
       growth: ['growth', 'panel-growth'], eternity: ['math', 'math'],
       planetary: ['settings', 'panel-planetary'], receipts: ['receipts', 'receipts-index'],
-      settings: ['settings', 'settings'], models: ['settings', 'panel-models'],
+      settings: ['settings', 'settings'], teacher: ['settings', 'settings-model-picker'], models: ['settings', 'panel-models'],
       math: ['math', 'math'], info: ['info', 'info'], zeref: ['zeref', 'senses']
     };
     var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-section]'));
@@ -2636,7 +2636,7 @@
       const explore = $('explore-sheet'); if (explore?.open) explore.close();
       var tab = $('tab-' + route[0]); if(tab&&!activated){routing=true;try{tab.click()}finally{routing=false}}
       buttons.forEach(function (b) {
-        if (b.getAttribute('data-section') === ((name==='models'||name==='planetary')?'settings':name)) b.setAttribute('aria-current', 'true');
+        if (b.getAttribute('data-section') === ((name==='models'||name==='planetary'||name==='teacher')?'settings':name)) b.setAttribute('aria-current', 'true');
         else b.removeAttribute('aria-current');
       });
       var note = $('section-note');
