@@ -127,8 +127,11 @@ try:
   expect(page.locator("#settings-sheet")).not_to_be_visible()
   page.reload(wait_until="load")
   expect(page.locator("#mouth-line")).to_contain_text("Cloud teacher assist enabled",timeout=20000)
-  page.click("#settings-open")
-  page.locator("#model-shelf-settings > summary").click()
+  # Reload may restore the Settings route; keep the existing sheet if open.
+  if not page.locator("#settings-sheet").is_visible():
+   page.click("#settings-open")
+  if not page.locator("#model-shelf-settings").evaluate("(e)=>e.open"):
+   page.locator("#model-shelf-settings > summary").click()
   expect(page.locator("#cloud-mode-card button.brain-go")).to_have_text("Stop cloud mode",timeout=20000)
   assert old_posts==len([r for r in requests if r["method"]=="POST"])
   page.locator("#cloud-mode-card button.brain-go").click()
