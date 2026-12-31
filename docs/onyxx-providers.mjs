@@ -46,8 +46,8 @@ export const PROVIDERS = Object.freeze([
   }),
   Object.freeze({
     id: 'ollama-byok-relay', label: 'Ollama Cloud via trusted BYOK relay',
-    kind: 'ollama', needsKey: true, defaultEndpoint: '',
-    note: 'Use only a trusted, explicitly enabled BYOK HTTPS relay. Your own Ollama Cloud key is sent to that selected relay for this request, then to Ollama. Your account quota or fees apply. Never use an unknown proxy. Only the public lesson you type is sent.',
+    kind: 'ollama', needsKey: true, defaultEndpoint: 'https://zeref-ollama-relay.pheras-king.workers.dev', defaultModel: 'gemma4:31b',
+    note: 'The default HTTPS relay is operated by NavisWORLD on Cloudflare, with Gemma4 enabled. You may choose your own trusted relay instead. Your own Ollama Cloud key is sent to the selected relay for this request, then to Ollama; account quota or fees apply. No shared key or conversation/sensor history is sent; only the public lesson you type. Enter your own key explicitly.',
   }),
   Object.freeze({
     id: 'openai-compatible', label: 'OpenAI-compatible API (my API key)',
@@ -106,6 +106,8 @@ export function loadProviderKey(storage, providerId, endpoint) {
     const all = JSON.parse(storage.getItem(PROVIDER_KEYS_KEY) || '{}');
     const v = all && typeof all === 'object' ? all[providerId] : '';
     if (typeof v === 'string') {
+      // Never migrate an unbound legacy key to a newly configured BYOK origin.
+      if (providerId === 'ollama-byok-relay') return '';
       // Legacy plain key: only for the provider default origin.
       return keyOrigin(providerId, endpoint) === keyOrigin(providerId, '') ? v : '';
     }
@@ -419,7 +421,7 @@ if (typeof document !== 'undefined') {
         model: els.model.value.trim(),
       });
     };
-    els.select.addEventListener('change', () => {const p=providerById(els.select.value);settings=saveProviderSettings(storage,{providerId:p.id,endpoint:p.defaultEndpoint,model:''});render();});
+    els.select.addEventListener('change', () => {const p=providerById(els.select.value);settings=saveProviderSettings(storage,{providerId:p.id,endpoint:p.defaultEndpoint,model:p.defaultModel||''});render();});
     els.endpoint.addEventListener('change', () => {persist();render();});
     els.model.addEventListener('change', persist);
     els.key.addEventListener('change', () => {

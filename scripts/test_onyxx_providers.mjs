@@ -152,3 +152,17 @@ assert.equal(loadProviderKey(st,byokRelay.providerId,byokRelay.endpoint),'relay-
 assert.equal(loadProviderKey(st,byokRelay.providerId,'https://other.example'),'');
 assert.equal(loadProviderKey(st,'ollama-cloud','https://ollama.com'),'SECRET-KEY-123');
 assert.equal(generateRequest(byokRelay,'relay-user-own-key',byokRelay.model,[{role:'user',content:'Public educational question'}]).init.headers.Authorization,'Bearer relay-user-own-key');
+
+// Explicitly selected NavisWORLD relay has a live default but never borrows prior credentials.
+const defaultRelay=PROVIDERS.find(p=>p.id==='ollama-byok-relay');
+assert.equal(defaultRelay.defaultEndpoint,'https://zeref-ollama-relay.pheras-king.workers.dev');
+assert.equal(defaultRelay.defaultModel,'gemma4:31b');
+const target={providerId:defaultRelay.id,endpoint:'',model:defaultRelay.defaultModel};
+assert.equal(listModelsRequest(target,'fixture').url,defaultRelay.defaultEndpoint+'/api/tags');
+assert.equal(loadProviderKey(st,target.providerId,target.endpoint),'');
+const legacyRelay=fakeStorage();legacyRelay.setItem('zeref.providerKeys.v1',JSON.stringify({'ollama-byok-relay':'unbound-legacy-key','ollama-cloud':'direct-key'}));
+assert.equal(loadProviderKey(legacyRelay,target.providerId,target.endpoint),'');
+assert.equal(loadProviderKey(legacyRelay,'ollama-cloud','https://ollama.com'),'direct-key');
+saveProviderKey(legacyRelay,target.providerId,'explicit-relay-key',defaultRelay.defaultEndpoint);
+assert.equal(loadProviderKey(legacyRelay,target.providerId,target.endpoint),'explicit-relay-key');
+assert.equal(loadProviderKey(legacyRelay,target.providerId,'https://other.example'),'');
