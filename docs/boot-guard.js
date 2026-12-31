@@ -184,6 +184,7 @@
     if(on===true)window.__zerefDeviceCompute?.pauseForModel?.();
     peakCount = Math.max(0, peakCount + (on ? 1 : -1));
     window.__zerefPeakBusy = peakCount > 0;
+    document.dispatchEvent(new Event('zeref-world-budget'));
     if (!window.__zerefPeakBusy) loadMicroHost();
   };
   function save(clean) {

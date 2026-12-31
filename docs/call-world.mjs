@@ -8,7 +8,7 @@ import {
   measured,
   outcome,
   stones,
-} from './zeref-brain/body.mjs';
+} from './zeref-brain/body.mjs?v=valley2';
 import { spritePose } from './zeref-avatar.mjs?v=3';
 
 const $ = (id) => document.getElementById(id);
@@ -18,11 +18,12 @@ const project = (p) => [0.21 + 0.58 * p.x, 0.48 + 0.235 * p.y];
 const reduced = () =>
   matchMedia('(prefers-reduced-motion: reduce)').matches ||
   document.documentElement.classList.contains('reduced-motion');
-function place(node, p) {
-  const [x, y] = project(p);
-  node.style.left = x * 100 + '%';
+function place(node, p, cam) {
+  const [x, y, depth] = cam ? cam.project(p) : project(p);
+  // Keep a handle on the draggable toy even beyond the camera frustum.
+  node.style.left = (node.id === 'moon-toy' ? Math.max(0.09, Math.min(0.91, x)) : x) * 100 + '%';
   node.style.top = y * 100 + '%';
-  node.style.zIndex = String(1 + Math.round(p.y * 100));
+  node.style.zIndex = String(cam ? Math.round(120 - depth * 7) : 1 + Math.round(p.y * 100));
 }
 // Verified atlas rows. No timers, random states, physics or policy in the renderer.
 export function pose(s) {
@@ -43,6 +44,9 @@ export function pose(s) {
     speak: [7, 6],
     play: [3, 4],
     blink: [0, 7],
+    idle: [0, 7],
+    breathe: [0, 7],
+    sit: [5, 4],
   }[s.action] ?? [0, 1];
   return [row, Math.min(frames - 1, Math.floor(f * frames))];
 }
@@ -79,6 +83,12 @@ function mount() {
     </div>
     <div id="moon-drawer" hidden>
       <h3>Call settings</h3>
+      <div class="view-controls">
+        <button type="button" id="valley-toggle">Switch to 2D</button>
+        <button type="button" id="valley-rest">Visit moon bed</button>
+        <label>Orbit <input id="valley-pan" type="range" value="0" min="-1" max="1" step=".05"></label>
+        <label>Zoom <input id="valley-zoom" type="range" value="1" min=".76" max="1.12" step=".02"></label>
+      </div>
       <p>Tap to look. Drag the star to play. Tap Zeref to call her back. Mic uses browser dictation, which may use your device provider. Use Mic or type below. An explicit message wakes Zeref if needed; the device budget still applies.</p>
       <button type="button" id="body-home">Come here</button>
       <div id="body-gestures" aria-label="Request a movement"></div>
@@ -103,11 +113,12 @@ function mount() {
   `;
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = 'call-world.css?v=1-callturn1';
+  style.href = 'call-world.css?v=valley2';
   document.head.append(style);
   for (const slot of template.content.querySelectorAll('slot')) {
-    const node=slot.name==='avatar'?(img.closest('.za-shell')??img):$(slot.name);
-    if(node)slot.replaceWith(node);else slot.remove();
+    const node = slot.name === 'avatar' ? (img.closest('.za-shell') ?? img) : $(slot.name);
+    if (node) slot.replaceWith(node);
+    else slot.remove();
   }
   root.replaceChildren(template.content);
   for (const action of gestures) {
@@ -116,6 +127,12 @@ function mount() {
     button.dataset.gesture = action;
     button.textContent = action[0].toUpperCase() + action.slice(1);
     $('body-gestures').append(button);
+  }
+  const replay = $('call-replay');
+  if (replay) {
+    replay.setAttribute('aria-label', 'Replay Zeref’s last reply');
+    replay.textContent = 'Replay';
+    root.querySelector('.moon-dock').insertBefore(replay, $('moon-settings'));
   }
   $('call-end').focus({ preventScroll: true });
 }
@@ -130,6 +147,75 @@ export async function openWorld(phase) {
   const lifetime = new AbortController(),
     on = (node, type, fn) => node.addEventListener(type, fn, { signal: lifetime.signal });
   const low = (navigator.deviceMemory || 8) <= 2 || window.__zerefSafeMode;
+  const rocks = scene.querySelectorAll('.moon-rock');
+  let cam = null,
+    renderer = null,
+    flat = false,
+    failed = false,
+    visible = true,
+    slowFrames = 0;
+  let toyPoint = { x: 0.96, y: 0.56 };
+  try {
+    flat = localStorage.getItem('zeref-world-flat-v2') === '1';
+  } catch {}
+  const allowed = () =>
+    !flat && !low && !failed && !reduced() && !window.__zerefPeakBusy && !document.hidden && visible;
+  function shed() {
+    renderer?.release();
+    cam = null;
+    scene.dataset.renderer = '2d';
+    delete scene.dataset.pixels;
+  }
+  function options() {
+    const enabled = allowed();
+    $('valley-toggle').disabled = !!(low || failed || reduced());
+    $('valley-toggle').textContent = enabled
+      ? 'Switch to 2D'
+      : flat && !low && !reduced()
+        ? 'Enter 3D'
+        : '2D · adaptive';
+    $('valley-pan').disabled = $('valley-zoom').disabled = !enabled;
+    if (!enabled) shed();
+  }
+  async function loadView() {
+    options();
+    if (allowed() && !renderer) {
+      try {
+        const { valley } = await import('./moon-valley.mjs?v=2');
+        if (!lifetime.signal.aborted && !renderer && allowed()) {
+          renderer = valley(scene);
+          failed = !renderer;
+        }
+      } catch {
+        failed = true;
+      }
+      if (!lifetime.signal.aborted) options();
+    }
+  }
+  on($('valley-toggle'), 'click', () => {
+    flat = !flat;
+    try {
+      localStorage.setItem('zeref-world-flat-v2', flat ? '1' : '0');
+    } catch {}
+    loadView();
+  });
+  on(document, 'zeref-world-budget', loadView);
+  on(matchMedia('(prefers-reduced-motion: reduce)'), 'change', loadView);
+  function keyboard() {
+    const v = window.visualViewport;
+    const editing = document.activeElement === $('call-draft');
+    const inset = editing && v ? Math.max(0, innerHeight - v.height - v.offsetTop) : 0;
+    $('call-screen').style.setProperty('--keyboard', inset + 'px');
+    $('call-screen').classList.toggle('composing', editing);
+  }
+  if (window.visualViewport) {
+    on(visualViewport, 'resize', keyboard);
+    on(visualViewport, 'scroll', keyboard);
+  }
+  if ($('call-draft'))
+    for (const e of ['focus', 'blur']) on($('call-draft'), e, () => queueMicrotask(keyboard));
+  keyboard();
+  loadView();
   let weights = null;
   try {
     weights = JSON.parse(sessionStorage.getItem(storageKey));
@@ -154,14 +240,19 @@ export async function openWorld(phase) {
   };
   const toggle = (open) => {
     drawer.hidden = !open;
+    if (open) options();
     $('moon-settings').setAttribute('aria-expanded', String(open));
   };
   const receipt = () =>
-    document.hidden || $('call-screen').hidden || Date.now() - updated > 1100 || Date.now() < updated
+    !visible ||
+    document.hidden ||
+    $('call-screen').hidden ||
+    Date.now() - updated > 1100 ||
+    Date.now() < updated
       ? null
       : packet;
   const save = () => {
-    if (stored === s.updates) return;
+    if (stored === s.updates || window.__zerefPrivateDeletionActive) return;
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(s.weights));
       stored = s.updates;
@@ -171,6 +262,7 @@ export async function openWorld(phase) {
     }
   };
   function pause() {
+    shed();
     cancelAnimationFrame(frame);
     frame = last = 0;
     packet = null;
@@ -184,6 +276,8 @@ export async function openWorld(phase) {
   }
   function close() {
     pause();
+    $('call-screen').style.removeProperty('--keyboard');
+    $('call-screen').classList.remove('composing');
     toggle(false);
     lifetime.abort();
     window.__zerefCallBody = null;
@@ -194,6 +288,10 @@ export async function openWorld(phase) {
     const action = e.target.dataset.gesture;
     if (!gestures.includes(action)) return;
     event = { kind: 'gesture', action };
+    toggle(false);
+  });
+  on($('valley-rest'), 'click', () => {
+    event = { kind: 'bed', x: 0.25, y: 0.74 };
     toggle(false);
   });
   on($('body-home'), 'click', () => {
@@ -216,6 +314,11 @@ export async function openWorld(phase) {
     }
   });
   on(scene, 'keydown', (e) => {
+    const move = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+    if (move) {
+      e.preventDefault();
+      event = { kind: 'tap', x: clamp(s.x + move[0] * 0.28), y: clamp(s.y + move[1] * 0.28) };
+    }
     if (e.key === 'Enter') {
       e.preventDefault();
       address();
@@ -228,17 +331,20 @@ export async function openWorld(phase) {
     const rect = scene.getBoundingClientRect(),
       x = (e.clientX - rect.left) / rect.width,
       y = (e.clientY - rect.top) / rect.height;
-    const [ax, ay] = project(s);
+    const [ax, ay] = cam ? cam.project(s) : project(s);
     const gaze =
       (Math.round(
         (Math.atan2((x - ax) * rect.width, (ay - y) * rect.height - actor.offsetHeight * 0.55) * 8) / Math.PI,
       ) +
         16) %
       16;
+    const target = cam?.pick(x, y);
+    if (target && !dragging && Math.hypot(target.x - 0.25, target.y - 0.74) < 0.095)
+      return { kind: 'bed', x: 0.25, y: 0.74 };
     return {
       kind: dragging ? 'toy' : 'tap',
-      x: clamp((x - 0.21) / 0.58),
-      y: clamp((y - 0.48) / 0.235),
+      x: target?.x ?? clamp((x - 0.21) / 0.58),
+      y: target?.y ?? clamp((y - 0.48) / 0.235),
       gaze,
     };
   };
@@ -262,15 +368,18 @@ export async function openWorld(phase) {
       return;
     dragging = true;
     event = point(e);
-    place(toy, event);
+    toyPoint = event;
+    place(toy, event, cam);
   });
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
     on(scene, name, () => {
       pointer = null;
       dragging = false;
     });
-  scene.querySelectorAll('.moon-rock').forEach((node, i) => place(node, stones[i]));
-  place(toy, { x: 0.96, y: 0.56 });
+  scene.setAttribute(
+    'aria-label',
+    'Virtual valley. Tap to look, drag the star, use arrow keys to move or Enter to return.',
+  );
   function tick() {
     const now = Date.now();
     if (!s.tick || s.tick % 10 === 0 || s.remaining === 0 || event || inputs.n === undefined)
@@ -321,22 +430,37 @@ export async function openWorld(phase) {
       ].join('\n');
     }
   }
-  function render(alpha, still) {
+  function render(alpha, still, time) {
     const lerp = (k) => prev[k] + (s[k] - prev[k]) * alpha;
     const y = lerp('y'),
-      depth = 0.68 + 0.36 * y;
-    place(actor, { x: lerp('x'), y });
+      pos = { x: lerp('x'), y };
+    if (!allowed()) {
+      if (cam) shed();
+    } else if (renderer) {
+      try {
+        cam = renderer.draw(time, pos, +$('valley-pan').value, +$('valley-zoom').value);
+      } catch {
+        failed = true;
+        options();
+      }
+    }
+    rocks.forEach((node, i) => place(node, stones[i], cam));
+    place(toy, toyPoint, cam);
+    const depth = cam
+      ? Math.min(1.12, Math.max(0.58, (7.4 / cam.project(pos)[2]) * +$('valley-zoom').value))
+      : 0.68 + 0.36 * y;
+    place(actor, pos, cam);
     actor.style.transform = 'translate(-50%,-100%) scale(' + depth + ')';
     const sprite = actor.querySelector('.za-shell');
     if (!sprite) return;
-    const [row, col] = pose(s);
+    const [row, col] = still ? [0, 0] : pose(s);
     actor.style.setProperty('--row', row * 10 + '%');
     actor.style.setProperty('--col', (col * 100) / 7 + '%');
     const breath = s.action === 'breathe' ? 0.035 * Math.sin((Math.PI * s.elapsed) / actions.breathe[0]) : 0;
     sprite.style.transform = still
       ? 'none'
       : 'translateY(' + -32 * lerp('z') + '%) scaleY(' + (1 + breath) + ')';
-    sprite.title = 'SIMULATED · ' + s.action;
+    if (s.elapsed === 1) sprite.title = 'SIMULATED · ' + s.action;
   }
   function animate(time) {
     if (document.hidden || $('call-screen').hidden) return;
@@ -345,14 +469,27 @@ export async function openWorld(phase) {
       tick();
       last = time;
     }
-    if (time - painted >= (still ? 200 : low || window.__zerefPeakBusy ? 64 : 32)) {
-      render(still ? 1 : clamp((time - last) / 100), still);
+    if (painted && time - painted > 100 && time - painted < 500) slowFrames = Math.min(12, slowFrames + 1);
+    if (time - painted >= (still ? 200 : low || window.__zerefPeakBusy || slowFrames > 6 ? 64 : 32)) {
+      render(still ? 1 : clamp((time - last) / 100), still, time);
       painted = time;
     }
     frame = requestAnimationFrame(animate);
   }
   function resume() {
-    if (!frame && !document.hidden) frame = requestAnimationFrame(animate);
+    if (!frame && !document.hidden && visible) {
+      loadView();
+      frame = requestAnimationFrame(animate);
+    }
+  }
+  if (typeof IntersectionObserver !== 'undefined') {
+    const io = new IntersectionObserver(([entry]) => {
+      if (lifetime.signal.aborted) return;
+      visible = entry.isIntersecting;
+      visible ? resume() : pause();
+    });
+    io.observe(scene);
+    on(lifetime.signal, 'abort', () => io.disconnect());
   }
   on(document, 'visibilitychange', () => (document.hidden ? pause() : resume()));
   on(window, 'pagehide', pause);

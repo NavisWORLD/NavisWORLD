@@ -8,7 +8,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright
-import json,time
+import json,time,os
 root=Path(__file__).resolve().parents[1]/'docs'
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*_): pass
@@ -17,7 +17,7 @@ Thread(target=server.serve_forever,daemon=True).start()
 def norm(x):return ' '.join(x.split())
 try:
  with sync_playwright() as pw:
-  browser=pw.chromium.launch(args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
+  browser=pw.chromium.launch(executable_path=os.getenv('PLAYWRIGHT_CHROMIUM_EXECUTABLE'),args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
   page=browser.new_context(**pw.devices['iPhone 15 Pro']).new_page()
   page.route('https://**/*',lambda route:route.abort())
   page.add_init_script("""
@@ -68,6 +68,14 @@ try:
   assert page.input_value('#msg')=='Keep this separate Talk draft'
   assert page.evaluate('performance.timeOrigin')==origin
   page.click('#call-end');assert page.evaluate('!window.__zerefCall.freshAudioSummary()')
-  print('CALL_NATIVE_PROOF',json.dumps({'environment':'Chromium iPhone-sized; simulated recognition/synthesis callbacks and fake microphone; actual native graph','nativeReply':reply,'spokenSegments':spoken,'micGrounding':True,'durableWrite':1,'secondTurnTyped':True,'talkDraftPreserved':True,'refreshes':0,'physicalIPhone':False}),flush=True)
+  page.fill('#msg','Hello Zeref')
+  count=page.locator('#log .msg.him details').count()
+  page.click('#send')
+  wait(f"document.querySelectorAll('#log .msg.him details').length>{count} && !window.__zerefPeakBusy")
+  talk=page.locator('#log .msg.him').last
+  talkReceipt=talk.locator('details').text_content()
+  assert 'durable matrix writes 1' in talkReceipt and page.evaluate('window.__zerefDeviceRuntimeStatus().route')=='native'
+  assert page.evaluate('performance.timeOrigin')==origin
+  print('CALL_NATIVE_PROOF',json.dumps({'environment':'Chromium iPhone-sized; simulated recognition/synthesis callbacks and fake microphone; actual native graph','talkReply':talk.locator('.text').text_content(),'talkDurableWrites':1,'nativeReply':reply,'spokenSegments':spoken,'micGrounding':True,'durableWrite':1,'secondTurnTyped':True,'talkDraftPreserved':True,'refreshes':0,'physicalIPhone':False}),flush=True)
   browser.close()
 finally:server.shutdown()
