@@ -1,6 +1,6 @@
 // Optional native HF split route. No model download, activation or persistence
 // until the caller explicitly selects it and the exact current pin matches.
-import {validateChunkManifest,hashBytes,cachedVerifiedPartBytes} from './verified-model-chunks.mjs?v=parts-only1-pages1-range2';
+import {validateChunkManifest,hashBytes,cachedVerifiedPartBytes} from './verified-model-chunks.mjs?v=parts-only1-pages1-range2-hffamily1';
 const HEX=/^[0-9a-f]{64}$/;
 const SOURCE='3347ba877d70f90deb4921e9f8858462ba6eb79f';
 const SOURCE_SHA='09736aaa6daeb5f4d775dc888f6ace70b356935860ac08a473da3dfbeb76cd35';

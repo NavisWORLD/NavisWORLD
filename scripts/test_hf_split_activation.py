@@ -31,15 +31,16 @@ try:
     const committed=x.adaptiveState;
     await b.release();
     b=await loadBrain(man,()=>{},{skipDiceTable:true,isolatedWorker:true,hfSplit:split});
-    const restored=b.adaptiveState;
+    const restored=b.adaptiveState;const warm={from:b.from,cached:b.cached,stats:b.cacheStats,bytes:b.modelBytes};
     const y=await b.talk([],'What is a tree?',{...args,adaptiveCommit:false});
     await b.release();
-    return {route,before,committed,restored,scratch:y.adaptiveState,receipt:x.servingReceipt,text:x.text,navs:performance.getEntriesByType('navigation').length};
+    return {route,before,committed,restored,warm,scratch:y.adaptiveState,receipt:x.servingReceipt,text:x.text,navs:performance.getEntriesByType('navigation').length};
   }""")
   print('HF_ROUTE_OWNER',json.dumps(r),flush=True)
   assert r['route']=='hf-split' and r['before']['turn']==0
   assert r['committed']['readback_verified'] and r['committed']['tokenAccounting']['durableMatrixWrites']==1
   assert r['committed']['tokenAccounting']['evaluatedSelectedTokens']==r['committed']['tokenAccounting']['selectedTokens']
+  assert r['warm']['from']=='cache' and r['warm']['cached'] is True and r['warm']['stats']['networkBytes']==0 and r['warm']['stats']['reusedBytes']==r['warm']['bytes'],r['warm']
   assert r['restored']['turn']==1 and r['restored']['sha256']==r['committed']['sha256'] and r['scratch']['tokenAccounting']['durableMatrixWrites']==0
   assert r['receipt']['hfSplit']['checkpointSha256']==r['committed']['tokenAccounting']['checkpointSha256']
   assert r['receipt']['loop46']['executedPassesMeasured'] and r['navs']==1
