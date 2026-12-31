@@ -120,7 +120,9 @@ jobs:
           python scripts/test_cloud_device_browser.py
           python scripts/test_workers_ai_browser.py
       - name: Verify original classifier local-only browser fixture
-        run: python scripts/test_local_vision_browser.py
+        run: |
+          python scripts/test_local_vision_browser.py
+          python scripts/test_cloud_vision_browser.py
       - name: Test Live Math in a phone-sized browser
         run: |
           python scripts/test_live_math_browser.py

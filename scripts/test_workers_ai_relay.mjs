@@ -28,3 +28,43 @@ const message=JSON.parse(calls.at(-1).init.body).messages[0].content;assert.matc
 failure=429;assert.equal((await assistTurn(storage,'Explain photosynthesis.',{turnId:'2',fetchImpl})).status,'paused-http-429');assert.equal(turnTeacherStatus(storage).state,'paused');assert.equal(calls.length,5);
 assert.equal((await assistTurn(storage,'Explain photosynthesis.',{turnId:'3',fetchImpl})).status,'paused-http-429');assert.equal(calls.length,5);
 console.log('Workers AI BYOK relay: exact account/key scope, CORS, allowlist, one public turn, 128-token cap, candidate, quota pause PASS');
+
+const {requestVisionTeacher,visionConfig,checkedVisionTeacher,freshVisionTeacher}=await import('../docs/zeref-bio/cloud-vision-teacher.mjs');
+const jpeg="/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAwAEADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD2aiiub8XeLv8AhFfsn+g/avtO/wD5a7Nu3b/snP3v0qZzUFzS2NqFCpiKipUleT/4fqdJRXm//C3f+oH/AOTf/wBhR/wt3/qB/wDk3/8AYVh9ao9/zPT/ALBzH/n3+Mf8z0iivN/+Fu/9QP8A8m//ALCj/hbv/UD/APJv/wCwo+tUe/5h/YOY/wDPv8Y/5npFFYnhTxH/AMJPpkl79k+y+XMYtnmb84VTnOB/e/Stut4yUldHl1qM6NR06is1uFeb/F3/AJhH/bb/ANkr0ivN/i7/AMwj/tt/7JWGK/gv+up6mQ/8jGn8/wD0lnm9FFFeMfpoUUUUAetfCn/kWLn/AK/W/wDQErtq4n4U/wDIsXP/AF+t/wCgJXbV7mH/AIUT8szf/fqvqFcl468KX/if7D9ilt4/s3mb/OZhndtxjAP9011tFXOCnHlZyYbE1MNVVWnuv8rHkv8AwqnXf+fvT/8Av4//AMRR/wAKp13/AJ+9P/7+P/8AEV61RXP9TpHsf6xY7uvuPJf+FU67/wA/en/9/H/+Io/4VTrv/P3p/wD38f8A+Ir1qij6nSD/AFix3dfcc74J8P3fhvR5bO8khkke4aUGFiRgqo7gc/Ka6KiiumMVGKijxa9adeo6s92f/9k=";
+const visionBody={model,schema:'zeref-teacher-one-frame/v1',consent:'explicit-selected-frame/v1',jpeg};
+let visionCalls=0;
+const visionUpstream=async(url,init)=>{
+ visionCalls++;
+ assert.equal(url,'https://api.cloudflare.com/client/v4/accounts/'+account+'/ai/run/'+model);
+ const body=JSON.parse(init.body);
+ assert.equal(body.store,false);assert.equal(body.stream,false);assert.equal(body.max_tokens,96);
+ assert.equal(body.messages.length,1);assert.equal(body.messages[0].content.length,2);
+ assert.equal(body.messages[0].content[1].image_url.url,'data:image/jpeg;base64,'+jpeg);
+ assert.match(body.messages[0].content[0].text,/Do not identify people/);
+ assert.ok(!('tools' in body));return Response.json({success:true,result:{choices:[{message:{content:'A red rectangle on a white background.'}}]}});
+};
+assert.equal((await handle(request('/vision-capabilities'),visionUpstream)).status,200);
+for(const body of [{...visionBody,consent:false},{...visionBody,model:MODELS[1]},{...visionBody,jpeg:'https://example.com/secret.jpg'},{...visionBody,jpeg:'A'.repeat(132000)},{...visionBody,history:[]},{...visionBody,jpeg:'A'.repeat(100)}]){
+ assert.equal((await handle(request('/vision-chat/completions','POST',body),visionUpstream)).status,400);
+}
+assert.equal((await handle(request('/vision-chat/completions','POST',visionBody,'bad'),visionUpstream)).status,401);
+assert.equal((await handle(request('/vision-chat/completions','POST',visionBody,key,'https://evil.test'),visionUpstream)).status,403);
+assert.equal((await handle(request('/chat/completions','POST',{model,messages:[{role:'user',content:'hello'}],jpeg}),visionUpstream)).status,400);
+assert.equal(visionCalls,0);
+const estimate=await (await handle(request('/vision-chat/completions','POST',visionBody),visionUpstream)).json();
+assert.equal(estimate.description,'A red rectangle on a white background.');
+assert.equal(estimate.source,'TEACHER_NOT_BEAST_VOICE');
+assert.equal(estimate.label,'ESTIMATE');assert.equal(visionCalls,1);
+assert.equal(checkedVisionTeacher({...estimate,description:'my password is hidden'}),null);
+assert.equal(freshVisionTeacher({...estimate,atMs:Date.now()-31000}),false);
+enableTurnTeacher(storage,settings);
+const cfg=visionConfig(storage);assert.ok(cfg);
+let allowed=true,fetchCount=0;
+const vf=async(url,init)=>{fetchCount++;return handle(new Request(url,{...init,headers:{...init.headers,Origin:ORIGIN}}),visionUpstream);};
+const observed=await requestVisionTeacher({storage,config:cfg,jpeg,allowed:()=>allowed,fetchImpl:vf});
+assert.equal(observed.description,estimate.description);assert.equal(fetchCount,2);assert.equal(visionCalls,2);
+const revoke=async(url,init)=>{const res=await vf(url,init);allowed=false;return res;};
+assert.equal(await requestVisionTeacher({storage,config:cfg,jpeg,allowed:()=>allowed,fetchImpl:revoke}),null);
+assert.equal(visionCalls,2,'revocation after capability never sends image');
+assert.equal(await requestVisionTeacher({storage,config:cfg,jpeg,allowed:()=>false,fetchImpl:vf}),null);
+console.log('Selected image BYOK vision relay and client fixture: consent, origin, key, model, size, no URL/history, revoke, estimate only PASS');

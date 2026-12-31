@@ -128,6 +128,9 @@ function mountPermissions() {
       const ask=document.createElement('button');ask.type='button';ask.dataset.permissionAction='vision-ask';
       ask.textContent='Ask Zeref about this estimate';ask.disabled=true;
       row.append(ask);rows[key].ask=ask;
+      const cloud=document.createElement('button');cloud.type='button';cloud.textContent='Teach with cloud vision (optional)';
+      cloud.addEventListener('click',async()=>{cloud.disabled=true;try{const m=await import('./zeref-bio/cloud-vision-teacher.mjs?v=1');m.mountCloudVision(row,dialog);cloud.remove();}catch{cloud.disabled=false;cloud.textContent='Cloud vision unavailable · try again';}});
+      row.append(cloud);
     }
   }
   document.body.append(dialog);
@@ -350,6 +353,7 @@ function mountPermissions() {
   let focusOpener=opener;
   function close() {
     open = false; clearInterval(refreshTimer); refreshTimer = null;
+    dialog.dispatchEvent(new Event('zeref-cloud-vision-close'));
     if (typeof dialog.close === 'function' && dialog.open) dialog.close(); else dialog.removeAttribute('open');
     opener.setAttribute('aria-expanded','false');
     focusOpener?.setAttribute('aria-expanded','false');
