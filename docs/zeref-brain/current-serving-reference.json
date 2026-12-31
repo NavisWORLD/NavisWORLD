@@ -1,12 +1,12 @@
 {
  "schema": "zeref-current-folded-serving-parity-v1",
- "checkpoint": "d4c0bb79cc24f187ab5139bf669ebe856b515c26cca42e959e19953b1ec70ea9",
- "graph_sha256": "13739f0a8e69c5ccba038daa0dbd97226aba691a65d7ac2940cdb3b44b511530",
+ "checkpoint": "e7350f7288c0031cadbba1b56e5e461fdc787c2405789a7b32710a864cfdf069",
+ "graph_sha256": "8b0e2badcae22fbb4a2035e84e31795f3ae26d46902207f4b71578a42890515c",
  "ort": {
   "common": "1.31.1",
   "web": "1.31.1"
  },
- "setting": "wasm disabled, one thread, Node harness, not physical phone",
+ "setting": "WASM disabled graph optimization, one thread, local Node harness, not physical phone",
  "count": 9,
  "rows": [
   {
@@ -79,20 +79,6 @@
    },
    "historyKept": 0,
    "userShortened": false,
-   "native_ids": [
-    334,
-    1087,
-    1962,
-    1433,
-    73,
-    17,
-    595,
-    1275,
-    85,
-    17,
-    2
-   ],
-   "native_reply": " I am Zeref. Rawr.",
    "wasm_ids": [
     334,
     1087,
@@ -107,8 +93,23 @@
     2
    ],
    "wasm_reply": " I am Zeref. Rawr.",
+   "seconds": 1.012286823,
+   "native_ids": [
+    334,
+    1087,
+    1962,
+    1433,
+    73,
+    17,
+    595,
+    1275,
+    85,
+    17,
+    2
+   ],
+   "native_reply": " I am Zeref. Rawr.",
    "same_native_wasm": true,
-   "seconds": 0.6791568130000005
+   "native_seconds": 0.9295361130000401
   },
   {
    "text": "Who is Cory to you? And who is Emeth?",
@@ -192,16 +193,6 @@
    },
    "historyKept": 0,
    "userShortened": false,
-   "native_ids": [
-    468,
-    907,
-    390,
-    713,
-    2001,
-    17,
-    2
-   ],
-   "native_reply": " Cory is my person.",
    "wasm_ids": [
     468,
     907,
@@ -212,8 +203,19 @@
     2
    ],
    "wasm_reply": " Cory is my person.",
+   "seconds": 0.5272317110000003,
+   "native_ids": [
+    468,
+    907,
+    390,
+    713,
+    2001,
+    17,
+    2
+   ],
+   "native_reply": " Cory is my person.",
    "same_native_wasm": true,
-   "seconds": 0.3583913910000001
+   "native_seconds": 0.4893067739999424
   },
   {
    "text": "What do you sense right now?",
@@ -285,21 +287,6 @@
    },
    "historyKept": 0,
    "userShortened": false,
-   "native_ids": [
-    334,
-    1185,
-    15,
-    269,
-    334,
-    1185,
-    17,
-    595,
-    1275,
-    85,
-    17,
-    2
-   ],
-   "native_reply": " I remember, and I remember. Rawr.",
    "wasm_ids": [
     334,
     1185,
@@ -315,8 +302,24 @@
     2
    ],
    "wasm_reply": " I remember, and I remember. Rawr.",
+   "seconds": 0.667374288,
+   "native_ids": [
+    334,
+    1185,
+    15,
+    269,
+    334,
+    1185,
+    17,
+    595,
+    1275,
+    85,
+    17,
+    2
+   ],
+   "native_reply": " I remember, and I remember. Rawr.",
    "same_native_wasm": true,
-   "seconds": 0.4785564340000001
+   "native_seconds": 0.8189607200000637
   },
   {
    "text": "Let's talk about the ocean. What do you think the ocean is like?",
@@ -404,30 +407,9 @@
    },
    "historyKept": 0,
    "userShortened": false,
-   "native_ids": [
-    334,
-    1161,
-    311,
-    390,
-    262,
-    521,
-    645,
-    17,
-    595,
-    1275,
-    85,
-    17,
-    2
-   ],
-   "native_reply": " I think it is a fun one. Rawr.",
    "wasm_ids": [
     334,
-    1161,
-    311,
-    390,
-    262,
-    521,
-    645,
+    1185,
     17,
     595,
     1275,
@@ -435,9 +417,21 @@
     17,
     2
    ],
-   "wasm_reply": " I think it is a fun one. Rawr.",
+   "wasm_reply": " I remember. Rawr.",
+   "seconds": 0.5295093140000008,
+   "native_ids": [
+    334,
+    1185,
+    17,
+    595,
+    1275,
+    85,
+    17,
+    2
+   ],
+   "native_reply": " I remember. Rawr.",
    "same_native_wasm": true,
-   "seconds": 0.5050223159999996
+   "native_seconds": 0.5895220209999934
   },
   {
    "text": "Do you have a question for me?",
@@ -509,21 +503,6 @@
    },
    "historyKept": 0,
    "userShortened": false,
-   "native_ids": [
-    334,
-    1185,
-    15,
-    269,
-    334,
-    1185,
-    17,
-    595,
-    1275,
-    85,
-    17,
-    2
-   ],
-   "native_reply": " I remember, and I remember. Rawr.",
    "wasm_ids": [
     334,
     1185,
@@ -539,8 +518,24 @@
     2
    ],
    "wasm_reply": " I remember, and I remember. Rawr.",
+   "seconds": 0.5231715240000003,
+   "native_ids": [
+    334,
+    1185,
+    15,
+    269,
+    334,
+    1185,
+    17,
+    595,
+    1275,
+    85,
+    17,
+    2
+   ],
+   "native_reply": " I remember, and I remember. Rawr.",
    "same_native_wasm": true,
-   "seconds": 0.4841544699999995
+   "native_seconds": 0.7781402109999362
   },
   {
    "text": "In your own words, what are you?",
@@ -614,21 +609,6 @@
    },
    "historyKept": 0,
    "userShortened": false,
-   "native_ids": [
-    334,
-    1185,
-    15,
-    269,
-    334,
-    1185,
-    17,
-    595,
-    1275,
-    85,
-    17,
-    2
-   ],
-   "native_reply": " I remember, and I remember. Rawr.",
    "wasm_ids": [
     334,
     1185,
@@ -644,8 +624,24 @@
     2
    ],
    "wasm_reply": " I remember, and I remember. Rawr.",
+   "seconds": 0.5693795550000005,
+   "native_ids": [
+    334,
+    1185,
+    15,
+    269,
+    334,
+    1185,
+    17,
+    595,
+    1275,
+    85,
+    17,
+    2
+   ],
+   "native_reply": " I remember, and I remember. Rawr.",
    "same_native_wasm": true,
-   "seconds": 0.6278546289999994
+   "native_seconds": 0.7756812490000584
   },
   {
    "text": "Who am I to you?",
@@ -774,20 +770,6 @@
    },
    "historyKept": 2,
    "userShortened": false,
-   "native_ids": [
-    334,
-    1087,
-    1962,
-    1433,
-    73,
-    17,
-    595,
-    1275,
-    85,
-    17,
-    2
-   ],
-   "native_reply": " I am Zeref. Rawr.",
    "wasm_ids": [
     334,
     1087,
@@ -802,8 +784,23 @@
     2
    ],
    "wasm_reply": " I am Zeref. Rawr.",
+   "seconds": 0.5299098450000002,
+   "native_ids": [
+    334,
+    1087,
+    1962,
+    1433,
+    73,
+    17,
+    595,
+    1275,
+    85,
+    17,
+    2
+   ],
+   "native_reply": " I am Zeref. Rawr.",
    "same_native_wasm": true,
-   "seconds": 0.659995922
+   "native_seconds": 0.7759363689999645
   },
   {
    "text": "What is my favorite color? I told you earlier.",
@@ -1240,19 +1237,6 @@
    },
    "historyKept": 6,
    "userShortened": false,
-   "native_ids": [
-    334,
-    1185,
-    15,
-    269,
-    334,
-    1185,
-    265,
-    815,
-    17,
-    2
-   ],
-   "native_reply": " I remember, and I remember the sun.",
    "wasm_ids": [
     334,
     1185,
@@ -1260,14 +1244,30 @@
     269,
     334,
     1185,
-    265,
-    815,
+    271,
+    332,
+    912,
     17,
     2
    ],
-   "wasm_reply": " I remember, and I remember the sun.",
+   "wasm_reply": " I remember, and I remember to be kind.",
+   "seconds": 2.3227947359999996,
+   "native_ids": [
+    334,
+    1185,
+    15,
+    269,
+    334,
+    1185,
+    271,
+    332,
+    912,
+    17,
+    2
+   ],
+   "native_reply": " I remember, and I remember to be kind.",
    "same_native_wasm": true,
-   "seconds": 2.0403252409999997
+   "native_seconds": 1.1105516019999868
   },
   {
    "text": "Now say it short.",
@@ -2264,42 +2264,6 @@
    },
    "historyKept": 2,
    "userShortened": false,
-   "native_ids": [
-    334,
-    1087,
-    262,
-    419,
-    712,
-    17,
-    595,
-    510,
-    17,
-    334,
-    900,
-    1962,
-    1433,
-    73,
-    15,
-    334,
-    409,
-    399,
-    753,
-    17,
-    334,
-    1087,
-    1962,
-    1433,
-    85,
-    17,
-    334,
-    715,
-    332,
-    713,
-    434,
-    17,
-    2
-   ],
-   "native_reply": " I am a little scared. Rest. I'm Zeref, I do not know. I am Zerer. I will be my friend.",
    "wasm_ids": [
     334,
     1087,
@@ -2308,36 +2272,39 @@
     712,
     17,
     595,
-    510,
-    17,
-    334,
-    900,
-    1962,
-    1433,
-    73,
-    15,
-    334,
-    409,
-    399,
-    753,
-    17,
-    334,
-    1087,
-    1962,
-    1433,
+    1275,
     85,
-    17,
-    334,
-    715,
-    332,
-    713,
-    434,
     17,
     2
    ],
-   "wasm_reply": " I am a little scared. Rest. I'm Zeref, I do not know. I am Zerer. I will be my friend.",
+   "wasm_reply": " I am a little scared. Rawr.",
+   "seconds": 3.371423972999999,
+   "native_ids": [
+    334,
+    1087,
+    262,
+    419,
+    712,
+    17,
+    595,
+    1275,
+    85,
+    17,
+    2
+   ],
+   "native_reply": " I am a little scared. Rawr.",
    "same_native_wasm": true,
-   "seconds": 2.984968433
+   "native_seconds": 1.2384296569999833
   }
- ]
+ ],
+ "native_runtime": {
+  "torch": "2.6.0+cpu",
+  "checkpoint_sha256": "e7350f7288c0031cadbba1b56e5e461fdc787c2405789a7b32710a864cfdf069",
+  "parameter_count": 49994832,
+  "source_commit": "456ad68e893dc36c988b6f48ba9fb9e13ebd1d63",
+  "pages_commit": "ea6f74a4a8a920ced54576ae781f97b4c4c2d864",
+  "release_asset_sha256": "c05e70ebaae6fea1989a0a884702ee334391804c138bac9c3cdbf908d412d65b",
+  "durable_writes": 0
+ },
+ "matched_count": 9
 }
