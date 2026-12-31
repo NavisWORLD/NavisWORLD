@@ -1090,7 +1090,7 @@
     // copies go too; a saved brain only needs old pins cleaned.
     const evictText = ''; // Storage deletion is an explicit Settings action, never a wake side effect.
     const device = await m.collectDeviceInputs();
-    const cachedBytes = split ? await (await import('./zeref-brain/hf-split-manifest.mjs?v=1')).splitCachedBytes(split) : await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href));
+    const cachedBytes = split ? await (await import('./zeref-brain/hf-split-manifest.mjs?v=2-cachefamily')).splitCachedBytes(split) : await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href));
     return {plan:m.planModelPreflight({...device,isIOS:IS_IOS,hostConsent:m.deviceHostConsent(),kind:'pinned',device:'wasm',modelBytes:split?split.aggregate.bytes:man?.onnx?.bytes,cachedBytes,contextTokens:448,safeMode:window.__zerefSafeMode}),text:m.preflightText,evictText};
   }
   // A newer approved checkpoint the pin poll found. It is loaded only when
@@ -1102,7 +1102,7 @@
     if(hfSplitManifest?.checkpoint_sha256===target.provenance?.checkpoint_sha256)return;
     hfSplitManifest=null;hfMetadataBusy=true;
     try{
-      const m=await import('./zeref-brain/hf-split-manifest.mjs?v=1');hfSplitManifest=await m.readHFSplitManifest(target);
+      const m=await import('./zeref-brain/hf-split-manifest.mjs?v=2-cachefamily');hfSplitManifest=await m.readHFSplitManifest(target);
       if(hfSplitManifest&&!$('brain-hf-go')){
         const button=document.createElement('button');button.type='button';button.className='brain-go wake-compact';button.id='brain-hf-go';button.textContent='HF Wake';button.title='Same pinned native model with compact HF loop; one model at a time';button.hidden=true;
         button.addEventListener('click',()=>{load(false,'hf-split').catch(err=>{bLine.textContent=err?.message||'HF loop unavailable';paintMouthChip();});});
@@ -1248,7 +1248,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1-cachefamily1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1261,7 +1261,7 @@
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
         ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser did not confirm a complete saved copy; verified saved chunks can resume next wake.' : '.');
       if (b.from === 'download') bLine.textContent += ' Verified chunks: ' + b.resumedChunks + ' resumed, ' + b.downloadedChunks + ' downloaded.';
-      if(b.cacheStats){const c=b.cacheStats;bLine.textContent+=' Storage pages: '+mb(c.savedBytes||0)+' of '+mb(b.modelBytes||manifest.onnx.bytes)+' saved, '+c.savedPages+' written, '+c.failedPages+' failed'+(c.failedPages?' ('+Object.entries(c.failures||{}).map(([k,v])=>k+': '+v).join(', ')+')':(c.opened?'':' (browser cache unavailable)'))+'. Verified transfer: '+mb(c.networkBytes||0)+' network payload, '+mb(c.reusedBytes||0)+' cached; '+(c.rangeRequests||0)+' of '+(c.rangeAttempts||0)+' ranges completed, '+(c.rangeFallbacks||0)+' fallbacks'+(c.rangeFallbacks?' ('+Object.entries(c.rangeFaults||{}).map(([k,v])=>k+': '+v).join(', ')+')':'')+'.';}
+      if(b.cacheStats){const c=b.cacheStats;if(c.readbackTimedOut)bLine.textContent+=' Optional storage readback timed out; model bytes verified, saved-copy completeness unconfirmed.';bLine.textContent+=' Storage pages: '+mb(c.savedBytes||0)+' of '+mb(b.modelBytes||manifest.onnx.bytes)+' saved, '+c.savedPages+' written, '+c.failedPages+' failed'+(c.failedPages?' ('+Object.entries(c.failures||{}).map(([k,v])=>k+': '+v).join(', ')+')':(c.opened?'':' (browser cache unavailable)'))+'. Verified transfer: '+mb(c.networkBytes||0)+' network payload, '+mb(c.reusedBytes||0)+' cached; '+(c.rangeRequests||0)+' of '+(c.rangeAttempts||0)+' ranges completed, '+(c.rangeFallbacks||0)+' fallbacks'+(c.rangeFallbacks?' ('+Object.entries(c.rangeFaults||{}).map(([k,v])=>k+': '+v).join(', ')+')':'')+'.';}
       const adaptive = b.adaptiveState || {};
       bLine.textContent += ' · Hebbian state ' + (adaptive.status === 'MIGRATED' ? 'migrated from pin ' + adaptive.previousPin + ', archived, turn ' + adaptive.turn : adaptive.restored ? 'restored, turn ' + adaptive.turn : 'new local state (' + (adaptive.status || 'not found') + (adaptive.archiveKey ? ', old state archived' : '') + ')');
       send.disabled = false;

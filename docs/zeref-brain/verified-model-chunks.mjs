@@ -114,11 +114,18 @@ async function savePart(cache,ch,key,view,signal,stats,pages=pagePlan(ch,key)){
   }
 }
 const belongs=(url,base,model)=>{try{const u=new URL(url);return u.origin===base.origin&&u.pathname===new URL('verified-part',base).pathname&&u.searchParams.get('model')===model;}catch{return false;}};
-async function partCache(base,model,storage){
+async function partCache(base,model,storage,keepModels=[]){
   if(!storage)return null;
   try{
     const cache=await storage.open(PART_CACHE);
-    for(const req of await cache.keys())if(!belongs(req.url,base,model))await cache.delete(req);
+    // Keep the exact current graph family. Normal and split paths have independent
+    // bounded disk caches, never resident sessions. A split graph must not evict its siblings.
+    const keep=[model,...keepModels];
+    const path=new URL('verified-part',base).pathname;
+    for(const req of await cache.keys()){
+      const u=new URL(req.url);
+      if(u.origin===base.origin&&u.pathname===path&&!keep.some(sha=>belongs(req.url,base,sha)))await cache.delete(req);
+    }
     return cache;
   }catch{return null;}
 }
@@ -166,10 +173,11 @@ async function fill(response,view,signal,onBytes){
 // aggregate buffer. No separate full model or second session is allocated.
 // Partial cache entries are optional, exact SHA-scoped and always rehashed.
 export async function readVerifiedModelChunks(man,base,onProgress=()=>{},{
-  useCache=true,signal=null,fetcher=globalThis.fetch,storage=globalThis.caches,
+  useCache=true,signal=null,fetcher=globalThis.fetch,storage=globalThis.caches,keepModels=[],
 }={}){
   stopped(signal);const spec=validateChunkManifest(man),root=new URL(base);
-  const cache=useCache?await partCache(root,spec.sha256,storage):null;
+  if(!Array.isArray(keepModels)||keepModels.length>3||keepModels.some(x=>!HEX.test(x)))throw Error('invalid model cache family');
+  const cache=useCache?await partCache(root,spec.sha256,storage,keepModels):null;
   stopped(signal);const bytes=new Uint8Array(spec.bytes);let off=0,resumedChunks=0,downloadedChunks=0;
   const cacheStats={storagePageBytes:STORAGE_PAGE_BYTES,opened:!!cache,savedPages:0,writtenBytes:0,failedPages:0,failures:{},networkBytes:0,reusedBytes:0,rangeRequests:0,rangeAttempts:0,rangeFallbacks:0,rangeFaults:{}};
   for(const [i,ch] of spec.chunks.entries()){
@@ -237,7 +245,13 @@ export async function readVerifiedModelChunks(man,base,onProgress=()=>{},{
   if(await hashBytes(bytes)!==spec.sha256)throw Error('rebuilt brain sha256 mismatch');
   // Keep the verified parts as the sole new persistent representation. A
   // second full-file Response doubles storage and temporarily copies weights.
-  const savedBytes=useCache?await cachedVerifiedPartBytes(man,root,storage):0;
+  onProgress({phase:'checking saved storage pages',loaded:off,total:spec.bytes,resumedChunks,downloadedChunks});
+  // Cache presence is optional; a stalled browser cache must not hold a verified graph hostage.
+  let readbackTimer;
+  const savedBytes=useCache?await Promise.race([
+    cachedVerifiedPartBytes(man,root,storage),
+    new Promise(resolve=>{readbackTimer=setTimeout(()=>{cacheStats.readbackTimedOut=true;resolve(0);},15000);}),
+  ]).finally(()=>clearTimeout(readbackTimer)):0;
   const cacheComplete=useCache&&savedBytes===spec.bytes;
   cacheStats.savedBytes=savedBytes;
   stopped(signal);return {bytes,buf:bytes,blob:null,from:downloadedChunks===0?'cache':'download',resumedChunks,downloadedChunks,cacheComplete,cacheStats};

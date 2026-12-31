@@ -122,3 +122,17 @@ assert.equal(invalidGeometry.cacheStats.rangeFallbacks,1);
 assert.equal(pageWrites-previousWrites,1); // good existing pages preserved
 assert.equal(hash(invalidGeometry.bytes),hash(all));
 console.log('Range-specific URLs and exact fallback cache retention PASS');
+
+// Split graph siblings share a bounded family, with canonical cache independent.
+const familyBase=new URL('hf-split/',base);
+const family=[new Uint8Array([21]),new Uint8Array([22,23]),new Uint8Array([24,25,26])].map((bytes,i)=>({bytes,man:{onnx:{bytes:bytes.length,sha256:hash(bytes),chunks:[{file:'hf'+i,bytes:bytes.length,sha256:hash(bytes)}]}}}));
+const keepModels=family.map(g=>g.man.onnx.sha256);let familyFetches=0;
+const canon=await readVerifiedModelChunks(man,base,()=>{},{fetcher:ok,storage});assert.equal(canon.cacheComplete,true);
+for(const f of family)await readVerifiedModelChunks(f.man,familyBase,()=>{},{storage,keepModels,fetcher:async()=>{familyFetches++;return new Response(f.bytes);}});
+assert.equal(familyFetches,3);assert.equal(await cachedVerifiedPartBytes(man,base,storage),full.length);
+for(const f of family){assert.equal(await cachedVerifiedPartBytes(f.man,familyBase,storage),f.bytes.length);const r=await readVerifiedModelChunks(f.man,familyBase,()=>{},{storage,keepModels,fetcher:async()=>{familyFetches++;return new Response(f.bytes);}});assert.equal(r.from,'cache');assert.equal(r.cacheComplete,true);}
+assert.equal(familyFetches,3);await readVerifiedModelChunks(man,base,()=>{},{fetcher:ok,storage});
+for(const f of family)assert.equal(await cachedVerifiedPartBytes(f.man,familyBase,storage),f.bytes.length);
+const next=family[0];await readVerifiedModelChunks(next.man,familyBase,()=>{},{storage,keepModels:[next.man.onnx.sha256],fetcher:async()=>new Response(next.bytes)});
+assert.equal(await cachedVerifiedPartBytes(family[1].man,familyBase,storage),0);assert.equal(await cachedVerifiedPartBytes(man,base,storage),full.length);
+console.log('HF cache family: all 3 graphs warm, no sibling eviction or native-cache deletion; stale split graph removed PASS');

@@ -4,9 +4,9 @@
 // The verified file is kept in Cache Storage, keyed by its sha256, so the next visit skips the download.
 import * as ort from './ort/ort.wasm.min.mjs';
 import { createIsolatedSession,createIsolatedSplitSession } from './isolated-session.mjs?v=hf-split1';
-import {readHFSplitManifest,splitBase,splitWorkerSpec,splitLoopContract} from './hf-split-manifest.mjs?v=1';
+import {readHFSplitManifest,splitBase,splitWorkerSpec,splitLoopContract} from './hf-split-manifest.mjs?v=2-cachefamily';
 import { verifyLoop46 } from './loop46.mjs';
-import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs?v=parts-only1-pages1-range2';
+import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs?v=parts-only1-pages1-range2-hffamily1';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
 import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2-terminal1-fold3-skill2-focus1-sourceage1-vision1-hfsplit1';
@@ -130,17 +130,20 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   try {
     if(split){
       let done=0;
+      const keepModels=Object.values(split.graphs).map(g=>g.sha256);
       cacheStats={savedBytes:0,savedPages:0,failedPages:0,networkBytes:0,reusedBytes:0,rangeRequests:0,rangeAttempts:0,rangeFallbacks:0,opened:true,failures:{},rangeFaults:{}};
       session=await createIsolatedSplitSession(splitWorkerSpec(split),async(name,signal)=>{
         const graph=split.graphs[name];
-        const r=await readVerifiedModelChunks({onnx:graph},splitBase(),p=>onProgress({...p,loaded:done+p.loaded,total:split.aggregate.bytes}),{signal});
+        const r=await readVerifiedModelChunks({onnx:graph},splitBase(),p=>onProgress({...p,loaded:done+p.loaded,total:split.aggregate.bytes}),{signal,keepModels});
         done+=graph.bytes;resumedChunks+=r.resumedChunks||0;downloadedChunks+=r.downloadedChunks||0;
         if(r.from!=='cache')from='download';
         cacheComplete=cacheComplete&&r.cacheComplete===true;
         const c=r.cacheStats||{};
         for(const k of ['savedBytes','savedPages','failedPages','networkBytes','reusedBytes','rangeRequests','rangeAttempts','rangeFallbacks'])cacheStats[k]+=c[k]||0;
         cacheStats.opened=cacheStats.opened&&c.opened===true;
+        cacheStats.readbackTimedOut=cacheStats.readbackTimedOut||c.readbackTimedOut===true;
         for(const key of ['failures','rangeFaults'])for(const [k,v] of Object.entries(c[key]||{}))cacheStats[key][k]=(cacheStats[key][k]||0)+v;
+        onProgress({phase:'initializing verified HF '+name+' graph in worker',loaded:done,total:split.aggregate.bytes});
         return r.bytes;
       },sessionOptions,{signal:opts.signal});
     }else{
