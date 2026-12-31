@@ -36,7 +36,7 @@ for (const href of ['onyxx-console.html','onyxx-her54.html','thoughts.html','uni
 
 // Lazy loading: heavy modules are not in the initial graph.
 const indexScripts = [...index.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
-assert.deepEqual(indexScripts, ['boot-guard.js?v=devicewire1-profile3-chatfirst4-continuity1-bio1-cloud1-empty1-gateway1-byok5-persistent-auth2-cf1-face1-body1-cloudsetup2-sense1-publicctx1','chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4-link1-continuity1-skill2-worker1-bio1-cloud1-parts1-focus1-pages1-range2-cloudturn3-auth2-body1-cf1-memory1-sense1-publicctx1','zeref-avatar.mjs?v=3','zeref-permissions.mjs?v=4-face-body1','zeref-live-measurements.mjs?v=4'], 'index initial scripts Talk only');
+assert.deepEqual(indexScripts, ['boot-guard.js?v=devicewire1-profile3-chatfirst4-continuity1-bio1-cloud1-empty1-gateway1-byok5-persistent-auth2-cf1-face1-body1-cloudsetup2-sense1-publicctx2','chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4-link1-continuity1-skill2-worker1-bio1-cloud1-parts1-focus1-pages1-range2-cloudturn3-auth2-body1-cf1-memory1-sense1-publicctx1','zeref-avatar.mjs?v=3','zeref-permissions.mjs?v=4-face-body1','zeref-live-measurements.mjs?v=4'], 'index initial scripts Talk only');
 assert.doesNotMatch(index, /<script[^>]+(onyxx-ledger|onyxx-models|onyxx-voice|moonwraith|ort|onnx)/i);
 const onyxxScripts = [...onyxx.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
 assert.deepEqual(onyxxScripts, ['onyxx-console.js?v=galaxy3e-runner3-loop46'], 'onyxx initial scripts core only');
@@ -94,3 +94,8 @@ for (const [name, text] of [['index',index],['chat',chat],['boot',boot],['onyxx'
   assert.doesNotMatch(text, /—/, 'no em dash in ' + name);
 }
 console.log('sections lazy contract: PASS indexTags=' + tags(index) + ' onyxxTags=' + tags(onyxx));
+
+// Keep one singleton provider across all lazy entry points and the model shelf.
+const providersUrl = boot.match(/onyxx-providers\.mjs\?v=[a-z0-9-]+/)[0];
+assert.ok(read("docs/chat.js").includes(providersUrl));
+assert.ok(read("docs/onyxx-models.mjs").includes(providersUrl));
