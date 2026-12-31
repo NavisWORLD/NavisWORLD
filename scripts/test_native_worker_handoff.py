@@ -209,6 +209,8 @@ try:
   # Real cloud-assisted native turn: separate exact public review and rights
   # consent; no additional provider call, public post or native training.
   page.locator("#settings-open").click()
+  if not page.locator("#advanced-memory").evaluate("(e)=>e.open"):
+   page.locator("#advanced-memory > summary").click()
   page.locator("#public-teacher-review").wait_for(state="attached",timeout=15000)
   expect(page.locator("#public-teacher-review")).to_be_enabled()
   page.locator("#public-teacher-review").click()
