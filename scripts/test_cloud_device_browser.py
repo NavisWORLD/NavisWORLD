@@ -75,10 +75,17 @@ try:
   page.fill("#provider-model","fixture-teacher:1")
   page.click("#provider-test")
   expect(page.locator("#provider-status")).to_contain_text("your own Ollama key")
-  page.fill("#provider-key","fixture-visitor-own-key")
-  page.locator("#provider-key").press("Tab")
+  # Safari autofill can populate a field without the expected change event.
+  # A malformed public key must not go over the network or replace saved keys.
+  page.fill("#provider-key","ssh-ed25519 example")
+  page.click("#provider-test")
+  expect(page.locator("#provider-status")).to_contain_text("Nothing was sent")
+  assert not requests
+  page.locator("#provider-key").evaluate("(e)=>e.value='Bearer fixture-visitor-own-key'")
   page.click("#provider-test")
   expect(page.locator("#provider-status")).to_contain_text("Connected",timeout=10000)
+  assert page.input_value("#provider-key")==""
+  assert "Key saved" in page.get_attribute("#provider-key","placeholder")
   assert all(r["auth"]=="Bearer fixture-visitor-own-key" for r in requests if r["method"]!="OPTIONS")
   assert "fixture-visitor-own-key" not in page.evaluate("localStorage.getItem('zeref-pending-teacher-v1')")
   page.select_option("#provider-catalog","other:4b")

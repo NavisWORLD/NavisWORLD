@@ -236,3 +236,28 @@ assert.equal(configuredTurnTeacher(auto),null); // restoring form does not silen
 disableTurnTeacher(auto);
 assert.equal(auto.getItem('zeref.turnTeacher.v1'),null);
 console.log('Turn teacher opt-in, exact provider, single public request, no retry, quota pause, revocation PASS');
+
+// Exact trusted relay diagnostics, never raw provider body or credential.
+const authRoute={providerId:defaultRelay.id,endpoint:defaultRelay.defaultEndpoint,model:defaultRelay.defaultModel};
+for(const [message,reason] of [
+  ['A valid BYOK bearer is required','http-401-relay-key'],
+  ['Ollama teacher unavailable','http-401-ollama-chat'],
+  ['Ollama catalog unavailable','http-401-ollama-catalog'],
+  ['__proto__','http-401'],
+  ['fixture-secret not printed','http-401'],
+]){
+  const a=fakeStorage();saveProviderSettings(a,authRoute);
+  saveProviderKey(a,authRoute.providerId,'fixture-secret-not-real',authRoute.endpoint);
+  assert.ok(enableTurnTeacher(a,authRoute));
+  const r=await assistTurn(a,'Define a leaf.',{turnId:message,fetchImpl:async()=>Response.json({error:message},{status:401})});
+  assert.equal(r.status,'paused-'+reason);
+  assert.equal(turnTeacherStatus(a).reason,reason);
+  assert.equal(turnTeacherStatus(a).canResume,true);
+  assert.equal(configuredTurnTeacher(a),null);
+  assert.ok(!JSON.stringify(r).includes('fixture-secret'));
+}
+await assert.rejects(listModels(authRoute,'fixture-secret',{fetchImpl:async()=>Response.json({error:'Ollama catalog unavailable'},{status:401})}),
+  e=>e.pauseReason==='http-401-ollama-catalog'&&describeProviderFailure(authRoute,e).includes('Ollama rejected authentication for the catalog'));
+await assert.rejects(listModels(byokRelay,'fixture-secret',{fetchImpl:async()=>Response.json({error:'Ollama catalog unavailable'},{status:401})}),
+  e=>e.pauseReason===undefined);
+console.log('Trusted relay 401 origin classification PASS');
