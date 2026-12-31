@@ -1,0 +1,38 @@
+[
+  {
+    "size": [
+      390,
+      844
+    ],
+    "denied": false,
+    "latencyMs": 102,
+    "tracks": 2,
+    "refreshes": 0,
+    "maxSampledJSHeapBytes": 18082332,
+    "browser": "158.0.8127.0"
+  },
+  {
+    "size": [
+      320,
+      568
+    ],
+    "denied": true,
+    "latencyMs": 101,
+    "tracks": 0,
+    "refreshes": 0,
+    "maxSampledJSHeapBytes": 16795264,
+    "browser": "158.0.8127.0"
+  },
+  {
+    "size": [
+      844,
+      390
+    ],
+    "denied": true,
+    "latencyMs": 134,
+    "tracks": 0,
+    "refreshes": 0,
+    "maxSampledJSHeapBytes": 16854336,
+    "browser": "158.0.8127.0"
+  }
+]

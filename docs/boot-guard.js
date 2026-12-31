@@ -239,7 +239,7 @@
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
     presence: ['talking-presence.mjs?v=devicewire1'],
-    models: ['onyxx-models.mjs?v=devicewire1-profile2-repair1-units3-micro1-budget1-empty1-cloudturn3'],
+    models: ['onyxx-models.mjs?v=devicewire1-profile2-repair1-units3-micro1-budget1-empty1-cloudturn3-body1'],
     settings: ['onyxx-device-compute.mjs?v=devicewire1-study1'],
     providers: ['onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent'],
     memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],
@@ -286,7 +286,7 @@
   function loadMicroHost(){
     if(microHostRequested||safe||document.hidden||window.__zerefPeakBusy)return;
     microHostRequested=true;
-    import('./her54-runtime-host.mjs?v=units3-micro1-bio1').catch(function(){microHostRequested=false;});
+    import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1').catch(function(){microHostRequested=false;});
   }
   if(!safe){
     setTimeout(loadMicroHost,2500);

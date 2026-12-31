@@ -127,6 +127,8 @@ function mountPermissions() {
   const statuses = { microphone: null, camera: null };
   const previous = { microphone: null, camera: null };
   const motion = makeMotionController(window,document, () => render());
+  window.__zerefFreshMotion = () => motion.status().sample;
+  document.addEventListener('zeref-body-revoke', () => motion.stop());
   let storage = { persistent: null, remaining: null, known: false, pending: false };
   let notificationPending = false;
   const remember = (key, value) => {

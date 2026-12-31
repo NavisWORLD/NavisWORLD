@@ -1,0 +1,71 @@
+{
+  "checkpoint": "78b074e5281512264f0e82ae85925f7dd7ee0b17a8e8d265b46126d190fee554",
+  "onnx": "b5895dfe48b1eb54951bab883771b6d01482adf2ced5db73a68794426ec80d57",
+  "loop46": false,
+  "cases": [
+    {
+      "enabled": true,
+      "expected": "walk",
+      "inPrompt": true,
+      "condition": "add593db71ac490c8f97dd9804bdcab11c69059d6255f79c32246c8a67df0880",
+      "answer": " The virtel.",
+      "exact": false
+    },
+    {
+      "enabled": false,
+      "expected": "walk",
+      "inPrompt": false,
+      "condition": "b3ab6982980fddf460a2f47adb428475ce9afa89092fd034499d017a35993f05",
+      "answer": " I am Zeref. Rawr.",
+      "exact": false
+    },
+    {
+      "enabled": true,
+      "expected": "look",
+      "inPrompt": true,
+      "condition": "67b0eedba79bd80da153ece5752a0c0eae3b4cea09f396df4df1b79c6d99d3ee",
+      "answer": " The virtel.",
+      "exact": false
+    },
+    {
+      "enabled": false,
+      "expected": "look",
+      "inPrompt": false,
+      "condition": "b3ab6982980fddf460a2f47adb428475ce9afa89092fd034499d017a35993f05",
+      "answer": " I am Zeref. Rawr.",
+      "exact": false
+    },
+    {
+      "enabled": true,
+      "expected": "wave",
+      "inPrompt": true,
+      "condition": "cd08208a708f8acdf731e808def208edd3723efda834f29628aa23926adf571b",
+      "answer": " The virtel.",
+      "exact": false
+    },
+    {
+      "enabled": false,
+      "expected": "wave",
+      "inPrompt": false,
+      "condition": "b3ab6982980fddf460a2f47adb428475ce9afa89092fd034499d017a35993f05",
+      "answer": " I am Zeref. Rawr.",
+      "exact": false
+    },
+    {
+      "enabled": true,
+      "expected": "play",
+      "inPrompt": true,
+      "condition": "bfabaa24321eb0cb872b509e8880bb2199b61c2ad44291ae229734fba7c270c8",
+      "answer": " The virtel.",
+      "exact": false
+    },
+    {
+      "enabled": false,
+      "expected": "play",
+      "inPrompt": false,
+      "condition": "b3ab6982980fddf460a2f47adb428475ce9afa89092fd034499d017a35993f05",
+      "answer": " I am Zeref. Rawr.",
+      "exact": false
+    }
+  ]
+}
