@@ -90,9 +90,12 @@
   let lastLiveLearningStudyAt = 0;
   const autonomyKey='zeref.autonomousTeacherStudy.v1';
   function teacherStudyEnabled(){try{return localStorage.getItem(autonomyKey)==='1';}catch{return false;}}
-  let autonomousToggle=null,autonomousStatus=null;
+  const studyNotesKey='zeref.autonomousStudyNotes.v1';
+  function studyNotesEnabled(){try{return localStorage.getItem(studyNotesKey)==='1';}catch{return false;}}
+  let autonomousToggle=null,autonomousStatus=null,studyNotesToggle=null;
   function paintAutonomy(){
     if(autonomousToggle)autonomousToggle.checked=teacherStudyEnabled();
+    if(studyNotesToggle){studyNotesToggle.checked=studyNotesEnabled();studyNotesToggle.disabled=!teacherStudyEnabled();}
     if(autonomousStatus)autonomousStatus.textContent=teacherStudyEnabled()?'On · saved teacher lessons can inform bounded native study.':'Off · normal Talk learning and corrections continue.';
   }
   function mountAutonomy(){
@@ -102,6 +105,7 @@
     anchor.insertAdjacentHTML('beforebegin',`      <div class="settings-group" id="settings-autonomy">
         <h3>Learning &amp; autonomy</h3>
         <label class="small"><input type="checkbox" id="autonomous-teacher-study"> Let Zeref study with her connected teacher between turns</label>
+        <label class="small"><input type="checkbox" id="autonomous-study-notes"> Show Zeref’s own saved study notes in Talk</label>
         <p class="small" id="autonomous-teacher-status" role="status">Off. Normal Talk learning and corrections continue.</p>
         <p class="small">Optional bounded native study reuses a saved teacher lesson while this app is visible and idle. No extra cloud requests, no second model, no claim of trained base weights.</p>
       </div>
@@ -111,13 +115,18 @@
       try{localStorage.setItem(autonomyKey,autonomousToggle.checked?'1':'0');}catch{}
       paintAutonomy();
     });
+    studyNotesToggle=$('autonomous-study-notes');
+    studyNotesToggle.addEventListener('change',()=>{
+      try{localStorage.setItem(studyNotesKey,studyNotesToggle.checked?'1':'0');}catch{}
+      paintAutonomy();
+    });
     paintAutonomy();
   }
   $('settings-open')?.addEventListener('click',mountAutonomy);
   $('tab-settings')?.addEventListener('click',mountAutonomy);
 
   async function loadLiveLearning() {
-    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1-category2');
+    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1-category2-notes1');
     return liveLearningModule;
   }
   function scheduleAutonomousStudy(plan, receiptBubble) {
@@ -190,6 +199,11 @@
         const studyStatus=document.getElementById('talk-learning-status');
         if(studyStatus)studyStatus.textContent='Native study '+(savedStudy?.hash?(event.accepted?'candidate saved for review':'screened-out result recorded'):'save unconfirmed')+'; not trained.';
         if(plan.teacherCandidateHash&&autonomousStatus)autonomousStatus.textContent='Last study: '+(savedStudy?.hash?'saved locally':'save unconfirmed')+' · '+(event.teacherCandidatePromptKept?'teacher context reached native prompt':'teacher context not confirmed')+' · candidate, not trained.';
+        const studyNote=live.studyNoteForDisplay({event,savedHash:savedStudy?.hash,enabled:teacherStudyEnabled()&&studyNotesEnabled(),visible:!document.hidden&&!window.__zerefPrivateDeletionActive&&!deviceStopPending&&!msg.value.trim()});
+        if(studyNote){
+          const n=bubble('him thought','Study note · Zeref · '+hhmm(new Date()),studyNote);
+          n.append(receiptDetails('Local native study note',[ 'Native scratch generation, saved locally · candidate_not_trained · no extra cloud request or durable matrix write.', 'Study hash '+savedStudy.hash ]));
+        }
         if (receiptBubble) {
           const line = savedStudy?.hash ? live.liveLearningReceipt({ study: event }) : 'Autonomous study candidate save unconfirmed; not trained.';
           const details = receiptBubble.querySelector('.receipt-details .receipt');

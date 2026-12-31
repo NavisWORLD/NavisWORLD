@@ -272,3 +272,11 @@ export function chooseTeacherStudy({enabled=false, candidateHash, turnHash, chec
     candidateHash,turnHash,chosen:proposal.chosen,top:proposal.top,gate:proposal.gate,
     dispatched:false,executed:false};
 }
+
+// Optional local presentation of an already persisted native study candidate.
+// This neither creates a new generation nor admits training; never substitutes a teacher response.
+export function studyNoteForDisplay({event=null,savedHash=null,enabled=false,visible=false}={}) {
+  const raw=event?.nativeRawCandidate;
+  if(!enabled||!visible||!event?.accepted||event.source!=='zeref-autonomous-study'||event.trainingStatus!=='candidate_not_trained'||event.committed!==false||!(/^[a-f0-9]{64}$/).test(savedHash||'')||typeof raw!=='string'||raw.length>600||!screenStudyCandidate(raw).accepted)return null;
+  return raw;
+}
