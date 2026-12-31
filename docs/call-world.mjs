@@ -83,6 +83,7 @@ function mount() {
     </div>
     <div id="moon-drawer" hidden>
       <h3>Call settings</h3>
+      <div class="view-controls"><button type="button" data-permissions-open aria-haspopup="dialog">Permissions</button><button type="button" data-zeref-voice-preview aria-live="polite">Preview CST voice (nonverbal)</button></div>
       <div class="view-controls">
         <button type="button" id="valley-toggle">Switch to 2D</button>
         <button type="button" id="valley-rest">Visit moon bed</button>

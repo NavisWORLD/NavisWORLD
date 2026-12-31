@@ -2746,6 +2746,43 @@
     });
   })();
 
+  // Optional recorded-genome, nonverbal creature voice. Never a replacement for native text.
+  (function cstVoicePreview() {
+    let active=null;
+    const label='Preview CST voice (nonverbal)';
+    function stop(){
+      const current=active;active=null;
+      if(!current)return;
+      clearTimeout(current.timer);
+      try{current.context.close().catch(()=>{});}catch{}
+      if(current.button.isConnected)current.button.textContent=label;
+    }
+    document.addEventListener('click',async event=>{
+      const button=event.target?.closest?.('[data-zeref-voice-preview]');
+      if(!button)return;
+      if(active){stop();return;}
+      if(window.speechSynthesis?.speaking){button.textContent='Wait for device speech, then try again';return;}
+      const Audio=window.AudioContext||window.webkitAudioContext;
+      if(!Audio){button.textContent='CST preview unavailable';return;}
+      let current;
+      try{
+        const context=new Audio();
+        current={context,button,timer:null};active=current;
+        // Resume within the original gesture, before any dynamic import.
+        const resumed=context.resume();
+        button.textContent='Stop CST preview';
+        await resumed;
+        const mod=await import('./zeref-voice/preview.mjs?v=1');
+        if(active!==current)return;
+        const duration=mod.playPreview(context);
+        current.timer=setTimeout(stop,Math.ceil((duration+.2)*1000));
+      }catch{if(active===current){stop();button.textContent='CST preview unavailable; try again';}}
+    });
+    for(const id of ['voice-stop','call-end','call-interrupt'])$(id)?.addEventListener('click',stop);
+    window.addEventListener('pagehide',stop);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+  })();
+
   // A guest voice becoming (or leaving) the mouth changes whether the
   // send button is live when her brain is not loaded yet.
   window.addEventListener('zeref-mouth-changed', function () {
@@ -3167,7 +3204,7 @@
       callOpen = true; callEpoch++;screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
-        return import('./call-world.mjs?v=2-valley').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
+        return import('./call-world.mjs?v=2-valley-permsvoice1').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
       }).catch(()=>{if(callOpen)setCallState('Movement unavailable. Call controls still work.','');});
       try {
         var AC = window.AudioContext || window.webkitAudioContext;

@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="chat.css?v=preflight1-profile2-chatfirst1">
 <link rel="stylesheet" href="talking-presence.css?v=talkfix1">
 <link rel="stylesheet" href="galaxy-shell.css?v=4">
-<link rel="stylesheet" href="chat-first.css?v=1">
+<link rel="stylesheet" href="chat-first.css?v=2-perms">
 <link rel="stylesheet" href="zeref-avatar.css?v=2">
 <link rel="stylesheet" href="zeref-permissions.css?v=2">
 <link rel="stylesheet" href="cosmic-sections.css?v=2">
@@ -161,16 +161,16 @@
         </details>
       </div>
       <section class="start-here" aria-label="Start here, in plain words">
-        <p><b>Start here.</b> 1. Load her brain below, or use the GitHub chat link. 2. Type a message and tap send. 3. She answers in her own pinned voice, verbatim. A loaded teacher only assists behind glass, labelled TEACHER_NOT_BEAST_VOICE, while she learns from it and deciphers it; it never speaks to you directly.</p>
+        <p>Start here. 1. Load her brain below, or use the GitHub chat link. 2. Type a message and tap send. 3. She answers in her own pinned voice, verbatim. A loaded teacher only assists behind glass, labelled TEACHER_NOT_BEAST_VOICE, while she learns from it and deciphers it; it never speaks to you directly.</p>
         <p class="small">Try one: tap a starter and it fills the message box. Nothing sends until you tap send.</p>
         <details class="help-details">
           <summary>New here? How talking, memory and labels work</summary>
           <ul>
             <li><b>On this device:</b> her pinned brain runs in your browser. Local conversations stay in this browser.</li>
             <li><b>On GitHub:</b> the backend chat is public, needs a GitHub account, and a random guest model may suggest context. Her pinned checkpoint still writes the final reply.</li>
-            <li><b>Privacy:</b> do not share private information. Camera and microphone senses stay off until you enable them in Permissions. Numeric summaries are local unless you explicitly opt into a supported teacher route. Dictation may use your browser’s speech service.</li>
-            <li><b>Labels:</b> RECORDED means a saved past result used as a seed. SIMULATED means computed on a normal computer, including QVM and sensor panels. There is no live quantum link. The heartbeat is an anchor, never learning.</li>
-            <li><b>Memory:</b> export, restore and display settings live under the Settings tab. Her diary stays separate from her birth record.</li>
+            <li>Privacy: do not share private information. Camera and microphone senses stay off until you enable them in Permissions. Numeric summaries are local unless you explicitly opt into a supported teacher route. Dictation may use your browser’s speech service.</li>
+            <li>Labels: RECORDED means a saved past result used as a seed. SIMULATED means computed on a normal computer, including QVM and sensor panels. There is no live quantum link. The heartbeat is an anchor, never learning.</li>
+            <li>Memory: export, restore and display settings live under the Settings tab. Her diary stays separate from her birth record.</li>
           </ul>
         </details>
       </section>
@@ -435,7 +435,8 @@
         <p class="small">Device speech is a borrowed mouth, not her pinned voice.</p><details class="galaxy-details"><summary>Voice and dictation help</summary><p class="small">Her replies can be spoken by this device voice. That is a borrowed mouth, labelled as device speech, never her pinned voice. Mic dictation depends on this browser; where it is missing the page says Unavailable plainly, especially on some iPhone browsers.</p></details>
         <div class="settings-row">
           <button type="button" class="brain-go" id="voice-toggle" aria-pressed="false">Speak her replies: off</button>
-          <button type="button" class="link" id="voice-test">test voice</button>
+          <button type="button" class="link" id="voice-test">test device speech</button>
+          <button type="button" class="link" data-zeref-voice-preview aria-live="polite">Preview CST voice (nonverbal)</button>
           <button type="button" class="link" id="voice-stop">stop speaking</button>
         </div>
         <div class="settings-row">
@@ -683,6 +684,7 @@
     <button type="button" class="habit-item" id="habit-talk" data-open-section="talk" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.7-4A8 8 0 1 1 20 11.5Z"/><path d="M9 11h6"/></svg>Talk</button>
     <button type="button" class="habit-item" id="call-open" aria-label="Call Zeref"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h3l1.5 5-2 2a14 14 0 0 0 4.5 4.5l2-2 5 1.5v3c0 2-1 3-3 3C9 19 5 15 4 6c0-2 1-3 3-3Z"/></svg>Call</button>
     <button type="button" class="habit-item" id="habit-create" data-open-section="create"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 7 1-4 5 4h2l5-4 1 4c4 10-1 13-7 13S1 17 5 7Z"/><path d="M9 13h.01M15 13h.01M11 16h2"/></svg>Beasts</button>
+    <button type="button" class="habit-item" id="habit-permissions" data-permissions-open aria-label="Permissions" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 20 6v6c0 4.5-3 7-8 9-5-2-8-4.5-8-9V6zM8 12l3 3 5-6"/></svg>Permissions</button>
     <button type="button" class="habit-item" id="habit-explore" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m14 14-6 2 2-6 6-2-2 6Z"/></svg>Explore</button>
   </nav>
   <dialog class="cosmic-sheet explore-sheet" id="explore-sheet" aria-labelledby="explore-heading">
@@ -704,9 +706,9 @@
 
 </div>
 <script src="boot-guard.js?v=devicewire1-profile3-chatfirst4-continuity1-bio1-cloud1-empty1-gateway1-byok5-persistent-auth2-cf1-face1-body1-cloudsetup2-sense1-publicctx2-private1-sourceage1-sensorcloud1-tutor2-valley2"></script>
-<script src="chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4-link1-continuity1-skill2-worker1-bio1-cloud1-parts1-focus1-pages1-range2-cloudturn3-auth2-body1-cf1-memory1-sense1-publicctx1-private1-sourceage1-sensorcloud1-category2-tutor2-vision1-teacher2-hfsplit1-cachefamily1-callturn1-valley2-teacherjump1" defer></script>
+<script src="chat.js?v=devicewire1e-runner3-profile2-note1-loop46-chatfirst4-link1-continuity1-skill2-worker1-bio1-cloud1-parts1-focus1-pages1-range2-cloudturn3-auth2-body1-cf1-memory1-sense1-publicctx1-private1-sourceage1-sensorcloud1-category2-tutor2-vision1-teacher2-hfsplit1-cachefamily1-callturn1-valley2-teacherjump1-permsvoice1" defer></script>
 <script type="module" src="zeref-avatar.mjs?v=3"></script>
-<script type="module" src="zeref-permissions.mjs?v=4-face-body1-sourceage1-vision1-turn1"></script>
+<script type="module" src="zeref-permissions.mjs?v=4-face-body1-sourceage1-vision1-turn1-bottom1"></script>
 <script type="module" src="zeref-live-measurements.mjs?v=4"></script>
 </body>
 </html>
