@@ -15,6 +15,7 @@ export const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
 
 let physicsRestorePromise = null;
 let lastDeviceSenseReceipt = null;
+let lastTurnDeviceSenses = null;
 let senseStatusReader = null;
 let senseModulePromise = null;
 async function prepareSenseProvider() {
@@ -57,6 +58,7 @@ export async function prepareRuntimeTurn(text, messageBias, body = {}) {
   await prepareSenseProvider();
   const sensed=currentSenses();
   lastDeviceSenseReceipt=sensed.receipt;
+  lastTurnDeviceSenses=sensed.summary ? structuredClone(sensed.summary) : null;
   const observation = {
     ...body,
     ledger: liveLedger(),
@@ -126,6 +128,9 @@ window.__onyxxPhysicsRuntime = {
   },
   snapshot() { return physicsRuntime.snapshot(); },
   freshSenses,
+  // The exact opt-in snapshot that entered this turn’s recurrence. It is
+  // measured at capture, not a new sensor reading at receipt time.
+  turnSenses() { return lastTurnDeviceSenses ? structuredClone(lastTurnDeviceSenses) : null; },
   bodyInputs(now=Date.now()) {
     const packet=microObservation(microPair,null,liveCard(),now);
     const n=physicsRuntime.snapshot().state;
