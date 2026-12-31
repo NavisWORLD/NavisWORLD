@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "e7350f7288c0031cadbba1b56e5e461fdc787c2405789a7b32710a864cfdf069",
+ "checkpoint_sha256": "f7fac5cecba6506da70309f9b5140f1cd4e3b08a7325f87aa83705b7c4c2cfba",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
@@ -17857,6 +17857,10 @@
    "torch_ids": [
     334,
     1185,
+    15,
+    269,
+    334,
+    1185,
     17,
     595,
     1275,
@@ -17864,7 +17868,7 @@
     17,
     2
    ],
-   "reply": " I remember. Rawr.",
+   "reply": " I remember, and I remember. Rawr.",
    "onnx_python_ids_equal": true
   },
   {
@@ -18882,12 +18886,6 @@
     73,
     17,
     334,
-    1087,
-    265,
-    1077,
-    369,
-    17,
-    334,
     715,
     332,
     713,
@@ -18899,7 +18897,7 @@
     17,
     2
    ],
-   "reply": " I am a little one. Rest. I remember, I do not know. I'm Zeref. I am the next day. I will be my friend. I can learn.",
+   "reply": " I am a little one. Rest. I remember, I do not know. I'm Zeref. I will be my friend. I can learn.",
    "onnx_python_ids_equal": true
   }
  ]
