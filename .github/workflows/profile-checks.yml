@@ -178,6 +178,8 @@ jobs:
         run: |
           python scripts/fetch_hf_split_activation.py
           python scripts/test_hf_split_activation.py
+      - name: Actual Call turn with native mouth and simulated speech callbacks
+        run: python scripts/test_call_native_turn.py
       - name: Actual pinned numeric device source controls
         run: node scripts/probe_live_device_sources_actual.mjs
       - name: Actual pinned context survival and verbatim copy controls
