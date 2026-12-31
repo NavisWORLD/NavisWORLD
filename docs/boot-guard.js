@@ -269,6 +269,30 @@
     var detail = document.getElementById(pair[0]);
     if (detail) detail.addEventListener('toggle', function () { if (detail.open) loadGroup(pair[1]); });
   });
+  // A visible shortcut for the cloud provider. The exact same lazy provider
+  // module owns profiles/consent. This is configuration only: no token
+  // migration, no teacher activation, no generation and no page reload.
+  var cloudSetup=document.getElementById('settings-cloudflare-setup');
+  var cloudSetupStatus=document.getElementById('settings-cloudflare-status');
+  if(cloudSetup)cloudSetup.addEventListener('click',async function(){
+    cloudSetup.disabled=true;
+    var detail=document.getElementById('advanced-providers');
+    if(detail)detail.open=true;
+    if(cloudSetupStatus)cloudSetupStatus.textContent='Opening Cloudflare connection settings…';
+    try{
+      await import('./'+groups.providers[0]);
+      var select=document.getElementById('provider-select');
+      if(!select||!Array.from(select.options).some(function(option){return option.value==='cloudflare-workers-ai';}))throw Error('Cloudflare controls unavailable');
+      if(select.value!=='cloudflare-workers-ai'){select.value='cloudflare-workers-ai';select.dispatchEvent(new Event('change'));}
+      if(cloudSetupStatus)cloudSetupStatus.textContent='Cloudflare setup open. Add your own account ID and scoped token, then test the connection.';
+      select.scrollIntoView({block:'center',behavior:'smooth'});
+      select.focus({preventScroll:true});
+    }catch(error){
+      if(cloudSetupStatus)cloudSetupStatus.textContent='Cloudflare controls did not load. Open the latest site in Safari again; do not clear app storage.';
+      var status=document.getElementById('provider-status');
+      if(status)status.textContent='Cloudflare setup not loaded. Reopen the latest site; saved memory is unchanged.';
+    }finally{cloudSetup.disabled=false;}
+  });
   var recover = document.getElementById('safe-small-model');
   if(recover)recover.addEventListener('click',function(){window.__zerefAllowSmallHelperOnce=true;var t=document.getElementById('tab-settings');if(t)t.click();var shelf=document.getElementById('model-shelf-settings');if(shelf)shelf.open=true;loadGroup('models')});
   var msg = document.getElementById('msg');

@@ -88,6 +88,34 @@
   // Availability only, never starts a model or a study. Shadow policy cannot call the handlers.
   window.__zerefShadowChoiceCapabilities=()=>({native:!!brain,study:!!brain&&!busy&&!loading&&!releasing&&!deviceStopPending&&!document.hidden});
   let lastLiveLearningStudyAt = 0;
+  const autonomyKey='zeref.autonomousTeacherStudy.v1';
+  function teacherStudyEnabled(){try{return localStorage.getItem(autonomyKey)==='1';}catch{return false;}}
+  let autonomousToggle=null,autonomousStatus=null;
+  function paintAutonomy(){
+    if(autonomousToggle)autonomousToggle.checked=teacherStudyEnabled();
+    if(autonomousStatus)autonomousStatus.textContent=teacherStudyEnabled()?'On · saved teacher lessons can inform bounded native study.':'Off · normal Talk learning and corrections continue.';
+  }
+  function mountAutonomy(){
+    if(autonomousToggle)return;
+    const anchor=$('settings-learning')?.parentElement;
+    if(!anchor)return;
+    anchor.insertAdjacentHTML('beforebegin',`      <div class="settings-group" id="settings-autonomy">
+        <h3>Learning &amp; autonomy</h3>
+        <label class="small"><input type="checkbox" id="autonomous-teacher-study"> Let Zeref study with her connected teacher between turns</label>
+        <p class="small" id="autonomous-teacher-status" role="status">Off. Normal Talk learning and corrections continue.</p>
+        <p class="small">Optional bounded native study reuses a saved teacher lesson while this app is visible and idle. No extra cloud requests, no second model, no claim of trained base weights.</p>
+      </div>
+`);
+    autonomousToggle=$('autonomous-teacher-study');autonomousStatus=$('autonomous-teacher-status');
+    autonomousToggle.addEventListener('change',()=>{
+      try{localStorage.setItem(autonomyKey,autonomousToggle.checked?'1':'0');}catch{}
+      paintAutonomy();
+    });
+    paintAutonomy();
+  }
+  $('settings-open')?.addEventListener('click',mountAutonomy);
+  $('tab-settings')?.addEventListener('click',mountAutonomy);
+
   async function loadLiveLearning() {
     if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1');
     return liveLearningModule;
@@ -98,7 +126,7 @@
     if (now - lastLiveLearningStudyAt < 20000) return;
     clearTimeout(liveLearningStudyTimer);
     liveLearningStudyTimer = setTimeout(async () => {
-      if (document.hidden || busy || loading || releasing || deviceStopPending || window.__zerefPeakBusy || !brain || msg.value.trim()) return;
+      if (document.hidden || busy || loading || releasing || deviceStopPending || window.__zerefPeakBusy || !brain || msg.value.trim() || (plan.optionalTeacherStudy && !teacherStudyEnabled())) return;
       // The same resident session writes one Hebbian state. Claim its turn
       // before the first await so Talk, helper loads, pressure and idle
       // release cannot overlap this study pass.
@@ -136,6 +164,7 @@
           topic: plan.topic,
           deviceStudyProposal:plan.deviceStudyProposal||null,
           candidate: screened.text,
+          nativeRawCandidate: study.text,
           accepted: screened.accepted,
           rude: screened.rude,
           identityOnly: screened.identityOnly,
@@ -152,15 +181,16 @@
           adaptiveGrowth: null,
           adaptiveReadbackVerified: study.adaptiveState?.readback_verified === true,
         };
-        await recordMemoryEvent('self_study_event', event, {
+        const savedStudy=await recordMemoryEvent('self_study_event', event, {
           source: 'zeref-autonomous-study', trainingStatus: 'candidate_not_trained',
           checkpointStep: manifest?.provenance?.training_steps || null,
         });
         window.__zerefLastLiveLearning = { ...(window.__zerefLastLiveLearning || {}), study: event };
         const studyStatus=document.getElementById('talk-learning-status');
-        if(studyStatus)studyStatus.textContent='Native study candidate '+(event.accepted?'saved for review':'screened out')+'; not trained.';
+        if(studyStatus)studyStatus.textContent='Native study '+(savedStudy?.hash?(event.accepted?'candidate saved for review':'screened-out result recorded'):'save unconfirmed')+'; not trained.';
+        if(plan.teacherCandidateHash&&autonomousStatus)autonomousStatus.textContent='Last study: '+(savedStudy?.hash?'saved locally':'save unconfirmed')+' · '+(event.teacherCandidatePromptKept?'teacher context reached native prompt':'teacher context not confirmed')+' · candidate, not trained.';
         if (receiptBubble) {
-          const line = live.liveLearningReceipt({ study: event });
+          const line = savedStudy?.hash ? live.liveLearningReceipt({ study: event }) : 'Autonomous study candidate save unconfirmed; not trained.';
           const details = receiptBubble.querySelector('.receipt-details .receipt');
           if (details) details.textContent += '\n' + line;
           else receiptBubble.append(receiptDetails('Study receipt', [line]));
@@ -883,8 +913,11 @@
   }
   async function recordMemoryEvent(type, content, metadata) {
     try {
-      const memory = await import('./zeref-brain/git-memory.mjs');
-      return await memory.appendMemoryEvent({ type, content, metadata, sessionKey: IDENTITY_KEY });
+      const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+      const receipt=await memory.appendMemoryEvent({ type, content, metadata, sessionKey: IDENTITY_KEY });
+      const status=$('git-memory-status');
+      if(status&&receipt?.hash)status.textContent='Saved locally · '+receipt.sequence+' ledger events · head '+receipt.hash.slice(0,16)+' · latest append committed.';
+      return receipt;
     } catch (err) {
       note('Memory event was not persisted: ' + (err && err.message ? err.message : 'unknown error'));
       return null;
@@ -1228,7 +1261,7 @@
       importMemoryButton.disabled = true;
       try {
         if (LIGHT_TALK) throw new Error('light talk: full ledger import is paused on this device to protect the tab; bounded memory retrieval in Talk still runs');
-        const memory = await import('./zeref-brain/git-memory.mjs');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
         const result = await memory.importBundle(await file.text());
         if (memoryStatus) memoryStatus.textContent = 'Restored ' + result.imported + ' new events · ' + result.total + ' total verified · head ' + result.head.slice(0, 16) + '.';
       } catch (err) {
@@ -1244,7 +1277,7 @@
       exportMemoryButton.disabled = true;
       try {
         if (LIGHT_TALK) throw new Error('light talk: full ledger export is paused on this device to protect the tab; bounded memory retrieval in Talk still runs');
-        const memory = await import('./zeref-brain/git-memory.mjs');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
         const verification = await memory.verifyMemoryLedger();
         if (!verification.valid) throw new Error(verification.reason || 'ledger verification failed');
         const result = await memory.downloadGitMemoryBundle();
@@ -1256,28 +1289,60 @@
       }
     });
   }
-  const verifyLedgerBoot = async () => {
+  // Always read only the latest head on this screen; full verification stays
+  // explicit in the export path. No whole-chain allocation beside the mouth.
+  const refreshMemoryHead = async () => {
     try {
-      const memory = await import('./zeref-brain/git-memory.mjs');
-      const verification = await memory.verifyMemoryLedger();
-      if (memoryStatus) memoryStatus.textContent = verification.valid
-        ? 'Verified local memory ledger · ' + verification.checked + ' events · head ' + verification.head.slice(0, 16)
-        : 'Memory ledger integrity warning: ' + verification.reason;
-    } catch (err) {
-      if (memoryStatus) memoryStatus.textContent = 'Memory ledger unavailable: ' + (err && err.message ? err.message : 'unknown error');
+      const memory=await import('./zeref-brain/git-memory.mjs?v=memory1');
+      const head=await memory.readMemoryHead();
+      if(memoryStatus)memoryStatus.textContent='Saved locally · '+head.sequence+' ledger events · head '+head.head.slice(0,16)+' · latest head verified (not full-chain audit).';
+    } catch(err) {
+      if(memoryStatus)memoryStatus.textContent='Local memory head unavailable: '+(err?.message||'unknown error');
     }
   };
-  if (LIGHT_TALK) {
-    if (memoryStatus) memoryStatus.textContent = 'Memory ledger verification is paused on this device until Settings opens or the page is idle, to protect Talk.';
-    let ledgerDone = false;
-    // Full ledger verification hashes every event. Beside a resident model
-    // that spike is exactly what gets the tab reclaimed while typing, so
-    // on light devices it waits for a Settings or Info tap with no model
-    // resident. Bounded memory retrieval in Talk runs regardless.
-    const runLedger = () => { if (ledgerDone) return; if (peakBusy() || modelResident()) { setTimeout(runLedger, 60000); return; } ledgerDone = true; verifyLedgerBoot(); };
-    ['tab-settings', 'tab-info'].forEach((id) => { const t = $(id); if (t) t.addEventListener('click', runLedger, { once: true }); });
-    setTimeout(runLedger, 600000);
-  } else verifyLedgerBoot();
+  if($('advanced-memory'))$('advanced-memory').addEventListener('toggle',()=>{if($('advanced-memory').open)void refreshMemoryHead();});
+  if(!LIGHT_TALK)void refreshMemoryHead();
+  else if(memoryStatus)memoryStatus.textContent='Automatic local saves on. Open this section to verify the latest ledger head.';
+  // Public contribution is a separate explicit draft, not an export of any
+  // private memory. The existing moderated Feed route handles submission.
+  function mountPublicMemory(){
+  if($('public-memory-opt-in'))return;
+  const anchor=$('git-memory-status');if(!anchor)return;
+  anchor.insertAdjacentHTML('afterend',`        <div class="settings-group" id="public-memory-settings">
+          <h3>Contribute to Zeref's public memory</h3>
+          <label class="small"><input type="checkbox" id="public-memory-opt-in"> Enable public lesson contributions</label>
+          <p class="small">Only original educational text you enter here is eligible. No chat history, senses, account keys or private ledger is copied. Drafts save locally. Public contributions require your review and Cory's approval; they are reading material, not trained weights.</p>
+          <div id="public-memory-editor" hidden>
+            <label for="public-memory-text">Your original public lesson (up to 1000 characters)</label>
+            <textarea id="public-memory-text" maxlength="1000" rows="4"></textarea>
+            <button type="button" class="brain-go" id="public-memory-download">Save reviewed lesson file</button>
+            <a class="link" href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=feed-zeref.yml" target="_blank" rel="noopener noreferrer">Offer the reviewed file to Zeref</a>
+            <p class="small" id="public-memory-status" role="status">Nothing uploaded. Attach your reviewed file in Feed Zeref.</p>
+          </div>
+        </div>
+`);
+  const publicOpt=$('public-memory-opt-in'),publicEditor=$('public-memory-editor'),publicText=$('public-memory-text'),publicStatus=$('public-memory-status');
+  const publicKey='zeref.publicLessonOptIn.v1',draftKey='zeref.publicLessonDraft.v1';
+  if(publicOpt&&publicEditor&&publicText){
+    const opted=()=>{try{return localStorage.getItem(publicKey)==='1';}catch{return false;}};
+    const paint=()=>{publicOpt.checked=opted();publicEditor.hidden=!opted();};
+    try{publicText.value=(localStorage.getItem(draftKey)||'').slice(0,1000);}catch{}
+    paint();
+    publicOpt.addEventListener('change',()=>{try{localStorage.setItem(publicKey,publicOpt.checked?'1':'0');}catch{}paint();});
+    publicText.addEventListener('input',()=>{if(!opted())return;try{localStorage.setItem(draftKey,publicText.value.slice(0,1000));publicStatus.textContent='Draft saved locally. Nothing uploaded.';}catch{publicStatus.textContent='Draft save unavailable.';}});
+    $('public-memory-download')?.addEventListener('click',()=>{
+      if(!opted())return;
+      const lesson=publicText.value.trim();
+      if(!lesson||lesson.length>1000){publicStatus.textContent='Enter your original educational text first.';return;}
+      const url=URL.createObjectURL(new Blob([lesson+'\n'],{type:'text/plain'}));
+      const a=document.createElement('a');a.href=url;a.download='zeref-public-lesson.txt';a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+      publicStatus.textContent='Reviewed file exported. Nothing uploaded; attach it in Feed Zeref and choose your rights/license for public review.';
+    });
+  }
+
+  }
+  $('advanced-memory')?.addEventListener('toggle',()=>{if($('advanced-memory').open)mountPublicMemory();});
 
   bGo.addEventListener('click', () => { load().catch(() => {}); });
 
@@ -1484,7 +1549,7 @@
         let memoryText = '';
         let memoryReceipt = null;
         try {
-          const memory = await import('./zeref-brain/git-memory.mjs');
+          const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
           memoryReceipt = await memory.retrieveMemoryContextBounded(text, { limit: 3 });
           memoryText = memoryReceipt.text || '';
         } catch (err) {
@@ -1523,7 +1588,7 @@
         contextInfo.error = err && err.message ? err.message : 'knowledge context unavailable';
       }
       if (!LIGHT_TALK) try {
-        const memory = await import('./zeref-brain/git-memory.mjs');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
         const memoryText = await memory.retrieveMemoryContext(text, 5);
         if (memoryText) contextInfo.text = [contextInfo.text, memoryText].filter(Boolean).join('\n\n');
       } catch (err) {
@@ -1670,7 +1735,7 @@
       // pack above already carried teacher records and the landed teacher
       // shelf, so this desktop full-ledger pass does not run twice.
       if (!LIGHT_TALK) try {
-        const sharedMemory = await import('./zeref-brain/git-memory.mjs');
+        const sharedMemory = await import('./zeref-brain/git-memory.mjs?v=memory1');
         const teacherContext = await sharedMemory.retrieveMemoryContext(text, 6);
         if (teacherContext) contextInfo.text = [contextInfo.text, teacherContext].filter(Boolean).join('\n\n');
       } catch (err) {
@@ -1870,12 +1935,14 @@
           // study context only. No cloud calls during idle or study; this
           // counterfactual run still never commits adaptive weights.
           if(cloudTeacher?.context&&cloudTeacher.persisted&&memoryReceipt?.hash&&
-             (liveSignals.needsStudy||liveCorrection)){
+             (liveSignals.needsStudy||liveCorrection||teacherStudyEnabled())){
             liveStudyPlan.teacherContext=cloudTeacher.context;
             liveStudyPlan.teacherCandidateHash=cloudTeacher.memoryHash;
+            liveStudyPlan.optionalTeacherStudy=!liveSignals.needsStudy&&!liveCorrection;
+            if(liveStudyPlan.optionalTeacherStudy)liveStudyPlan.topic='teacher-supported topic practice';
           }
           const status=document.getElementById('talk-learning-status');
-          if(status)status.textContent='Native turn '+(memoryReceipt?.hash?'recorded':'storage unconfirmed')+'; '+(r.adaptiveState?.readback_verified?'fast weights verified.':'fast weight readback unconfirmed.');
+          if(status)status.textContent='Native turn '+(memoryReceipt?.hash?'saved':'storage unconfirmed')+'; '+(r.adaptiveState?.readback_verified?'fast weights verified.':'fast weight readback unconfirmed.')+(cloudTeacher?.persisted?' Teacher lesson saved · '+(r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion')?'used in prompt.':'prompt use unconfirmed.'):'');
         }
         window.__zerefLastLiveLearning = {
           correction: liveCorrection, signals: liveSignals, studyPlan: liveStudyPlan,outerChoice,
@@ -2055,7 +2122,7 @@
         if (liveLine) receiptLines.push(liveLine);
         if (liveSignals?.repetitionReceipt) receiptLines.push('Intent ' + liveSignals.intent + ' · DERIVED lexical repetition check ' + JSON.stringify(liveSignals.repetitionReceipt) + ' · not a semantic pass score');
         if(outerChoice) receiptLines.push('Outer choice (shadow, no action executed): '+outerChoice.chosen+' · top '+outerChoice.top.map(x=>x.action+' '+x.score.toFixed(3)).join(', ')+' · consolidation gate '+(outerChoice.gate===null?'ABSENT':outerChoice.gate.toFixed(3)));
-        if (liveStudyPlan) receiptLines.push('autonomous study scheduled between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
+        if (liveStudyPlan) receiptLines.push('autonomous study eligible between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
       } catch { /* receipt only */ }
       if(liveSignals?.intent==='senses'){
         const {sensorObservations}=await import('./zeref-brain/turn-grounding.mjs?v=senses2');
