@@ -856,7 +856,7 @@ function renderMouth() {
 
 // Remote teacher entry in the same shelf as resident models. It is
 // generated lazily and uses the existing configured BYOK control directly.
-const CLOUD_SHELF_PROVIDER='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent';
+const CLOUD_SHELF_PROVIDER='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2';
 function refreshCloudShelfCard(){
   const card=$('cloud-mode-card');if(!card)return;
   const state=window.__zerefCloudShelfState?.()||{};

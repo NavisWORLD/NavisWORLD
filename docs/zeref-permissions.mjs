@@ -2,6 +2,7 @@
 // Only a contextual tap starts a browser permission request. Status reads,
 // reopening, visibility restoration and storage preference changes never do.
 import { getLocalSenseStatus, setLocalSense, getLocalBioStatus, setLocalBio } from './onyxx-sender.mjs?v=senses3-bio';
+import {getLocalFaceStatus,setLocalFace} from './zeref-bio/face-mapping-controller.mjs';
 
 export const PERMISSION_PREF_KEY = 'zeref-permissions-v1';
 const FRESH_MS = 5000;
@@ -103,6 +104,7 @@ function mountPermissions() {
     ['camera', 'Camera', 'Brightness, colour, image motion and gaze numbers only. Preview stays on this device.'],
     ['light', 'Light / visual senses', 'Uses the camera permission, not a second request. Engine sky values without a fresh camera sample are DERIVED.'],
     ['bio', 'Optional bio preview', 'Separate opt-in on the active camera. If face detection is unavailable, cover the active lens gently with a fingertip in good light, hold still for about 30 seconds. No extra camera request or flashlight. Pulse is ESTIMATE, unvalidated. No raw video, readings, or biometric template saved or sent. Not a trained cond62 channel.'],
+    ['face', 'Local facial geometry', 'Separate optional preview: downloads 13.5 MB of verified detector files from jsDelivr and Hugging Face before any face is processed. The isolated detector sees only local camera frames and returns coarse geometry estimates, never raw video, full landmarks or a biometric template. Stop the mouth or helper before starting. No model training or upload in this shadow version.'],
     ['motion', 'Device motion', 'Local acceleration magnitude only; not a new cond62 input. Camera-derived motion uses the camera switch instead.'],
     ['notifications', 'Notifications', 'Optional browser permission. No automatic push alerts are scheduled by this sheet.'],
     ['storage', 'Storage / download', 'Keep the checked mouth and local memory on this device. Wake or the model picker starts downloads, not this sheet.'],
@@ -172,6 +174,7 @@ function mountPermissions() {
   }
   function permissionChanged() { syncMedia(); }
   window.addEventListener('zeref-bio-preview-state',()=>{if(open)render();});
+  window.addEventListener('zeref-face-mapping-state',()=>{if(open)render();});
   async function syncStorage() {
     try {
       const manager = navigator.storage;
@@ -219,6 +222,13 @@ function mountPermissions() {
     br.button.textContent=bio.pending?'Cancel bio preview':bio.active?'Stop bio preview':!bio.cameraActive?'Start camera first':bio.faceDetection?'Opt in to local face pulse estimate':'Opt in to fingertip pulse estimate';
     br.button.disabled=!bio.supported||(!bio.cameraActive&&!bio.active&&!bio.pending);
     br.button.setAttribute('aria-pressed',String(bio.active));
+    const f=getLocalFaceStatus(),fr=rows.face;
+    fr.label.textContent=!f.supported?'Local face mapping unavailable in this browser':f.summary?
+      'ESTIMATE · 478 landmarks / 52 coefficients · phase '+f.summary.phaseRad.toFixed(3)+' rad · local shadow only':
+      f.active||f.starting?f.state:f.modelBusy?'Stop the loaded mouth or helper first':f.state==='off'?'Face mapping off':f.state;
+    fr.button.textContent=f.active||f.starting?'Stop facial geometry':!f.cameraActive?'Start camera first':f.modelBusy?'Stop model first':'Opt in to local face mapping';
+    fr.button.disabled=!f.supported||(!f.active&&!f.starting&&(!f.cameraActive||f.modelBusy));
+    fr.button.setAttribute('aria-pressed',String(f.active));
     const ms = motion.status(), m = rows.motion;
     m.label.textContent = permissionLabel(null, ms.lastResult || prefs.last.motion, ms.supported)
       + (ms.pending ? ' · request pending' : ms.sample ? ' · MEASURED ' + ms.sample.magnitude + ' m/s²'
@@ -266,6 +276,9 @@ function mountPermissions() {
       const b=getLocalBioStatus();
       if(b.active||b.pending)await setLocalBio(false);
       else if(allowTap())await setLocalBio(true);
+    } else if (kind === 'face') {
+      const f=getLocalFaceStatus();
+      if(f.active||f.starting)await setLocalFace(false);else if(allowTap())await setLocalFace(true);
     } else if (kind === 'motion') {
       if (motion.status().pending || motion.status().active) motion.stop();
       else if (allowTap()) {
