@@ -5,6 +5,7 @@ import {
   saveProviderSettings, loadProviderKey, saveProviderKey, clearProviderKeys,
   validateEndpoint, foldContext, generateRequest, listModelsRequest,
   parseModelList, parseStreamChunk, generate, redactKey, describeProviderFailure, providerLessonCandidate,
+  loadProviderProfile, exactCatalogSelection, publicLessonEligible, listModels,
 } from '../docs/onyxx-providers.mjs';
 
 function fakeStorage() {
@@ -166,3 +167,21 @@ assert.equal(loadProviderKey(legacyRelay,'ollama-cloud','https://ollama.com'),'d
 saveProviderKey(legacyRelay,target.providerId,'explicit-relay-key',defaultRelay.defaultEndpoint);
 assert.equal(loadProviderKey(legacyRelay,target.providerId,target.endpoint),'explicit-relay-key');
 assert.equal(loadProviderKey(legacyRelay,target.providerId,'https://other.example'),'');
+
+const profiles=fakeStorage();
+saveProviderSettings(profiles,{providerId:'ollama-byok-relay',endpoint:'https://relay.test',model:'gemma4:31b'});
+saveProviderKey(profiles,'ollama-byok-relay','own-relay-key','https://relay.test');
+saveProviderSettings(profiles,{providerId:'custom',endpoint:'https://custom.test/v1',model:'another-model'});
+assert.deepEqual(loadProviderProfile(profiles,'ollama-byok-relay'),{providerId:'ollama-byok-relay',endpoint:'https://relay.test',model:'gemma4:31b'});
+assert.equal(loadProviderKey(profiles,'custom','https://custom.test/v1'),'');
+assert.equal(loadProviderKey(profiles,'ollama-byok-relay','https://different.test'),'');
+assert.equal(exactCatalogSelection(['gemma4:31b','other:1'],'gemma4'),'gemma4:31b');
+assert.equal(exactCatalogSelection(['gemma4:31b','gemma4:12b'],'gemma4'),'');
+assert.equal(exactCatalogSelection(['gemma4:31b','other:1'],'missing'),'');
+assert.deepEqual(parseModelList(byokRelay,{models:[{name:'gemma4:31b'},{model:'qwen:4b'},{name:'gemma4:31b'},{name:'own-relay-key'},{name:'https://bad.test'}]},'own-relay-key'),['gemma4:31b','qwen:4b']);
+assert.equal(publicLessonEligible('My password is 123','key'),false);
+assert.equal(publicLessonEligible('Explain photosynthesis.','own-relay-key'),true);
+assert.equal(publicLessonEligible('own-relay-key','own-relay-key'),false);
+assert.deepEqual(await listModels(byokRelay,'own-relay-key',{fetchImpl:async()=>Response.json({models:[{name:'gemma4:31b'},{name:'other:1'}]})}),['gemma4:31b','other:1']);
+await assert.rejects(listModels(byokRelay,'own-relay-key',{fetchImpl:async()=>new Response('x'.repeat(262145))}),/bounded preview/);
+console.log('catalog/profile privacy, exact aliases and bounded parse PASS');

@@ -20,7 +20,7 @@ try:
    requests.append({"method":route.request.method,"url":route.request.url,"body":route.request.post_data,"auth":route.request.headers.get("authorization")})
    headers={"access-control-allow-origin":origin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type,authorization"}
    if route.request.method=="OPTIONS": route.fulfill(status=204,headers=headers)
-   elif route.request.url.endswith("/api/tags"):route.fulfill(status=200,headers=headers,json={"models":[{"name":"fixture-teacher:1"}]})
+   elif route.request.url.endswith("/api/tags"):route.fulfill(status=200,headers=headers,json={"models":[{"name":"fixture-teacher:1"},{"name":"fixture-teacher:2"},{"name":"other:4b"}]})
    else:
     route.fulfill(status=200,headers={**headers,"content-type":"application/x-ndjson"},body='{"message":{"content":"Plants use light to make sugars."},"done":true}\n')
   page.route("https://teacher.test/**",teacher)
@@ -53,7 +53,14 @@ try:
   page.locator("#provider-key").press("Tab")
   page.click("#provider-test")
   expect(page.locator("#provider-status")).to_contain_text("Connected",timeout=10000)
+  assert page.locator("#provider-catalog option").count()==4
+  page.select_option("#provider-catalog","fixture-teacher:2")
+  assert page.input_value("#provider-model")=="fixture-teacher:2"
   page.fill("#provider-prompt","Explain photosynthesis.")
+  page.click("#provider-ask")
+  expect(page.locator("#provider-status")).to_contain_text("Confirm this request")
+  assert not any(r["method"]=="POST" for r in requests)
+  page.check("#provider-charge")
   page.click("#provider-ask")
   expect(page.locator("#provider-status")).to_contain_text("Teacher candidate saved locally",timeout=20000)
   saved=page.evaluate("localStorage.getItem('zeref-pending-teacher-v1')")
@@ -74,6 +81,14 @@ try:
   expect(page.locator("#provider-status")).to_contain_text("Connected",timeout=10000)
   assert all(r["auth"]=="Bearer fixture-visitor-own-key" for r in requests if r["method"]!="OPTIONS")
   assert "fixture-visitor-own-key" not in page.evaluate("localStorage.getItem('zeref-pending-teacher-v1')")
+  page.select_option("#provider-catalog","other:4b")
+  assert page.input_value("#provider-model")=="other:4b"
+  page.select_option("#provider-select","ollama-gateway")
+  assert page.input_value("#provider-endpoint")=="https://teacher.test"
+  assert page.input_value("#provider-model")=="fixture-teacher:2"
+  page.select_option("#provider-select","ollama-byok-relay")
+  assert page.input_value("#provider-model")=="other:4b"
+  assert page.evaluate("window.__zerefLocalModel?.active!==true")
   assert page.evaluate("window.__cloudDeviceDocument===true")
   print("DEVICE_STUDY_BROWSER",json.dumps({"proposal":proposal,"consented":True,"revoked":True,"providerFixtureQueued":True,"physicalDevice":False,"noReload":True}),flush=True)
   browser.close()

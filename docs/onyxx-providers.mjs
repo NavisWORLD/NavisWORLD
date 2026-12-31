@@ -20,6 +20,7 @@
 // resident set; it never claims to be the model's tokenizer.
 
 export const PROVIDER_SETTINGS_KEY = 'zeref.providers.v1';
+export const PROVIDER_PROFILES_KEY = 'zeref.providerProfiles.v1';
 export const PROVIDER_KEYS_KEY = 'zeref.providerKeys.v1';
 export const PROVIDER_CHECKPOINT_KEY = 'zeref.providerCheckpoint.v1';
 
@@ -47,7 +48,7 @@ export const PROVIDERS = Object.freeze([
   Object.freeze({
     id: 'ollama-byok-relay', label: 'Ollama Cloud via trusted BYOK relay',
     kind: 'ollama', needsKey: true, defaultEndpoint: 'https://zeref-ollama-relay.pheras-king.workers.dev', defaultModel: 'gemma4:31b',
-    note: 'The default HTTPS relay is operated by NavisWORLD on Cloudflare, with Gemma4 enabled. You may choose your own trusted relay instead. Your own Ollama Cloud key is sent to the selected relay for this request, then to Ollama; account quota or fees apply. No shared key or conversation/sensor history is sent; only the public lesson you type. Enter your own key explicitly.',
+    note: 'The default HTTPS relay is operated by NavisWORLD on Cloudflare, with the official cloud catalog available. Listing does not establish free inference or access to a model. You may choose your own trusted relay instead. Your own Ollama Cloud key is sent to the selected relay for this request, then to Ollama; account quota or fees apply. No shared key or conversation/sensor history is sent; only the public lesson you type. Enter your own key explicitly.',
   }),
   Object.freeze({
     id: 'openai-compatible', label: 'OpenAI-compatible API (my API key)',
@@ -82,6 +83,23 @@ export function loadProviderSettings(storage) {
   } catch { return defaultProviderSettings(); }
 }
 
+// One explicit profile per supported provider, preserving its endpoint
+// and selected tag on switching. No account discovery or credential copying.
+export function loadProviderProfile(storage, providerId) {
+  const p = providerById(providerId);
+  const current = loadProviderSettings(storage);
+  if (current.providerId === p.id) return current;
+  try {
+    const all = JSON.parse(storage.getItem(PROVIDER_PROFILES_KEY) || '{}');
+    const v = all?.[p.id];
+    if (v && typeof v === 'object') return {
+      providerId: p.id, endpoint: String(v.endpoint || '').slice(0,300),
+      model: String(v.model || '').slice(0,200),
+    };
+  } catch {}
+  return {providerId:p.id,endpoint:p.defaultEndpoint,model:p.defaultModel||''};
+}
+
 export function saveProviderSettings(storage, settings) {
   const p = providerById(settings.providerId);
   const clean = {
@@ -89,6 +107,10 @@ export function saveProviderSettings(storage, settings) {
     endpoint: String(settings.endpoint || '').slice(0, 300),
     model: String(settings.model || '').slice(0, 200),
   };
+  let profiles={};
+  try { profiles=JSON.parse(storage.getItem(PROVIDER_PROFILES_KEY)||'{}')||{}; } catch {}
+  profiles[p.id]=clean;
+  storage.setItem(PROVIDER_PROFILES_KEY,JSON.stringify(profiles));
   storage.setItem(PROVIDER_SETTINGS_KEY, JSON.stringify(clean));
   return clean;
 }
@@ -231,17 +253,25 @@ export function listModelsRequest(settings, key) {
   return null;
 }
 
-export function parseModelList(settings, body) {
+const MODEL_TAG=/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$/;
+const PRIVATE_LESSON=/\[key hidden\]|\b(?:password|api[_ -]?key|bearer token|secret key)\b|\b(?:ghp_|github_pat_|sk-)[a-z0-9_-]{8,}|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|https?:\/\/|-----BEGIN/i;
+export function parseModelList(settings, body, key='') {
   const p = providerById(settings.providerId);
-  if (p.kind === 'ollama') {
-    return (body && Array.isArray(body.models) ? body.models : [])
-      .map((m) => String(m.name || m.model || '')).filter(Boolean);
-  }
-  if (p.kind === 'openai') {
-    return (body && Array.isArray(body.data) ? body.data : [])
-      .map((m) => String(m.id || '')).filter(Boolean);
-  }
-  return [];
+  const rows=p.kind==='ollama'?body?.models:p.kind==='openai'?body?.data:null;
+  if(!Array.isArray(rows))return [];
+  return [...new Set(rows.map(m=>p.kind==='ollama'?m?.name||m?.model:m?.id)
+    .filter(m=>typeof m==='string'&&MODEL_TAG.test(m)&&!PRIVATE_LESSON.test(m)&&(!key||!m.includes(key))))].slice(0,512);
+}
+export function exactCatalogSelection(models, requested) {
+  if(models.includes(requested))return requested;
+  // Only resolve a unique, exact family alias. Never choose arbitrary
+  // paid models or silently select between multiple sizes.
+  const matches=models.filter(m=>m.split(':')[0]===requested);
+  return matches.length===1?matches[0]:'';
+}
+export function publicLessonEligible(prompt,key='') {
+  const p=String(prompt||'').trim();
+  return !!p&&[...p].length<=500&&!PRIVATE_LESSON.test(p)&&(!key||!p.includes(key));
 }
 
 export function generateRequest(settings, key, model, messages, mode = 'resident') {
@@ -353,9 +383,17 @@ export async function listModels(settings, key, opts = {}) {
   if (!req) return [];
   const fetchImpl = opts.fetchImpl || fetch;
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
-  let res;try{res=await fetchImpl(req.url,{...req.init,signal:controller.signal});}finally{clearTimeout(timer)}
-  if (!res.ok) {const error=new Error('Provider answered HTTP '+res.status+' listing models');error.httpStatus=res.status;throw error;}
-  return parseModelList(settings, await res.json());
+  try {
+    const res=await fetchImpl(req.url,{...req.init,signal:controller.signal});
+    if (!res.ok) {const error=new Error('Provider answered HTTP '+res.status+' listing models');error.httpStatus=res.status;throw error;}
+    // Keep untrusted model catalogs bounded on mobile, including body time.
+    const reader=res.body?.getReader?.();
+    if(!reader)return [];
+    const decoder=new TextDecoder();let raw='',bytes=0;
+    try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>262144){await reader.cancel();throw Error('Provider catalog exceeded bounded preview');}raw+=decoder.decode(value,{stream:true});}}
+    finally{reader.releaseLock();}
+    return parseModelList(settings,JSON.parse(raw+decoder.decode()),key);
+  }finally{clearTimeout(timer);}
 }
 
 // A browser TypeError cannot by itself establish bad credentials. Ollama's
@@ -386,6 +424,17 @@ export function providerLessonCandidate(settings,prompt,text){
 if (typeof document !== 'undefined') {
   const $ = (id) => document.getElementById(id);
   const storage = window.localStorage;
+  // Provider controls are created in the existing lazy Settings module,
+  // not in the initial chat DOM. No weights or catalog calls on wake.
+  if($('provider-model')&&!$('provider-catalog')){
+    const catalog=document.createElement('select');
+    catalog.id='provider-catalog';catalog.setAttribute('aria-label','Listed provider models');
+    $('provider-model').after(catalog);
+    const label=document.createElement('label');label.id='provider-charge-row';label.className='small';
+    const confirm=document.createElement('input');confirm.type='checkbox';confirm.id='provider-charge';
+    label.append(confirm,document.createTextNode(' I understand this teacher request may use my provider credits.'));
+    $('provider-prompt').parentElement.before(label);
+  }
   let settings = loadProviderSettings(storage);
   const els = {
     select: $('provider-select'), endpoint: $('provider-endpoint'),
@@ -394,9 +443,13 @@ if (typeof document !== 'undefined') {
     model: $('provider-model'), test: $('provider-test'),
     clearKey: $('provider-clear-key'), ask: $('provider-ask'),
     prompt: $('provider-prompt'), reply: $('provider-reply'),
-    cancel: $('provider-cancel'),
+    cancel: $('provider-cancel'), catalog: $('provider-catalog'),
+    charge: $('provider-charge'), chargeRow: $('provider-charge-row'),
   };
   if (els.select) {
+    let listed=[], catalogEpoch=0;
+    const resetCatalog=()=>{listed=[];catalogEpoch++;if(els.catalog){els.catalog.replaceChildren(new Option('List models first',''));els.catalog.disabled=true;}if(els.charge)els.charge.checked=false;};
+    const showCatalog=()=>{if(!els.catalog)return;els.catalog.replaceChildren(new Option('Choose an exact model tag',''),...listed.map(m=>new Option(m,m)));els.catalog.disabled=!listed.length;els.catalog.value=listed.includes(settings.model)?settings.model:'';};
     for (const p of PROVIDERS) {
       const o = document.createElement('option');
       o.value = p.id; o.textContent = p.label;
@@ -410,9 +463,12 @@ if (typeof document !== 'undefined') {
       els.keyRow.hidden = !p.needsKey && p.id !== 'custom';
       els.key.value = loadProviderKey(storage, p.id, settings.endpoint) ? 'saved-on-this-device' : '';
       els.key.placeholder = p.id==='ollama-gateway'?'Separate gateway token':p.id==='ollama-byok-relay'?'Your own Ollama API key':p.needsKey ? 'Paste your API key' : 'API key (optional)';
-      els.note.textContent = p.note
+      els.note.textContent = p.note + (p.kind!=='local'?' Remote teachers run without downloading their model on this device. Zeref remains the native speaker. Only the public lesson you enter is sent.':'')
         + (p.id==='ollama-gateway'?' The gateway token stays on this device and is sent only to your selected gateway. Clear it any time.':p.id==='ollama-byok-relay'?' Saved separately from the direct-cloud key, bound to this relay origin. Clear it any time.':' Your key is stored only in this browser on this device, sent only to the provider you chose, never in a web address, never logged. Clear it any time.');
       els.model.value = settings.model || '';
+      if(els.chargeRow)els.chargeRow.hidden=p.kind==='local';
+      if(els.catalog)els.catalog.hidden=p.kind==='local';
+      showCatalog();
     };
     const persist = () => {
       settings = saveProviderSettings(storage, {
@@ -421,20 +477,25 @@ if (typeof document !== 'undefined') {
         model: els.model.value.trim(),
       });
     };
-    els.select.addEventListener('change', () => {const p=providerById(els.select.value);settings=saveProviderSettings(storage,{providerId:p.id,endpoint:p.defaultEndpoint,model:p.defaultModel||''});render();});
-    els.endpoint.addEventListener('change', () => {persist();render();});
-    els.model.addEventListener('change', persist);
+    els.select.addEventListener('change', () => {
+      saveProviderSettings(storage,settings);
+      settings=saveProviderSettings(storage,loadProviderProfile(storage,els.select.value));
+      resetCatalog();render();els.status.textContent='Select Test to list this provider’s models. No model is loaded automatically.';
+    });
+    els.endpoint.addEventListener('change', () => {persist();resetCatalog();render();});
+    els.model.addEventListener('change',()=>{persist();showCatalog();if(els.charge)els.charge.checked=false;});
+    els.catalog?.addEventListener('change',()=>{if(listed.includes(els.catalog.value)){els.model.value=els.catalog.value;persist();if(els.charge)els.charge.checked=false;}});
     els.key.addEventListener('change', () => {
       const v = els.key.value.trim();
       if (v && v !== 'saved-on-this-device') {
         saveProviderKey(storage, settings.providerId, v, settings.endpoint);
-        els.status.textContent = 'Key saved on this device only.';
+        resetCatalog();els.status.textContent = 'Key saved on this device only.';
         render();
       }
     });
     els.clearKey.addEventListener('click', () => {
       saveProviderKey(storage, settings.providerId, '');
-      els.status.textContent = 'Key cleared from this device.';
+      resetCatalog();els.status.textContent = 'Key cleared from this device.';
       render();
     });
     els.test.addEventListener('click', async () => {
@@ -445,16 +506,22 @@ if (typeof document !== 'undefined') {
         els.status.textContent = 'Local free models need no key. Pick one in the Models tab; SmolLM2 runs on this device.';
         return;
       }
-      if(['ollama-gateway','ollama-byok-relay'].includes(settings.providerId)&&!loadProviderKey(storage,settings.providerId,settings.endpoint)){els.status.textContent=settings.providerId==='ollama-gateway'?'Enter your separate gateway token first.':'Enter your own Ollama key only for this trusted BYOK relay.';return;}
+      if(providerById(settings.providerId).needsKey&&!loadProviderKey(storage,settings.providerId,settings.endpoint)){els.status.textContent=settings.providerId==='ollama-gateway'?'Enter your separate gateway token first.':settings.providerId==='ollama-byok-relay'?'Enter your own Ollama key only for this trusted BYOK relay.':'Enter your own provider key first.';return;}
+      resetCatalog();
+      const snapshot={...settings}, epoch=++catalogEpoch;
       els.status.textContent = 'Asking the provider for its model list...';
       try {
-        const models = await listModels(settings, loadProviderKey(storage, settings.providerId, settings.endpoint));
+        const models = await listModels(snapshot, loadProviderKey(storage,snapshot.providerId,snapshot.endpoint));
+        if(epoch!==catalogEpoch)return;
+        listed=models;
+        const exact=exactCatalogSelection(models,settings.model);
+        if(exact){els.model.value=exact;persist();}
+        showCatalog();
         els.status.textContent = models.length
-          ? 'Connected. ' + models.length + ' models: ' + models.slice(0, 12).join(', ') + (models.length > 12 ? ', and more' : '')
+          ? 'Connected. '+models.length+' models listed. Pick an exact tag above. Catalog listing does not verify key, free usage or generation.'
           : 'Connected, but the provider listed no models.';
-        if (models.length && !settings.model) { els.model.value = models[0]; persist(); }
       } catch (e) {
-        els.status.textContent = describeProviderFailure(settings,e);
+        if(epoch===catalogEpoch){resetCatalog();els.status.textContent = describeProviderFailure(snapshot,e);}
       }
     });
     els.ask.addEventListener('click', async () => {
@@ -462,15 +529,20 @@ if (typeof document !== 'undefined') {
       const problem = validateEndpoint(settings);
       if (problem) { els.status.textContent = problem; return; }
       if (providerById(settings.providerId).kind==='local'){els.status.textContent='Pick a free local teacher in the model shelf.';return;}
-      if(['ollama-gateway','ollama-byok-relay'].includes(settings.providerId)&&!loadProviderKey(storage,settings.providerId,settings.endpoint)){els.status.textContent=settings.providerId==='ollama-gateway'?'Enter your separate gateway token first.':'Enter your own Ollama key only for this trusted BYOK relay.';return;}
+      if(providerById(settings.providerId).needsKey&&!loadProviderKey(storage,settings.providerId,settings.endpoint)){els.status.textContent=settings.providerId==='ollama-gateway'?'Enter your separate gateway token first.':settings.providerId==='ollama-byok-relay'?'Enter your own Ollama key only for this trusted BYOK relay.':'Enter your own provider key first.';return;}
       if (!settings.model) { els.status.textContent = 'Add a model name first, or test the connection to list models.'; return; }
+      if(listed.length&&!listed.includes(settings.model)){els.status.textContent='Choose the exact model tag from the list first.';return;}
+      if(settings.providerId==='ollama-byok-relay'&&!listed.includes(settings.model)){els.status.textContent='Test the connection and choose a catalog model first.';return;}
+      if(!els.charge?.checked){els.status.textContent='Confirm this request may use your provider credits, or use a free local teacher.';return;}
       const prompt = els.prompt.value.trim();
-      if (!prompt) { els.status.textContent = 'Write a test prompt first.'; return; }
+      const selectedKey=loadProviderKey(storage,settings.providerId,settings.endpoint);
+      if(!publicLessonEligible(prompt,selectedKey)){els.status.textContent='Enter one public educational question without private data or keys.';return;}
       if (window.__zerefPeakBusy) { els.status.textContent = 'Another model is loading or answering right now. One generation at a time on this device; try again when it finishes.'; return; }
       els.reply.textContent = '';
       els.status.textContent = 'Generating, one reply at a time. Context is folded to a bounded resident set first.';
       const requestSettings={...settings};
-      const requestKey=loadProviderKey(storage,requestSettings.providerId,requestSettings.endpoint);
+      const requestKey=selectedKey;
+      els.charge.checked=false;
       if (window.__zerefSetPeakBusy) window.__zerefSetPeakBusy(true);
       try {
         const out = await generate(requestSettings, requestKey,
@@ -488,6 +560,6 @@ if (typeof document !== 'undefined') {
       }
     });
     els.cancel.addEventListener('click', () => cancelGeneration());
-    render();
+    resetCatalog();render();
   }
 }
