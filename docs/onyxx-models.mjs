@@ -854,11 +854,40 @@ function renderMouth() {
   }
 }
 
+// Remote teacher entry in the same shelf as resident models. It is
+// generated lazily and uses the existing configured BYOK control directly.
+const CLOUD_SHELF_PROVIDER='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok4-shelf';
+function refreshCloudShelfCard(){
+  const card=$('cloud-mode-card');if(!card)return;
+  const state=window.__zerefCloudShelfState?.()||{};
+  card.querySelector('.cloud-mode-status').textContent=state.active
+    ? 'Cloud mode active · '+(state.model||'selected model')+' · teacher behind glass.'
+    : state.ready?'Cloud connection listed · '+state.model+' · ready to enable (inference access not yet verified).'
+      : 'Cloud mode off · connect your own Ollama account and choose an exact model.';
+  card.querySelector('button').textContent=state.active?'Stop cloud mode':'Load cloud mode';
+}
+window.addEventListener('zeref-cloud-teacher-changed',refreshCloudShelfCard);
+function makeCloudShelfCard(){
+  const card=document.createElement('article');card.className='model-card';card.id='cloud-mode-card';
+  const title=document.createElement('h3');title.textContent='Ollama Cloud teacher';
+  const status=document.createElement('p');status.className='model-mode cloud-mode-status';status.setAttribute('role','status');
+  const detail=document.createElement('p');detail.textContent='Remote help, no helper weight download. Load enables one teacher request for each eligible Talk/Call message; only the current message is sent, private-looking or long messages stay local. Your Ollama account limits or credits apply. Zeref’s own mouth writes the reply.';
+  const button=document.createElement('button');button.type='button';button.className='brain-go';button.textContent='Load cloud mode';
+  button.addEventListener('click',async()=>{
+    button.disabled=true;
+    try{await import(CLOUD_SHELF_PROVIDER);window.__zerefCloudShelfAction?.();}
+    catch{status.textContent='Cloud settings unavailable. Open Advanced: Model connections to configure.';}
+    finally{button.disabled=false;refreshCloudShelfCard();}
+  });
+  card.append(title,status,detail,button);return card;
+}
+
 function renderShelf() {
   const grid = $('models-grid');
   if (!grid) return;
   grid.replaceChildren();
   grid.setAttribute('aria-busy', 'false');
+  grid.append(makeCloudShelfCard());refreshCloudShelfCard();
   const checkpoint = readCheckpoint();
   modelShelfOrder(SHELF, deviceProfile()).forEach((m) => {
     const card = document.createElement('article');

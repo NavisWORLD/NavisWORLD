@@ -602,7 +602,7 @@ if (typeof document !== 'undefined') {
         listed=models;
         const exact=exactCatalogSelection(models,settings.model);
         if(exact){els.model.value=exact;persist();}
-        showCatalog();
+        showCatalog();notifyTurnTeacher();
         els.status.textContent = models.length
           ? 'Connected. '+models.length+' models listed. Pick an exact tag above. Catalog listing does not verify key, free usage or generation.'
           : 'Connected, but the provider listed no models.';
@@ -645,7 +645,31 @@ if (typeof document !== 'undefined') {
         if (window.__zerefSetPeakBusy) window.__zerefSetPeakBusy(false);
       }
     });
+    // Model shelf uses the very same provider/settings/consent lane.
+    // No remote model weights or inference are started by this control.
+    window.__zerefCloudShelfState=()=>{
+      const active=configuredTurnTeacher(storage);
+      return {active:active?.providerId==='ollama-byok-relay',
+        ready:settings.providerId==='ollama-byok-relay'&&listed.includes(settings.model)&&!!loadProviderKey(storage,settings.providerId,settings.endpoint),
+        model:settings.providerId==='ollama-byok-relay'?settings.model:''};
+    };
+    window.__zerefCloudShelfAction=()=>{
+      const state=window.__zerefCloudShelfState();
+      if(state.active){els.turnTeacher.checked=false;els.turnTeacher.dispatchEvent(new Event('change'));return 'off';}
+      if(state.ready){
+        // The shelf card discloses the same recurring credit and privacy
+        // terms as the checkbox; explicit Load runs that same handler.
+        els.turnTeacher.checked=true;els.turnTeacher.dispatchEvent(new Event('change'));return configuredTurnTeacher(storage)?'enabled':'configure';
+      }
+      if(settings.providerId!=='ollama-byok-relay'){
+        els.select.value='ollama-byok-relay';els.select.dispatchEvent(new Event('change'));
+      }
+      const detail=$('advanced-providers');if(detail)detail.open=true;
+      els.status.textContent='Choose your cloud model and test connection first. Then Load cloud mode or enable the Talk/Call teacher switch.';
+      els.test.scrollIntoView({block:'center',behavior:'smooth'});els.test.focus({preventScroll:true});
+      return 'configure';
+    };
     els.cancel.addEventListener('click', () => cancelGeneration());
-    resetCatalog();render();
+    resetCatalog();render();notifyTurnTeacher();
   }
 }
