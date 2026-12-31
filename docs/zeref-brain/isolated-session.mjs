@@ -1,6 +1,6 @@
 // A dedicated worker makes session teardown a realm teardown, not just
 // ORT release in a long-lived page whose WebAssembly.Memory cannot shrink.
-export async function createIsolatedSession(bytes,options,{signal,workerFactory=()=>new Worker(new URL('./session-worker.mjs',import.meta.url),{type:'module'}),split=null}={}){
+export async function createIsolatedSession(bytes,options,{signal,workerFactory=()=>new Worker(new URL('./session-worker.mjs?v=hf-split-live1',import.meta.url),{type:'module'}),split=null}={}){
  const worker=workerFactory(), pending=new Map(), owner=Symbol('session');
  let next=1,closed=false,tail=Promise.resolve();
  const close=(reason)=>{if(closed)return;closed=true;worker.terminate();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error(reason))}pending.clear()};
@@ -59,10 +59,14 @@ export async function createIsolatedSession(bytes,options,{signal,workerFactory=
 }
 
 
-// Explicit shadow opener. No existing Talk load path selects this. The caller
-// supplies one already verified graph aggregate at a time.
+// Explicit alternate opener. A validated release or isolated shadow fixture
+// supplies one verified graph aggregate at a time.
 export function createIsolatedSplitSession(spec,loadGraph,options,opts={}){
- if(spec?.schema!=='zeref-hf-split-worker-shadow/v1'||spec.shadowOnly!==true||typeof loadGraph!=='function')
-  throw Error('HF split shadow contract required');
+ const shadow=spec?.schema==='zeref-hf-split-worker-shadow/v1'&&spec.shadowOnly===true;
+ const live=spec?.schema==='zeref-hf-split-worker/v1'&&spec.shadowOnly===false&&
+  /^[0-9a-f]{64}$/.test(spec.proof_sha256||'')&&Number.isInteger(spec.training_steps)&&
+  spec.release_tag===`zeref-hf-split-${spec.training_steps}-${String(spec.checkpoint_sha256||'').slice(0,12)}`;
+ if((!shadow&&!live)||typeof loadGraph!=='function')
+  throw Error('HF split shadow or verified release contract required');
  return createIsolatedSession(null,options,{...opts,split:{spec,loadGraph}});
 }

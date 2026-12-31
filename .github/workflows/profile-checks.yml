@@ -170,6 +170,14 @@ jobs:
           assert hashlib.sha256(tok).hexdigest() == manifest["tokenizer"]["sha256"], "tokenizer SHA mismatch"
           print(f"Verified release {tag}, ONNX SHA {manifest['onnx']['sha256']}, parity 9/9 reference")
           PY
+      - name: HF alternate manifest and placement integrity
+        run: |
+          node --test scripts/test_hf_split_manifest.mjs
+          python scripts/test_hf_split_place.py
+      - name: Verify actual current optional HF native Talk route
+        run: |
+          python scripts/fetch_hf_split_activation.py
+          python scripts/test_hf_split_activation.py
       - name: Actual pinned numeric device source controls
         run: node scripts/probe_live_device_sources_actual.mjs
       - name: Actual pinned context survival and verbatim copy controls

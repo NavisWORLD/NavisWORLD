@@ -1,0 +1,79 @@
+name: Zeref verified alternate HF split placement
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zeref-hf-split-place.yml'
+      - 'scripts/verify_hf_split_place.py'
+permissions:
+  contents: write
+concurrency:
+  group: zeref-brain-place
+  cancel-in-progress: false
+jobs:
+  place:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check current exact pin and verified alternate release
+        id: check
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/hf-place
+          curl -fsSL --retry 3 -o build/hf-place/pin.json https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json
+          TAG=$(python - <<'PY'
+          import json
+          p=json.load(open('build/hf-place/pin.json'))
+          print(f"zeref-hf-split-{p['training_steps']}-{p['checkpoint_sha256'][:12]}")
+          PY
+          )
+          if ! python - <<'PY_CHECK'
+          import json,sys
+          p=json.load(open('build/hf-place/pin.json'));b=json.load(open('docs/zeref-brain/manifest.json'))['provenance']
+          sys.exit(0 if (p['training_steps'],p['checkpoint_sha256'])==(b['training_steps'],b['checkpoint_sha256']) else 1)
+          PY_CHECK
+          then echo "Normal pin placement not current; alternate remains disabled.";echo "action=pending" >> "$GITHUB_OUTPUT";exit 0;fi
+          BASE="https://github.com/NavisWORLD/The-beast-box-/releases/download/$TAG"
+          code=$(curl -sSL --retry 3 --max-time 60 -o build/hf-place/manifest.json -w '%{http_code}' "$BASE/manifest.json")
+          if [ "$code" = 404 ]; then echo "No alternate release for exact current pin; normal mouth unchanged.";echo "action=pending" >> "$GITHUB_OUTPUT";exit 0;fi
+          [ "$code" = 200 ] || { echo "Unexpected release HTTP $code";exit 1; }
+          python scripts/verify_hf_split_place.py files build/hf-place/manifest.json build/hf-place/pin.json docs/zeref-brain/manifest.json > build/hf-place/files.txt
+          if python scripts/verify_hf_split_place.py verify docs/zeref-brain/hf-split build/hf-place/manifest.json build/hf-place/pin.json docs/zeref-brain/manifest.json; then
+            echo "Already placed and verified.";echo "action=already" >> "$GITHUB_OUTPUT";exit 0
+          fi
+          echo "action=place" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Download and verify exact alternate chunks
+        if: steps.check.outputs.action == 'place'
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/hf-place/release
+          BASE="https://github.com/NavisWORLD/The-beast-box-/releases/download/${{ steps.check.outputs.tag }}"
+          while IFS= read -r name; do
+            curl -fsSL --retry 3 -o "build/hf-place/release/$name" "$BASE/$name"
+          done < build/hf-place/files.txt
+          python scripts/verify_hf_split_place.py verify build/hf-place/release build/hf-place/manifest.json build/hf-place/pin.json docs/zeref-brain/manifest.json
+      - name: Place only alternate manifest-listed files, preserve canonical brain
+        if: steps.check.outputs.action == 'place'
+        run: |
+          set -Eeuo pipefail
+          mkdir -p docs/zeref-brain/hf-split
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          while IFS= read -r name; do
+            cp -- "build/hf-place/release/$name" "docs/zeref-brain/hf-split/$name"
+            git add -- "docs/zeref-brain/hf-split/$name"
+          done < build/hf-place/files.txt
+          git diff --cached --quiet && exit 0
+          git commit -m "zeref: place verified alternate HF split ${{ steps.check.outputs.tag }}"
+          git pull --rebase origin main
+          # Fail closed if normal pin advanced while fetching assets.
+          curl -fsSL --retry 3 -o build/hf-place/pin-current.json https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json
+          python scripts/verify_hf_split_place.py verify docs/zeref-brain/hf-split build/hf-place/manifest.json build/hf-place/pin-current.json docs/zeref-brain/manifest.json
+          git push origin HEAD:main
