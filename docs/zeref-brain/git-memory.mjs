@@ -167,6 +167,34 @@ async function walkRecentEvents(db, maxScan, visit) {
   return scanned;
 }
 
+// Constant-size head readback for the live settings screen. This checks the
+// latest stored event, not the entire historical chain.
+export async function readMemoryHead() {
+  const db = await openDB();
+  try {
+    const tx = db.transaction([META, EVENTS], 'readonly');
+    const done = txDone(tx);
+    const result = new Promise((resolve, reject) => {
+      const head = tx.objectStore(META).get('head');
+      head.onerror = () => reject(head.error);
+      head.onsuccess = () => {
+        const meta = head.result;
+        if (!meta) { resolve(null); return; }
+        const req = tx.objectStore(EVENTS).get(meta.hash);
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => resolve({meta, row:req.result});
+      };
+    });
+    const [found] = await Promise.all([result, done]);
+    if (!found) return {sequence:0,head:GENESIS,verified:true};
+    if (!found.row) throw new Error('memory head event missing');
+    const {hash,...row} = found.row;
+    if (row.identity !== IDENTITY || found.meta.sequence !== row.sequence ||
+        found.meta.hash !== hash || await sha256(row) !== hash) throw new Error('memory head readback mismatch');
+    return {sequence:row.sequence,head:hash,verified:true};
+  } finally { db.close(); }
+}
+
 export async function readMemoryEvents() {
   const db = await openDB();
   try {
