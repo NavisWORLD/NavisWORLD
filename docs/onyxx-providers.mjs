@@ -52,6 +52,11 @@ export const PROVIDERS = Object.freeze([
     note: 'The default HTTPS relay is operated by NavisWORLD on Cloudflare, with the official cloud catalog available. Listing does not establish free inference or access to a model. You may choose your own trusted relay instead. Your own Ollama Cloud key is sent to the selected relay for this request, then to Ollama; account quota or fees apply. No shared key or conversation/sensor history is sent; only the public lesson you type. Enter your own key explicitly.',
   }),
   Object.freeze({
+    id: 'cloudflare-workers-ai', label: 'Cloudflare Workers AI (my free-plan account)',
+    kind: 'openai', needsKey: true, defaultEndpoint: 'https://zeref-workers-ai-relay.pheras-king.workers.dev/accounts/ACCOUNT_ID', defaultModel: '@cf/google/gemma-4-26b-a4b-it',
+    note: 'Workers Free includes 10,000 neurons daily; the account must be on Workers Free for zero-cost inference. Replace ACCOUNT_ID in the address with your Cloudflare account ID and use your own account-scoped Workers AI API token. This trusted NavisWORLD relay sends only the current public lesson and your token to Cloudflare. No shared inference key or quota. Paid accounts may incur charges.',
+  }),
+  Object.freeze({
     id: 'openai-compatible', label: 'OpenAI-compatible API (my API key)',
     kind: 'openai', needsKey: true, defaultEndpoint: 'https://api.openai.com/v1',
     note: 'Any service speaking the OpenAI chat format. Your key, your account, your bill if it has one.',
@@ -127,7 +132,7 @@ export function saveProviderSettings(storage, settings) {
 // there; the user must paste it again for the new host on purpose.
 function keyOrigin(providerId, endpoint) {
   const raw = String(endpoint || '').trim() || providerById(providerId).defaultEndpoint || '';
-  try { return new URL(raw).origin; } catch { return ''; }
+  try { const url=new URL(raw);return providerId==='cloudflare-workers-ai'?url.origin+url.pathname.replace(/\/+$/,''):url.origin; } catch { return ''; }
 }
 export function loadProviderKey(storage, providerId, endpoint) {
   try {
@@ -135,7 +140,7 @@ export function loadProviderKey(storage, providerId, endpoint) {
     const v = all && typeof all === 'object' ? all[providerId] : '';
     if (typeof v === 'string') {
       // Never migrate an unbound legacy key to a newly configured BYOK origin.
-      if (providerId === 'ollama-byok-relay') return '';
+      if (['ollama-byok-relay','cloudflare-workers-ai'].includes(providerId)) return '';
       // Legacy plain key: only for the provider default origin.
       return keyOrigin(providerId, endpoint) === keyOrigin(providerId, '') ? v : '';
     }
@@ -188,6 +193,7 @@ export function validateEndpoint(settings) {
   if (url.search || url.hash) return 'Use a base endpoint without query or fragment.';
   if(p.id==='ollama-cloud' && (url.origin!=='https://ollama.com'||url.pathname!=='/'))return 'For official Ollama Cloud use https://ollama.com; for your own gateway select My Ollama teaching gateway.';
   if(['ollama-gateway','ollama-byok-relay'].includes(p.id) && url.hostname==='ollama.com')return 'Add your own gateway address, not the official Ollama Cloud address.';
+  if(p.id==='cloudflare-workers-ai'&&(url.origin!=='https://zeref-workers-ai-relay.pheras-king.workers.dev'||!/^\/accounts\/[a-f0-9]{32}$/.test(url.pathname)))return 'Replace ACCOUNT_ID with your 32-character Cloudflare account ID in the trusted relay address.';
   if (url.username || url.password) return 'Do not put a key in the address. Use the key field.';
   return '';
 }
@@ -262,7 +268,7 @@ export function listModelsRequest(settings, key) {
   return null;
 }
 
-const MODEL_TAG=/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$/;
+const MODEL_TAG=/^(?:@cf\/)?[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$/;
 const PRIVATE_LESSON=/\[key hidden\]|\b(?:password|api[_ -]?key|bearer token|secret key)\b|\b(?:ghp_|github_pat_|sk-)[a-z0-9_-]{8,}|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|https?:\/\/|-----BEGIN/i;
 export function parseModelList(settings, body, key='') {
   const p = providerById(settings.providerId);
@@ -547,7 +553,7 @@ export function providerLessonCandidate(settings,prompt,text){
   const provider=providerById(settings.providerId),model=String(settings.model||'').trim();
   const question=String(prompt||'').trim(),answer=String(text||'').trim();
   const privatePattern=/\[key hidden\]|\b(?:password|api[_ -]?key|bearer token|secret key)\b|\b(?:ghp_|github_pat_|sk-)[a-z0-9_-]{8,}|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|https?:\/\/|-----BEGIN/i;
-  if(provider.kind==='local'||!/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$/.test(model)||!question||question.length>500||answer.length<12||answer.length>4000||privatePattern.test(model+' '+question+' '+answer))return null;
+  if(provider.kind==='local'||!MODEL_TAG.test(model)||!question||question.length>500||answer.length<12||answer.length>4000||privatePattern.test(model+' '+question+' '+answer))return null;
   return {schema:'zeref-provider-lesson-candidate/v1',label:'TEACHER_NOT_BEAST_VOICE',trainingStatus:'candidate_not_trained',providerId:provider.id,model,prompt:question,candidate:answer,at:new Date().toISOString(),scope:'local device only'};
 }
 
@@ -584,8 +590,9 @@ if (typeof document !== 'undefined') {
     turnTeacher:$('provider-turn-teacher'),turnTeacherRow:$('provider-turn-teacher-row'),
   };
   if (els.select) {
-    let listed=[], catalogEpoch=0;
-    const resetCatalog=()=>{listed=[];catalogEpoch++;if(els.catalog){els.catalog.replaceChildren(new Option('List models first',''));els.catalog.disabled=true;}if(els.charge)els.charge.checked=false;};
+    let listed=[], catalogEpoch=0, cfVerified=null;
+    const cloudflareVerified=()=>cfVerified?.endpoint===resolveEndpoint(settings)&&cfVerified?.model===settings.model&&cfVerified?.key===loadProviderKey(storage,settings.providerId,settings.endpoint);
+    const resetCatalog=()=>{listed=[];cfVerified=null;catalogEpoch++;if(els.catalog){els.catalog.replaceChildren(new Option('List models first',''));els.catalog.disabled=true;}if(els.charge)els.charge.checked=false;};
     const syncTurnCheckbox=()=>{const active=configuredTurnTeacher(storage);if(els.turnTeacher)els.turnTeacher.checked=!!active&&active.providerId===settings.providerId&&active.endpoint===resolveEndpoint(settings)&&active.model===settings.model;};
     const showCatalog=()=>{if(!els.catalog)return;els.catalog.replaceChildren(new Option('Choose an exact model tag',''),...listed.map(m=>new Option(m,m)));els.catalog.disabled=!listed.length;els.catalog.value=listed.includes(settings.model)?settings.model:'';};
     for (const p of PROVIDERS) {
@@ -601,7 +608,7 @@ if (typeof document !== 'undefined') {
       els.keyRow.hidden = !p.needsKey && p.id !== 'custom';
       els.key.value = '';
       const keySaved=!!loadProviderKey(storage,p.id,settings.endpoint);
-      els.key.placeholder = keySaved?'Key saved · paste to replace':p.id==='ollama-gateway'?'Separate gateway token':p.id==='ollama-byok-relay'?'Your own Ollama API key':p.needsKey ? 'Paste your API key' : 'API key (optional)';
+      els.key.placeholder = keySaved?'Key saved · paste to replace':p.id==='ollama-gateway'?'Separate gateway token':p.id==='ollama-byok-relay'?'Your own Ollama API key':p.id==='cloudflare-workers-ai'?'Your scoped Cloudflare Workers AI token':p.needsKey ? 'Paste your API key' : 'API key (optional)';
       els.note.textContent = p.note + (p.kind!=='local'?' Remote teachers run without downloading their model on this device. Zeref remains the native speaker. Only the public lesson you enter is sent.':'')
         + (p.id==='ollama-gateway'?' The gateway token stays on this device and is sent only to your selected gateway. Clear it any time.':p.id==='ollama-byok-relay'?' Saved separately from the direct-cloud key, bound to this relay origin. Clear it any time.':' Your key is stored only in this browser on this device, sent only to the provider you chose, never in a web address, never logged. Clear it any time.');
       els.model.value = settings.model || '';
@@ -635,7 +642,7 @@ if (typeof document !== 'undefined') {
       const key=raw.replace(/^Bearer +/i,'');
       if(key==='saved-on-this-device'||/^ssh-|^-----BEGIN/i.test(key)||
          !/^[\x21-\x7e]+$/.test(key)||
-         (settings.providerId==='ollama-byok-relay'&&key.length<16)){
+         (settings.providerId==='ollama-byok-relay'&&key.length<16)||(settings.providerId==='cloudflare-workers-ai'&&!/^[A-Za-z0-9_-]{20,128}$/.test(key))){
         els.status.textContent='Paste the raw API key, not a password, SSH key or saved placeholder. Nothing was sent.';return false;
       }
       if(key!==loadProviderKey(storage,settings.providerId,settings.endpoint)){
@@ -655,6 +662,7 @@ if (typeof document !== 'undefined') {
       persist();
       if(!els.turnTeacher.checked){disableTurnTeacher(storage);cancelGeneration();notifyTurnTeacher();els.status.textContent='Cloud turn teacher off. Talk stays local.';return;}
       const prior=turnTeacherStatus(storage);const resuming=prior?.state==='paused'&&prior.canResume&&prior.providerId===settings.providerId&&prior.endpoint===resolveEndpoint(settings)&&prior.model===settings.model;
+      if(settings.providerId==='cloudflare-workers-ai'&&!resuming&&!cloudflareVerified()){els.turnTeacher.checked=false;els.status.textContent='First ask one public lesson below to verify actual Cloudflare generation, then enable Talk/Call teaching.';return;}
       if((!listed.includes(settings.model)&&!resuming)||!enableTurnTeacher(storage,settings)){
         els.turnTeacher.checked=false;els.status.textContent='Test the connection, select an exact model, and enter its key before enabling turn teaching.';return;
       }
@@ -698,7 +706,7 @@ if (typeof document !== 'undefined') {
       if(providerById(settings.providerId).needsKey&&!loadProviderKey(storage,settings.providerId,settings.endpoint)){els.status.textContent=settings.providerId==='ollama-gateway'?'Enter your separate gateway token first.':settings.providerId==='ollama-byok-relay'?'Enter your own Ollama key only for this trusted BYOK relay.':'Enter your own provider key first.';return;}
       if (!settings.model) { els.status.textContent = 'Add a model name first, or test the connection to list models.'; return; }
       if(listed.length&&!listed.includes(settings.model)){els.status.textContent='Choose the exact model tag from the list first.';return;}
-      if(settings.providerId==='ollama-byok-relay'&&!listed.includes(settings.model)){els.status.textContent='Test the connection and choose a catalog model first.';return;}
+      if(['ollama-byok-relay','cloudflare-workers-ai'].includes(settings.providerId)&&!listed.includes(settings.model)){els.status.textContent='Test the connection and choose a catalog model first.';return;}
       if(!els.charge?.checked){els.status.textContent='Confirm this request may use your provider credits, or use a free local teacher.';return;}
       const prompt = els.prompt.value.trim();
       const selectedKey=loadProviderKey(storage,settings.providerId,settings.endpoint);
@@ -716,6 +724,7 @@ if (typeof document !== 'undefined') {
           { storage,mode:(/iPhone|iPad|iPod/.test(navigator.userAgent||'')?'slow':'resident'), onToken: (piece, full) => { els.status.textContent='Teacher generating behind glass · '+full.length+' characters'; } });
         els.reply.textContent = 'TEACHER_NOT_BEAST_VOICE · '+(out.text || '(empty reply)');
         const candidate=providerLessonCandidate(requestSettings,prompt,out.text);
+        if(requestSettings.providerId==='cloudflare-workers-ai'&&candidate){cfVerified={endpoint:resolveEndpoint(requestSettings),model:requestSettings.model,key:requestKey};notifyTurnTeacher();}
         const queued=candidate&&typeof window.__zerefQueueProviderTeacher==='function'?await window.__zerefQueueProviderTeacher(candidate):null;
         els.status.textContent=queued?.saved?'Teacher candidate saved locally for Zeref; not trained. '+(queued.pending?'Available for the next native turn.':'Earlier teacher candidate is still pending.'):
           'Teacher preview only; no candidate was admitted. No pinned weights changed.';
@@ -729,12 +738,15 @@ if (typeof document !== 'undefined') {
     // No remote model weights or inference are started by this control.
     window.__zerefCloudShelfState=()=>{
       const loaded=turnTeacherStatus(storage);
-      const byok=loaded?.providerId==='ollama-byok-relay'?loaded:null;
+      const byok=['ollama-byok-relay','cloudflare-workers-ai'].includes(loaded?.providerId)?loaded:null;
+      const cloudSelected=['ollama-byok-relay','cloudflare-workers-ai'].includes(settings.providerId);
       return {active:byok?.state==='active',paused:byok?.state==='paused',
         reason:byok?.reason,reasonText:byok?.reason?turnTeacherPauseText(byok.reason):'',
         canResume:byok?.canResume===true,
-        ready:settings.providerId==='ollama-byok-relay'&&listed.includes(settings.model)&&!!loadProviderKey(storage,settings.providerId,settings.endpoint),
-        model:byok?.model||(settings.providerId==='ollama-byok-relay'?settings.model:'')};
+        ready:cloudSelected&&listed.includes(settings.model)&&!!loadProviderKey(storage,settings.providerId,settings.endpoint)&&(settings.providerId!=='cloudflare-workers-ai'||cloudflareVerified()),
+        listedOnly:settings.providerId==='cloudflare-workers-ai'&&listed.includes(settings.model)&&!cloudflareVerified(),
+        providerId:byok?.providerId||(cloudSelected?settings.providerId:null),
+        model:byok?.model||(cloudSelected?settings.model:'')};
     };
     window.__zerefCloudShelfStop=()=>{disableTurnTeacher(storage);cancelGeneration();notifyTurnTeacher();};
     window.__zerefCloudShelfAction=()=>{
@@ -747,8 +759,8 @@ if (typeof document !== 'undefined') {
       if(state.ready){
         els.turnTeacher.checked=true;els.turnTeacher.dispatchEvent(new Event('change'));return configuredTurnTeacher(storage)?'enabled':'configure';
       }
-      if(settings.providerId!=='ollama-byok-relay'){
-        els.select.value='ollama-byok-relay';els.select.dispatchEvent(new Event('change'));
+      if(!['ollama-byok-relay','cloudflare-workers-ai'].includes(settings.providerId)){
+        els.select.value='cloudflare-workers-ai';els.select.dispatchEvent(new Event('change'));
       }
       const detail=$('advanced-providers');if(detail)detail.open=true;
       els.status.textContent='Choose your cloud model and test connection first. Then Load cloud mode or enable the Talk/Call teacher switch.';

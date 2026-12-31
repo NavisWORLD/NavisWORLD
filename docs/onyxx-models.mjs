@@ -856,23 +856,23 @@ function renderMouth() {
 
 // Remote teacher entry in the same shelf as resident models. It is
 // generated lazily and uses the existing configured BYOK control directly.
-const CLOUD_SHELF_PROVIDER='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2';
+const CLOUD_SHELF_PROVIDER='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1';
 function refreshCloudShelfCard(){
   const card=$('cloud-mode-card');if(!card)return;
   const state=window.__zerefCloudShelfState?.()||{};
   card.querySelector('.cloud-mode-status').textContent=state.active
     ? 'Cloud mode active · '+(state.model||'selected model')+' · teacher behind glass.'
-    : state.paused?'Cloud mode selected · '+(state.model||'')+' · paused: '+state.reasonText+'. No automatic retry.':state.ready?'Cloud connection listed · '+state.model+' · ready to enable (inference access not yet verified).'
-      : 'Cloud mode off · connect your own Ollama account and choose an exact model.';
+    : state.paused?'Cloud mode selected · '+(state.model||'')+' · paused: '+state.reasonText+'. No automatic retry.':state.ready?'Cloud connection listed · '+state.model+' · ready to enable'+(state.providerId==='cloudflare-workers-ai'?' (generation verified).':' (inference access not yet verified).'):state.listedOnly?'Cloud catalog listed · ask one public lesson in Settings to verify generation.'
+      : 'Cloud mode off · connect your own Cloudflare Workers AI or Ollama account.';
   card.querySelector('button.brain-go').textContent=state.active?'Stop cloud mode':state.paused?'Resume cloud mode':'Load cloud mode';
   card.querySelector('.cloud-mode-stop').hidden=!state.paused;
 }
 window.addEventListener('zeref-cloud-teacher-changed',refreshCloudShelfCard);
 function makeCloudShelfCard(){
   const card=document.createElement('article');card.className='model-card';card.id='cloud-mode-card';
-  const title=document.createElement('h3');title.textContent='Ollama Cloud teacher';
+  const title=document.createElement('h3');title.textContent='Cloud teacher';
   const status=document.createElement('p');status.className='model-mode cloud-mode-status';status.setAttribute('role','status');
-  const detail=document.createElement('p');detail.textContent='Remote help, no helper weight download. Load enables one teacher request for each eligible Talk/Call message; only the current message is sent, private-looking or long messages stay local. Your Ollama account limits or credits apply. Zeref’s own mouth writes the reply.';
+  const detail=document.createElement('p');detail.textContent='Remote help, no helper weight download. Load enables one teacher request for each eligible Talk/Call message; only the current message is sent, private-looking or long messages stay local. Your provider account limits or credits apply. Workers Free stops at its daily allowance. Zeref’s own mouth writes the reply.';
   const button=document.createElement('button');button.type='button';button.className='brain-go';button.textContent='Load cloud mode';
   button.addEventListener('click',async()=>{
     button.disabled=true;
