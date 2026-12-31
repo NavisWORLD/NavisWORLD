@@ -55,7 +55,9 @@ try:
   }""")
   if not plan['allowed']:
     page.locator('#brain-hf-go').click()
-    expect(page.locator('#brain-line')).to_contain_text('could not start at preflight',timeout=20000)
+    expect(page.locator('#brain-line')).to_contain_text('above this device budget',timeout=20000)
+    expect(page.locator('#brain-line')).to_contain_text('too big / unavailable')
+    assert page.evaluate("()=>window.__zerefDeviceRuntimeStatus().route")!='hf-split'
     page.click('#settings-open');page.click('#device-compute-toggle');page.click('#settings-close')
   page.locator('#brain-hf-go').click()
   expect(page.locator('#send')).to_be_enabled(timeout=180000)
