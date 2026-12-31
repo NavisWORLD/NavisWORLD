@@ -133,4 +133,14 @@ console.log('Fresh measured source normalized exactly once; invalid bounds absen
  assert.notEqual(auth.vector62[12],changed.vector62[12]);
  assert.notEqual(auth.vector62[17],changed.vector62[17]);
  assert.deepEqual(auth.vector62.slice(18),zero.vector62.slice(18),'existing absent Spark/Step slots untouched');
+ const {sampledAt:ignored,...legacySender}=sensor;
+ const oldStatus={sight:{active:true,fresh:true,picture:{at:9000,saturation:.7,motionObserved:true}},sound:{active:true,fresh:true}};
+ const old=selectFreshDeviceSenses(legacySender,null,10000,oldStatus);
+ assert.equal(old.receipt.sight.age_s,1);
+ assert.equal(old.receipt.sound.age_s,null);
+ assert.equal(old.receipt.sound.source_time_verified,false);
+ assert.equal(old.receipt.sound.source_fresh_at_use,true);
+ assert.equal(old.summary.sound.loudness,.4);
+ assert.equal(selectFreshDeviceSenses(legacySender,{label:'MEASURED',loudness:.8,pitchHz:200,updatedAt:8000},10000,oldStatus).receipt.sound.source,'opted-in Call mic window');
+ assert.equal(selectFreshDeviceSenses(legacySender,null,10000,{sight:{active:false,fresh:true},sound:{active:true,fresh:false}}).summary,null);
  console.log('Local camera/mic acquisition time, invalid/stale/revoked rejection, observation mask, source controls, genuine HER54->cond62 body changes tested; fixture only.');

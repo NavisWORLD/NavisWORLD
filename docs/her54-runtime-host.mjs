@@ -19,7 +19,7 @@ let lastTurnDeviceSenses = null;
 let senseStatusReader = null;
 let senseModulePromise = null;
 async function prepareSenseProvider() {
-  if (!senseModulePromise) senseModulePromise = import('./onyxx-sender.mjs?v=senses3-bio')
+  if (!senseModulePromise) senseModulePromise = import('./onyxx-sender.mjs?v=senses3-bio-sourceage1')
     .then(module => { senseStatusReader = module.getLocalSenseStatus || null; })
     .catch(() => { senseStatusReader = null; });
   await senseModulePromise;
