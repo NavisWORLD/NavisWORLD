@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-31T03:58:52Z",
+ "fetched_at": "2026-12-31T04:28:20Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
@@ -29,37 +29,37 @@
   }
  },
  "heartbeat": {
-  "state": "CONNECTED",
+  "state": "STALE",
   "label": "SIMULATED per-second tick, deterministic",
   "recorded_tick": 2533,
-  "xp_live": 31399.1176,
+  "xp_live": 31403.0062,
   "signals": {
-   "energy": 12.89,
-   "signal": 51.25,
-   "memory": 98.09,
-   "resonance": 87.59
+   "energy": 14.03,
+   "signal": 47.55,
+   "memory": 100,
+   "resonance": 87.29
   },
-  "batch_age_seconds": 783.0,
-  "record_age_seconds": 783.0,
-  "head_age_seconds": 319.5097360610962,
-  "lag_ticks": 0
+  "batch_age_seconds": 2584.0,
+  "record_age_seconds": 2584.0,
+  "head_age_seconds": 287.0554940700531,
+  "lag_ticks": 1
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 2533,
+  "tick": 2534,
   "stage_name": "Crescent Sovereign",
   "mood": "sleepy",
-  "place": "Echo Prism",
-  "place_tick": 2533,
-  "last_tick_at": "2026-12-31T03:40:30.901Z",
+  "place": "Violet Shard",
+  "place_tick": 2534,
+  "last_tick_at": "2026-12-31T04:21:51.424Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 94799, 49.9s old",
-  "tick": 94799,
-  "source_updated_at": "2026-12-31T03:58:03Z"
+  "label": "Rigetti SIMULATED tick 94828, 78.5s old",
+  "tick": 94828,
+  "source_updated_at": "2026-12-31T04:27:03Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
