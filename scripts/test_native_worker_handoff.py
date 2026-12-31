@@ -185,7 +185,8 @@ try:
   expect(page.locator("#log .msg.him")).to_have_count(before+1,timeout=180000)
   expect(page.locator("#log .msg.him").last.locator("details")).to_contain_text("paused-http-402",timeout=180000)
   expect(page.locator("#send")).to_be_enabled(timeout=180000)
-  assert len(teacher_posts)==2 and page.evaluate("localStorage.getItem('zeref.turnTeacher.v1')") is None
+  assert len(teacher_posts)==2 and page.evaluate("JSON.parse(localStorage.getItem('zeref.turnTeacher.v1')).pauseReason")=="http-402"
+  expect(page.locator("#mouth-chip")).to_contain_text("Cloud teacher paused")
   before=page.locator("#log .msg.him").count()
   page.locator("#msg").fill("Hello Zeref.")
   expect(page.locator("#send")).to_be_enabled(timeout=180000)

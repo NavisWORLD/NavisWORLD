@@ -856,15 +856,16 @@ function renderMouth() {
 
 // Remote teacher entry in the same shelf as resident models. It is
 // generated lazily and uses the existing configured BYOK control directly.
-const CLOUD_SHELF_PROVIDER='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok4-shelf';
+const CLOUD_SHELF_PROVIDER='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent';
 function refreshCloudShelfCard(){
   const card=$('cloud-mode-card');if(!card)return;
   const state=window.__zerefCloudShelfState?.()||{};
   card.querySelector('.cloud-mode-status').textContent=state.active
     ? 'Cloud mode active · '+(state.model||'selected model')+' · teacher behind glass.'
-    : state.ready?'Cloud connection listed · '+state.model+' · ready to enable (inference access not yet verified).'
+    : state.paused?'Cloud mode selected · '+(state.model||'')+' · paused: '+state.reasonText+'. No automatic retry.':state.ready?'Cloud connection listed · '+state.model+' · ready to enable (inference access not yet verified).'
       : 'Cloud mode off · connect your own Ollama account and choose an exact model.';
-  card.querySelector('button').textContent=state.active?'Stop cloud mode':'Load cloud mode';
+  card.querySelector('button.brain-go').textContent=state.active?'Stop cloud mode':state.paused?'Resume cloud mode':'Load cloud mode';
+  card.querySelector('.cloud-mode-stop').hidden=!state.paused;
 }
 window.addEventListener('zeref-cloud-teacher-changed',refreshCloudShelfCard);
 function makeCloudShelfCard(){
@@ -879,7 +880,9 @@ function makeCloudShelfCard(){
     catch{status.textContent='Cloud settings unavailable. Open Advanced: Model connections to configure.';}
     finally{button.disabled=false;refreshCloudShelfCard();}
   });
-  card.append(title,status,detail,button);return card;
+  const stop=document.createElement('button');stop.type='button';stop.className='link cloud-mode-stop';stop.textContent='Stop cloud mode';stop.hidden=true;
+  stop.addEventListener('click',()=>{window.__zerefCloudShelfStop?.();refreshCloudShelfCard();});
+  card.append(title,status,detail,button,stop);return card;
 }
 
 function renderShelf() {

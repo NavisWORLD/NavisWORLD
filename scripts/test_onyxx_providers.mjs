@@ -6,7 +6,7 @@ import {
   validateEndpoint, foldContext, generateRequest, listModelsRequest,
   parseModelList, parseStreamChunk, generate, redactKey, describeProviderFailure, providerLessonCandidate,
   loadProviderProfile, exactCatalogSelection, publicLessonEligible, listModels,
-  enableTurnTeacher, configuredTurnTeacher, disableTurnTeacher, assistTurn,
+  enableTurnTeacher, configuredTurnTeacher, disableTurnTeacher, assistTurn, turnTeacherStatus,
 } from '../docs/onyxx-providers.mjs';
 
 function fakeStorage() {
@@ -198,6 +198,12 @@ assert.equal(turnRequests.length,0);
 assert.ok(enableTurnTeacher(auto,cloud));
 assert.deepEqual(configuredTurnTeacher(auto),cloud);
 assert.ok(!auto.getItem('zeref.turnTeacher.v1').includes('fixture-turn-key'));
+// Browsing another provider or selecting the same tag does not Stop.
+saveProviderSettings(auto,{providerId:'custom',endpoint:'https://other.test/v1',model:'other:1'});
+assert.deepEqual(configuredTurnTeacher(auto),cloud);
+saveProviderSettings(auto,cloud);
+saveProviderKey(auto,cloud.providerId,'fixture-turn-key',cloud.endpoint);
+assert.deepEqual(configuredTurnTeacher(auto),cloud);
 const helped=await assistTurn(auto,'Explain a tree.',{turnId:'one',fetchImpl:lessonFetch});
 assert.equal(helped.status,'candidate');
 assert.equal(helped.candidate.label,'TEACHER_NOT_BEAST_VOICE');
@@ -213,13 +219,20 @@ assert.equal((await assistTurn(auto,'What is light?',{turnId:'evaluation',evalua
 assert.equal(turnRequests.length,1);
 const quota=await assistTurn(auto,'What is light?',{turnId:'two',fetchImpl:async()=>new Response('',{status:402})});
 assert.equal(quota.status,'paused-http-402');assert.equal(configuredTurnTeacher(auto),null);
-assert.equal((await assistTurn(auto,'What is light?',{turnId:'three',fetchImpl:lessonFetch})).status,'off');
+assert.equal((await assistTurn(auto,'What is light?',{turnId:'three',fetchImpl:lessonFetch})).status,'paused-http-402');
+assert.equal(turnTeacherStatus(auto).state,'paused');
+assert.equal(turnTeacherStatus(auto).model,cloud.model);
+assert.equal(turnTeacherStatus(auto).canResume,true);
+assert.equal(turnRequests.length,1);
 assert.ok(enableTurnTeacher(auto,cloud));
 saveProviderKey(auto,cloud.providerId,'new-fixture-key',cloud.endpoint);
 assert.equal(configuredTurnTeacher(auto),null);
 assert.ok(enableTurnTeacher(auto,cloud));
 saveProviderSettings(auto,{...cloud,model:'different:1'});
 assert.equal(configuredTurnTeacher(auto),null);
+assert.equal(turnTeacherStatus(auto).reason,'configuration-changed');
+saveProviderSettings(auto,cloud);
+assert.equal(configuredTurnTeacher(auto),null); // restoring form does not silently resume
 disableTurnTeacher(auto);
 assert.equal(auto.getItem('zeref.turnTeacher.v1'),null);
 console.log('Turn teacher opt-in, exact provider, single public request, no retry, quota pause, revocation PASS');

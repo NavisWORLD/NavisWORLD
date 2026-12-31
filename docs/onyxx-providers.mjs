@@ -113,6 +113,11 @@ export function saveProviderSettings(storage, settings) {
   profiles[p.id]=clean;
   storage.setItem(PROVIDER_PROFILES_KEY,JSON.stringify(profiles));
   storage.setItem(PROVIDER_SETTINGS_KEY, JSON.stringify(clean));
+  // Viewing a different provider is not Stop. Editing the armed route
+  // itself is a different operation and requires fresh explicit consent.
+  try{const opt=JSON.parse(storage.getItem(TURN_TEACHER_KEY)||'null');
+    if(opt?.providerId===p.id&&(opt.endpoint!==resolveEndpoint(clean)||opt.model!==clean.model))pauseTurnTeacher(storage,'configuration-changed');
+  }catch{}
   return clean;
 }
 
@@ -142,12 +147,13 @@ export function loadProviderKey(storage, providerId, endpoint) {
 }
 
 export function saveProviderKey(storage, providerId, key, endpoint) {
+  const previous=loadProviderKey(storage,providerId,endpoint);
   let all = {};
   try { all = JSON.parse(storage.getItem(PROVIDER_KEYS_KEY) || '{}') || {}; } catch { all = {}; }
   if (key) all[providerId] = { key: String(key).slice(0, 500), origin: keyOrigin(providerId, endpoint) };
   else delete all[providerId];
   storage.setItem(PROVIDER_KEYS_KEY, JSON.stringify(all));
-  try { const opt=JSON.parse(storage.getItem(TURN_TEACHER_KEY)||'null');if(opt?.providerId===providerId)storage.removeItem(TURN_TEACHER_KEY); } catch {}
+  try { const opt=JSON.parse(storage.getItem(TURN_TEACHER_KEY)||'null');if(opt?.providerId===providerId&&previous!==String(key||''))pauseTurnTeacher(storage,key?'credentials-changed':'key-cleared'); } catch {}
 }
 
 export function clearProviderKeys(storage) {
@@ -289,18 +295,44 @@ export function enableTurnTeacher(storage,settings) {
   try{storage.setItem(TURN_TEACHER_KEY,JSON.stringify({schema:'zeref-turn-teacher/v1',providerId:p.id,endpoint,model,consented:true}));return true;}
   catch{return false;}
 }
-export function configuredTurnTeacher(storage) {
+export function pauseTurnTeacher(storage,reason){
+  try{const saved=JSON.parse(storage.getItem(TURN_TEACHER_KEY)||'null');
+    if(saved?.schema==='zeref-turn-teacher/v1'&&saved.consented===true)
+      storage.setItem(TURN_TEACHER_KEY,JSON.stringify({...saved,paused:true,pauseReason:reason}));
+  }catch{}
+}
+export function turnTeacherStatus(storage) {
   try {
     const saved=JSON.parse(storage.getItem(TURN_TEACHER_KEY)||'null');
-    const settings=loadProviderSettings(storage);
-    const p=providerById(settings.providerId),endpoint=resolveEndpoint(settings);
     if(saved?.schema!=='zeref-turn-teacher/v1'||saved.consented!==true||
-       saved.providerId!==p.id||saved.endpoint!==endpoint||saved.model!==settings.model||
-       p.kind==='local'||validateEndpoint(settings)||!MODEL_TAG.test(settings.model))return null;
-    if(p.needsKey&&!loadProviderKey(storage,p.id,endpoint))return null;
-    return {...settings,endpoint};
+       !PROVIDERS.some(p=>p.id===saved.providerId&&p.kind!=='local')||
+       !MODEL_TAG.test(saved.model||'')||validateEndpoint(saved))return null;
+    const settings=loadProviderProfile(storage,saved.providerId);
+    const p=providerById(saved.providerId);
+    const same=resolveEndpoint(settings)===saved.endpoint&&settings.model===saved.model;
+    const keyReady=!p.needsKey||!!loadProviderKey(storage,p.id,saved.endpoint);
+    const reason=saved.paused===true?saved.pauseReason||'paused':!same?'configuration-changed':!keyReady?'key-cleared':null;
+    return {providerId:p.id,endpoint:saved.endpoint,model:saved.model,
+      state:reason?'paused':'active',reason,canResume:same&&keyReady&&(!reason||/^http-(401|402|403|429)$/.test(reason))};
   }catch{return null;}
 }
+export function configuredTurnTeacher(storage) {
+  const s=turnTeacherStatus(storage);
+  return s?.state==='active'?{providerId:s.providerId,endpoint:s.endpoint,model:s.model}:null;
+}
+export function turnTeacherPauseText(reason){
+  const explanations={
+    'http-401':'HTTP 401: provider key rejected',
+    'http-402':'HTTP 402: provider credits or plan required',
+    'http-403':'HTTP 403: provider denied access or tag',
+    'http-429':'HTTP 429: rate or usage limit',
+    'configuration-changed':'model or endpoint changed; confirm the new setup',
+    'credentials-changed':'key changed; test and confirm again',
+    'key-cleared':'key unavailable',
+  };
+  return explanations[reason]||'paused; review the connection';
+}
+
 function notifyTurnTeacher() {
   if(typeof window!=='undefined')window.dispatchEvent(new Event('zeref-cloud-teacher-changed'));
 }
@@ -308,7 +340,7 @@ function notifyTurnTeacher() {
 // signals or automatically resumed text; failed cloud attempts do not retry.
 export async function assistTurn(storage,userText,opts={}) {
   const settings=configuredTurnTeacher(storage);
-  if(!settings)return {status:'off',candidate:null};
+  if(!settings){const paused=turnTeacherStatus(storage);return paused?{status:'paused-'+paused.reason,model:paused.model,providerId:paused.providerId,label:'TEACHER_NOT_BEAST_VOICE',candidate:null}:{status:'off',candidate:null};}
   const base={providerId:settings.providerId,model:settings.model,label:'TEACHER_NOT_BEAST_VOICE'};
   const key=loadProviderKey(storage,settings.providerId,settings.endpoint);
   if(opts.evaluation||opts.resumed)return {...base,status:'local-only',candidate:null};
@@ -335,7 +367,7 @@ export async function assistTurn(storage,userText,opts={}) {
     // Protect credit/usage limits: requires explicit re-enable.
     if([401,402,403,429].includes(status)){
       const active=configuredTurnTeacher(storage);
-      if(active?.providerId===settings.providerId&&active.endpoint===settings.endpoint&&active.model===settings.model){disableTurnTeacher(storage);notifyTurnTeacher();}
+      if(active?.providerId===settings.providerId&&active.endpoint===settings.endpoint&&active.model===settings.model){pauseTurnTeacher(storage,'http-'+status);notifyTurnTeacher();}
       return {...base,status:'paused-http-'+status,candidate:null};
     }
     return {...base,status:error?.name==='AbortError'?'deadline':'unavailable',candidate:null};
@@ -523,6 +555,7 @@ if (typeof document !== 'undefined') {
   if (els.select) {
     let listed=[], catalogEpoch=0;
     const resetCatalog=()=>{listed=[];catalogEpoch++;if(els.catalog){els.catalog.replaceChildren(new Option('List models first',''));els.catalog.disabled=true;}if(els.charge)els.charge.checked=false;};
+    const syncTurnCheckbox=()=>{const active=configuredTurnTeacher(storage);if(els.turnTeacher)els.turnTeacher.checked=!!active&&active.providerId===settings.providerId&&active.endpoint===resolveEndpoint(settings)&&active.model===settings.model;};
     const showCatalog=()=>{if(!els.catalog)return;els.catalog.replaceChildren(new Option('Choose an exact model tag',''),...listed.map(m=>new Option(m,m)));els.catalog.disabled=!listed.length;els.catalog.value=listed.includes(settings.model)?settings.model:'';};
     for (const p of PROVIDERS) {
       const o = document.createElement('option');
@@ -542,7 +575,7 @@ if (typeof document !== 'undefined') {
       els.model.value = settings.model || '';
       if(els.chargeRow)els.chargeRow.hidden=p.kind==='local';
       if(els.turnTeacherRow)els.turnTeacherRow.hidden=p.kind==='local';
-      if(els.turnTeacher)els.turnTeacher.checked=!!configuredTurnTeacher(storage);
+      syncTurnCheckbox();
       if(els.catalog)els.catalog.hidden=p.kind==='local';
       showCatalog();
     };
@@ -556,11 +589,11 @@ if (typeof document !== 'undefined') {
     els.select.addEventListener('change', () => {
       saveProviderSettings(storage,settings);
       settings=saveProviderSettings(storage,loadProviderProfile(storage,els.select.value));
-      disableTurnTeacher(storage);cancelGeneration();notifyTurnTeacher();resetCatalog();render();els.status.textContent='Select Test to list this provider’s models. No model is loaded automatically.';
+      notifyTurnTeacher();resetCatalog();render();els.status.textContent='Select Test to list this provider’s models. Your loaded teacher stays selected until stopped.';
     });
-    els.endpoint.addEventListener('change', () => {persist();disableTurnTeacher(storage);notifyTurnTeacher();resetCatalog();render();});
-    els.model.addEventListener('change',()=>{persist();disableTurnTeacher(storage);notifyTurnTeacher();showCatalog();if(els.turnTeacher)els.turnTeacher.checked=false;if(els.charge)els.charge.checked=false;});
-    els.catalog?.addEventListener('change',()=>{if(listed.includes(els.catalog.value)){els.model.value=els.catalog.value;persist();disableTurnTeacher(storage);notifyTurnTeacher();if(els.turnTeacher)els.turnTeacher.checked=false;if(els.charge)els.charge.checked=false;}});
+    els.endpoint.addEventListener('change', () => {persist();notifyTurnTeacher();resetCatalog();render();});
+    els.model.addEventListener('change',()=>{persist();notifyTurnTeacher();showCatalog();syncTurnCheckbox();if(els.charge)els.charge.checked=false;});
+    els.catalog?.addEventListener('change',()=>{if(listed.includes(els.catalog.value)){els.model.value=els.catalog.value;persist();notifyTurnTeacher();syncTurnCheckbox();if(els.charge)els.charge.checked=false;}});
     els.key.addEventListener('change', () => {
       const v = els.key.value.trim();
       if (v && v !== 'saved-on-this-device') {
@@ -577,13 +610,14 @@ if (typeof document !== 'undefined') {
     els.turnTeacher?.addEventListener('change',()=>{
       persist();
       if(!els.turnTeacher.checked){disableTurnTeacher(storage);cancelGeneration();notifyTurnTeacher();els.status.textContent='Cloud turn teacher off. Talk stays local.';return;}
-      if(!listed.includes(settings.model)||!enableTurnTeacher(storage,settings)){
+      const prior=turnTeacherStatus(storage);const resuming=prior?.state==='paused'&&prior.canResume&&prior.providerId===settings.providerId&&prior.endpoint===resolveEndpoint(settings)&&prior.model===settings.model;
+      if((!listed.includes(settings.model)&&!resuming)||!enableTurnTeacher(storage,settings)){
         els.turnTeacher.checked=false;els.status.textContent='Test the connection, select an exact model, and enter its key before enabling turn teaching.';return;
       }
       notifyTurnTeacher();
       els.status.textContent='Cloud turn teacher enabled. Each eligible Talk/Call message may use provider credits. Zeref still answers natively.';
     });
-    window.addEventListener('zeref-cloud-teacher-changed',()=>{if(els.turnTeacher)els.turnTeacher.checked=!!configuredTurnTeacher(storage);});
+    window.addEventListener('zeref-cloud-teacher-changed',()=>{syncTurnCheckbox();const t=turnTeacherStatus(storage);if(t?.state==='paused')els.status.textContent='Cloud mode paused: '+turnTeacherPauseText(t.reason)+'. No automatic retry. Resume explicitly after checking access.';});
     els.test.addEventListener('click', async () => {
       persist();
       const problem = validateEndpoint(settings);
@@ -648,17 +682,23 @@ if (typeof document !== 'undefined') {
     // Model shelf uses the very same provider/settings/consent lane.
     // No remote model weights or inference are started by this control.
     window.__zerefCloudShelfState=()=>{
-      const active=configuredTurnTeacher(storage);
-      return {active:active?.providerId==='ollama-byok-relay',
+      const loaded=turnTeacherStatus(storage);
+      const byok=loaded?.providerId==='ollama-byok-relay'?loaded:null;
+      return {active:byok?.state==='active',paused:byok?.state==='paused',
+        reason:byok?.reason,reasonText:byok?.reason?turnTeacherPauseText(byok.reason):'',
+        canResume:byok?.canResume===true,
         ready:settings.providerId==='ollama-byok-relay'&&listed.includes(settings.model)&&!!loadProviderKey(storage,settings.providerId,settings.endpoint),
-        model:settings.providerId==='ollama-byok-relay'?settings.model:''};
+        model:byok?.model||(settings.providerId==='ollama-byok-relay'?settings.model:'')};
     };
+    window.__zerefCloudShelfStop=()=>{disableTurnTeacher(storage);cancelGeneration();notifyTurnTeacher();};
     window.__zerefCloudShelfAction=()=>{
       const state=window.__zerefCloudShelfState();
-      if(state.active){els.turnTeacher.checked=false;els.turnTeacher.dispatchEvent(new Event('change'));return 'off';}
+      if(state.active){disableTurnTeacher(storage);cancelGeneration();notifyTurnTeacher();return 'off';}
+      if(state.paused&&state.canResume){
+        const saved=turnTeacherStatus(storage);
+        if(enableTurnTeacher(storage,saved)){notifyTurnTeacher();els.status.textContent='Cloud mode resumed. Eligible messages may use credits.';return 'enabled';}
+      }
       if(state.ready){
-        // The shelf card discloses the same recurring credit and privacy
-        // terms as the checkbox; explicit Load runs that same handler.
         els.turnTeacher.checked=true;els.turnTeacher.dispatchEvent(new Event('change'));return configuredTurnTeacher(storage)?'enabled':'configure';
       }
       if(settings.providerId!=='ollama-byok-relay'){
