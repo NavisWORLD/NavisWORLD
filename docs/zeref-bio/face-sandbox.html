@@ -1,0 +1,67 @@
+<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: 'wasm-unsafe-eval'; connect-src blob:; worker-src blob:; img-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'">
+<script>
+/* Opaque-origin iframe; worker inherits blob-only CSP. No network or storage
+   from code processing a face. Assets are checked by the parent first. */
+const source=`
+let runtime=null,geometry=null,previous=null,nonce=null,urls=[];
+const url=(b,type)=>{const u=URL.createObjectURL(new Blob([b],{type}));urls.push(u);return u;};
+const send=(kind,details={})=>self.postMessage({kind,nonce,...details});
+const finite=x=>typeof x==='number'&&Number.isFinite(x);
+const unit=x=>finite(x)&&x>=0&&x<=1?x:null;
+self.onmessage=async ({data})=>{
+ if(data.kind==='init'&&!runtime){
+  nonce=data.nonce;
+  try{
+   const [js,loader,wasm,model,math]=data.buffers;
+   geometry=await import(url(math,'text/javascript'));
+   const mod=await import(url(js,'text/javascript'));
+   runtime=await mod.FaceLandmarker.createFromOptions({
+    wasmLoaderPath:url(loader,'text/javascript'),wasmBinaryPath:url(wasm,'application/wasm')
+   },{baseOptions:{modelAssetBuffer:new Uint8Array(model),delegate:'CPU'},runningMode:'VIDEO',
+     numFaces:2,minFaceDetectionConfidence:.7,minFacePresenceConfidence:.7,minTrackingConfidence:.7,
+     outputFaceBlendshapes:true,canvas:new OffscreenCanvas(256,256)});
+   send('ready');
+  }catch{send('error');}return;
+ }
+ if(data.nonce!==nonce||data.kind!=='frame'||!runtime)return;
+ const {width,height,atMs,time,id,buffer}=data;
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<16||height<16||width>256||height>256||
+    buffer?.byteLength!==width*height*4||!finite(atMs)||!finite(time)){previous=null;send('absent',{id});return;}
+ const bytes=new Uint8ClampedArray(buffer);
+ try{
+  const result=runtime.detectForVideo(new ImageData(bytes,width,height),time);
+  const lm=result.faceLandmarks,bs=result.faceBlendshapes;
+  if(lm.length!==1||lm[0].length!==478||bs.length!==1||bs[0].categories.length!==52){previous=null;send('absent',{id});return;}
+  // Range/visibility gate, not a claim about identity or personal state.
+  const xs=lm[0].map(x=>x.x),ys=lm[0].map(x=>x.y);
+  if(![...xs,...ys].every(finite)||Math.min(...xs)<0||Math.min(...ys)<0||Math.max(...xs)>1||Math.max(...ys)>1||
+     Math.max(...xs)-Math.min(...xs)<.12||Math.max(...ys)-Math.min(...ys)<.12){previous=null;send('absent',{id});return;}
+  const values=Object.fromEntries(bs[0].categories.map(x=>[x.categoryName,x.score]));
+  const phase=geometry.geometricPhase(values,{consent:true,ageMs:0,atMs,previous});
+  previous=phase;
+  if(!phase){send('absent',{id});return;}
+  // Never post landmarks, images, blendshape vectors, or identity templates.
+  const blink=unit(values.eyeBlinkLeft),blinkR=unit(values.eyeBlinkRight);
+  send('summary',{id,atMs,phaseRad:phase.phaseRad,phaseUnit:phase.phaseUnit,phaseRateRadS:phase.phaseRateRadS,
+     blinkScore:blink===null||blinkR===null?null:(blink+blinkR)/2,landmarkCount:478,blendshapeCount:52});
+ }catch{previous=null;send('absent',{id});}
+ finally{bytes.fill(0);}
+};
+`;
+let w=null,u=null,nonce=null;
+function stop(){if(w){w.terminate();w=null;}if(u){URL.revokeObjectURL(u);u=null;}}
+addEventListener('message',e=>{
+ if(e.source!==parent||!e.data||typeof e.data.nonce!=='string')return;
+ if(e.data.kind==='init'&&!w){
+  nonce=e.data.nonce;u=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));w=new Worker(u);
+  w.onmessage=({data})=>{if(data.nonce===nonce)parent.postMessage(data,'*');};
+  w.onerror=()=>{parent.postMessage({kind:'error',nonce},'*');stop();};
+  w.postMessage(e.data,e.data.buffers);return;
+ }
+ if(e.data.nonce!==nonce||!w)return;
+ if(e.data.kind==='frame')w.postMessage(e.data,[e.data.buffer]);
+ else if(e.data.kind==='stop')stop();
+});
+parent.postMessage({kind:'frame-ready'},'*');
+</script>
