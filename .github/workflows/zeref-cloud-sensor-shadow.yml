@@ -1,0 +1,19 @@
+name: Cloud teacher numeric sensor shadow
+on:
+  pull_request:
+    paths:
+      - 'docs/zeref-brain/cloud-teacher-sensor-shadow.mjs'
+      - 'scripts/test_cloud_teacher_sensor_shadow.mjs'
+      - '.github/workflows/zeref-cloud-sensor-shadow.yml'
+permissions:
+  contents: read
+jobs:
+  local-shadow-no-network:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Route-scoped consent, strict numeric allowlist and no-network fixture
+        run: node scripts/test_cloud_teacher_sensor_shadow.mjs
