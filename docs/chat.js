@@ -1378,7 +1378,7 @@
           <button type="button" class="brain-go" id="public-growth-preview">Prepare current growth receipt</button>
           <pre class="small" id="public-growth-review" hidden></pre>
           <a class="link" id="public-growth-share" target="_blank" rel="noopener noreferrer" hidden>Open public growth receipt draft</a>
-          <p class="small">Only the pin, local turn count if available, and last verified weight change are included. No chat, camera or audio, bio readings, raw weight matrices or private ledger. Public growth receipts are not training lessons.</p>
+          <p class="small">Only the pin, local turn count if available, and last verified weight change are included. No chat, camera or audio, bio readings, raw weight matrices or private ledger. Opening a public draft sends this reviewed summary to GitHub; posting publishes it. Public growth receipts are not training lessons.</p>
         </div>
       </div><div class="settings-group">
         <h3>Delete my local private memory</h3>
@@ -1402,7 +1402,7 @@
         try{const draft=await m.makePublicTrainingDraft(before[0],before[1],{consented:opt.checked});
           if(!opt.checked||q.value!==before[0]||a.value!==before[1])return;
           preview.textContent=draft.body;preview.hidden=false;link.href=draft.url;link.hidden=false;
-          status.textContent='Review exact text above. Opening a GitHub draft does not publish it; you choose Submit there. Owner approval: '+draft.approval;
+          status.textContent='Review exact text above. Opening the draft sends this reviewed text to GitHub; you choose whether to publish it by submitting there. Owner approval: '+draft.approval;
         }catch(e){status.textContent=e.message;}
       });
       const growthOpt=$('public-growth-opt-in'),growthEditor=$('public-growth-editor'),growthPreview=$('public-growth-review'),growthLink=$('public-growth-share');
