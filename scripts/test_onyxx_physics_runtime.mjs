@@ -69,8 +69,8 @@ assert.equal(first.dimensions, 54, 'physics runtime stays HER54, no step slots')
 console.log('Onyxx physics runtime: 54D projection, bounded recurrence, deterministic replay, feedback, sparse inputs, and near-dead step slots documented passed.');
 
 const {selectFreshDeviceSenses}=await import('../docs/zeref-device-sense.mjs');
-const sensor={updatedAt:9000,summary:{optin:{sight:true,sound:true},sight:{label:'MEASURED',brightness:70,hue:120,motion:0.3,gazeX:0.1,gazeY:0.2},sound:{label:'MEASURED',loudness:0.4,pitchHz:250}}};
-const liveStatus={sight:{active:true,fresh:true},sound:{active:true,fresh:true}};
+const sensor={updatedAt:9000,sampledAt:{sight:9000,sound:9000},summary:{optin:{sight:true,sound:true},sight:{label:'MEASURED',brightness:.70,hue:120,motion:0.3,gazeX:0.1,gazeY:0.2},sound:{label:'MEASURED',loudness:0.4,pitchHz:250}}};
+const liveStatus={sight:{active:true,fresh:true,sampleAt:9000,picture:{at:9000,saturation:.7,motionObserved:true}},sound:{active:true,fresh:true,sampleAt:9000}};
 let selected=selectFreshDeviceSenses(sensor,{label:'MEASURED',loudness:0.7,pitchHz:400,updatedAt:9500},10000,liveStatus);
 assert.equal(selected.summary.sound.loudness,0.7);
 assert.equal(selected.receipt.sound.source,'opted-in Call mic window');
@@ -95,3 +95,42 @@ const invalid=projectObservation({senses:{sight:{label:'MEASURED',brightness:120
 assert.equal(invalid[12],null);assert.equal(invalid[14],null);assert.equal(invalid[17],null);
 assert.equal(projected[12],Math.tanh(120/255),'legacy caller retained');
 console.log('Fresh measured source normalized exactly once; invalid bounds absent; legacy preserved');
+
+ // The published timestamp can move when the OTHER channel is sampled.
+ const crossChannel={...sensor,updatedAt:9999,sampledAt:{sight:8000,sound:9999}};
+ const crossStatus={sight:{active:true,fresh:true,sampleAt:8000,picture:{at:8000,saturation:.7,motionObserved:true}},sound:{active:true,fresh:true,sampleAt:9999}};
+ const recentCall={...camera,updatedAt:9500,saturation:.8,motionObserved:false};
+ const actual=selectFreshDeviceSenses(crossChannel,null,10000,crossStatus,recentCall);
+ assert.equal(actual.receipt.sight.source,'opted-in Call camera','genuinely newer acquisition wins over sender publication');
+ assert.equal(actual.receipt.sight.age_s,.5);
+ assert.equal(actual.receipt.sound.age_s,.001);
+ assert.deepEqual(actual.receipt.observation_mask_12_18,[true,true,false,false,false,true,true]);
+ const invalidSource={...sensor,summary:{...sensor.summary,sight:{...sensor.summary.sight,brightness:70},sound:{...sensor.summary.sound,pitchHz:-1}}};
+ assert.equal(selectFreshDeviceSenses(invalidSource,null,10000,liveStatus).summary,null);
+ const stale={...crossChannel,sampledAt:{sight:4000,sound:4000}};
+ assert.equal(selectFreshDeviceSenses(stale,null,10000,{sight:{active:true,fresh:true,sampleAt:4000},sound:{active:true,fresh:true,sampleAt:4000}}).summary,null);
+ assert.equal(selectFreshDeviceSenses(crossChannel,null,10000,{sight:{active:false,fresh:true,sampleAt:8000},sound:{active:false,fresh:true,sampleAt:9999}}).summary,null);
+ assert.equal(selectFreshDeviceSenses({...sensor,sampledAt:undefined},null,10000,liveStatus).summary,null,'no acquisition evidence, no measured channel');
+ const neutral=selectFreshDeviceSenses(null,{label:'MEASURED',loudness:0,pitchHz:0,updatedAt:9500},10000,null,{...recentCall,saturation:0,motion:0,motionObserved:true});
+ assert.deepEqual(neutral.receipt.observation_mask_12_18,[true,false,true,false,false,true,false]);
+ assert.deepEqual(projectObservation({senses:neutral.summary},'').slice(12,19),[Math.tanh(.32),null,0,null,null,0,null]);
+ const recurrence=createOnyxxRuntime();
+ const absent=createOnyxxRuntime();
+ const shuffled=createOnyxxRuntime();
+ const flags=actual.receipt.observation_mask_12_18;
+ const projectedTurn=projectObservation({senses:actual.summary},'eyes and ears').slice(12,19);
+ assert.deepEqual(projectedTurn.map(Number.isFinite),flags);
+ recurrence.observe({senses:actual.summary},'eyes and ears');
+ absent.observe({},'eyes and ears');
+ shuffled.observe({senses:{...actual.summary,sight:{...actual.summary.sight,brightness:.9},sound:{...actual.summary.sound,loudness:.8}}},'eyes and ears');
+ const stateOf=rt=>rt.snapshot().state.map(x=>Number.isFinite(x)?x:0);
+ const {assembleCondition62}=await import('../docs/zeref-brain/conditioning.mjs');
+ const auth=assembleCondition62({her54:stateOf(recurrence),nowMs:10000});
+ const zero=assembleCondition62({her54:stateOf(absent),nowMs:10000});
+ const changed=assembleCondition62({her54:stateOf(shuffled),nowMs:10000});
+ assert.notEqual(auth.vector62[12],zero.vector62[12]);
+ assert.notEqual(auth.vector62[17],zero.vector62[17]);
+ assert.notEqual(auth.vector62[12],changed.vector62[12]);
+ assert.notEqual(auth.vector62[17],changed.vector62[17]);
+ assert.deepEqual(auth.vector62.slice(18),zero.vector62.slice(18),'existing absent Spark/Step slots untouched');
+ console.log('Local camera/mic acquisition time, invalid/stale/revoked rejection, observation mask, source controls, genuine HER54->cond62 body changes tested; fixture only.');
