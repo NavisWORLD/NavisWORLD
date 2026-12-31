@@ -87,7 +87,21 @@ def run():
             wait('window.__zerefCallBody.read()?.outcome.feedback===1')
             page.click('#body-home')
             wait("window.__zerefCallBody.read()?.outcome.action==='wave'")
+            wait('window.__zerefMicroContinuityReceipt?.persisted>=8')
+            verified = page.evaluate("""async () => {
+                const mem=await import('./zeref-brain/git-memory.mjs');
+                const events=await mem.readMemoryEvents();
+                const check=await mem.verifyMemoryLedger(events);
+                const fold=events.find(e=>e.type==='her54_micro_fold');
+                const block=JSON.parse(fold.content);
+                return {valid:check.valid,bytes:new TextEncoder().encode(fold.content).length,
+                    frames:block.records.filter(r=>r.virtualBody).length};
+            }""")
+            assert verified['valid'] and 0<verified['bytes']<=65536 and verified['frames']>0,verified
             sample()
+            page.click("#moon-settings")
+            page.click("[data-gesture=jump]")
+            wait("window.__zerefCallBody.read()?.outcome.action==='jump'")
             # Hidden pages drop the active packet and cancel the frame loop.
             page.evaluate('''Object.defineProperty(document,'hidden',{configurable:true,value:true});
                 document.dispatchEvent(new Event('visibilitychange'))''')
@@ -99,7 +113,7 @@ def run():
             assert page.input_value('#msg')=='keep this draft'
             assert page.evaluate("!window.__zerefCallBody && !!sessionStorage.getItem('cst-call-motion-v1') && performance.getEntriesByType('navigation').length===1")
             assert not errors,errors
-            results.append(dict(size=[width,height],denied=deny,latencyMs=latency,tracks=page.evaluate('tracks.length'),refreshes=0,maxSampledJSHeapBytes=max(samples),browser=browser.version))
+            results.append(dict(size=[width,height],denied=deny,latencyMs=latency,tracks=page.evaluate('tracks.length'),refreshes=0,maxSampledJSHeapBytes=max(samples),browser=browser.version,fold=verified))
             page.close()
         browser.close()
     server.shutdown()

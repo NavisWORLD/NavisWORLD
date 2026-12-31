@@ -3,6 +3,7 @@ import {
   advance,
   bodyBias,
   grounding,
+  gestures,
   initial,
   measured,
   outcome,
@@ -79,6 +80,7 @@ function mount() {
       <h3>Call settings</h3>
       <p>Tap to look. Drag the star to play. Tap Zeref to call her back. Mic uses browser dictation, which may use your device provider. Wake Zeref in Talk for native replies.</p>
       <button type="button" id="body-home">Come here</button>
+      <div id="body-gestures" aria-label="Request a movement"></div>
       <button type="button" id="body-up">More like this</button>
       <button type="button" id="body-down">Less like this</button>
       <p><label><input id="body-teach" type="checkbox"> Teach from my senses</label></p>
@@ -104,6 +106,13 @@ function mount() {
     slot.replaceWith(slot.name === 'avatar' ? (img.closest('.za-shell') ?? img) : $(slot.name));
   }
   root.replaceChildren(template.content);
+  for (const action of gestures) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.gesture = action;
+    button.textContent = action[0].toUpperCase() + action.slice(1);
+    $('body-gestures').append(button);
+  }
   $('call-end').focus({ preventScroll: true });
 }
 export async function openWorld(phase) {
@@ -161,6 +170,8 @@ export async function openWorld(phase) {
     cancelAnimationFrame(frame);
     frame = last = 0;
     packet = null;
+    inputs = {};
+    sense = {};
     event = null;
     pointer = null;
     dragging = false;
@@ -175,6 +186,12 @@ export async function openWorld(phase) {
   }
   window.__zerefCallBody = { read: receipt, address, close };
   on($('moon-settings'), 'click', () => toggle(drawer.hidden));
+  on($('body-gestures'), 'click', (e) => {
+    const action = e.target.dataset.gesture;
+    if (!gestures.includes(action)) return;
+    event = { kind: 'gesture', action };
+    toggle(false);
+  });
   on($('body-home'), 'click', () => {
     address();
     toggle(false);

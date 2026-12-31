@@ -12,6 +12,13 @@ const cold = initial(),
 for (let i = 0; i < 1000; i++) choose(cold);
 assert.equal(sha(cold), before);
 assert.equal(Object.keys(actions).length, 19);
+for (const action of ['sit', 'turn', 'jump', 'wave']) {
+  const requested = advance(initial(), { event: { kind: 'gesture', action } });
+  assert.equal(requested.action, action);
+}
+const refused = advance({ ...initial(), energy: 0 }, { event: { kind: 'gesture', action: 'jump' } });
+assert.notEqual(refused.action, 'jump');
+assert.deepEqual(advance(initial(), { event: { kind: 'gesture', action: 'camera' } }), advance(initial()));
 const summary = { sound: { label: 'MEASURED', updatedAt: 100, loudness: 0.5 } };
 assert.equal(measured(summary, null, 3101).active, false);
 assert.equal(measured(summary, null, 99).active, false);
@@ -71,6 +78,7 @@ async function simulate(mode) {
     setTimer: () => 1,
     clearTimer: () => {},
     persist: async (b) => {
+      assert.ok(Buffer.byteLength(JSON.stringify(b)) <= 65536);
       blocks.push(b.head);
       return { hash: sha(b), sequence: blocks.length };
     },
@@ -121,6 +129,7 @@ async function simulate(mode) {
   const names = trace.map((a) => a[1]);
   assert.equal(collisions, 0);
   assert.equal(clock.status().executed, N / 10);
+  assert.equal(clock.status().persisted, N / 10);
   return {
     ticks: N,
     decisions: names.length,

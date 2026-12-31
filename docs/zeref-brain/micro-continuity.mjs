@@ -58,8 +58,11 @@ export function microObservation(pair,senses,card,now) {
     publicPresentMask:mask.map(Boolean),sparkPresent:present(mask.slice(18,54)),stepPresent:present(mask.slice(54)),resparkEntropy:b?entropyProxy(b.vector62.slice(42,54),mask.slice(42,54)):null,sight:senses?.receipt?.sight??null,sound:senses?.receipt?.sound??null}};
 }
 const defaultHash = async value => Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)))),b=>b.toString(16).padStart(2,'0')).join('');
+// A step with outer choice and motor feedback exceeds 4 KiB. Eight
+// records leave space for source masks and the snapshot under the existing
+// 65,536-byte event limit. The chain and retry behavior are unchanged.
 export function createMicroContinuityClock({prepare=async()=>{},canRun,read,advance,snapshot,persist,onReceipt=()=>{},now=Date.now,
-  monotonic=()=>performance.now(),hash=defaultHash,setTimer=setTimeout,clearTimer=clearTimeout,blockSize=16,choiceCapabilities=()=>({})}={}) {
+  monotonic=()=>performance.now(),hash=defaultHash,setTimer=setTimeout,clearTimer=clearTimeout,blockSize=8,choiceCapabilities=()=>({})}={}) {
   if(!Number.isInteger(blockSize)||blockSize<1||blockSize>32||![canRun,read,advance,snapshot,persist].every(f=>typeof f==='function'))throw new Error('invalid bounded micro clock');
   let timer=null,wanted=false,inFlight=false,pending=[],count=0,folded=0,head=null,lastState=null,last=null,ledgerHead=null,storageError=null;
   const status=()=>({schema:'zeref-micro-continuity-status/v1',label:'DERIVED',scope:'local-document',intervalMs:1000,blockSize,

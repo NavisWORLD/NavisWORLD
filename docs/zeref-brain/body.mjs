@@ -24,6 +24,7 @@ export const actions = Object.freeze({
   speak: [7, 0.005, 0],
 });
 const names = Object.keys(actions);
+export const gestures = Object.freeze(['sit', 'turn', 'jump', 'wave']);
 export const stones = [
   { x: 0.17, y: 0.36 },
   { x: 0.84, y: 0.72 },
@@ -151,6 +152,7 @@ export function choose(s, input = {}) {
     const need = (a === 'rest' ? 0.4 * (1 - s.energy) : 0) + (a === 'walk' ? 0.08 * (1 - s.novelty) : 0);
     scores[a] = ok
       ? affordance[a] +
+        (a === s.request ? 4 : 0) +
         feedbackDrive +
         0.41 * Math.tanh(drive * 0.4) +
         need +
@@ -198,8 +200,16 @@ export function advance(prev, input = {}) {
     if (event.kind !== 'toy' || !['approach', 'play'].includes(s.action)) s.remaining = 0;
     else s.goal = s.target;
   }
+  // A long native generation may outlast the approach window.
+  if (s.target?.kind === 'home' && input.phase) s.target = { ...s.target, until: s.tick + 55 };
   if (s.target && s.tick > s.target.until) {
     s.target = null;
+    s.remaining = 0;
+  }
+  // A request still passes the energy and affordance checks. No arbitrary
+  // strings, browser capabilities or transcript enter the action space.
+  if (event?.kind === 'gesture' && gestures.includes(event.action)) {
+    s.request = event.action;
     s.remaining = 0;
   }
   if (input.phase !== prev.phase) {
@@ -209,6 +219,7 @@ export function advance(prev, input = {}) {
   if (s.remaining <= 0) {
     const choice = choose(s, input);
     Object.assign(s, choice);
+    if (!input.phase) s.request = null;
     s.decisions++;
     s.elapsed = 0;
     s.remaining = actions[s.action][0];
