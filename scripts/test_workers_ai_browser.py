@@ -76,7 +76,7 @@ try:
   # Actual page provider singleton, explicit UI opt-in, synthetic local
   # sensor numbers; no physical device or external provider inference.
   numeric=page.evaluate("""async () => {
-    const provider=await import('./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1');
+    const provider=await import('./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor2');
     const result=await provider.assistTurn(localStorage,'What do you see?',{turnId:'browser-numeric-fixture',readSensors:()=>({
       summary:{optin:{sight:true,sound:true},sight:{label:'MEASURED',brightness:.7,hue:225,saturation:.9,motion:.2,motionObserved:true,face:'PRIVATE-FACE',raw:'PRIVATE-IMAGE'},sound:{label:'MEASURED',loudness:.4,pitchHz:220,raw:'PRIVATE-AUDIO'}},
       receipt:{captured_at_ms:Date.now(),sight:{label:'MEASURED',source_fresh_at_use:true,source_time_verified:true,age_s:.1},sound:{label:'MEASURED',source_fresh_at_use:true,source_time_verified:true,age_s:.1}}})});
