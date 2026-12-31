@@ -158,3 +158,33 @@ selected=await selectRepeatRepair(primary,{...opts,text:'Heya',generateScratch:a
 assert.equal(selected.result,primary,'avoid replacing an off-topic repeated greeting with another off-topic sentence');
 assert.equal(selected.receipt.attempted,true);
 assert.equal(selected.receipt.repeatAfter,true);
+
+
+// Explicit category teaching and immediate pronoun correction. No inference
+// from generated words, older unrelated topics or ambiguous questions.
+const category=extractOwnerCorrection('lol a pear is something you eat');
+assert.equal(category.kind,'category_definition');
+assert.equal(category.user,'What is a pear?');
+assert.equal(category.assistant,'something you eat');
+const followup=extractOwnerCorrection("No it’s a fruit",[{role:'user',content:'A pear is something you eat'},{role:'assistant',content:'I am Zeref.'}]);
+assert.equal(followup.kind,'category_followup');
+assert.equal(followup.trigger,'pear');
+assert.equal(followup.assistant,'a fruit');
+assert.equal(followup.antecedentText,'A pear is something you eat');
+assert.match(correctionContext(followup),/What is a pear\? Owner-taught answer: a fruit/);
+assert.equal(extractOwnerCorrection('No it is a fruit',[{role:'assistant',content:'A pear is something you eat'}]),null);
+assert.equal(extractOwnerCorrection('No it is a fruit',[{role:'user',content:'A pear is something you eat'},{role:'user',content:'Hello'}]),null);
+for(const text of ['Is a pear something you eat?', 'A pear is something you eat?', 'A password is a secret', 'A pear is something you eat. Another sentence', 'I am a person'])assert.equal(extractOwnerCorrection(text),null);
+console.log('Explicit and adjacent category corrections passed; local candidates only');
+
+const {chooseTeacherStudy}=await import('../docs/zeref-brain/live-learning.mjs');
+const studyChoice=chooseTeacherStudy({enabled:true,candidateHash:'b'.repeat(64),turnHash:'0'.repeat(64)});
+const restChoice=chooseTeacherStudy({enabled:true,candidateHash:'b'.repeat(64),turnHash:'f'.repeat(64)});
+assert.equal(studyChoice.chosen,'study');
+assert.equal(restChoice.chosen,'rest');
+assert.equal(studyChoice.executed,false);
+assert.equal(studyChoice.dispatched,false);
+assert.deepEqual(new Set(studyChoice.top.map(x=>x.action)),new Set(['study','rest']));
+assert.equal(chooseTeacherStudy({enabled:false,candidateHash:'b'.repeat(64),turnHash:'0'.repeat(64)}),null);
+assert.equal(chooseTeacherStudy({enabled:true,candidateHash:'bad',turnHash:'0'.repeat(64)}),null);
+console.log('Bounded saved-candidate choice: study/rest, no execution claimed at selection');
