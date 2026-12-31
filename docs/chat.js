@@ -90,9 +90,12 @@
   let lastLiveLearningStudyAt = 0;
   const autonomyKey='zeref.autonomousTeacherStudy.v1';
   function teacherStudyEnabled(){try{return localStorage.getItem(autonomyKey)==='1';}catch{return false;}}
-  let autonomousToggle=null,autonomousStatus=null;
+  const studyNotesKey='zeref.autonomousStudyNotes.v1';
+  function studyNotesEnabled(){try{return localStorage.getItem(studyNotesKey)==='1';}catch{return false;}}
+  let autonomousToggle=null,autonomousStatus=null,studyNotesToggle=null;
   function paintAutonomy(){
     if(autonomousToggle)autonomousToggle.checked=teacherStudyEnabled();
+    if(studyNotesToggle){studyNotesToggle.checked=studyNotesEnabled();studyNotesToggle.disabled=!teacherStudyEnabled();}
     if(autonomousStatus)autonomousStatus.textContent=teacherStudyEnabled()?'On · saved teacher lessons can inform bounded native study.':'Off · normal Talk learning and corrections continue.';
   }
   function mountAutonomy(){
@@ -102,6 +105,7 @@
     anchor.insertAdjacentHTML('beforebegin',`      <div class="settings-group" id="settings-autonomy">
         <h3>Learning &amp; autonomy</h3>
         <label class="small"><input type="checkbox" id="autonomous-teacher-study"> Let Zeref study with her connected teacher between turns</label>
+        <label class="small"><input type="checkbox" id="autonomous-study-notes"> Show Zeref’s own saved study notes in Talk</label>
         <p class="small" id="autonomous-teacher-status" role="status">Off. Normal Talk learning and corrections continue.</p>
         <p class="small">Optional bounded native study reuses a saved teacher lesson while this app is visible and idle. No extra cloud requests, no second model, no claim of trained base weights.</p>
       </div>
@@ -111,13 +115,18 @@
       try{localStorage.setItem(autonomyKey,autonomousToggle.checked?'1':'0');}catch{}
       paintAutonomy();
     });
+    studyNotesToggle=$('autonomous-study-notes');
+    studyNotesToggle.addEventListener('change',()=>{
+      try{localStorage.setItem(studyNotesKey,studyNotesToggle.checked?'1':'0');}catch{}
+      paintAutonomy();
+    });
     paintAutonomy();
   }
   $('settings-open')?.addEventListener('click',mountAutonomy);
   $('tab-settings')?.addEventListener('click',mountAutonomy);
 
   async function loadLiveLearning() {
-    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1-category2');
+    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1-category2-notes1');
     return liveLearningModule;
   }
   function scheduleAutonomousStudy(plan, receiptBubble) {
@@ -190,6 +199,11 @@
         const studyStatus=document.getElementById('talk-learning-status');
         if(studyStatus)studyStatus.textContent='Native study '+(savedStudy?.hash?(event.accepted?'candidate saved for review':'screened-out result recorded'):'save unconfirmed')+'; not trained.';
         if(plan.teacherCandidateHash&&autonomousStatus)autonomousStatus.textContent='Last study: '+(savedStudy?.hash?'saved locally':'save unconfirmed')+' · '+(event.teacherCandidatePromptKept?'teacher context reached native prompt':'teacher context not confirmed')+' · candidate, not trained.';
+        const studyNote=live.studyNoteForDisplay({event,savedHash:savedStudy?.hash,enabled:teacherStudyEnabled()&&studyNotesEnabled(),visible:!document.hidden&&!window.__zerefPrivateDeletionActive&&!deviceStopPending&&!msg.value.trim()});
+        if(studyNote){
+          const n=bubble('him thought','Study note · Zeref · '+hhmm(new Date()),studyNote);
+          n.append(receiptDetails('Local native study note',[ 'Native scratch generation, saved locally · candidate_not_trained · no extra cloud request or durable matrix write.', 'Study hash '+savedStudy.hash ]));
+        }
         if (receiptBubble) {
           const line = savedStudy?.hash ? live.liveLearningReceipt({ study: event }) : 'Autonomous study candidate save unconfirmed; not trained.';
           const details = receiptBubble.querySelector('.receipt-details .receipt');
@@ -2746,6 +2760,43 @@
     });
   })();
 
+  // Optional recorded-genome, nonverbal creature voice. Never a replacement for native text.
+  (function cstVoicePreview() {
+    let active=null;
+    const label='Preview CST voice (nonverbal)';
+    function stop(){
+      const current=active;active=null;
+      if(!current)return;
+      clearTimeout(current.timer);
+      try{current.context.close().catch(()=>{});}catch{}
+      if(current.button.isConnected)current.button.textContent=label;
+    }
+    document.addEventListener('click',async event=>{
+      const button=event.target?.closest?.('[data-zeref-voice-preview]');
+      if(!button)return;
+      if(active){stop();return;}
+      if(window.speechSynthesis?.speaking){button.textContent='Wait for device speech, then try again';return;}
+      const Audio=window.AudioContext||window.webkitAudioContext;
+      if(!Audio){button.textContent='CST preview unavailable';return;}
+      let current;
+      try{
+        const context=new Audio();
+        current={context,button,timer:null};active=current;
+        // Resume within the original gesture, before any dynamic import.
+        const resumed=context.resume();
+        button.textContent='Stop CST preview';
+        await resumed;
+        const mod=await import('./zeref-voice/preview.mjs?v=1');
+        if(active!==current)return;
+        const duration=mod.playPreview(context);
+        current.timer=setTimeout(stop,Math.ceil((duration+.2)*1000));
+      }catch{if(active===current){stop();button.textContent='CST preview unavailable; try again';}}
+    });
+    for(const id of ['voice-stop','call-end','call-interrupt'])$(id)?.addEventListener('click',stop);
+    window.addEventListener('pagehide',stop);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+  })();
+
   // A guest voice becoming (or leaving) the mouth changes whether the
   // send button is live when her brain is not loaded yet.
   window.addEventListener('zeref-mouth-changed', function () {
@@ -3167,7 +3218,7 @@
       callOpen = true; callEpoch++;screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
-        return import('./call-world.mjs?v=2-valley').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
+        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
       }).catch(()=>{if(callOpen)setCallState('Movement unavailable. Call controls still work.','');});
       try {
         var AC = window.AudioContext || window.webkitAudioContext;

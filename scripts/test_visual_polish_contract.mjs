@@ -34,7 +34,8 @@ assert.ok(live.indexOf('id="draft"') > live.indexOf('id="talk"'));
 // One public nav row and one Settings and one Planetary entry per page.
 assert.strictEqual((index.match(/class="section-bar/g) || []).length, 1);
 assert.match(index, /<nav class="section-bar tabs"[^>]* hidden>/);
-assert.strictEqual((index.match(/class="habit-item"/g)||[]).length,4);
+assert.strictEqual((index.match(/class="habit-item"/g)||[]).length,5);
+assert.match(index, /class="habit-item"[^>]*data-permissions-open/);
 assert.strictEqual((onyxx.match(/class="section-bar"/g) || []).length, 1);
 assert.strictEqual((live.match(/id="nav"/g) || []).length, 1);
 for (const id of ['tab-settings', 'tab-planetary', 'panel-settings', 'panel-planetary']) {

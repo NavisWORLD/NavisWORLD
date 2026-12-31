@@ -45,7 +45,7 @@ const nav=html=>[...(html.match(/<nav class="section-bar(?: tabs)?"[\s\S]*?<\/na
 const expected=['Guide','Talk','Call','Create','Senses','Growth','Eternity','Receipts','Settings'];assert.deepEqual(nav(main),[...expected.slice(0,7),'Skill receipts',...expected.slice(7)]);assert.deepEqual(nav(onyxx),expected);
 assert.match(main, /<nav class="section-bar tabs"[^>]* hidden>/);
 const mainNav = main.match(/<nav class="habit-nav"[\s\S]*?<\/nav>/)?.[0];
-assert.equal((mainNav.match(/class="habit-item"/g)||[]).length,4);
+assert.equal((mainNav.match(/class="habit-item"/g)||[]).length,5);
 assert.match(main,/id="panel-create" role="tabpanel"/);
 assert.match(live,/tabs=\['Guide','Talk','Call','Create','Senses','Growth','Eternity','Receipts','Settings'\]/);
 assert.match(chat,/name === 'call' && scroll/);assert.match(chat,/renderBeastShelf/);

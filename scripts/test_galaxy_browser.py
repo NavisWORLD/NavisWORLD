@@ -41,16 +41,32 @@ try:
         assert page.locator(".chat-top .za-shell").get_attribute("data-za-sprite-mode") is not None
         assert not page.locator("#status-chips").is_visible()
         assert page.locator("#status-chips button").count()==8
-        assert page.locator("nav.habit-nav button").count()==4
+        assert page.locator("nav.habit-nav button").count()==5
         assert page.locator("#log").bounding_box()["height"] > 220
         assert page.locator("#msg").bounding_box()["y"] < 844
+        voice = page.evaluate("""async()=>{
+          const m=await import('./zeref-voice/preview.mjs');
+          const a=await m.renderPreview(),b=await m.renderPreview(),c=await m.renderPreview('calm');
+          const bytes=Uint8Array.from(atob(a),x=>x.charCodeAt(0)),v=new DataView(bytes.buffer);
+          const other=new DataView(Uint8Array.from(atob(b),x=>x.charCodeAt(0)).buffer);
+          let peak=0,delta=0,sum=0,energy=0;
+          for(let i=44;i+1<bytes.length;i+=2){const x=v.getInt16(i,true),y=other.getInt16(i,true);peak=Math.max(peak,Math.abs(x));delta=Math.max(delta,Math.abs(x-y));sum+=(x-y)**2;energy+=x*x;}
+          return {same:a===b,sameSpec:JSON.stringify(m.previewSpec())===JSON.stringify(m.previewSpec()),different:a!==c,peak,delta,relativeRms:Math.sqrt(sum/Math.max(1,energy)),rate:v.getUint32(24,true),receipt:m.VOICE_RECEIPT};
+        }""")
+        print("CST_VOICE_PREVIEW", voice, flush=True)
+        # The seeded synthesis plan is exact. WebAudio's floating-point DSP is
+        # browser-dependent: test repeat renders numerically, not encoded-string identity.
+        assert voice["sameSpec"] and voice["different"] and 0 < voice["peak"] <= 32767 and voice["rate"] == 22050
+        assert voice["relativeRms"] < .001 and voice["delta"] <= 32, voice
+        assert not voice["receipt"]["rawRecordingUsed"] and not voice["receipt"]["currentSensorsUsed"]
         page.click("#habit-explore")
         page.click('#explore-sheet [data-open-section="growth"]')
         assert page.locator("#status-chips").is_visible()
         page.click("#habit-talk")
-        page.click("#zeref-permissions-open")
+        page.click("#habit-permissions")
         page.wait_for_selector("#zeref-permissions-sheet[open]")
         page.keyboard.press("Escape")
+        assert page.locator("#habit-permissions").evaluate("e=>e===document.activeElement")
         assert page.locator("#tab-models").count() == 0
         assert not page.locator("#grow-strip").is_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -66,6 +82,12 @@ try:
         assert page.input_value("#msg") == "Typing without reload"
         page.click('#call-open')
         assert page.locator("#call-screen").is_visible()
+        page.click("#moon-settings")
+        page.click('#moon-drawer [data-permissions-open]')
+        page.wait_for_selector("#zeref-permissions-sheet[open]")
+        page.keyboard.press("Escape")
+        assert page.locator('#moon-drawer [data-permissions-open]').evaluate("e=>e===document.activeElement")
+        page.click("#moon-settings")
         assert page.evaluate("window.__zerefFreshCallSight()") is None
         page.click("#call-camera")
         page.wait_for_function("() => window.__zerefFreshCallSight() !== null", timeout=15000)

@@ -188,3 +188,10 @@ assert.deepEqual(new Set(studyChoice.top.map(x=>x.action)),new Set(['study','res
 assert.equal(chooseTeacherStudy({enabled:false,candidateHash:'b'.repeat(64),turnHash:'0'.repeat(64)}),null);
 assert.equal(chooseTeacherStudy({enabled:true,candidateHash:'bad',turnHash:'0'.repeat(64)}),null);
 console.log('Bounded saved-candidate choice: study/rest, no execution claimed at selection');
+
+const {studyNoteForDisplay}=await import('../docs/zeref-brain/live-learning.mjs');
+const nativeNote={source:'zeref-autonomous-study',trainingStatus:'candidate_not_trained',committed:false,nativeRawCandidate:' I am learning how apples grow. Rawr.',accepted:true};
+const noteArgs={event:nativeNote,savedHash:'a'.repeat(64),enabled:true,visible:true};
+assert.equal(studyNoteForDisplay(noteArgs),nativeNote.nativeRawCandidate);
+for(const patch of [{enabled:false},{visible:false},{savedHash:'bad'},{event:{...nativeNote,accepted:false}},{event:{...nativeNote,source:'cloud-teacher'}},{event:{...nativeNote,committed:true}},{event:{...nativeNote,nativeRawCandidate:'I am Zeref. Rawr.'}}])assert.equal(studyNoteForDisplay({...noteArgs,...patch}),null);
+console.log('Opt-in native study display is verbatim, local, saved and screened');

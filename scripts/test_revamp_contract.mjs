@@ -99,7 +99,7 @@ assert.strictEqual((index.match(/class="section-bar/g) || []).length, 1, 'one na
 assert.ok(!index.includes('aria-label="Page sections"'), 'no second tab row');
 assert.match(navBlock, /hidden>/, 'old routing rail is not rendered');
 const visibleNav = index.match(/<nav class="habit-nav"[\s\S]*?<\/nav>/)[0];
-assert.strictEqual((visibleNav.match(/class="habit-item"/g) || []).length, 4);
+assert.strictEqual((visibleNav.match(/class="habit-item"/g) || []).length, 5);
 assert.match(index, /<dialog class="settings-sheet cosmic-sheet" id="settings-sheet"/);
 assert.match(index, /<details class="galaxy-details" id="panel-planetary"><summary>Local skills and credits<\/summary>/);
 // Start a beast lives in Create, not under a Settings heading.

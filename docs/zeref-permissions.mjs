@@ -347,14 +347,19 @@ function mountPermissions() {
     if (open) syncStorage();
     render();
   }
+  let focusOpener=opener;
   function close() {
     open = false; clearInterval(refreshTimer); refreshTimer = null;
     if (typeof dialog.close === 'function' && dialog.open) dialog.close(); else dialog.removeAttribute('open');
     opener.setAttribute('aria-expanded','false');
-    opener.focus();
+    focusOpener?.setAttribute('aria-expanded','false');
+    (focusOpener?.isConnected ? focusOpener : opener).focus();
+    focusOpener=opener;
   }
-  function show() {
+  function show(trigger=opener) {
     if (open) return;
+    focusOpener=trigger;
+    focusOpener.setAttribute('aria-expanded','true');
     open = true;
     if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open','');
     opener.setAttribute('aria-expanded','true');
@@ -365,7 +370,11 @@ function mountPermissions() {
   opener.setAttribute('aria-haspopup','dialog');
   opener.setAttribute('aria-controls',dialog.id);
   opener.setAttribute('aria-expanded','false');
-  opener.addEventListener('click',show);
+  opener.addEventListener('click',()=>show(opener));
+  document.addEventListener('click',event=>{
+    const trigger=event.target?.closest?.('[data-permissions-open]');
+    if(trigger){trigger.setAttribute('aria-controls',dialog.id);trigger.setAttribute('aria-haspopup','dialog');show(trigger);}
+  });
   dialog.querySelector('[data-close-permissions]').addEventListener('click',close);
   dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
   window.addEventListener('focus',refresh);

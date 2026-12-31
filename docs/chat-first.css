@@ -50,7 +50,7 @@
 .galaxy-main #panel-talk #send{width:48px;height:48px;flex:0 0 auto;background:#a3f1da;border-radius:24px;color:#0b302e}
 .galaxy-main #panel-talk #state{font:12px/1.4 system-ui;min-height:0;margin:0 0 3px}
 .galaxy-main #panel-talk #state:empty{display:none}
-.galaxy-main .habit-nav{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:0 -12px;padding:4px 10px max(4px,env(safe-area-inset-bottom));background:var(--habit-bg);border-top:1px solid var(--habit-border)}
+.galaxy-main .habit-nav{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin:0 -12px;padding:4px 10px max(4px,env(safe-area-inset-bottom));background:var(--habit-bg);border-top:1px solid var(--habit-border)}
 .galaxy-main .habit-item{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;min-height:49px;border:0;border-radius:12px;background:none;color:var(--habit-muted);font:650 11px/1.4 system-ui;cursor:pointer}
 .galaxy-main .habit-nav .habit-item svg{width:21px;height:21px;display:block;color:inherit}
 .galaxy-main .habit-nav #call-open.habit-item:not([aria-current="page"]){background:transparent;color:var(--habit-muted);border:0;box-shadow:none}
@@ -77,3 +77,5 @@
 .galaxy-main .daily-growth p:first-child{color:#a3f1da}
 @media(min-width:760px){.galaxy-main .cosmic-sheet{margin:auto;border-radius:22px;max-height:85dvh}.galaxy-main .chat-top{margin-inline:0}.galaxy-main .habit-nav{margin-inline:0;border-radius:14px 14px 0 0}.galaxy-main #panel-talk .msg .text{font-size:19px}.galaxy-main #panel-talk .log{padding-inline:8px}}
 @media(max-width:360px){.galaxy-main .chat-top .chat-head{gap:6px;padding-inline:8px}.galaxy-main .chat-top h1{font-size:19px}.galaxy-main .chat-top #chat-status{font-size:11px}.galaxy-main .top-action{flex-basis:40px;width:40px}.galaxy-main #panel-talk .msg{max-width:94%}}
+
+.galaxy-main #habit-permissions{font-size:clamp(9px,2.6vw,11px);white-space:nowrap}
