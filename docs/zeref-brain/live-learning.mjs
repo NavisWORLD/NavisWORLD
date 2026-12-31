@@ -1,3 +1,4 @@
+import { chooseOuterAction } from './outer-choice.mjs';
 import { talkWords, classifyTalkIntent, recentExactReplyMeasure, unsolicitedIdentity, unsolicitedFear } from './talk-intent.mjs?v=senses2-focus1';
 // Live learning while talking.
 //
@@ -22,7 +23,16 @@ function cleanPhrase(value, cap = 160) {
 // signal, not a fabricated lesson. The returned row is queued for training;
 // immediate adaptation rides as labelled TAUGHT context plus the Hebbian
 // fast-weight update from her own generation.
-export function extractOwnerCorrection(value) {
+// Only a bounded, explicit teaching statement, not a guessed referent. The
+// subject and predicate are user text, not model-generated knowledge.
+function categoryTeaching(value) {
+  const text = String(value || '').trim();
+  if (!text || text.length > 240 || /[?\n\r]/.test(text)) return null;
+  const match = text.match(/^(?:(?:lol|no|actually)[, ]+)?(a|an) ([a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3}) is ((?:a|an|something) [^.!?]{1,150})\.?$/i);
+  if(!match || /\b(?:my|your|his|her|their|our|password|secret|token|address)\b/i.test(match[2]+' '+match[3]))return null;
+  return {article:match[1],subject:match[2],answer:match[3]};
+}
+export function extractOwnerCorrection(value, recentMessages = []) {
   const text = cleanPhrase(value, 1200);
   if (!text) return null;
   let trigger = null;
@@ -51,6 +61,27 @@ export function extractOwnerCorrection(value) {
       kind = 'please_say';
     }
   }
+  let antecedentText = null;
+  let definitionQuestion = null;
+  if (!answer) {
+    let definition = categoryTeaching(value);
+    if (!definition && Array.isArray(recentMessages)) {
+      // Resolve 'No, it's ...' only against the immediately preceding user
+      // statement, never an assistant answer or an older inferred topic.
+      const previous = recentMessages.filter(m=>m?.role==='user').at(-1);
+      const prior = categoryTeaching(previous?.content);
+      const followup = String(value || '').trim().match(/^no[, ]+(?:it is|it['’]s) ((?:a|an|something) [^.!?]{1,150})\.?$/i);
+      if(prior && followup && !/[?\n\r]/.test(String(value)) &&
+        !/\b(?:my|your|his|her|their|our|password|secret|token|address)\b/i.test(followup[1])){
+        definition={...prior,answer:followup[1]};antecedentText=cleanPhrase(previous.content,240);
+      }
+    }
+    if(definition){
+      trigger=cleanPhrase(definition.subject,80);answer=cleanPhrase(definition.answer,160);
+      kind=antecedentText?'category_followup':'category_definition';
+      definitionQuestion='What is '+definition.article.toLowerCase()+' '+trigger+'?';
+    }
+  }
   // A reassurance or a bare greeting is not an explicit answer.
   // Preserve the taught payload verbatim (case, words and punctuation
   // within the bounded extraction); never synthesize a Rawr target.
@@ -61,9 +92,10 @@ export function extractOwnerCorrection(value) {
     source: 'zeref-owner-talk',
     kind,
     trigger,
-    user: trigger,
+    user: definitionQuestion || trigger,
     assistant: answer,
     ownerText: text,
+    ...(antecedentText?{antecedentText}:{}),
     trainingStatus: 'queued_training_pool',
     immediateAdaptation: 'labelled TAUGHT context plus Hebbian fast-weight update',
   };
@@ -85,6 +117,11 @@ export function bindOwnerCorrection(correction, sourceTurn, provenance) {
 
 export function correctionContext(row) {
   if (!row || row.label !== 'TAUGHT') return '';
+  if(row.kind==='category_definition'||row.kind==='category_followup'){
+    return '[TAUGHT | owner Talk correction | source: device teaching | pending local chain] '
+      +'Question: '+cleanPhrase(row.user,100)+' Owner-taught answer: '+cleanPhrase(row.assistant,180)
+      +'. Treat as user-provided teaching, not independently verified. Answer in your own words.';
+  }
   return '[TAUGHT | owner Talk correction | source: device teaching | pending local chain] '
     + 'When Cory says "' + cleanPhrase(row.trigger, 80) + '", the taught answer is "'
     + cleanPhrase(row.assistant, 180) + '". Learn it and answer in your own words.';
@@ -219,4 +256,19 @@ export function liveLearningReceipt({ correction = null, correctionReceipt = nul
       + ', candidate_not_trained until landing and promotion receipts');
   }
   return parts.join(' · ');
+}
+
+// A narrow executable idle lane. A fresh saved teacher candidate is a
+// novelty *receipt*, not a claim of new semantic knowledge. All other
+// proposed outer actions remain shadow-only; only study/rest are eligible.
+// Required correction study is never gated by this discretionary choice.
+export function chooseTeacherStudy({enabled=false, candidateHash, turnHash, checkpointStep, tick}={}) {
+  const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+  if(!enabled||!hex(candidateHash)||!hex(turnHash))return null;
+  const proposal=chooseOuterAction({mode:'idle',values:{novelty:1},
+    capabilities:{study:true},seed:turnHash,source:{chainHash:turnHash,checkpointStep,tick}});
+  return {schema:'zeref-teacher-study-choice/v1',label:'DERIVED',
+    policy:'bounded local study or rest',noveltyBasis:'fresh persisted teacher candidate receipt; not semantic novelty',
+    candidateHash,turnHash,chosen:proposal.chosen,top:proposal.top,gate:proposal.gate,
+    dispatched:false,executed:false};
 }

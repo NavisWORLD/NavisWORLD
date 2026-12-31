@@ -117,7 +117,7 @@
   $('tab-settings')?.addEventListener('click',mountAutonomy);
 
   async function loadLiveLearning() {
-    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1');
+    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1-category2');
     return liveLearningModule;
   }
   function scheduleAutonomousStudy(plan, receiptBubble) {
@@ -177,6 +177,7 @@
           conditionCoreVerified:!!studyFrozen&&study.conditionReceipts?.find(x=>x.stage==='prefill_seq_gt_1')?.condition_hash===studyFrozen.receipt.vector_sha256,
           committed:false, sourceTurnHash:plan.sourceTurnHash||null,
           teacherCandidateHash:plan.teacherCandidateHash||null,
+          teacherStudyChoice:plan.teacherStudyChoice?{...plan.teacherStudyChoice,dispatched:true,executed:true}:null,
           teacherCandidatePromptKept:!!plan.teacherContext&&!!study.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'),
           adaptiveGrowth: null,
           adaptiveReadbackVerified: study.adaptiveState?.readback_verified === true,
@@ -1755,7 +1756,7 @@
       let liveSignalsBefore = null;
       try {
         const live = await loadLiveLearning();
-        liveCorrection = live.extractOwnerCorrection(text);
+        liveCorrection = live.extractOwnerCorrection(text, h);
         liveSignalsBefore = live.detectLearningSignals({ userText: text, replyText: '', recentReplies: h.filter((m) => m.role === 'assistant').slice(-4).map((m) => m.content) });
         if (liveCorrection) {
           contextInfo.text = [live.correctionContext(liveCorrection), contextInfo.text].filter(Boolean).join('\n\n');
@@ -2019,6 +2020,7 @@
       let liveSignals = liveSignalsBefore;
       let liveStudyPlan = null;
       let outerChoice = null;
+      let teacherStudyChoice = null;
       try {
         const live = await loadLiveLearning();
         liveSignals = live.detectLearningSignals({
@@ -2077,13 +2079,24 @@
             liveStudyPlan.teacherContext=cloudTeacher.context;
             liveStudyPlan.teacherCandidateHash=cloudTeacher.memoryHash;
             liveStudyPlan.optionalTeacherStudy=!liveSignals.needsStudy&&!liveCorrection;
-            if(liveStudyPlan.optionalTeacherStudy)liveStudyPlan.topic='teacher-supported topic practice';
+            if(liveStudyPlan.optionalTeacherStudy){
+              teacherStudyChoice=live.chooseTeacherStudy({enabled:teacherStudyEnabled(),candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,checkpointStep:step,tick:physicsSnapshot?.tick});
+              if(teacherStudyChoice?.chosen==='study'){
+                liveStudyPlan.teacherStudyChoice=teacherStudyChoice;
+                liveStudyPlan.topic='teacher-supported topic practice';
+              }else{
+                // A discretionary study may rest; corrections and other
+                // existing corrective education were excluded above.
+                liveStudyPlan=null;
+              }
+              if(teacherStudyChoice)await recordMemoryEvent('teacher_study_choice',teacherStudyChoice,{source:'zeref-autonomous-study',checkpointStep:step,parentTurnHash:memoryReceipt.hash});
+            }
           }
           const status=document.getElementById('talk-learning-status');
           if(status)status.textContent='Native turn '+(memoryReceipt?.hash?'saved':'storage unconfirmed')+'; '+(r.adaptiveState?.readback_verified?'fast weights verified.':'fast weight readback unconfirmed.')+(cloudTeacher?.persisted?' Teacher lesson saved · '+(r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion')?'used in prompt.':'prompt use unconfirmed.'):'');
         }
         window.__zerefLastLiveLearning = {
-          correction: liveCorrection, signals: liveSignals, studyPlan: liveStudyPlan,outerChoice,
+          correction: liveCorrection, signals: liveSignals, studyPlan: liveStudyPlan,outerChoice,teacherStudyChoice,
           adaptiveGrowth: r.adaptiveState?.growth || null,
           adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true,
         };
@@ -2263,6 +2276,7 @@
         if (liveLine) receiptLines.push(liveLine);
         if (liveSignals?.repetitionReceipt) receiptLines.push('Intent ' + liveSignals.intent + ' · DERIVED lexical repetition check ' + JSON.stringify(liveSignals.repetitionReceipt) + ' · not a semantic pass score');
         if(outerChoice) receiptLines.push('Outer choice (shadow, no action executed): '+outerChoice.chosen+' · top '+outerChoice.top.map(x=>x.action+' '+x.score.toFixed(3)).join(', ')+' · consolidation gate '+(outerChoice.gate===null?'ABSENT':outerChoice.gate.toFixed(3)));
+        if(teacherStudyChoice)receiptLines.push('Autonomous teacher choice: '+teacherStudyChoice.chosen+' · local study or rest only · selected, execution requires saved study receipt.');
         if (liveStudyPlan) receiptLines.push('autonomous study eligible between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
       } catch { /* receipt only */ }
       if(liveSignals?.intent==='senses'){
