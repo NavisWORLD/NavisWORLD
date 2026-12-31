@@ -151,7 +151,7 @@
         const condition=studyFrozen?studyFrozen.vector62.slice():signals.conditioningModule.assembleConditionVector({dimensions,her54,sparkEvaluation:signals.evaluation,stepEvaluation:signals.stepEvaluation});
         const study = await brain.talk([], plan.prompt, {
           adaptiveCommit:false, condition, conditionSparkSignal:signals.evaluation, conditionStepSignal:signals.stepEvaluation,
-          turnEvidence:{device:freshSensorSummary(),spark:signals.evaluation,derived:true},
+          turnEvidence:{device:runtime.turnSenses?.()||null,spark:signals.evaluation,derived:true},
           contextText: ['[TAUGHT_CANDIDATE | autonomous study | candidate_not_trained] Study topic: ' + plan.topic,plan.teacherContext||''].filter(Boolean).join('\n\n'),
           maxNewTokens: plan.maxNewTokens || 40,
           yieldBetweenSteps: LIGHT_TALK,
@@ -258,7 +258,8 @@
     paintMouthChip();
     return status;
   }
-  window.addEventListener('zeref-cloud-teacher-changed',()=>void paintCloudTeacher());
+  let lastCloudTurnHint='';
+  window.addEventListener('zeref-cloud-teacher-changed',()=>{lastCloudTurnHint='';void paintCloudTeacher();});
   window.addEventListener('storage',e=>{if(e.key==='zeref.turnTeacher.v1'||e.key==='zeref.providers.v1'||e.key==='zeref.providerKeys.v1')void paintCloudTeacher();});
   // Last selected native mouth remains unchanged; no model loads here.
   if(cloudTurnConfigured())void paintCloudTeacher();
@@ -1026,7 +1027,7 @@
       : planTrouble ? 'Mouth: ' + lastDevicePlan.status + ' · check smaller helper'
       : mouthCached === true ? 'Mouth: saved on device'
       : mouthCached === false ? 'Mouth: ' + size + ' download' : 'Mouth: checking saved copy';
-    const cloudHint=window.__zerefCloudTeacherState==='active'?' · Cloud teacher ready':window.__zerefCloudTeacherState==='paused'?' · Cloud teacher paused':'';
+    const cloudHint=window.__zerefCloudTeacherState==='active'?' · '+(lastCloudTurnHint||'Cloud teacher ready'):window.__zerefCloudTeacherState==='paused'?' · Cloud teacher paused':'';
     if(chip)chip.textContent=compact+cloudHint;
     if (intro) {
       intro.hidden = wakeCompleted || mouthCached !== false || !Number.isFinite(bytes);
@@ -1526,7 +1527,7 @@
     try {
       let cloudTeacher=null;
       if(cloudTurnConfigured()){
-        cloudWaiting=true;show();
+        cloudWaiting=true;lastCloudTurnHint='Cloud teacher working';paintMouthChip();show();
         try{cloudTeacher=await collectCloudTeacher(text,turnOptions);}
         catch{cloudTeacher={status:'unavailable',context:'',candidate:null};}
         finally{cloudWaiting=false;show();}
@@ -1633,15 +1634,17 @@
       let condition54 = null;
       let physicsBefore = null;
       let physicsRuntime = null;
+      let turnDevice = null;
       try {
         // The HER54 host is a small shared module. On iOS the guest shelf
         // (onyxx-models.mjs) loads only on a Models tab tap, so Talk must
         // load the host itself or the pinned brain gets no condition54.
-        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1');
+        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1');
         physicsRuntime = window.__onyxxPhysicsRuntime || null;
         if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
         if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
           physicsContext = callBody ? await physicsRuntime.prepareTurn(text, callBody) : await physicsRuntime.prepareTurn(text);
+          turnDevice=physicsRuntime.turnSenses?.() || null;
           const physicsSnapshot = typeof physicsRuntime.snapshot === 'function' ? physicsRuntime.snapshot() : null;
           if (physicsSnapshot && Array.isArray(physicsSnapshot.state) && physicsSnapshot.state.length === 54) {
             condition54 = physicsSnapshot.state.map((value) =>
@@ -1751,7 +1754,7 @@
       const condition54ForBrain = conditionForBrain;
       const primaryFeedback = { advanced: false };
       const diagnostics = new URLSearchParams(location.search).get('her54-diagnostics') === '1';
-      const turnDevice = freshSensorSummary();
+      // Use the actual HER54 observation, not a later independent sensor read.
       let planetarySkill = null, planetaryModule = null;
       try {
         planetaryModule = await import('./zeref-brain/local-skills.mjs?v=1');
@@ -2032,6 +2035,8 @@
       const serving = r.servingReceipt || null;
       if(cloudTeacher){
         const kept=!!cloudTeacher.context&&!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion');
+        lastCloudTurnHint=kept?'Teacher context kept':cloudTeacher.persisted?'Teacher saved, not kept':cloudTeacher.status==='private-or-over-limit'?'Teacher skipped (local turn)':cloudTeacher.status==='deadline'?'Teacher timed out':'Teacher not used';
+        paintMouthChip();
         receiptLines.push('Cloud teacher · '+(cloudTeacher.model||'configured provider')+' · TEACHER_NOT_BEAST_VOICE · '+cloudTeacher.status+' · '+(kept?'teacher candidate reached native prompt':'no current cloud candidate confirmed in native prompt')+' · '+(cloudTeacher.persisted?'local candidate saved '+cloudTeacher.memoryHash:'no confirmed candidate save')+' · candidate_not_trained; Zeref generated the visible reply herself.');
         if(cloudTeacher.candidate)receiptLines.push('Teacher candidate, not Zeref speech: '+cloudTeacher.candidate.candidate.slice(0,900));
       }
@@ -2131,7 +2136,7 @@
       }
       document.dispatchEvent(new CustomEvent('zeref-live-turn-measurement',{detail:{pin:step,adaptive:r.adaptiveState,condition:avatarCond}}));
       if (kept) receiptLines.push(kept.slice(3));
-      b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts', receiptLines));
+      b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts'+(turnDevice?.sight?' · camera':'')+(turnDevice?.sound?' · mic':'')+(cloudTeacher?.context&&serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')?' · teacher context':''), receiptLines));
       if (liveStudyPlan) scheduleAutonomousStudy(liveStudyPlan, b);
       if (r.text.trim() === '') note('She produced no words this turn (an empty reply). Nothing was put in her place.');
       signal('reply');
@@ -2600,7 +2605,7 @@
     var toggle = $('voice-toggle'), picker = $('voice-picker'), rate = $('voice-rate'), pitch = $('voice-pitch');
     var statusNode = $('voice-status'), micStatus = $('mic-status');
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-    var recognition = null, listening = false, callOpen = false;
+    var recognition = null, listening = false, callOpen = false, micStartTimer = null;
     var callUi = null, callLoadPromise = null, speakTimer = null, speakingNow = false;
     function loadCallUi() {
       if (callUi) return Promise.resolve(callUi);
@@ -2641,7 +2646,7 @@
       if (micStatus) micStatus.textContent = SR
         ? 'Mic dictation is available in this browser. It starts only when you tap Mic or Listen.'
         : 'Mic dictation is Unavailable in this browser. Type instead, or use Call camera numbers. Nothing is listening.';
-      var mic = $('mic'); if (mic) mic.disabled = !SR;
+      var mic = $('mic'); if (mic) { mic.disabled = false; mic.title = SR ? 'Speak your message' : 'Use keyboard dictation or type'; }
     }
     function fillVoices() {
       if (!picker || !('speechSynthesis' in window)) return;
@@ -2704,45 +2709,74 @@
     var test = $('voice-test'); if (test) test.addEventListener('click', function () { var was = voice.on; voice.on = true; speak('Hello Cory. This is the device voice, a borrowed mouth. Zeref writes her own words.'); voice.on = was; });
     var stop = $('voice-stop'); if (stop) stop.addEventListener('click', function () { stopSpeakingNow(); if (callUi) callUi.dispatch('stop_speaking', 'Speaking stopped. Your turn.'); });
     if ('speechSynthesis' in window) { fillVoices(); try { speechSynthesis.addEventListener('voiceschanged', fillVoices); } catch (e) { speechSynthesis.onvoiceschanged = fillVoices; } }
+    function micFeedback(text, mode='') {
+      if(micStatus)micStatus.textContent=text;
+      if(!callOpen && !busy)state.textContent=text;
+      setCallState(text,mode);
+    }
     function stopListening() {
       listening = false;
-      var mic = $('mic'); if (mic) mic.setAttribute('aria-pressed', 'false');
+      if(micStartTimer!==null){clearTimeout(micStartTimer);micStartTimer=null;}
+      var mic = $('mic'); if (mic) {mic.setAttribute('aria-pressed','false');mic.textContent='Mic';}
       var listen = $('call-listen'); if (listen) { listen.setAttribute('aria-pressed', 'false'); listen.textContent = 'Listen'; }
       if (recognition) {
         var previous = recognition; recognition = null;
-        try { previous.onresult = null; previous.onend = null; previous.onerror = null; if (previous.abort) previous.abort(); else previous.stop(); } catch (e) { /* already stopped */ }
+        try { previous.onstart=null;previous.onresult = null; previous.onend = null; previous.onerror = null; if (previous.abort) previous.abort(); else previous.stop(); } catch (e) { /* already stopped */ }
       }
     }
     function startListening() {
-      if (!SR) { setCallState('Mic dictation is Unavailable in this browser. Type in Talk instead.', ''); if (micStatus) micStatus.textContent = 'Mic dictation is Unavailable in this browser. Nothing is listening.'; return; }
-      if (listening) { stopListening(); if (callUi) callUi.dispatch('stop_listening', 'Listening stopped. Feed off means silence.'); else if (callOpen) setCallState('Listening stopped. Feed off means silence.', ''); return; }
+      if (!SR) { micFeedback('Browser dictation unavailable. Use your keyboard microphone, or type. Audio number sensing is separate in Permissions.');msg.focus();return; }
+      if (listening) { stopListening(); micFeedback('Listening stopped. Any recognized draft stays in the box.');if (callUi&&callOpen) callUi.dispatch('stop_listening', 'Listening stopped.');return; }
       if (speakingNow || ('speechSynthesis' in window && speechSynthesis.speaking)) bargeIn();
-      recognition = new SR();
-      var thisRecognition = recognition;
-      recognition.lang = 'en-US'; recognition.interimResults = true; recognition.continuous = false;
-      recognition.onresult = function (e) {
-        if (!listening || recognition !== thisRecognition) return;
-        var text = '';
-        for (var i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
-        msg.value = text; msg.dispatchEvent(new Event('input', { bubbles: true }));
-        var userLine = $('call-user-line'); if (userLine) userLine.textContent = text;
-        if (e.results[e.results.length - 1].isFinal) {
-          stopListening();
-          if (callOpen) window.__zerefCallBody?.address();
-          if (callUi) callUi.dispatch('heard_final', 'Thinking on this device. Zeref is making her reply.');
-          else if (callOpen) setCallState('Thinking on this device.', 'thinking');
-          submitMessage();
-        }
-      };
-      recognition.onerror = function (e) { if (recognition !== thisRecognition) return; stopListening(); setCallState('Mic stopped: ' + (e && e.error ? e.error : 'unavailable') + '. Nothing was sent.', ''); };
-      recognition.onend = function () { if (recognition === thisRecognition && listening) stopListening(); };
+      const draft=msg.value;
       try {
-        recognition.start(); listening = true;
-        if (callUi) callUi.dispatch('listen', 'Listening. Speak now. Dictation on this device, tap Listen again to stop.');
-        var mic = $('mic'); if (mic) mic.setAttribute('aria-pressed', 'true');
-        var listen = $('call-listen'); if (listen) { listen.setAttribute('aria-pressed', 'true'); listen.textContent = 'Stop listening'; }
-        setCallState('Listening. Speak now. MEASURED mic input, only while this is on.', 'listening');
-      } catch (e) { stopListening(); setCallState('Mic could not start here. Nothing is listening.', ''); }
+        recognition = new SR();
+        var thisRecognition = recognition;
+        recognition.lang = 'en-US'; recognition.interimResults = true; recognition.continuous = false;
+        recognition.onstart = function () {
+          if(!listening||recognition!==thisRecognition)return;
+          if(micStartTimer!==null){clearTimeout(micStartTimer);micStartTimer=null;}
+          if(callUi&&callOpen)callUi.dispatch('listen','Dictation started. Speak now.');
+          var mic=$('mic');if(mic)mic.textContent='Stop';
+          var listen=$('call-listen');if(listen)listen.textContent='Stop listening';
+          micFeedback('Dictation listening. Speak now. Audio measurements require a separate active senses feed.','listening');
+        };
+        recognition.onresult = function (e) {
+          if (!listening || recognition !== thisRecognition) return;
+          var text = '';
+          for (var i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
+          msg.value = [draft.trim(),text.trim()].filter(Boolean).join(' ');
+          msg.dispatchEvent(new Event('input', { bubbles: true }));
+          var userLine = $('call-user-line'); if (userLine) userLine.textContent = text;
+          if (e.results[e.results.length - 1].isFinal) {
+            stopListening();
+            if(!text.trim()){micFeedback('Nothing recognized. Tap Mic to try again.');return;}
+            if(draft.trim()||busy||loading||releasing||deviceStopPending||window.__zerefPeakBusy||(!brain&&!guestMouth())){
+              micFeedback('Speech recognized. Your draft is saved in the box; send when ready.');return;
+            }
+            if (callOpen) window.__zerefCallBody?.address();
+            if (callUi&&callOpen) callUi.dispatch('heard_final', 'Thinking on this device. Zeref is making her reply.');
+            else if (callOpen) setCallState('Thinking on this device.', 'thinking');
+            submitMessage();
+          }
+        };
+        recognition.onerror = function (e) {
+          if (recognition !== thisRecognition) return;
+          const reason=e?.error||'unavailable';
+          stopListening();
+          const hints={'not-allowed':'Allow microphone and speech recognition in iOS Settings, then tap Mic again.','service-not-allowed':'Your browser speech service was denied. Check iOS speech recognition settings.','audio-capture':'No microphone could be opened. Check device microphone access.','no-speech':'No speech was recognized. Tap Mic and try again.','network':'Speech service could not connect; use keyboard dictation or type.'};
+          micFeedback('Mic stopped: '+reason+'. '+(hints[reason]||'Try again or type.')+' Nothing was sent.');
+        };
+        recognition.onend = function () {
+          if (recognition === thisRecognition && listening){stopListening();micFeedback('Dictation ended without a final message. Your draft is still in the box. Tap Mic to try again.');}
+        };
+        listening = true;
+        var mic = $('mic'); if (mic) {mic.setAttribute('aria-pressed','true');mic.textContent='Wait';}
+        var listen = $('call-listen'); if (listen) { listen.setAttribute('aria-pressed','true'); listen.textContent='Cancel'; }
+        micFeedback('Starting dictation…','');
+        micStartTimer=setTimeout(()=>{if(recognition===thisRecognition&&listening){stopListening();micFeedback('Dictation did not start. Check microphone and speech permissions, or use keyboard dictation.');}},10000);
+        recognition.start();
+      } catch (e) { stopListening(); micFeedback('Mic could not start. Check microphone and speech permissions or use keyboard dictation.'); }
     }
     var micBtn = $('mic'); if (micBtn) micBtn.addEventListener('click', startListening);
     var listenBtn = $('call-listen'); if (listenBtn) listenBtn.addEventListener('click', startListening);
@@ -2821,7 +2855,7 @@
     if (openBtn && screen) openBtn.addEventListener('click', function () {
       window.__zerefOpenSection?.('talk', false);
       callOpen = true; screen.hidden = false;
-      import('./call-world.mjs?v=1').then(({openWorld}) => {
+      import('./call-world.mjs?v=1-sense1').then(({openWorld}) => {
         if (callOpen) openWorld(() => speakingNow ? 'speak' : listening ? 'listen' : busy ? 'think' : null);
       }).catch(() => { if (callOpen) setCallState('Movement unavailable. Call controls still work.', ''); });
       try {
