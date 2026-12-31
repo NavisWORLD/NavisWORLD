@@ -23,12 +23,11 @@ ASSETS = [
     (CDN+"wasm/vision_wasm_nosimd_internal.wasm", 9448638, "3821ea9b1f7fb8c549ef2a064ef5c85750bf375c545a49fd6eea0df44a95f1f4"),
     ("https://storage.googleapis.com/mediapipe-models/image_classifier/efficientnet_lite0/float32/1/efficientnet_lite0.tflite", 18582189, "6c7ab0a6e5dcbf38a8c33b960996a55a3b4300b36a018c4545801de3a3c8bde0"),
 ]
-COMMONS = "https://upload.wikimedia.org/wikipedia/commons/"
 PHOTOS = [
-    ("red_apple.jpg", COMMONS+"1/1f/Red_apple_on_white_background.jpg", 29402, "d4a7d9c025a0606b8ac1b79b3685b82e09990ea6c2a200932b479f95d7c8ff8f", "apple"),
-    ("green_apple.jpg", COMMONS+"f/fa/Granny_Smith_apples_2017_A.jpg", 1317618, "d9f20ff03819374556a6f34d9cf8865c753393d42611a3e4555572c402516e6a", "apple"),
-    ("sofa1.jpg", COMMONS+"d/da/Sofa_file_1434.jpg", 479596, "32ef85e045ff48d56192f5d713b9f5a8af171f02d3b4344da03e78ee40cf0713", "couch"),
-    ("sofa2.jpg", COMMONS+"b/bf/IMG_Sofa.jpg", 2247726, "e35b9b0403ee4257e79d42a8754c6416575446213e6954317115e24adb618d86", "couch"),
+    ("red_apple.png", 55434, "dedf5eca3315107596ffa1e2b39155eb3a44a96c423c8b65a18563c11ed7e3e0", "apple"),
+    ("green_apple.png", 89634, "b28d3bbd5596229660a2585faffe1859814d6a3018651d0c3f1e9d3802aaabe4", "apple"),
+    ("sofa1.png", 57774, "dd8aba6acd24a388ea758cea726a4f8a39c2f0ef483873759e9184be287a1f8a", "couch"),
+    ("sofa2.png", 68328, "ca292247f075a3ec0cf4da7070331f9b6aecfeb8d98a32914cc1f87e07eef123", "couch"),
 ]
 FIXTURE = r"""<!doctype html><script type="module">
 import {classifyOneFrame,checkedVisionPrediction} from './docs/zeref-bio/vision-classifier.mjs';
@@ -76,8 +75,10 @@ with TemporaryDirectory() as folder:
         shutil.copyfile(ROOT/"docs/zeref-bio"/name,dest/name)
     for url,size,digest in ASSETS:
         download(url,root/url.rsplit("/",1)[1],size,digest)
-    for name,url,size,digest,_ in PHOTOS:
-        download(url,root/name,size,digest)
+    for name,size,digest,_ in PHOTOS:
+        value=(ROOT/'scripts/fixtures/zeref-vision'/name).read_bytes()
+        assert len(value)==size and sha256(value).hexdigest()==digest,name
+        (root/name).write_bytes(value)
     (root/"fixture.html").write_text(FIXTURE)
     srv=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=root))
     Thread(target=srv.serve_forever,daemon=True).start()
@@ -106,7 +107,7 @@ with TemporaryDirectory() as folder:
                 assert blank["error"] is None and blank["result"] is None and blank["frameReads"]==1 and blank["iframes"]==0,blank
                 assert page.evaluate("window.staleCheck()")
                 rows=[]
-                for name,_,_,_,truth in PHOTOS:
+                for name,_,_,truth in PHOTOS:
                     row=page.evaluate("(p)=>window.scan(p)",name)
                     assert row["error"] is None and row["requests"]==4 and row["frameReads"]==1 and row["iframes"]==0,row
                     result=row["result"]

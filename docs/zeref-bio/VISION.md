@@ -47,3 +47,12 @@ native sensory turn, compare correct, swapped, absent and stale cases,
 verify one durable Hebbian commit, no private sensor data in public teacher
 or training routes, and evaluate verbatim responses. A teacher's scene
 interpretation is not independent native visual understanding.
+
+CI received HTTP 429 from Wikimedia fetching the original diagnostic photos (run 52999579093). The same four CC0 originals were independently retrieved and hash-verified, then RGB-converted and resized with Pillow bilinear to a maximum side of 256 pixels, saved as lossless PNG. The derived fixed fixtures are committed under `scripts/fixtures/zeref-vision/` so CI does not depend on Wikimedia availability. All four original outcomes and the two smoke assertions remain unchanged; the browser results are measured on these bounded derived images, not claimed as the exact CPU scores above.
+
+Original SHA256, derived SHA256, respectively:
+
+- red_apple.png: `d4a7d9c025a0606b8ac1b79b3685b82e09990ea6c2a200932b479f95d7c8ff8f` → `dedf5eca3315107596ffa1e2b39155eb3a44a96c423c8b65a18563c11ed7e3e0`
+- green_apple.png: `d9f20ff03819374556a6f34d9cf8865c753393d42611a3e4555572c402516e6a` → `b28d3bbd5596229660a2585faffe1859814d6a3018651d0c3f1e9d3802aaabe4`
+- sofa1.png: `32ef85e045ff48d56192f5d713b9f5a8af171f02d3b4344da03e78ee40cf0713` → `dd8aba6acd24a388ea758cea726a4f8a39c2f0ef483873759e9184be287a1f8a`
+- sofa2.png: `e35b9b0403ee4257e79d42a8754c6416575446213e6954317115e24adb618d86` → `ca292247f075a3ec0cf4da7070331f9b6aecfeb8d98a32914cc1f87e07eef123`
