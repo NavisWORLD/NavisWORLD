@@ -1,0 +1,53 @@
+[
+  {
+    "size": [
+      390,
+      844
+    ],
+    "denied": false,
+    "latencyMs": 100,
+    "tracks": 2,
+    "refreshes": 0,
+    "maxSampledJSHeapBytes": 19234780,
+    "browser": "158.0.8127.0",
+    "fold": {
+      "valid": true,
+      "bytes": 36051,
+      "frames": 8
+    }
+  },
+  {
+    "size": [
+      320,
+      568
+    ],
+    "denied": true,
+    "latencyMs": 81,
+    "tracks": 0,
+    "refreshes": 0,
+    "maxSampledJSHeapBytes": 18544860,
+    "browser": "158.0.8127.0",
+    "fold": {
+      "valid": true,
+      "bytes": 36106,
+      "frames": 8
+    }
+  },
+  {
+    "size": [
+      844,
+      390
+    ],
+    "denied": true,
+    "latencyMs": 77,
+    "tracks": 0,
+    "refreshes": 0,
+    "maxSampledJSHeapBytes": 19211876,
+    "browser": "158.0.8127.0",
+    "fold": {
+      "valid": true,
+      "bytes": 36062,
+      "frames": 8
+    }
+  }
+]

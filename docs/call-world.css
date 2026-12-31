@@ -325,11 +325,193 @@
 }
 
 /* In-call typing and a visible retry path, including Safari keyboard dictation. */
-.moon-captions { max-height: 38%; }
-#call-composer { display:flex; gap:8px; align-items:center; margin:6px auto 2px; width:100%; padding:4px; box-sizing:border-box; background:#15192eea; border-radius:16px; }
-#call-draft { flex:1; min-width:0; border:1px solid #8584ae; background:#11152a; color:#fff; border-radius:12px; min-height:44px; padding:8px 10px; font:16px system-ui; }
-#call-send { min-height:44px; border-radius:12px; padding:7px 12px; border:0; color:#111626; background:#a9f0d4; font-weight:650; }
-#call-send:disabled { opacity:.55; }
-#call-voice-controls { display:flex; flex-wrap:wrap; gap:7px; }
-#call-profile-controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
-@media(max-height:490px){.moon-captions{max-height:46%;}}
+.moon-captions {
+  max-height: 38%;
+}
+#call-composer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 6px auto 2px;
+  width: 100%;
+  padding: 4px;
+  box-sizing: border-box;
+  background: #15192eea;
+  border-radius: 16px;
+}
+#call-draft {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #8584ae;
+  background: #11152a;
+  color: #fff;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 8px 10px;
+  font: 16px system-ui;
+}
+#call-send {
+  min-height: 44px;
+  border-radius: 12px;
+  padding: 7px 12px;
+  border: 0;
+  color: #111626;
+  background: #a9f0d4;
+  font-weight: 650;
+}
+#call-send:disabled {
+  opacity: 0.55;
+}
+#call-voice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+#call-profile-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+@media (max-height: 490px) {
+  .moon-captions {
+    max-height: 46%;
+  }
+}
+/* Valley v2. The atlas and actionable controls stay outside the raster surface. */
+#moon-scene canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#moon-scene[data-renderer='perspective']::before,
+#moon-scene[data-renderer='perspective']::after {
+  display: none;
+}
+#moon-actor {
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+}
+#moon-actor .za-shell {
+  pointer-events: none;
+}
+#call-screen .moon-dock {
+  max-width: 430px;
+  bottom: calc(var(--bottom) + var(--keyboard, 0px));
+}
+#call-screen .moon-dock > * {
+  width: 19.6%;
+  font-size: 12px;
+  min-height: 44px;
+}
+#call-screen #call-replay::before {
+  content: '↻';
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font: 26px/1 system-ui;
+  width: 51px;
+  height: 51px;
+  border: 1px solid #ded3ff44;
+  background: #ffffff15;
+}
+#call-screen #call-replay:disabled {
+  opacity: 0.5;
+}
+#call-screen .moon-captions {
+  bottom: calc(var(--bottom) + 88px + var(--keyboard, 0px));
+  max-height: min(37%, 280px);
+  box-sizing: border-box;
+}
+#call-screen .moon-captions:has(.call-line:not(:empty)) {
+  background: #10132bee;
+  backdrop-filter: none;
+}
+#call-screen .call-line {
+  font-size: 17px;
+  line-height: 1.36;
+}
+#call-screen .call-user-line {
+  font-size: 14px;
+}
+#call-screen .call-state {
+  font-size: 12px;
+  line-height: 1.3;
+}
+#call-screen #call-composer {
+  position: sticky;
+  bottom: 0;
+  margin-bottom: 0;
+}
+#moon-drawer {
+  max-height: calc(100% - 136px - env(safe-area-inset-bottom));
+  bottom: calc(var(--bottom) + 86px);
+}
+#moon-drawer .view-controls label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+}
+#moon-drawer .view-controls input {
+  flex: 1;
+  min-width: 60px;
+}
+#moon-drawer .view-controls label:has(input:disabled) {
+  display: none;
+}
+#call-screen.composing .moon-captions {
+  max-height: max(70px, calc(90% - 104px - var(--keyboard, 0px)));
+}
+#call-screen.composing #call-draft {
+  font-size: 16px;
+}
+#call-screen.composing .moon-captions:focus-within #call-composer {
+  z-index: 2;
+}
+#call-screen :focus-visible {
+  outline: 2px solid #ffe187;
+  outline-offset: 2px;
+}
+@media (max-width: 350px), (max-height: 520px) {
+  #call-screen .moon-dock svg {
+    padding: 10px;
+  }
+  #call-screen #call-replay::before {
+    width: 43px;
+    height: 43px;
+  }
+  #call-screen .moon-captions {
+    bottom: calc(var(--bottom) + 75px + var(--keyboard, 0px));
+  }
+  #call-screen .moon-head {
+    top: 10px;
+  }
+  #call-screen .moon-head h2 {
+    font-size: 22px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #call-screen .moon-captions {
+    width: 48%;
+    left: 25%;
+    bottom: 8px;
+    max-height: 44%;
+  }
+  #call-screen .moon-dock {
+    width: 48%;
+    left: 75%;
+    bottom: 10px;
+  }
+  #moon-drawer {
+    max-height: calc(100% - 92px);
+    bottom: 80px;
+  }
+  #call-screen.composing .moon-captions {
+    bottom: var(--keyboard, 0px);
+  }
+}
