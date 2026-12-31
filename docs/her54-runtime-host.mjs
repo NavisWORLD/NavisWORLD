@@ -7,9 +7,9 @@
 // guest shelf, no worker, and no model, so it is safe at the Talk peak.
 // Values come from pollers the page already runs. A value the page does
 // not have stays unavailable; nothing here invents a number.
-import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs?v=units3-micro1-body1';
+import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs?v=units3-micro1-body1-frame1';
 import {createMicroContinuityClock,microObservation,validateMicroPublicPair} from './zeref-brain/micro-continuity.mjs?v=2-choice-body1-private1';
-import { selectFreshDeviceSenses } from './zeref-device-sense.mjs?v=senses2';
+import { selectFreshDeviceSenses } from './zeref-device-sense.mjs?v=senses3-sourceage1';
 
 export const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
 
