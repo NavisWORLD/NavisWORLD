@@ -69,6 +69,12 @@ function projectObservation(observation, message) {
     messageBias,
   ];
 
+  // Add bounded virtual feedback to the existing scalar internal bias
+  // before the sine. Never assign simulated motion to a device coordinate.
+  if (o.body?.schema === 'cst-call-body/v1' && o.body.label === 'SIMULATED' &&
+      finite(o.bodyBias) && Math.abs(o.bodyBias) <= .35) {
+    core[11] = Math.max(-1,Math.min(1,(messageBias ?? 0) + o.bodyBias));
+  }
   const senseValues = [
     observedUnit(sight, "brightness", 255),
     bounded(sight.hue, 360),

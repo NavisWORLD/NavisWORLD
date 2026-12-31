@@ -74,3 +74,6 @@ const longClock=createMicroContinuityClock({blockSize:16,canRun:()=>true,read:t=
 longClock.start();for(let i=0;i<1000;i++){await longClock.step();const r=longClock.status().last;choiceCount[r.outerChoice.chosen]=(choiceCount[r.outerChoice.chosen]||0)+1;fixtureNow+=1000;}longClock.pause();
 const long=longClock.status();assert.equal(long.executed,1000);assert.equal(foldCount,992);assert.equal(long.pending,8);assert.equal(long.nativeModelInvocations,0);
 console.log(JSON.stringify({label:'SIMULATED',test:'1000 actual numerical microticks using aged fixture, sensorless and mouthless',executed:long.executed,persisted:foldCount,pending:long.pending,choices:choiceCount,nativeTokens:0,committedWrites:0}));
+
+// Committed virtual feedback and matched no-write controls use this same clock.
+await import('./test_call_body.mjs');

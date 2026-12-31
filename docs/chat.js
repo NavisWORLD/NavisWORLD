@@ -1563,6 +1563,7 @@
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'live learning planner unavailable'].filter(Boolean).join('; ');
       }
+      const callBody = window.__zerefCallBody?.read?.();
       let physicsContext = '';
       let condition54 = null;
       let physicsBefore = null;
@@ -1571,11 +1572,11 @@
         // The HER54 host is a small shared module. On iOS the guest shelf
         // (onyxx-models.mjs) loads only on a Models tab tap, so Talk must
         // load the host itself or the pinned brain gets no condition54.
-        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1-bio1');
+        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1');
         physicsRuntime = window.__onyxxPhysicsRuntime || null;
         if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
         if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
-          physicsContext = await physicsRuntime.prepareTurn(text);
+          physicsContext = callBody ? await physicsRuntime.prepareTurn(text, callBody) : await physicsRuntime.prepareTurn(text);
           const physicsSnapshot = typeof physicsRuntime.snapshot === 'function' ? physicsRuntime.snapshot() : null;
           if (physicsSnapshot && Array.isArray(physicsSnapshot.state) && physicsSnapshot.state.length === 54) {
             condition54 = physicsSnapshot.state.map((value) =>
@@ -1691,6 +1692,8 @@
         planetaryModule = await import('./zeref-brain/local-skills.mjs?v=1');
         planetarySkill = await planetaryModule.selectLocalSkill(text,{evaluation:new URLSearchParams(location.search).has('evaluation')});
       } catch {}
+
+      if (callBody) contextInfo.text = [callBody.grounding, contextInfo.text].filter(Boolean).join('\n');
       const r = await brain.talk(h, text, {
         skillContext: planetarySkill?.guidance || '',
         repeatRepairEnabled: true,
@@ -1895,7 +1898,7 @@
         feedback: {
           runtimeAdvanced: !!(physicsSnapshot && physicsBefore && physicsSnapshot.tick > physicsBefore.tick),
           independentThought: !!(independent && independent.text.trim()),
-          moonwraithObserved: false,
+          moonwraithObserved: !!callBody,
         },
         versions: {
           zerefTurnEventHash: memoryReceipt && memoryReceipt.hash || null,
@@ -1956,6 +1959,7 @@
       if (tokenAccounting) receiptLines.push('Native selected tokens '+tokenAccounting.evaluatedSelectedTokens+'/'+tokenAccounting.selectedTokens+' evaluated · graph positions confirmed '+tokenAccounting.confirmedGraphUpdates+' (includes prefill) · durable matrix writes '+(tokenAccounting.durableMatrixWrites??'unconfirmed')+' · discarded-branch durable writes '+tokenAccounting.counterfactualDurableWrites);
       if (memoryReceipt)
         receiptLines.push('Git-ready memory event persisted locally · sequence ' + memoryReceipt.sequence + ' · sha256 ' + memoryReceipt.hash);
+      if (callBody) receiptLines.push(callBody.grounding);
       if (heartbeatReceipt)
         receiptLines.push('CNS heartbeat persisted · ledger sequence ' + v(heartbeatReceipt.sequence) + ' · sha256 ' + heartbeatReceipt.hash.slice(0, 16));
       const serving = r.servingReceipt || null;
@@ -2657,6 +2661,7 @@
         var userLine = $('call-user-line'); if (userLine) userLine.textContent = text;
         if (e.results[e.results.length - 1].isFinal) {
           stopListening();
+          if (callOpen) window.__zerefCallBody?.address();
           if (callUi) callUi.dispatch('heard_final', 'Thinking on this device. Zeref is making her reply.');
           else if (callOpen) setCallState('Thinking on this device.', 'thinking');
           submitMessage();
@@ -2749,6 +2754,9 @@
     if (openBtn && screen) openBtn.addEventListener('click', function () {
       window.__zerefOpenSection?.('talk', false);
       callOpen = true; screen.hidden = false;
+      import('./call-world.mjs?v=1').then(({openWorld}) => {
+        if (callOpen) openWorld(() => speakingNow ? 'speak' : listening ? 'listen' : busy ? 'think' : null);
+      }).catch(() => { if (callOpen) setCallState('Movement unavailable. Call controls still work.', ''); });
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
         if (AC && !window.__zerefCallAudioCtx) window.__zerefCallAudioCtx = new AC();
@@ -2759,6 +2767,7 @@
       if (endBtn) endBtn.focus();
     });
     if (endBtn && screen) endBtn.addEventListener('click', function () {
+      window.__zerefCallBody?.close();
       callOpen = false; stopListening(); stopCamera(); stopSpeakingNow();
       if (callUi) callUi.end();
       screen.hidden = true;

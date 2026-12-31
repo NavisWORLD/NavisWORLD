@@ -53,13 +53,16 @@ export function microObservation(pair,senses,card,now) {
     observation.card.pinStep=card?.pinStep;
     if((age(now,Date.parse(card?.diaryUpdatedAt))??Infinity)<=5400)observation.card.diaryTick=card?.diaryTick;
   }
-  return {observation,source:{publicTick:pair?.meta.tick??null,publicAgeS:publicAge,publicChainHead:pair?.meta.chain_head??null,
+  return {observation,condition:b?.vector62??null,source:{publicTick:pair?.meta.tick??null,publicAgeS:publicAge,publicChainHead:pair?.meta.chain_head??null,
     publicVectorAtReceipt:pair?.meta.cond62?.vector_sha256??null,publicVectorAtUse:b?.receipt.vector_sha256??null,
     publicPresentMask:mask.map(Boolean),sparkPresent:present(mask.slice(18,54)),stepPresent:present(mask.slice(54)),resparkEntropy:b?entropyProxy(b.vector62.slice(42,54),mask.slice(42,54)):null,sight:senses?.receipt?.sight??null,sound:senses?.receipt?.sound??null}};
 }
 const defaultHash = async value => Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)))),b=>b.toString(16).padStart(2,'0')).join('');
+// A step with outer choice and motor feedback exceeds 4 KiB. Eight
+// records leave space for source masks and the snapshot under the existing
+// 65,536-byte event limit. The chain and retry behavior are unchanged.
 export function createMicroContinuityClock({prepare=async()=>{},canRun,read,advance,snapshot,persist,onReceipt=()=>{},now=Date.now,
-  monotonic=()=>performance.now(),hash=defaultHash,setTimer=setTimeout,clearTimer=clearTimeout,blockSize=16,choiceCapabilities=()=>({})}={}) {
+  monotonic=()=>performance.now(),hash=defaultHash,setTimer=setTimeout,clearTimer=clearTimeout,blockSize=8,choiceCapabilities=()=>({})}={}) {
   if(!Number.isInteger(blockSize)||blockSize<1||blockSize>32||![canRun,read,advance,snapshot,persist].every(f=>typeof f==='function'))throw new Error('invalid bounded micro clock');
   let timer=null,wanted=false,inFlight=false,pending=[],count=0,folded=0,head=null,lastState=null,last=null,ledgerHead=null,storageError=null;
   const status=()=>({schema:'zeref-micro-continuity-status/v1',label:'DERIVED',scope:'local-document',intervalMs:1000,blockSize,
@@ -94,6 +97,9 @@ export function createMicroContinuityClock({prepare=async()=>{},canRun,read,adva
       const current=snapshot();
       if(current.tick!==before.tick||current.gain!==before.gain||!same(current.state,before.state))return;
       const computeStart=monotonic();
+      // Sample at commit, after the asynchronous state guard. Do not retain a
+      // revoked Call observation across the await above.
+      if(source.refresh) Object.assign(source,source.refresh());
       const result=advance(source.observation);
       const computeMs=Math.max(0,monotonic()-computeStart);
       const after=result.snapshot;
@@ -108,6 +114,7 @@ export function createMicroContinuityClock({prepare=async()=>{},canRun,read,adva
       const data={schema:'zeref-micro-continuity-step/v1',label:'DERIVED',microIndex:count+1,atMs:at,observedIntervalMs:last&&at>=last.atMs?at-last.atMs:null,computeMs,
         previousMicroHash:head??beforeHash,stateBeforeSha256:beforeHash,stateAfterSha256:afterHash,
         fromTick:before.tick,toTick:after.tick,computedChannels:result.computedChannels,deltaL2:result.deltaL2,
+        ...(source.observation.body ? {virtualBody:source.observation.body,bodyBias:source.observation.bodyBias} : {}),
         inputMask:result.inputMask,previousStateMask:result.previousMask,publicPresentMask:source.source.publicPresentMask,
         publicTick:source.source.publicTick,publicAgeS:source.source.publicAgeS,publicChainHead:source.source.publicChainHead,
         publicVectorAtReceipt:source.source.publicVectorAtReceipt,publicVectorAtUse:source.source.publicVectorAtUse,

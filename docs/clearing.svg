@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 900" preserveAspectRatio="none">
+ <defs>
+  <pattern id="stars" width="153" height="153" patternUnits="userSpaceOnUse">
+   <g fill="#fff4de"><circle cx="17" cy="39" r="1.2"/><circle cx="82" cy="105" r=".9"/><circle cx="94" cy="7" r=".6"/><circle cx="132" cy="79" r=".7"/><path d="m47 123 1 4 3 1-3 1-1 4-1-4-3-1 3-1Z"/></g>
+  </pattern>
+  <linearGradient id="shore" x2="0" y2="1"><stop stop-color="#171735"/><stop offset="1" stop-color="#292453" stop-opacity="0"/></linearGradient>
+  <linearGradient id="water" x2="0" y2="1"><stop stop-color="#c494da"/><stop offset="1" stop-color="#625592" stop-opacity="0"/></linearGradient>
+  <path id="fir" d="M0 0 -6 31 -3 29 -13 51 -8 49 -21 78 -13 74 -28 103 -19 99 -35 132 -25 128 -42 161 0 157 42 161 25 128 35 132 19 99 28 103 13 74 21 78 8 49 13 51 3 29 6 31Z"/>
+  <g id="grove"><use href="#fir" transform="translate(6 102) scale(2.6)"/><use href="#fir" transform="translate(66 231) scale(1.6)"/><use href="#fir" transform="translate(109 311) scale(.98)"/><use href="#fir" transform="translate(133 348) scale(.74)"/></g>
+ </defs>
+ <path fill="url(#stars)" d="M0 0H480V385H0Z"/>
+ <path d="M0 340 78 278 165 348 214 303 295 367 392 312 480 347V460H0Z" fill="#64588f"/>
+ <path d="m170 344 44-41 51 41-36-17-7 4-10-12-14 16-6-4Z" fill="#c7b1db" opacity=".58"/>
+ <path d="M0 296Q90 295 173 373T480 329V434H0Z" fill="#45487c"/>
+ <path d="M0 396H480V541H0Z" fill="url(#water)"/>
+ <path d="M223 404h138m-93 9h61m-98 10h73m24-5h60m-127 21h75m-128 9h58" stroke="#f5c5f7" opacity=".43"/>
+ <use href="#grove" transform="translate(52 147) scale(.5)" fill="#343567"/>
+ <use href="#grove" transform="translate(443 160) scale(-.47 .5)" fill="#343567"/>
+ <use href="#grove" fill="#171935"/><use href="#grove" transform="translate(480 61) scale(-.9 .86)" fill="#171935"/>
+ <path d="M0 429Q185 498 480 432V665H0Z" fill="url(#shore)"/>
+ <g fill="none" stroke="#bcadfe" stroke-width="1.2" opacity=".2">
+  <ellipse cx="240" cy="567" rx="216" ry="94"/><ellipse cx="240" cy="567" rx="225" ry="99"/>
+  <ellipse cx="240" cy="567" rx="161" ry="69" stroke-dasharray="2 11"/>
+  <path d="M21 567H459M240 475V661" stroke-dasharray="4 9"/>
+ </g>
+ <g fill="#a4f1ed"><circle cx="37" cy="458" r="2"/><circle cx="109" cy="665" r="1.5"/><circle cx="400" cy="491" r="2"/><circle cx="422" cy="621" r="1.5"/><circle cx="75" cy="490" r="1"/></g>
+</svg>

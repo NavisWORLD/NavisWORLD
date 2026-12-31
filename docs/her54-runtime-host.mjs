@@ -7,8 +7,8 @@
 // guest shelf, no worker, and no model, so it is safe at the Talk peak.
 // Values come from pollers the page already runs. A value the page does
 // not have stays unavailable; nothing here invents a number.
-import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs?v=units3-micro1';
-import {createMicroContinuityClock,microObservation,validateMicroPublicPair} from './zeref-brain/micro-continuity.mjs?v=2-choice';
+import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs?v=units3-micro1-body1';
+import {createMicroContinuityClock,microObservation,validateMicroPublicPair} from './zeref-brain/micro-continuity.mjs?v=2-choice-body1';
 import { selectFreshDeviceSenses } from './zeref-device-sense.mjs?v=senses2';
 
 export const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
@@ -47,12 +47,18 @@ async function restorePhysicsRuntime() {
   return physicsRestorePromise;
 }
 
-export async function prepareRuntimeTurn(text, messageBias) {
+// A single active Call can contribute virtual outcomes. No device control
+// or memory writer is exposed to the policy.
+function bodyObservation(packet=window.__zerefCallBody?.read?.()) {
+  return packet ? {body:packet.outcome, bodyBias:packet.bias} : {};
+}
+export async function prepareRuntimeTurn(text, messageBias, body = {}) {
   await restorePhysicsRuntime();
   await prepareSenseProvider();
   const sensed=currentSenses();
   lastDeviceSenseReceipt=sensed.receipt;
   const observation = {
+    ...body,
     ledger: liveLedger(),
     receipt: liveReceipt(),
     card: liveCard(),
@@ -107,9 +113,9 @@ export function liveRho() {
 // The handle the chat script reads. Installing it here, in the small host,
 // means Talk never depends on the guest shelf having loaded first.
 window.__onyxxPhysicsRuntime = {
-  prepareTurn(text) {
+  prepareTurn(text, packet=null) {
     const hashed = hashBias(text);
-    return prepareRuntimeTurn(text, hashed.bias);
+    return prepareRuntimeTurn(text, hashed.bias, bodyObservation(packet));
   },
   feedback(text) {
     physicsRuntime.feedback(text);
@@ -120,6 +126,14 @@ window.__onyxxPhysicsRuntime = {
   },
   snapshot() { return physicsRuntime.snapshot(); },
   freshSenses,
+  bodyInputs(now=Date.now()) {
+    const packet=microObservation(microPair,null,liveCard(),now);
+    const n=physicsRuntime.snapshot().state;
+    const c=packet.condition?.slice() ?? Array(62).fill(0);
+    const mask=packet.source.publicPresentMask.slice();
+    for(let i=0;i<18;i++){mask[i]=Number.isFinite(n[i]);c[i]=mask[i]?n[i]:0;}
+    return {n,c,mask,source:packet.source.publicVectorAtUse};
+  },
   sensorReceipt() { return {...lastDeviceSenseReceipt,observationNormalization:"device-unit-v1: MEASURED luma/motion/loudness already in [0,1]; tanh(value), same HER54 coordinates; legacy callers unchanged"}; },
 };
 
@@ -131,7 +145,14 @@ let microReceipt=null;
 export const microContinuityClock=createMicroContinuityClock({
   prepare:restorePhysicsRuntime,
   canRun:()=>!document.hidden && !window.__zerefSafeMode && !window.__zerefPeakBusy,
-  read:now=>microObservation(microPair,currentSenses(now),liveCard(),now),
+  read:now=>{
+    const sample=at=>{
+      const packet=microObservation(microPair,currentSenses(at),liveCard(),at);
+      Object.assign(packet.observation,bodyObservation());
+      return packet;
+    };
+    return {...sample(now),refresh:()=>sample(Date.now())};
+  },
   advance:observation=>physicsRuntime.advanceMicro(observation),
   snapshot:()=>physicsRuntime.snapshot(),
   choiceCapabilities:()=>window.__zerefShadowChoiceCapabilities?.()||{},
