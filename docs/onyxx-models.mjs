@@ -40,7 +40,7 @@
 import { deleteHelperModelCache } from './onyxx-model-cache.mjs?v=1';
 import {collectDeviceInputs,planModelPreflight,preflightText,deviceHostConsent,cachedHelperBytes,evictStaleModelCaches,evictReceiptText} from './model-preflight.mjs?v=profile2-chunks1';
 import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
-import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1';
+import { physicsRuntime, prepareRuntimeTurn, hashBias, liveLedger, liveReceipt, liveCard, liveStep, liveRho } from './her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1';
 import { createDeviceModelProfile, estimateModelMB, estimatePeakMB, modelMode, modelModeLabel, modelLoadWarning, modelLoadAttempts, measuredVariantCandidates, modelShelfOrder, foldContextLines, memoryGovernorPlan, needsPeakWarning, peakBudgetMB, defaultResidentModel, teacherGenerationPlan, fitLabel } from './onyxx-model-policy.mjs?v=profile2';
 import { resolveModelCodec, encodeModelInput, decodeModelOutput, translateTeacherForGuest } from './zeref-brain/model-translator.mjs?v=talkfix1';
 
@@ -335,6 +335,7 @@ async function recordGuestLoadOutcomeNow(entry, attempt, success, message) {
 }
 
 async function loadModel(entry) {
+  if(window.__zerefPrivateDeletionActive)return;
   if (loading) return;
   if (document.hidden) return;
   if (window.__zerefPeakBusy) { setStatus('Another model is loading or answering right now. One model at a time on this device; try again when it finishes.'); return; }
@@ -856,7 +857,7 @@ function renderMouth() {
 
 // Remote teacher entry in the same shelf as resident models. It is
 // generated lazily and uses the existing configured BYOK control directly.
-const CLOUD_SHELF_PROVIDER='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1';
+const CLOUD_SHELF_PROVIDER='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1';
 function refreshCloudShelfCard(){
   const card=$('cloud-mode-card');if(!card)return;
   const state=window.__zerefCloudShelfState?.()||{};
