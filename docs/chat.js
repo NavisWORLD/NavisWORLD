@@ -121,12 +121,12 @@
     return liveLearningModule;
   }
   function scheduleAutonomousStudy(plan, receiptBubble) {
-    if (!plan || document.hidden || liveLearningStudyCount >= 12) return;
+    if (window.__zerefPrivateDeletionActive || !plan || document.hidden || liveLearningStudyCount >= 12) return;
     const now = Date.now();
     if (now - lastLiveLearningStudyAt < 20000) return;
     clearTimeout(liveLearningStudyTimer);
     liveLearningStudyTimer = setTimeout(async () => {
-      if (document.hidden || busy || loading || releasing || deviceStopPending || window.__zerefPeakBusy || !brain || msg.value.trim() || (plan.optionalTeacherStudy && !teacherStudyEnabled())) return;
+      if (window.__zerefPrivateDeletionActive || document.hidden || busy || loading || releasing || deviceStopPending || window.__zerefPeakBusy || !brain || msg.value.trim() || (plan.optionalTeacherStudy && !teacherStudyEnabled())) return;
       // The same resident session writes one Hebbian state. Claim its turn
       // before the first await so Talk, helper loads, pressure and idle
       // release cannot overlap this study pass.
@@ -215,6 +215,7 @@
     if (savedTeacher && savedTeacher.length <= 2600 && savedTeacher.includes('TEACHER_NOT_BEAST_VOICE')) pendingTeacherContext = savedTeacher;
   } catch { /* teacher candidate restore is best effort */ }
   function savePendingTeacher(value) {
+    if(window.__zerefPrivateDeletionActive)return;
     pendingTeacherContext = value;
     try {
       if (value) localStorage.setItem(PENDING_TEACHER_KEY, String(value).slice(0, 2600));
@@ -225,6 +226,7 @@
   // candidate through the existing append-only memory and pending teacher
   // path. It never sends history/senses or writes model weights.
   window.__zerefQueueProviderTeacher=async(candidate)=>{
+    if(window.__zerefPrivateDeletionActive)return {saved:false};
     if(!candidate||candidate.schema!=='zeref-provider-lesson-candidate/v1'||candidate.label!=='TEACHER_NOT_BEAST_VOICE'||candidate.trainingStatus!=='candidate_not_trained')return {saved:false};
     const live=await loadLiveLearning(),screen=live.screenStudyCandidate(candidate.candidate);
     if(!screen.accepted)return {saved:false};
@@ -237,7 +239,7 @@
   // Opt-in provider help runs on the same real Talk/Call path, not
   // from a background tick. The native mouth stays the visible speaker.
   let cloudTeacherModule=null;
-  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1';
+  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1';
   const cloudTurnConfigured=()=>{try{return !!localStorage.getItem('zeref.turnTeacher.v1');}catch{return false;}};
   async function cloudTeacherConfig() {
     if(!cloudTurnConfigured())return null;
@@ -312,6 +314,7 @@
   // triggered by this page; this is recovery if the browser kills it.
   const PENDING_KEY = 'zeref-pending-turn-v1';
   function savePending(text, sent) {
+    if(window.__zerefPrivateDeletionActive)return;
     try {
       if (text) localStorage.setItem(PENDING_KEY, JSON.stringify({ text, sent: !!sent, at: new Date().toISOString() }));
       else localStorage.removeItem(PENDING_KEY);
@@ -913,6 +916,7 @@
     } finally { db.close(); }
   }
   async function recordMemoryEvent(type, content, metadata) {
+    if(window.__zerefPrivateDeletionActive)return null;
     try {
       const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
       const receipt=await memory.appendMemoryEvent({ type, content, metadata, sessionKey: IDENTITY_KEY });
@@ -994,6 +998,7 @@
     return transcriptMigration;
   }
   async function rememberTurn(messages, condition54) {
+    if(window.__zerefPrivateDeletionActive)throw Error('Local memory is paused for erasure');
     const tokenInfinity = await import('./zeref-brain/token-infinity.mjs?v=fold3');
     const clean = cleanHistory(messages);
     const receipt = await tokenInfinity.appendTurn({
@@ -1148,6 +1153,7 @@
     return {pending:!released,reason:released?'Model sessions released.':'Waiting for model release.'};
   };
   function load(internal) {
+    if(window.__zerefPrivateDeletionActive)return Promise.reject(new Error('Private memory reset in progress; reopen Zeref.'));
     if (deviceStopPending) return Promise.reject(new Error("Device work is stopping; tap again when released."));
     if (loading) return loading;
     if (!internal && window.__zerefPeakBusy) {
@@ -1257,6 +1263,7 @@
   if (importMemoryButton && memoryFile) {
     importMemoryButton.addEventListener('click', () => memoryFile.click());
     memoryFile.addEventListener('change', async () => {
+      if(window.__zerefPrivateDeletionActive)return;
       const file = memoryFile.files && memoryFile.files[0];
       if (!file) return;
       importMemoryButton.disabled = true;
@@ -1275,6 +1282,7 @@
   }
   if (exportMemoryButton) {
     exportMemoryButton.addEventListener('click', async () => {
+      if(window.__zerefPrivateDeletionActive)return;
       exportMemoryButton.disabled = true;
       try {
         if (LIGHT_TALK) throw new Error('light talk: full ledger export is paused on this device to protect the tab; bounded memory retrieval in Talk still runs');
@@ -1293,6 +1301,7 @@
   // Always read only the latest head on this screen; full verification stays
   // explicit in the export path. No whole-chain allocation beside the mouth.
   const refreshMemoryHead = async () => {
+    if(window.__zerefPrivateDeletionActive)return;
     try {
       const memory=await import('./zeref-brain/git-memory.mjs?v=memory1');
       const head=await memory.readMemoryHead();
@@ -1343,7 +1352,109 @@
   }
 
   }
-  $('advanced-memory')?.addEventListener('toggle',()=>{if($('advanced-memory').open)mountPublicMemory();});
+  let privateToolsMounted=false;
+  async function mountPrivateTrainingTools(){
+    if(privateToolsMounted||$('public-training-settings'))return;privateToolsMounted=true;
+    try{
+      const m=await import('./zeref-public-training.mjs?v=1');
+      const parent=$('public-memory-settings');if(!parent){privateToolsMounted=false;return;}
+      parent.insertAdjacentHTML('afterend',`<div class="settings-group" id="public-training-settings">
+        <h3>Teach the public beast</h3>
+        <p class="small">Private by default. Choose one original educational question and answer to offer for native training. Cory reviews it; approved lessons enter the bounded corpus. No native chat history, Azure memory or sensor data is copied. Public contributions and trained checkpoints cannot be guaranteed erasable.</p>
+        <label class="small"><input type="checkbox" id="public-training-opt-in"> I own this original lesson and consent to public training under CC0-1.0</label>
+        <div id="public-training-editor" hidden>
+          <label for="public-training-question">Question or skill example</label><textarea id="public-training-question" maxlength="500" rows="2"></textarea>
+          <label for="public-training-answer">Your original educational answer</label><textarea id="public-training-answer" maxlength="800" rows="3"></textarea>
+          <button type="button" class="brain-go" id="public-training-preview">Review public contribution</button>
+          <pre id="public-training-review" class="small" hidden></pre>
+          <a class="link" id="public-training-submit" target="_blank" rel="noopener noreferrer" hidden>Open public GitHub issue draft</a>
+          <p class="small" id="public-training-state" role="status">Nothing submitted.</p>
+        </div>
+        <p class="small">Want a new skill instead of writing an answer? Ask your connected teacher to study the public topic in Settings. Public skill requests can also use the <a href="https://github.com/NavisWORLD/NavisWORLD/issues/new?template=talk-to-zeref.yml" target="_blank" rel="noopener noreferrer">public Talk lane</a>; they are not automatically accepted as facts or trained rows.</p>
+      </div><div class="settings-group">
+        <h3>Share learning measurements</h3>
+        <label class="small"><input type="checkbox" id="public-growth-opt-in"> Let me review a public growth summary</label>
+        <div id="public-growth-editor" hidden>
+          <button type="button" class="brain-go" id="public-growth-preview">Prepare current growth receipt</button>
+          <pre class="small" id="public-growth-review" hidden></pre>
+          <a class="link" id="public-growth-share" target="_blank" rel="noopener noreferrer" hidden>Open public growth receipt draft</a>
+          <p class="small">Only the pin, local turn count if available, and last verified weight change are included. No chat, camera or audio, bio readings, raw weight matrices or private ledger. Opening a public draft sends this reviewed summary to GitHub; posting publishes it. Public growth receipts are not training lessons.</p>
+        </div>
+      </div><div class="settings-group">
+        <h3>Delete my local private memory</h3>
+        <p class="small">Erase this browser's Zeref chat, folded history, local adaptive weights, learning drafts and experimental ledger. This does not delete the public model, cached downloads, provider keys, previously submitted public contributions, other devices or an Azure private brain. For an authenticated Azure private brain, use its separate Delete private history or Revoke cloud persistence control. Close other Zeref tabs or installed app instances first. This is permanent for local data.</p>
+        <label class="small"><input type="checkbox" id="local-private-delete-confirm"> I understand the local private brain history will be permanently erased.</label>
+        <button class="brain-go" type="button" id="local-private-delete" disabled>Delete local private memory</button>
+        <p id="local-private-delete-result" class="small" role="status">No deletion requested.</p>
+        <a class="link" id="local-private-reopen" href="./?new-private-session=1" hidden>Reopen Zeref with a new local session</a>
+      </div>`);
+      const opt=$('public-training-opt-in'),ed=$('public-training-editor'),q=$('public-training-question'),a=$('public-training-answer'),preview=$('public-training-review'),link=$('public-training-submit'),status=$('public-training-state');
+      const resetDraft=()=>{link.hidden=true;link.removeAttribute('href');preview.hidden=true;preview.textContent='';status.textContent='Draft only. Nothing submitted.';};
+      const draftKey='zeref.publicTrainingDraft.v1';
+      opt.addEventListener('change',()=>{
+        ed.hidden=!opt.checked;resetDraft();
+        if(opt.checked)try{const saved=JSON.parse(localStorage.getItem(draftKey)||'null');if(saved){q.value=String(saved.question||'').slice(0,500);a.value=String(saved.answer||'').slice(0,800);}}catch{}
+      });
+      const saveDraft=()=>{resetDraft();if(!opt.checked)return;try{localStorage.setItem(draftKey,JSON.stringify({question:q.value.slice(0,500),answer:a.value.slice(0,800)}));status.textContent='Draft saved locally. Nothing submitted.';}catch{}};
+      q.addEventListener('input',saveDraft);a.addEventListener('input',saveDraft);
+      $('public-training-preview').addEventListener('click',async()=>{
+        resetDraft();const before=[q.value,a.value];
+        try{const draft=await m.makePublicTrainingDraft(before[0],before[1],{consented:opt.checked});
+          if(!opt.checked||q.value!==before[0]||a.value!==before[1])return;
+          preview.textContent=draft.body;preview.hidden=false;link.href=draft.url;link.hidden=false;
+          status.textContent='Review exact text above. Opening the draft sends this reviewed text to GitHub; you choose whether to publish it by submitting there. Owner approval: '+draft.approval;
+        }catch(e){status.textContent=e.message;}
+      });
+      const growthOpt=$('public-growth-opt-in'),growthEditor=$('public-growth-editor'),growthPreview=$('public-growth-review'),growthLink=$('public-growth-share');
+      growthOpt.addEventListener('change',()=>{growthEditor.hidden=!growthOpt.checked;growthPreview.hidden=true;growthPreview.textContent='';growthLink.hidden=true;growthLink.removeAttribute('href');});
+      $('public-growth-preview').addEventListener('click',()=>{
+        if(!growthOpt.checked)return;
+        const last=window.__zerefLastLiveLearning||{};
+        const receipt=m.makeGrowthReceipt({pin:manifest?.provenance?.training_steps,turn:window.__zerefTranscriptStats?.turnCount,delta:last.adaptiveGrowth?.applied_delta_norm,readback:last.adaptiveReadbackVerified});
+        growthPreview.textContent=JSON.stringify(receipt,null,2);growthPreview.hidden=false;
+        growthLink.href=m.TRAIN_REPO+'?'+new URLSearchParams({title:'[Public growth receipt] User reviewed aggregate',body:growthPreview.textContent});growthLink.hidden=false;
+      });
+      const confirmed=$('local-private-delete-confirm'),del=$('local-private-delete'),result=$('local-private-delete-result'),reopen=$('local-private-reopen');
+      confirmed.addEventListener('change',()=>{del.disabled=!confirmed.checked||window.__zerefPrivateDeletionActive;});
+      del.addEventListener('click',async()=>{
+        if(!confirmed.checked||window.__zerefPrivateDeletionActive)return;
+        if(busy||loading||releasing||studyBusy||window.__zerefPeakBusy){result.textContent='Stop the current reply, study or model load first. No data changed.';return;}
+        del.disabled=true;result.textContent='Pausing local learning before deletion…';
+        try{
+          window.__zerefPrivateDeletionActive=true;
+          try{localStorage.setItem(m.PRIVATE_DELETE_EPOCH,crypto.randomUUID());}catch{}
+          clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
+          window.__zerefStopCallMedia?.('all');
+          const sender=await import('./onyxx-sender.mjs?v=senses3-bio');
+          await sender.setLocalSense('sight',false);await sender.setLocalSense('sound',false);await sender.setLocalBio(false);
+          const released=await window.__zerefStopDeviceModels();
+          if(released.pending)throw Error('Model release not confirmed; close and reopen before trying again.');
+          const host=await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1');
+          host.microContinuityClock.pause();
+          for(let i=0;i<80&&host.microContinuityClock.status().inFlight;i++)await sleep(50);
+          if(host.microContinuityClock.status().inFlight)throw Error('Local memory writer still active. No deletion attempted.');
+          setPeak(true);
+          const erased=await m.deletePrivateLearningData({confirmed:true});
+          if(erased.complete){
+            pendingTeacherContext=null;msg.value='';log.replaceChildren();window.__zerefLastLiveLearning=null;window.__zerefTranscriptStats=null;
+            q.value='';a.value='';resetDraft();const readDraft=$('public-memory-text');if(readDraft)readDraft.value='';
+            if(memoryStatus)memoryStatus.textContent='Local private learning storage deleted.';window.dispatchEvent(new Event('zeref-cloud-teacher-changed'));
+            result.textContent='Local learning databases and named drafts deleted. Remote/public records, model cache and keys untouched. Reopen to start a clean local session.';
+          }else result.textContent='Local deletion incomplete: '+erased.databases.filter(x=>x.status!=='deleted').map(x=>x.name+' '+x.status).join(', ')+'. Close other Zeref tabs and reopen to retry. Remote/public records untouched.';
+          confirmed.checked=false;reopen.hidden=false;
+        }catch(e){result.textContent='Deletion not confirmed: '+(e?.message||'unavailable')+' Reopen before retrying.';reopen.hidden=false;}
+      });
+    }catch{privateToolsMounted=false;}
+  }
+  window.addEventListener('storage',e=>{
+    if(e.key!=='zeref.privateMemoryEpoch.v1')return;
+    window.__zerefPrivateDeletionActive=true;clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
+    window.__zerefStopCallMedia?.('all');
+    window.__zerefStopDeviceModels?.().catch(()=>{});
+    note('Private memory was reset in another tab. Close and reopen this tab before starting a new local session.');
+  });
+  $('advanced-memory')?.addEventListener('toggle',()=>{if($('advanced-memory').open){mountPublicMemory();void mountPrivateTrainingTools();}});
+
 
   bGo.addEventListener('click', () => { load().catch(() => {}); });
 
@@ -1642,7 +1753,7 @@
         // The HER54 host is a small shared module. On iOS the guest shelf
         // (onyxx-models.mjs) loads only on a Models tab tap, so Talk must
         // load the host itself or the pinned brain gets no condition54.
-        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1');
+        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1');
         physicsRuntime = window.__onyxxPhysicsRuntime || null;
         if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
         if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
@@ -2153,6 +2264,7 @@
 
   let recoveredCloudText=null;
   function submitMessage() {
+    if(window.__zerefPrivateDeletionActive)return;
     if (busy || releasing || deviceStopPending) return;
     if (window.__zerefPeakBusy) { note('Another model is loading or answering right now. One model and one generation at a time on this device; your message is still in the box.'); return; }
     const text = msg.value.trim();
@@ -2211,6 +2323,7 @@
   diceText(); $('fresh').after(diceBtn);
   diceBtn.addEventListener('click', () => { dice = !dice; diceText(); note(dice ? 'Quantum-record dice on: each word piece is chosen with dice from RECORDED archive shots (every reply shows its receipt).' : 'Greedy on: she picks her single most likely word piece each time; the same thread gets the same reply.'); });
   $('fresh').addEventListener('click', async () => {
+    if(window.__zerefPrivateDeletionActive)return;
     try {
       try{localStorage.removeItem('zeref.turnTeacherPublicContext.v1');window.dispatchEvent(new Event('zeref-cloud-teacher-changed'));}catch{}
       const tokenInfinity = await import('./zeref-brain/token-infinity.mjs?v=fold3');
@@ -2859,7 +2972,7 @@
     if (openBtn && screen) openBtn.addEventListener('click', function () {
       window.__zerefOpenSection?.('talk', false);
       callOpen = true; screen.hidden = false;
-      import('./call-world.mjs?v=1-sense1').then(({openWorld}) => {
+      import('./call-world.mjs?v=1-sense1-private1').then(({openWorld}) => {
         if (callOpen) openWorld(() => speakingNow ? 'speak' : listening ? 'listen' : busy ? 'think' : null);
       }).catch(() => { if (callOpen) setCallState('Movement unavailable. Call controls still work.', ''); });
       try {

@@ -66,7 +66,7 @@ export function createMicroContinuityClock({prepare=async()=>{},canRun,read,adva
   if(!Number.isInteger(blockSize)||blockSize<1||blockSize>32||![canRun,read,advance,snapshot,persist].every(f=>typeof f==='function'))throw new Error('invalid bounded micro clock');
   let timer=null,wanted=false,inFlight=false,pending=[],count=0,folded=0,head=null,lastState=null,last=null,ledgerHead=null,storageError=null;
   const status=()=>({schema:'zeref-micro-continuity-status/v1',label:'DERIVED',scope:'local-document',intervalMs:1000,blockSize,
-    running:wanted,active:wanted&&canRun(),executed:count,persisted:folded,pending:pending.length,head,ledgerHead,storageError,last,
+    running:wanted,active:wanted&&canRun(),inFlight,executed:count,persisted:folded,pending:pending.length,head,ledgerHead,storageError,last,
     nativeModelInvocations:0,nativeTokensGenerated:0,committedHebbianTokenWrites:0,
     note:'Idle numerical recurrence only; pending microticks are not durable and may be lost on abrupt process termination.'});
   function schedule(delay=1000) {

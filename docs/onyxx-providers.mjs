@@ -796,6 +796,7 @@ if (typeof document !== 'undefined') {
       }
     });
     els.ask.addEventListener('click', async () => {
+      if(window.__zerefPrivateDeletionActive){els.status.textContent='Local memory reset; reopen before using a teacher.';return;}
       persist();
       const problem = validateEndpoint(settings);
       if (problem) { els.status.textContent = problem; return; }

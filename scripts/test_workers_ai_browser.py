@@ -78,5 +78,23 @@ try:
   page.uncheck('#provider-public-context');assert page.evaluate("localStorage.getItem('zeref.turnTeacherPublicContext.v1')") is None
   assert len([r for r in requests if r[0]=='POST'])==1
   page.locator('#provider-turn-teacher').uncheck();assert page.evaluate("localStorage.getItem('zeref.turnTeacher.v1')") is None
+  page.locator('#advanced-memory > summary').click()
+  expect(page.locator('#public-training-opt-in')).not_to_be_checked()
+  expect(page.locator('#public-growth-opt-in')).not_to_be_checked()
+  page.check('#public-training-opt-in')
+  page.fill('#public-training-question','What is a compass used for?')
+  page.fill('#public-training-answer','A compass indicates direction.')
+  page.click('#public-training-preview');expect(page.locator('#public-training-submit')).to_be_visible()
+  expect(page.locator('#public-training-review')).to_contain_text('public_training_consent')
+  assert 'github.com/NavisWORLD/The-beast-box-/issues/new?' in page.get_attribute('#public-training-submit','href')
+  page.uncheck('#public-training-opt-in');expect(page.locator('#public-training-submit')).not_to_be_visible()
+  page.check('#public-growth-opt-in');page.click('#public-growth-preview')
+  expect(page.locator('#public-growth-review')).to_contain_text('user reviewed aggregate only')
+  expect(page.locator('#local-private-delete')).to_be_disabled()
+  page.check('#local-private-delete-confirm');page.click('#local-private-delete')
+  expect(page.locator('#local-private-delete-result')).to_contain_text('Local learning databases and named drafts deleted',timeout=30000)
+  assert page.evaluate("localStorage.getItem('zeref-pending-teacher-v1')") is None
+  assert page.evaluate("localStorage.getItem('zeref.providerKeys.v1')") is not None
+  assert len([r for r in requests if r[0]=='POST'])==1
   browser.close();print('Workers AI mobile UI: catalog-only does not arm, verified candidate arms, reload persists, Stop revokes, no extra POST PASS')
 finally: server.shutdown()
