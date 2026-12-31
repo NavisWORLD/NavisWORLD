@@ -1216,7 +1216,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1625,7 +1625,7 @@
     const tick = setInterval(show, 500);
     if (guestMouth()) {
       clearInterval(tick);
-      const teacherText = cloudTurnConfigured() ? null : await talkGuest(text, started);
+      const teacherText = turnOptions.localVision || cloudTurnConfigured() ? null : await talkGuest(text, started);
       state.textContent = '';
       busy = false;
       if (teacherText) {
@@ -1651,15 +1651,15 @@
         await talk(text, true, turnOptions);
       } catch (err) {
         note('Teacher help was recorded behind glass (TEACHER_NOT_BEAST_VOICE), but Zeref could not load her pinned brain to write the final answer (' + (err && err.message ? err.message : 'load failed') + '). No teacher words were shown as a speaker, and the candidate stays saved on this device for her next pinned turn.');
-        busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} clearPending();
+        busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} if(!turnOptions.localVision)clearPending();
         send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK) msg.focus();
       }
-      busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} clearPending();
+      busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} if(!turnOptions.localVision)clearPending();
       return;
     }
     try {
       let cloudTeacher=null;
-      if(cloudTurnConfigured()){
+      if(!turnOptions.localVision&&cloudTurnConfigured()){
         cloudWaiting=true;lastCloudTurnHint='Cloud teacher working';paintMouthChip();show();
         try{cloudTeacher=await collectCloudTeacher(text,turnOptions);}
         catch{cloudTeacher={status:'unavailable',context:'',candidate:null};}
@@ -1738,7 +1738,7 @@
           }
         } catch { contextInfo.sources.push('Dictionary unavailable or unverified. No dictionary excerpt attached.'); }
       }
-      const pendingTeacherUsed = cloudTeacher?.context||['needs-public-topic','teacher-needs-context'].includes(cloudTeacher?.status) ? null : pendingTeacherContext;
+      const pendingTeacherUsed = turnOptions.localVision||cloudTeacher?.context||['needs-public-topic','teacher-needs-context'].includes(cloudTeacher?.status) ? null : pendingTeacherContext;
       if(['needs-public-topic','teacher-needs-context'].includes(cloudTeacher?.status)){
         contextInfo.text=['DERIVED local dialogue guidance: A follow-up may refer to previous conversation. Use the local topic if clear; if not, ask a short clarifying question. No current cloud lesson was used.',contextInfo.text].filter(Boolean).join('\n\n');
       }
@@ -1898,10 +1898,16 @@
       } catch {}
 
       if (callBody) contextInfo.text = [callBody.grounding, contextInfo.text].filter(Boolean).join('\n');
+      let vision=null;
+      if(turnOptions.localVision){
+        const local=await import('./zeref-bio/vision-controller.mjs?v=2');
+        vision=local.takeSelectedLocalVision();
+        if(!vision){note('The local camera estimate expired or was revoked before inference. Scan again; no object answer was generated.');return;}
+      }
       const r = await brain.talk(h, text, {
         skillContext: planetarySkill?.guidance || '',
         repeatRepairEnabled: true,
-        turnEvidence: { declaration:archive.declaration, device: turnDevice, spark: sparkEvaluation,
+        turnEvidence: { declaration:archive.declaration, device: turnDevice, spark: sparkEvaluation, vision,
           derived: !!condition54 },
         onPiece: (t, gen) => { made = gen.length; },
         makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined,
@@ -1937,6 +1943,7 @@
       let independentError = null;
       if (LIGHT_TALK) independentError = 'light talk: one generation per turn on this device';
       try {
+        if (turnOptions.localVision) throw new Error('selected camera estimate: one native generation only');
         if (LIGHT_TALK) throw new Error(independentError);
         const agency = await import('./zeref-brain/agency.mjs');
         const thoughtPrompt = agency.buildIndependentThoughtPrompt({
@@ -2199,6 +2206,7 @@
           + ' passes · evaluated ' + row.executedPasses + ' · Hebbian writes (graph contract) '
           + row.hebbianWrites + ' · tokens at depth 1/2/3/4: ' + row.depthHistogram.join('/'));
       }
+      if(turnOptions.localVision) receiptLines.push('Local object estimate · '+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?'kept in native prompt':'not confirmed in native prompt')+' · one selected frame · no category or frame sent to teacher · not trained object recognition.');
       if (serving?.groundingSources?.length) {
         receiptLines.push('Grounding in prompt only · ' + serving.groundingSources.join(', '));
       }
@@ -2277,7 +2285,7 @@
         if (liveSignals?.repetitionReceipt) receiptLines.push('Intent ' + liveSignals.intent + ' · DERIVED lexical repetition check ' + JSON.stringify(liveSignals.repetitionReceipt) + ' · not a semantic pass score');
         if(outerChoice) receiptLines.push('Outer choice (shadow, no action executed): '+outerChoice.chosen+' · top '+outerChoice.top.map(x=>x.action+' '+x.score.toFixed(3)).join(', ')+' · consolidation gate '+(outerChoice.gate===null?'ABSENT':outerChoice.gate.toFixed(3)));
         if(teacherStudyChoice)receiptLines.push('Autonomous teacher choice: '+teacherStudyChoice.chosen+' · local study or rest only · selected, execution requires saved study receipt.');
-        if (liveStudyPlan) receiptLines.push('autonomous study eligible between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
+        if (liveStudyPlan&&!turnOptions.localVision) receiptLines.push('autonomous study eligible between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
       } catch { /* receipt only */ }
       if(liveSignals?.intent==='senses'){
         const {sensorObservations}=await import('./zeref-brain/turn-grounding.mjs?v=senses2-focus1-sourceage1');
@@ -2286,15 +2294,15 @@
       }
       document.dispatchEvent(new CustomEvent('zeref-live-turn-measurement',{detail:{pin:step,adaptive:r.adaptiveState,condition:avatarCond}}));
       if (kept) receiptLines.push(kept.slice(3));
-      b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts'+(turnDevice?.sight?' · camera':'')+(turnDevice?.sound?' · mic':'')+(cloudTeacher?.context&&serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')?' · teacher context':''), receiptLines));
-      if (liveStudyPlan) scheduleAutonomousStudy(liveStudyPlan, b);
+      b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts'+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?' · object estimate':'')+(turnDevice?.sight?' · camera':'')+(turnDevice?.sound?' · mic':'')+(cloudTeacher?.context&&serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')?' · teacher context':''), receiptLines));
+      if (liveStudyPlan&&!turnOptions.localVision) scheduleAutonomousStudy(liveStudyPlan, b);
       if (r.text.trim() === '') note('She produced no words this turn (an empty reply). Nothing was put in her place.');
       signal('reply');
     } catch (err) {
       note('Her brain hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Nothing was made up in her place.');
       signal('error');
     } finally {
-      clearInterval(tick); state.textContent = ''; busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} clearPending(); send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK) msg.focus();
+      clearInterval(tick); state.textContent = ''; busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} if(!turnOptions.localVision)clearPending(); send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK) msg.focus();
     }
   }
 
@@ -2315,6 +2323,22 @@
     const recovered=recoveredCloudText===text;recoveredCloudText=null;
     talk(text,false,{turnId:crypto.randomUUID?.()||String(Date.now()),recovered});
   }
+  // Explicit Permissions tap, never auto-scan/auto-load on page open.
+  // Leave an unsent composer draft untouched. The estimate stays in the
+  // local controller and expires even if the cached mouth takes too long.
+  window.addEventListener('zeref-local-vision-ask',async()=>{
+    if(window.__zerefPrivateDeletionActive||busy||loading||releasing||deviceStopPending||window.__zerefPeakBusy)return;
+    try{
+      const local=await import('./zeref-bio/vision-controller.mjs?v=2');
+      const {VISION_QUESTION}=await import('./zeref-bio/vision-evidence.mjs?v=1');
+      if(!local.hasSelectedLocalVision()||busy||loading||releasing||deviceStopPending||window.__zerefPeakBusy||document.hidden)return;
+      if(!brain){const opened=await load(true);if(!opened||!brain){note('Her own mouth could not load; scan again when ready.');return;}}
+      if(!local.hasSelectedLocalVision()){note('The camera estimate expired before her mouth was ready; scan again with the cached mouth.');return;}
+      if(busy||releasing||deviceStopPending||window.__zerefPeakBusy||document.hidden)return;
+      rememberVisit();dismissStarters();
+      await talk(VISION_QUESTION,false,{localVision:true,turnId:crypto.randomUUID?.()||String(Date.now())});
+    }catch{note('The local camera estimate could not reach her own mouth. No teacher answer was substituted.');}
+  });
   send.addEventListener('click', submitMessage);
   msg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submitMessage(); } });
   let composerSaveTimer = null;

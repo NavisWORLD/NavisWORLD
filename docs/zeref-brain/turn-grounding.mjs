@@ -1,3 +1,4 @@
+import { selectedVisionGrounding } from '../zeref-bio/vision-evidence.mjs?v=1';
 import { classifyTalkIntent } from './talk-intent.mjs?v=senses2-focus1';
 // Local, bounded evidence for the last system message in the trained Talk
 // format. It never reads retrieved text, another speaker or a folded summary.
@@ -30,7 +31,7 @@ const ambientAsked=text=>/\b(?:what do you notice|what can you notice|notice any
 const implicitVisualAsked=text=>/\b(?:what am i wearing|what is around me|what's around me|who is in front of you|look at me)\b/i.test(text);
 const visualAsked=text=>ambientAsked(text)||implicitVisualAsked(text)||/\b(see|sight|camera|view|look|describe|light|colour|color|surroundings)\b/i.test(text);
 const acousticAsked=text=>ambientAsked(text)||/\b(hear|sound|mic|microphone|loudness|pitch|noise)\b/i.test(text);
-export function sensorObservations(device, text) {
+export function sensorObservations(device, text, hasObjectEstimate=false) {
   const sightAsked = visualAsked(text);
   const soundAsked = acousticAsked(text);
   const unit = v => Number.isFinite(v) && v >= 0 && v <= 1;
@@ -45,8 +46,8 @@ export function sensorObservations(device, text) {
       facts.push('MEASURED overall ' + c + ' tint.');
     }
     if (s.motionObserved === true && unit(s.motion)) facts.push('MEASURED frame motion ' + s.motion.toFixed(3) + '.');
-    if (sightAsked) facts.push('Numeric camera measurements cannot identify people or objects.');
-  } else if (sightAsked) facts.push('No current MEASURED camera observation; people and objects cannot be identified.');
+    if (sightAsked) facts.push(hasObjectEstimate?'Numeric camera measurements alone cannot identify people or objects.':'Numeric camera measurements cannot identify people or objects.');
+  } else if (sightAsked) facts.push(hasObjectEstimate?'No current MEASURED numeric camera sample; the separate category estimate is uncertain.':'No current MEASURED camera observation; people and objects cannot be identified.');
   if (device?.sound?.label === 'MEASURED' && unit(device.sound.loudness)) {
     facts.push('MEASURED sound loudness ' + device.sound.loudness.toFixed(3) + '.');
     sources.push('MEASURED sound');
@@ -62,10 +63,12 @@ export function sensorObservations(device, text) {
   return { facts, sources };
 }
 
-export function turnGrounding(history, text, { device, spark, derived, declaration } = {}) {
+export function turnGrounding(history, text, { device, spark, derived, declaration, vision } = {}) {
   const facts = [], sources = [];
+  const object=selectedVisionGrounding(vision,text);
+  if(object){facts.push(object.fact);sources.push(object.source);}
   if (classifyTalkIntent(text) === 'senses' || ambientAsked(text) || implicitVisualAsked(text) || /\b(?:sense[sd]?|sensing|sensors?|measure[ds]?|simulated|derived|light|sound)\b/i.test(text)) {
-    const observed = sensorObservations(device, text);
+    const observed = sensorObservations(device, text, !!object);
     facts.push(...observed.facts); sources.push(...observed.sources);
     if (spark?.applied === true && spark.status === 'fresh') {
       if (spark.mask36?.slice(0, 24).some(Boolean)) {

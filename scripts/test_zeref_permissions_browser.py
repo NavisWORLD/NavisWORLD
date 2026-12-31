@@ -80,6 +80,7 @@ def check():
             assert page.evaluate("window.__permRequests.length") == 0
             assert page.locator('[data-permission-action="face"]').is_disabled()
             assert page.locator('[data-permission-action="vision"]').is_disabled()
+            assert page.locator('[data-permission-action="vision-ask"]').is_disabled()
             case("first load + open reads only", mediaRequests=0)
             camera = page.locator('[data-permission-action="camera"]')
             camera_label = page.locator('[data-permission="camera"] .zeref-permission-status')
@@ -159,6 +160,7 @@ def check():
             assert bio.is_disabled()
             assert page.locator('[data-permission-action="face"]').is_disabled()
             assert page.locator('[data-permission-action="vision"]').is_disabled()
+            assert page.locator('[data-permission-action="vision-ask"]').is_disabled()
             assert "Stop bio preview" not in bio.inner_text()
             case("OS revoke camera", requests=3, liveVideoTracks=0, summaryNull=True, bioStopped=True)
             absent=page.evaluate("""async () => {

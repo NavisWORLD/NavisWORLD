@@ -3,7 +3,7 @@
 // reopening, visibility restoration and storage preference changes never do.
 import { getLocalSenseStatus, setLocalSense, getLocalBioStatus, setLocalBio } from './onyxx-sender.mjs?v=senses3-bio-sourceage1';
 import {getLocalFaceStatus,setLocalFace} from './zeref-bio/face-mapping-controller.mjs';
-import {getLocalVisionStatus,scanLocalVision,stopLocalVision} from './zeref-bio/vision-controller.mjs?v=1';
+import {getLocalVisionStatus,scanLocalVision,stopLocalVision,selectLocalVision} from './zeref-bio/vision-controller.mjs?v=2';
 
 export const PERMISSION_PREF_KEY = 'zeref-permissions-v1';
 const FRESH_MS = 5000;
@@ -106,7 +106,7 @@ function mountPermissions() {
     ['light', 'Light / visual senses', 'Uses the camera permission, not a second request. Engine sky values without a fresh camera sample are DERIVED.'],
     ['bio', 'Optional bio preview', 'Separate opt-in on the active camera. If face detection is unavailable, cover the active lens gently with a fingertip in good light, hold still for about 30 seconds. No extra camera request or flashlight. Pulse is ESTIMATE, unvalidated. No raw video, readings, or biometric template saved or sent. Not a trained cond62 channel.'],
     ['face', 'Local facial geometry', 'Separate optional preview: downloads 13.5 MB of verified detector files from jsDelivr and Hugging Face before any face is processed. The isolated detector sees only local camera frames and returns coarse geometry estimates, never raw video, full landmarks or a biometric template. Stop the mouth or helper before starting. No model training or upload in this shadow version.'],
-    ['vision', 'One-frame object preview', 'Uses your existing Beast Box ImageNet classifier. Explicit one-frame local estimate, not a scene description or training. Downloads 28.4 MB of verified detector assets. Stop the mouth or helper first. No frame, category, or score is uploaded or persisted.'],
+    ['vision', 'One-frame object preview', 'Uses your existing Beast Box ImageNet classifier. Explicit one-frame local estimate, not a scene description or training. Downloads 28.4 MB of verified detector assets. Stop the mouth or helper first. Ask Zeref uses the selected estimate once in her native local reply, within 15 seconds; she may be wrong. No frame or estimate is uploaded or saved; her ordinary reply stays in local conversation memory.'],
     ['motion', 'Device motion', 'Local acceleration magnitude only; not a new cond62 input. Camera-derived motion uses the camera switch instead.'],
     ['notifications', 'Notifications', 'Optional browser permission. No automatic push alerts are scheduled by this sheet.'],
     ['storage', 'Storage / download', 'Keep the checked mouth and local memory on this device. Wake or the model picker starts downloads, not this sheet.'],
@@ -124,6 +124,11 @@ function mountPermissions() {
     row.append(h,label,desc,button);
     dialog.querySelector('#zeref-permission-rows').append(row);
     rows[key] = { label, button };
+    if(key==='vision'){
+      const ask=document.createElement('button');ask.type='button';ask.dataset.permissionAction='vision-ask';
+      ask.textContent='Ask Zeref about this estimate';ask.disabled=true;
+      row.append(ask);rows[key].ask=ask;
+    }
   }
   document.body.append(dialog);
 
@@ -235,10 +240,11 @@ function mountPermissions() {
     fr.button.disabled=!f.supported||(!f.active&&!f.starting&&(!f.cameraActive||f.modelBusy));
     fr.button.setAttribute('aria-pressed',String(f.active));
     const v=getLocalVisionStatus(),vr=rows.vision;
-    vr.label.textContent=!v.supported?'Local classifier unavailable in this browser':v.summary?'ESTIMATE · '+v.summary.category+' · score '+v.summary.confidence.toFixed(3)+' · preview only':v.pending?v.state:v.modelBusy?'Stop the loaded mouth or helper first':v.state==='off'?'Object preview off':v.state;
+    vr.label.textContent=!v.supported?'Local classifier unavailable in this browser':v.summary?'ESTIMATE · '+v.summary.category+' · score '+v.summary.confidence.toFixed(3)+' · local estimate':v.pending?v.state:v.modelBusy?'Stop the loaded mouth or helper first':v.state==='off'?'Object preview off':v.state;
     vr.button.textContent=v.pending?'Cancel scan':v.summary?'Clear estimate':!v.cameraActive?'Start camera first':v.modelBusy?'Stop model first':'Scan one camera frame';
     vr.button.disabled=!v.supported||(!v.pending&&!v.summary&&(!v.cameraActive||v.modelBusy));
     vr.button.setAttribute('aria-pressed',String(v.pending));
+    vr.ask.disabled=!v.summary||v.pending||v.modelBusy||v.selected;
     const ms = motion.status(), m = rows.motion;
     m.label.textContent = permissionLabel(null, ms.lastResult || prefs.last.motion, ms.supported)
       + (ms.pending ? ' · request pending' : ms.sample ? ' · MEASURED ' + ms.sample.magnitude + ' m/s²'
@@ -324,6 +330,13 @@ function mountPermissions() {
     }
     render();
   }
+  rows.vision.ask.addEventListener('click',()=>{
+    if(!allowTap()||!selectLocalVision())return;
+    close();
+    // No category or image in the event. The local controller owns the
+    // selected evidence; only the native Talk entry point may take it.
+    window.dispatchEvent(new CustomEvent('zeref-local-vision-ask'));
+  });
   for (const [kind,row] of Object.entries(rows)) row.button.addEventListener('click',() => { action(kind).catch(() => render()); });
 
   function refresh() {
