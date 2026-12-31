@@ -284,6 +284,7 @@ if (typeof document !== 'undefined' && !window.__zerefDeviceComputeWired) {
       runner.cancel();proposal=null;window.__zerefDeviceStudyReceipt=null;
       if(progress)progress.textContent='Stopping device work and releasing model sessions. Saved history stays.';
       try{
+        await window.__zerefStopFaceMapping?.();
         const receipt=await window.__zerefStopDeviceModels?.();
         if(progress)progress.textContent=receipt?.pending?receipt.reason:receipt?.reason||'Auxiliary workers stopped. No model controller is active on this page.';
       }catch(e){if(progress)progress.textContent='Model release not confirmed: '+e.message;}

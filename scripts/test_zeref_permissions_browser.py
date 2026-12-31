@@ -78,6 +78,7 @@ def check():
             page.locator("#zeref-permissions-open").click()
             page.locator("#zeref-permissions-sheet").wait_for(state="visible")
             assert page.evaluate("window.__permRequests.length") == 0
+            assert page.locator('[data-permission-action="face"]').is_disabled()
             case("first load + open reads only", mediaRequests=0)
             camera = page.locator('[data-permission-action="camera"]')
             camera_label = page.locator('[data-permission="camera"] .zeref-permission-status')
@@ -107,6 +108,8 @@ def check():
             camera.click()
             page.wait_for_function("window.__permTracks.some(t=>t.kind==='video'&&t.readyState==='live')")
             page.wait_for_function("window.__zerefOnyxx?.summary?.sight?.label === 'MEASURED'")
+            assert page.locator('[data-permission-action="face"]').is_enabled()
+            assert page.locator("iframe").count()==0
             case("re-ask granted camera", requests=2, sense="MEASURED fake-device fixture sample")
             bio=page.locator('[data-permission-action="bio"]')
             assert bio.is_enabled() and "fingertip" in bio.inner_text().lower()
@@ -130,6 +133,7 @@ def check():
             page.wait_for_function("window.__permTracks.filter(t=>t.kind==='video').every(t=>t.readyState==='ended')&&window.__zerefOnyxx?.summary?.sight===null")
             assert page.locator("#senses-preview").evaluate("e=>e.srcObject===null")
             assert bio.is_disabled()
+            assert page.locator('[data-permission-action="face"]').is_disabled()
             assert "Stop bio preview" not in bio.inner_text()
             case("OS revoke camera", requests=3, liveVideoTracks=0, summaryNull=True, bioStopped=True)
 

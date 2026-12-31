@@ -1,0 +1,28 @@
+name: Local face mapping proof
+on:
+  pull_request:
+    paths:
+      - 'docs/zeref-bio/**'
+      - 'docs/zeref-permissions.mjs'
+      - 'scripts/test_face_mapping_browser.py'
+      - '.github/workflows/zeref-face-mapping.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'docs/zeref-bio/**'
+      - 'docs/zeref-permissions.mjs'
+      - 'scripts/test_face_mapping_browser.py'
+      - '.github/workflows/zeref-face-mapping.yml'
+permissions:
+  contents: read
+jobs:
+  actual-detector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/test_face_mapping_browser.py
