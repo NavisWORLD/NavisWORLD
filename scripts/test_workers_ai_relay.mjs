@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {handle,ORIGIN,MODELS} from '../workers/zeref-workers-ai-relay.mjs';
-import {providerById,validateEndpoint,saveProviderKey,loadProviderKey,saveProviderSettings,enableTurnTeacher,assistTurn,listModels,turnTeacherStatus} from '../docs/onyxx-providers.mjs';
+import {providerById,validateEndpoint,saveProviderKey,loadProviderKey,saveProviderSettings,enableTurnTeacher,enableTurnTeacherContext,assistTurn,listModels,turnTeacherStatus} from '../docs/onyxx-providers.mjs';
 const account='a'.repeat(32),other='b'.repeat(32),key='test_cloudflare_token_123456789';
 const p=providerById('cloudflare-workers-ai'),endpoint=p.defaultEndpoint.replace('ACCOUNT_ID',account),model=p.defaultModel;
 const settings={providerId:p.id,endpoint,model};
 let calls=[];let failure=null;
-const upstream=async (url,init)=>{calls.push({url,init});assert.equal(init.headers.Authorization,'Bearer '+key);assert.equal(init.redirect,'error');if(failure)return Response.json({}, {status:failure});if(url.includes('models/search'))return Response.json({success:true,result:[{name:model},{name:MODELS[1]},{name:'@cf/moonshotai/kimi-k2.6'}]});const body=JSON.parse(init.body);assert.equal(body.model,model);assert.equal(body.max_tokens,128);assert.equal(body.stream,false);assert.equal(body.store,false);assert.equal(body.chat_template_kwargs.enable_thinking,false);assert.ok(url.endsWith('/run/'+model));assert.deepEqual(body.messages,[{role:'user',content:'Explain photosynthesis.'}]);return Response.json({success:true,result:{choices:[{message:{content:'Plants use sunlight to make sugars.'}}]}});};
+const upstream=async (url,init)=>{calls.push({url,init});assert.equal(init.headers.Authorization,'Bearer '+key);assert.equal(init.redirect,'error');if(failure)return Response.json({}, {status:failure});if(url.includes('models/search'))return Response.json({success:true,result:[{name:model},{name:MODELS[1]},{name:'@cf/moonshotai/kimi-k2.6'}]});const body=JSON.parse(init.body);assert.equal(body.model,model);assert.equal(body.max_tokens,128);assert.equal(body.stream,false);assert.equal(body.store,false);assert.equal(body.chat_template_kwargs.enable_thinking,false);assert.ok(url.endsWith('/run/'+model));assert.equal(body.messages.length,1);assert.equal(body.messages[0].role,'user');assert.ok(body.messages[0].content.length<=500);assert.match(body.messages[0].content,/^Tutor Zeref:/);assert.match(body.messages[0].content,/Current public question: (Explain photosynthesis\.|Why is that\?)$/);return Response.json({success:true,result:{choices:[{message:{content:'Plants use sunlight to make sugars.'}}]}});};
 const request=(path,method='GET',body,auth=key,origin=ORIGIN)=>new Request(endpoint+path,{method,headers:{Origin:origin,Authorization:'Bearer '+auth,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
 const fetchImpl=(url,init)=>handle(new Request(url,{...init,headers:{...init.headers,Origin:ORIGIN}}),upstream);
 assert.equal(validateEndpoint(settings),'');assert.notEqual(validateEndpoint({...settings,endpoint:p.defaultEndpoint}),'');assert.notEqual(validateEndpoint({...settings,endpoint:'https://attacker.test/accounts/'+account}),'');
@@ -20,6 +20,11 @@ assert.equal((await handle(request('/chat/completions','POST',{model,messages:[{
 assert.equal(enableTurnTeacher(storage,settings),true);
 const out=await assistTurn(storage,'Explain photosynthesis.',{turnId:'1',fetchImpl});assert.equal(out.status,'candidate');assert.equal(out.candidate.label,'TEACHER_NOT_BEAST_VOICE');assert.equal(out.candidate.trainingStatus,'candidate_not_trained');assert.equal(out.candidate.model,model);assert.equal(calls.length,2);
 assert.equal((await assistTurn(storage,'Explain photosynthesis.',{turnId:'1',fetchImpl})).status,'already-attempted');assert.equal(calls.length,2);
-failure=429;assert.equal((await assistTurn(storage,'Explain photosynthesis.',{turnId:'2',fetchImpl})).status,'paused-http-429');assert.equal(turnTeacherStatus(storage).state,'paused');assert.equal(calls.length,3);
-assert.equal((await assistTurn(storage,'Explain photosynthesis.',{turnId:'3',fetchImpl})).status,'paused-http-429');assert.equal(calls.length,3);
+assert.equal((await assistTurn(storage,'Why is that?',{turnId:'no-topic',fetchImpl})).status,'needs-public-topic');assert.equal(calls.length,2);
+assert.equal(enableTurnTeacherContext(storage,settings),true);
+assert.equal((await assistTurn(storage,'Explain photosynthesis.',{turnId:'anchor',fetchImpl})).status,'candidate');
+const follow=await assistTurn(storage,'Why is that?',{turnId:'followup',fetchImpl});assert.equal(follow.contextMode,'public-followup');assert.equal(follow.status,'candidate');assert.equal(calls.length,4);
+const message=JSON.parse(calls.at(-1).init.body).messages[0].content;assert.match(message,/Prior public topic \(quoted\): "Explain photosynthesis\."/);assert.match(message,/Prior tutor clue \(quoted\): "Plants use sunlight to make sugars\."/);
+failure=429;assert.equal((await assistTurn(storage,'Explain photosynthesis.',{turnId:'2',fetchImpl})).status,'paused-http-429');assert.equal(turnTeacherStatus(storage).state,'paused');assert.equal(calls.length,5);
+assert.equal((await assistTurn(storage,'Explain photosynthesis.',{turnId:'3',fetchImpl})).status,'paused-http-429');assert.equal(calls.length,5);
 console.log('Workers AI BYOK relay: exact account/key scope, CORS, allowlist, one public turn, 128-token cap, candidate, quota pause PASS');

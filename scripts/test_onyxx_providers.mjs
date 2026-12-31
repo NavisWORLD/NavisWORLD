@@ -7,6 +7,7 @@ import {
   parseModelList, parseStreamChunk, generate, redactKey, describeProviderFailure, providerLessonCandidate,
   loadProviderProfile, exactCatalogSelection, publicLessonEligible, listModels,
   enableTurnTeacher, configuredTurnTeacher, disableTurnTeacher, assistTurn, turnTeacherStatus,
+  enableTurnTeacherContext,clearTurnTeacherContext,turnTeacherContextEnabled,planTeacherLesson,TURN_TEACHER_CONTEXT_KEY,
 } from '../docs/onyxx-providers.mjs';
 
 function fakeStorage() {
@@ -208,7 +209,9 @@ const helped=await assistTurn(auto,'Explain a tree.',{turnId:'one',fetchImpl:les
 assert.equal(helped.status,'candidate');
 assert.equal(helped.candidate.label,'TEACHER_NOT_BEAST_VOICE');
 assert.equal(helped.candidate.trainingStatus,'candidate_not_trained');
-assert.deepEqual(turnRequests[0].body.messages,[{role:'user',content:'Explain a tree.'}]);
+assert.equal(turnRequests[0].body.messages.length,1);
+assert.match(turnRequests[0].body.messages[0].content,/^Tutor Zeref:.*\nCurrent public question: Explain a tree\.$/);
+assert.equal(helped.contextMode,'current-public-tutor');
 assert.equal(turnRequests[0].body.model,cloud.model);
 assert.equal(turnRequests[0].url,'https://relay.test/api/chat');
 assert.equal((await assistTurn(auto,'Explain a tree.',{turnId:'one',fetchImpl:lessonFetch})).status,'already-attempted');
@@ -236,6 +239,50 @@ assert.equal(configuredTurnTeacher(auto),null); // restoring form does not silen
 disableTurnTeacher(auto);
 assert.equal(auto.getItem('zeref.turnTeacher.v1'),null);
 console.log('Turn teacher opt-in, exact provider, single public request, no retry, quota pause, revocation PASS');
+// Multi-turn cloud teacher opt-in is independent of turn-teacher consent.
+const continuity=fakeStorage();
+saveProviderSettings(continuity,cloud);saveProviderKey(continuity,cloud.providerId,'fixture-turn-key',cloud.endpoint);
+assert.ok(enableTurnTeacher(continuity,cloud));
+const captured=[];
+const capture=async(url,init)=>{captured.push(JSON.parse(init.body).messages);
+ return Response.json({message:{content:'Trees use light to make sugars.'},done:true});};
+assert.equal((await assistTurn(continuity,'Why is that?',{turnId:'ambiguous',fetchImpl:capture})).status,'needs-public-topic');
+assert.equal(captured.length,0);
+assert.equal(turnTeacherContextEnabled(continuity,cloud),false);
+assert.ok(enableTurnTeacherContext(continuity,cloud));
+assert.equal((await assistTurn(continuity,'Why is that?',{turnId:'no-anchor',fetchImpl:capture})).status,'needs-public-topic');
+assert.equal(captured.length,0);
+assert.equal((await assistTurn(continuity,'Explain a tree.',{turnId:'public-anchor',fetchImpl:capture})).status,'candidate');
+assert.ok(continuity.getItem(TURN_TEACHER_CONTEXT_KEY).includes('Explain a tree.'));
+assert.ok(!continuity.getItem(TURN_TEACHER_CONTEXT_KEY).includes('fixture-turn-key'));
+const follow=await assistTurn(continuity,'Why is that?',{turnId:'followup',fetchImpl:capture});
+assert.equal(follow.contextMode,'public-followup');assert.equal(follow.status,'candidate');
+assert.equal(captured.length,2);assert.equal(captured[1].length,1);
+assert.match(captured[1][0].content,/Prior public topic \(quoted\): "Explain a tree\."/);
+assert.match(captured[1][0].content,/Prior tutor clue \(quoted\): "Trees use light to make sugars\."/);
+assert.match(captured[1][0].content,/Current public question: Why is that\?/);
+assert.ok(captured[1][0].content.length<=500&&!captured[1][0].content.includes('fixture-turn-key'));
+const saved=JSON.parse(continuity.getItem(TURN_TEACHER_CONTEXT_KEY));
+assert.equal(planTeacherLesson(continuity,cloud,'Why is that?','fixture-turn-key',saved.anchor.at+30*60*1000+1).mode,'needs-public-topic');
+assert.equal(planTeacherLesson(continuity,{...cloud,endpoint:'https://other.test'},'Why is that?').mode,'needs-public-topic');
+assert.equal((await assistTurn(continuity,'My password is secret',{turnId:'private-turn',fetchImpl:capture})).status,'private-or-over-limit');
+assert.equal(JSON.parse(continuity.getItem(TURN_TEACHER_CONTEXT_KEY)).anchor,undefined);
+assert.equal((await assistTurn(continuity,'Why is that?',{turnId:'private-followup',fetchImpl:capture})).status,'needs-public-topic');
+await assistTurn(continuity,'Explain a tree.',{turnId:'anchor2',fetchImpl:capture});
+let finishContext;
+const pending=assistTurn(continuity,'Tell me more',{turnId:'pending-context',fetchImpl:()=>new Promise(resolve=>{finishContext=resolve;})});
+while(!finishContext)await new Promise(resolve=>setTimeout(resolve,0));
+clearTurnTeacherContext(continuity);assert.ok(enableTurnTeacherContext(continuity,cloud));
+finishContext(Response.json({message:{content:'Trees need water and sunlight.'},done:true}));
+assert.equal((await pending).status,'context-revoked');
+assert.equal(JSON.parse(continuity.getItem(TURN_TEACHER_CONTEXT_KEY)).anchor,undefined);
+await assistTurn(continuity,'Explain my family problem.',{turnId:'personal-anchor',fetchImpl:capture});
+assert.equal(JSON.parse(continuity.getItem(TURN_TEACHER_CONTEXT_KEY)).anchor,undefined);
+const confused=await assistTurn(continuity,'Explain a tree.',{turnId:'meta',fetchImpl:async()=>Response.json({message:{content:"I don't have the context of what that is."},done:true})});
+assert.equal(confused.status,'teacher-needs-context');assert.equal(confused.candidate,null);
+disableTurnTeacher(continuity);assert.equal(continuity.getItem(TURN_TEACHER_CONTEXT_KEY),null);
+console.log('Public tutor continuity: explicit route-scoped opt-in, referential skip, bounded prior public Q/clue, TTL, private reset, revoke race, and contextless candidate rejection PASS');
+
 
 // Exact trusted relay diagnostics, never raw provider body or credential.
 const authRoute={providerId:defaultRelay.id,endpoint:defaultRelay.defaultEndpoint,model:defaultRelay.defaultModel};
