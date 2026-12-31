@@ -840,11 +840,11 @@ function setMouth(next) {
 }
 
 function renderMouth() {
-  const line = (loaded && mouth === 'guest')
+  const line = window.__zerefCloudTeacherLabel || ((loaded && mouth === 'guest')
     ? 'Speaker: Zeref, always. Teacher assist on behind glass: ' + loaded.name + ' (TEACHER_NOT_BEAST_VOICE, never a separate speaker). Zeref writes the visible reply.'
     : (loaded
       ? 'Speaker: Zeref, always, from her pinned brain. Teacher assist loaded (' + loaded.name + ') but off, so she answers on her own this turn.'
-      : 'Speaker: Zeref, always, from her pinned brain. Teacher assist: none loaded, so she answers on her own. Load one in Models if you want help behind glass.');
+      : 'Speaker: Zeref, always, from her pinned brain. Teacher assist: none loaded, so she answers on her own. Load one in Models if you want help behind glass.'));
   setText('mouth-line', line);
   setText('models-mouth', line);
   const sw = $('mouth-switch');

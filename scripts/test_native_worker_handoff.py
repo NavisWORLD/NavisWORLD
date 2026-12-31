@@ -130,6 +130,70 @@ try:
   assert page.evaluate("()=>window.__zerefDeviceRuntimeStatus().helper") is None
   awaitable=page.evaluate("()=>window.__zerefLocalModel.unloadAsync()")
   assert awaitable is True
+  # Real native Talk entry point, fake remote teacher endpoint only.
+  # No real cloud account or billing. The actual pinned ONNX remains the speaker.
+  teacher_posts=[]
+  teacher_status=[200]
+  teacher_text="A tree is a woody plant with a trunk."
+  def remote_teacher(route):
+   headers={"access-control-allow-origin":url,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type,authorization"}
+   if route.request.method=="OPTIONS": route.fulfill(status=204,headers=headers)
+   elif route.request.url.endswith("/api/tags"): route.fulfill(status=200,headers=headers,json={"models":[{"name":"fixture-cloud:1"}]})
+   else:
+    teacher_posts.append(json.loads(route.request.post_data))
+    route.fulfill(status=teacher_status[0],headers=headers,json={"message":{"content":teacher_text},"done":True})
+  page.route("https://turn-teacher.test/**",remote_teacher)
+  expect(page.locator("#send")).to_be_enabled(timeout=180000)
+  page.locator("#settings-open").click()
+  page.locator("#advanced-providers > summary").click()
+  page.select_option("#provider-select","ollama-byok-relay")
+  page.fill("#provider-endpoint","https://turn-teacher.test")
+  page.fill("#provider-model","fixture-cloud:1")
+  page.fill("#provider-key","fixture-turn-help-key")
+  page.locator("#provider-key").press("Tab")
+  page.click("#provider-test")
+  expect(page.locator("#provider-status")).to_contain_text("Connected",timeout=15000)
+  page.select_option("#provider-catalog","fixture-cloud:1")
+  assert not page.locator("#provider-turn-teacher").is_checked()
+  page.check("#provider-turn-teacher")
+  expect(page.locator("#provider-status")).to_contain_text("Cloud turn teacher enabled")
+  expect(page.locator("#mouth-line")).to_contain_text("Cloud teacher assist enabled")
+  assert teacher_posts==[], "enabling never generates"
+  page.locator("#settings-close").click()
+  expect(page.locator("#send")).to_be_enabled(timeout=180000)
+  before=page.locator("#log .msg.him").count()
+  page.locator("#msg").fill("What is a tree?")
+  page.locator("#send").click()
+  expect(page.locator("#log .msg.him")).to_have_count(before+1,timeout=180000)
+  current_reply=page.locator("#log .msg.him").last
+  expect(current_reply.locator("details")).to_be_attached(timeout=180000)
+  expect(page.locator("#send")).to_be_enabled(timeout=180000)
+  receipt=current_reply.text_content()
+  assert "Cloud teacher" in receipt and "teacher candidate reached native prompt" in receipt,receipt
+  assert "candidate_not_trained" in receipt and "readback verified" in receipt,receipt
+  assert current_reply.locator(".text").text_content().strip()!=teacher_text, "teacher response must not replace visible native response"
+  assert len(teacher_posts)==1 and teacher_posts[0]["messages"]==[{"role":"user","content":"What is a tree?"}],teacher_posts
+  assert page.evaluate("()=>window.__zerefDeviceRuntimeStatus().helper") is None
+  # The candidate and native turn link exist in the verified local hash chain.
+  cloud_memory=page.evaluate("""async()=>{const M=await import('./zeref-brain/git-memory.mjs');const rows=await M.readMemoryEvents();const teacher=rows.findLast(x=>x.metadata?.source==='cloud_turn_teacher');const turn=rows.findLast(x=>x.type==='zeref_turn');return {verified:(await M.verifyMemoryLedger(rows)).valid,teacher:teacher?.hash,linked:turn?.metadata?.cloudTeacherCandidateHash===teacher?.hash,kept:turn?.metadata?.cloudTeacherPromptKept===true};}""")
+  assert cloud_memory["verified"] and cloud_memory["teacher"] and cloud_memory["linked"] and cloud_memory["kept"],cloud_memory
+  teacher_status[0]=402
+  before=page.locator("#log .msg.him").count()
+  page.locator("#msg").fill("What is a flower?")
+  expect(page.locator("#send")).to_be_enabled(timeout=180000)
+  page.locator("#send").click()
+  expect(page.locator("#log .msg.him")).to_have_count(before+1,timeout=180000)
+  expect(page.locator("#log .msg.him").last.locator("details")).to_contain_text("paused-http-402",timeout=180000)
+  expect(page.locator("#send")).to_be_enabled(timeout=180000)
+  assert len(teacher_posts)==2 and page.evaluate("localStorage.getItem('zeref.turnTeacher.v1')") is None
+  before=page.locator("#log .msg.him").count()
+  page.locator("#msg").fill("Hello Zeref.")
+  expect(page.locator("#send")).to_be_enabled(timeout=180000)
+  page.locator("#send").click()
+  expect(page.locator("#log .msg.him")).to_have_count(before+1,timeout=180000)
+  expect(page.locator("#send")).to_be_enabled(timeout=180000)
+  assert len(teacher_posts)==2,"paused teacher issued another request"
+  print("CLOUD_TURN_NATIVE",json.dumps({"teacherPosts":teacher_posts,"memory":cloud_memory,"nativePromptReached":True,"account402Paused":True,"zeroLocalHelper":True,"actualCloudAccount":False,"physicalDevice":False}),flush=True)
   final=page.evaluate("()=>({sentinel:window.__handoffTestDocument,origin:performance.timeOrigin})")
   print("PYTHIA_DOCUMENT_LIFECYCLE",json.dumps({"documentNavigations":documents,"sameDocumentNavigations":within,"playwrightFrameEvents":navs,"loadEvents":len(loads),"crashes":len(crashes),"sameSentinel":final.get("sentinel")==sentinel,"sameTimeOrigin":final["origin"]==origin}),flush=True)
   assert not documents and not loads and not crashes
