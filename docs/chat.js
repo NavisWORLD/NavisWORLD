@@ -2530,6 +2530,8 @@
     });
   })();
 
+  if (!window.__zerefSafeMode && $('motion-toggle')) import('./talk-roam.mjs?v=2').catch(() => {});
+
   // Tabs: Talk, Zeref, Math, Models, Settings. One panel shows at a time;
   // the header and footer stay put, so the live status lines and the
   // honesty labels are always on screen. A link to an anchor inside a
@@ -3165,7 +3167,7 @@
       callOpen = true; callEpoch++;screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
-        return import('./call-world.mjs?v=1-sense1-private1-sourceage1-sensorcloud1-callturn1').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
+        return import('./call-world.mjs?v=2-valley').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
       }).catch(()=>{if(callOpen)setCallState('Movement unavailable. Call controls still work.','');});
       try {
         var AC = window.AudioContext || window.webkitAudioContext;

@@ -120,7 +120,7 @@ export function choose(s, input = {}) {
     run: 0.2 + s.energy * 0.18,
     jump: s.contact ? 0.78 : 0.23,
     sit: 0.21,
-    rest: tired ? 3 : 0.11,
+    rest: t?.kind === 'bed' && near ? 4 : tired ? 3 : 0.11,
     approach: t && !near ? 2.6 : null,
     retreat: s.contact || s.boundary ? 0.95 : null,
     investigate: free ? 0.47 : null,
@@ -195,7 +195,7 @@ export function advance(prev, input = {}) {
     reinforce(s, s.action, s.feedback);
     s.remaining = 0;
   }
-  if (['tap', 'toy', 'home'].includes(event?.kind) && [event.x, event.y].every(Number.isFinite)) {
+  if (['tap', 'toy', 'home', 'bed'].includes(event?.kind) && [event.x, event.y].every(Number.isFinite)) {
     s.target = { kind: event.kind, x: clamp(event.x), y: clamp(event.y), until: s.tick + 55 };
     if (event.kind !== 'toy' || !['approach', 'play'].includes(s.action)) s.remaining = 0;
     else s.goal = s.target;
@@ -298,7 +298,12 @@ export function advance(prev, input = {}) {
       reinforce(s, a, unit(s.reward + salience));
     }
     if (a === 'look' && s.target?.kind === 'tap') s.target = { ...s.target, kind: 'point' };
-    if (['play', 'wave'].includes(a) || (s.target?.kind === 'point' && s.touched)) s.target = null;
+    if (
+      (a === 'rest' && s.target?.kind === 'bed' && s.touched) ||
+      ['play', 'wave'].includes(a) ||
+      (s.target?.kind === 'point' && s.touched)
+    )
+      s.target = null;
   }
   return s;
 }
