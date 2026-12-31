@@ -125,8 +125,11 @@ def check():
             # isolated permission fixture does not load a model, but it
             # executes the actual host, recurrence and condition builder.
             sensed=page.evaluate("""async () => {
-              const host=await import('/her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1');
+              const host=await import('/her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1');
               const rt=window.__onyxxPhysicsRuntime;
+              await rt.prepareSenses();
+              const first=rt.freshSensorPacket();
+              if(!first.summary?.sight||!first.summary?.sound)throw Error('First opted-in pre-turn sensor read absent');
               await rt.prepareTurn('What do you see and hear?');
               const summary=rt.turnSenses(), receipt=rt.sensorReceipt();
               const state=rt.snapshot().state.map(x=>Number.isFinite(x)?x:0);

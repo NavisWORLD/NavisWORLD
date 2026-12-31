@@ -20,8 +20,16 @@ try:
    r=route.request; headers={'access-control-allow-origin':origin,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'}
    if r.method=='OPTIONS':return route.fulfill(status=204,headers=headers)
    requests.append((r.method,r.url,r.headers.get('authorization'),r.post_data));assert r.headers.get('authorization')=='Bearer '+key
-   if r.method=='GET':return route.fulfill(status=200,headers=headers,json={'data':[{'id':model}]})
-   assert json.loads(r.post_data)['messages']==[{'role':'user','content':'Explain photosynthesis.'}]
+   if r.method=='GET':
+    if r.url.endswith('/sensor-capabilities'):return route.fulfill(status=200,headers=headers,json={'schema':'zeref-teacher-numeric-senses/v1','fields':['brightness','hue_deg','motion','loudness'],'upstream_request':False})
+    return route.fulfill(status=200,headers=headers,json={'data':[{'id':model}]})
+   body=json.loads(r.post_data)
+   if r.url.endswith('/sensor-chat/completions'):
+    assert body['messages'][0]['content'].endswith('Current public question: What do you see?')
+    assert body['sensor_context']=={'schema':'zeref-teacher-numeric-senses/v1','label':'CLIENT_MEASURED','consent':'explicit-numeric-teacher-opt-in/v1','values':{'brightness':.7,'hue_deg':225,'motion':.2,'loudness':.4}}
+    assert 'PRIVATE' not in r.post_data
+    return route.fulfill(status=200,headers={**headers,'content-type':'text/event-stream'},body='data: {"choices":[{"delta":{"content":"The measured light is bright and sound is moderate."}}]}\n\ndata: [DONE]\n\n')
+   assert body['messages']==[{'role':'user','content':'Explain photosynthesis.'}]
    return route.fulfill(status=200,headers={**headers,'content-type':'text/event-stream'},body='data: {"choices":[{"delta":{"content":"Plants use sunlight to make sugars."}}]}\n\ndata: [DONE]\n\n')
   page.route('https://zeref-workers-ai-relay.pheras-king.workers.dev/**',relay)
   page.goto(origin+'/index.html');page.click('#settings-open')
@@ -58,6 +66,27 @@ try:
   expect(page.locator('#provider-public-context')).not_to_be_checked()
   page.check('#provider-public-context');expect(page.locator('#provider-status')).to_contain_text('Public lesson follow-ups enabled')
   assert len([r for r in requests if r[0]=='POST'])==1
+  expect(page.locator('#provider-numeric-sensors')).not_to_be_checked()
+  assert page.evaluate("localStorage.getItem('zeref.turnTeacherSensors.v1')") is None
+  assert not any(r[1].endswith('/sensor-capabilities') for r in requests)
+  page.check('#provider-numeric-sensors');expect(page.locator('#provider-status')).to_contain_text('Numeric sensor sharing enabled',timeout=15000)
+  expect(page.locator('#provider-numeric-sensors')).to_be_checked()
+  assert len([r for r in requests if r[0]=='POST'])==1
+  assert len([r for r in requests if r[1].endswith('/sensor-capabilities')])==1
+  # Actual page provider singleton, explicit UI opt-in, synthetic local
+  # sensor numbers; no physical device or external provider inference.
+  numeric=page.evaluate("""async () => {
+    const provider=await import('./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1');
+    const result=await provider.assistTurn(localStorage,'What do you see?',{turnId:'browser-numeric-fixture',readSensors:()=>({
+      summary:{optin:{sight:true,sound:true},sight:{label:'MEASURED',brightness:.7,hue:225,saturation:.9,motion:.2,motionObserved:true,face:'PRIVATE-FACE',raw:'PRIVATE-IMAGE'},sound:{label:'MEASURED',loudness:.4,pitchHz:220,raw:'PRIVATE-AUDIO'}},
+      receipt:{captured_at_ms:Date.now(),sight:{label:'MEASURED',source_fresh_at_use:true,source_time_verified:true,age_s:.1},sound:{label:'MEASURED',source_fresh_at_use:true,source_time_verified:true,age_s:.1}}})});
+    const {assembleServingMessages}=await import('./zeref-brain/core.mjs');
+    const input=assembleServingMessages({history:[],text:'What do you see?',contextText:provider.privateNumericTeacherContext(result.candidate),countTokens:x=>Math.ceil(x.length/3)});
+    return {mode:result.contextMode,privateCandidate:result.candidate.sensorContextPrivate,publicEligible:result.candidate.publicTrainingEligible,kept:input.allocation.kept.map(x=>x.kind)};
+  }""")
+  assert numeric=={'mode':'current-public-numeric-sensor','privateCandidate':True,'publicEligible':False,'kept':['teacherSuggestion']},numeric
+  assert len([r for r in requests if r[0]=='POST'])==2
+  assert 'anchor' not in (page.evaluate("JSON.parse(localStorage.getItem('zeref.turnTeacherPublicContext.v1'))") or {})
   page.locator('#model-shelf-settings > summary').click();expect(page.locator('#cloud-mode-card .cloud-mode-status')).to_contain_text('Cloud mode active')
   state=page.evaluate("JSON.parse(localStorage.getItem('zeref.turnTeacher.v1'))")
   assert state['model']==model and state['providerId']=='cloudflare-workers-ai' and key not in json.dumps(state)
@@ -75,8 +104,10 @@ try:
   if not page.locator('#advanced-providers').evaluate('(e)=>e.open'):page.locator('#advanced-providers > summary').click()
   expect(page.locator('#provider-turn-teacher')).to_be_checked(timeout=15000)
   expect(page.locator('#provider-public-context')).to_be_checked()
+  expect(page.locator('#provider-numeric-sensors')).to_be_checked()
+  page.uncheck('#provider-numeric-sensors');assert page.evaluate("localStorage.getItem('zeref.turnTeacherSensors.v1')") is None
   page.uncheck('#provider-public-context');assert page.evaluate("localStorage.getItem('zeref.turnTeacherPublicContext.v1')") is None
-  assert len([r for r in requests if r[0]=='POST'])==1
+  assert len([r for r in requests if r[0]=='POST'])==2
   page.locator('#provider-turn-teacher').uncheck();assert page.evaluate("localStorage.getItem('zeref.turnTeacher.v1')") is None
   page.locator('#advanced-memory > summary').click()
   expect(page.locator('#public-training-opt-in')).not_to_be_checked()
@@ -95,6 +126,6 @@ try:
   expect(page.locator('#local-private-delete-result')).to_contain_text('Local learning databases and named drafts deleted',timeout=30000)
   assert page.evaluate("localStorage.getItem('zeref-pending-teacher-v1')") is None
   assert page.evaluate("localStorage.getItem('zeref.providerKeys.v1')") is not None
-  assert len([r for r in requests if r[0]=='POST'])==1
-  browser.close();print('Workers AI mobile UI: catalog-only does not arm, verified candidate arms, reload persists, Stop revokes, no extra POST PASS')
+  assert len([r for r in requests if r[0]=='POST'])==2
+  browser.close();print('Workers AI mobile UI: catalog-only does not arm, verified candidate arms, reload persists, explicit numeric opt-in, typed request and native prompt, Stop revokes, no extra POST PASS')
 finally: server.shutdown()

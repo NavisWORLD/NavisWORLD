@@ -25,7 +25,7 @@ export function makeGrowthReceipt({pin,turn,delta,readback}={}){
   return {schema:'zeref-public-growth-receipt/v1',label:'DERIVED',scope:'user reviewed aggregate only',pin:integer(pin),local_turn:integer(turn),fast_weight_delta_norm:real(delta),fast_weight_readback_verified:typeof readback==='boolean'?readback:null,training_claim:false};
 }
 export const PRIVATE_DATABASES=Object.freeze(['zeref_session_context_v1','zeref_exp_ledger_v1']);
-export const PRIVATE_KEYS=Object.freeze(['zeref-browser-thread-v1','zeref-pending-turn-v1','zeref-pending-teacher-v1','zeref.providerCheckpoint.v1','zeref.turnTeacherPublicContext.v1','zeref.turnTeacher.v1','zeref.turnTeacherAttempt.v1','zeref.publicLessonDraft.v1','zeref.publicTrainingDraft.v1','zeref.publicTrainingOptIn.v1','zeref.publicLessonOptIn.v1']);
+export const PRIVATE_KEYS=Object.freeze(['zeref-browser-thread-v1','zeref-pending-turn-v1','zeref-pending-teacher-v1','zeref.providerCheckpoint.v1','zeref.turnTeacherPublicContext.v1','zeref.turnTeacherSensors.v1','zeref.turnTeacher.v1','zeref.turnTeacherAttempt.v1','zeref.publicLessonDraft.v1','zeref.publicTrainingDraft.v1','zeref.publicTrainingOptIn.v1','zeref.publicLessonOptIn.v1']);
 export const PRIVATE_DELETE_EPOCH='zeref.privateMemoryEpoch.v1';
 function deleteDB(idb,name,timeout){
   return new Promise(resolve=>{

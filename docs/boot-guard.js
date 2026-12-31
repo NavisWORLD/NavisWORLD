@@ -239,9 +239,9 @@
   // or composer is actually used, never all seven at idle on a phone.
   var groups = {
     presence: ['talking-presence.mjs?v=devicewire1'],
-    models: ['onyxx-models.mjs?v=devicewire1-profile2-repair1-units3-micro1-budget1-empty1-cloudturn3-auth2-body1-cf1-sense1-publicctx1-private1-sourceage1'],
+    models: ['onyxx-models.mjs?v=devicewire1-profile2-repair1-units3-micro1-budget1-empty1-cloudturn3-auth2-body1-cf1-sense1-publicctx1-private1-sourceage1-sensorcloud1'],
     settings: ['onyxx-device-compute.mjs?v=devicewire1-study1-face1'],
-    providers: ['onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1'],
+    providers: ['onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1'],
     memory: ['zeref-brain/git-sync-ui.mjs?v=talkfix1'],
     math: ['onyxx-sender.mjs?v=senses3-bio-sourceage1', 'onyxx-ledger.js?v=sections1'],
     ledger: ['onyxx-ledger.js?v=sections1'],
@@ -310,7 +310,7 @@
   function loadMicroHost(){
     if(microHostRequested||safe||document.hidden||window.__zerefPeakBusy)return;
     microHostRequested=true;
-    import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1').catch(function(){microHostRequested=false;});
+    import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1').catch(function(){microHostRequested=false;});
   }
   if(!safe){
     setTimeout(loadMicroHost,2500);

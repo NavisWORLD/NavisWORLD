@@ -227,7 +227,7 @@
   // path. It never sends history/senses or writes model weights.
   window.__zerefQueueProviderTeacher=async(candidate)=>{
     if(window.__zerefPrivateDeletionActive)return {saved:false};
-    if(!candidate||candidate.schema!=='zeref-provider-lesson-candidate/v1'||candidate.label!=='TEACHER_NOT_BEAST_VOICE'||candidate.trainingStatus!=='candidate_not_trained')return {saved:false};
+    if(!candidate||candidate.schema!=='zeref-provider-lesson-candidate/v1'||candidate.label!=='TEACHER_NOT_BEAST_VOICE'||candidate.trainingStatus!=='candidate_not_trained'||candidate.sensorContextPrivate===true)return {saved:false};
     const live=await loadLiveLearning(),screen=live.screenStudyCandidate(candidate.candidate);
     if(!screen.accepted)return {saved:false};
     const record=await recordMemoryEvent('guest_teacher_turn',{prompt:candidate.prompt,response:candidate.candidate,providerId:candidate.providerId,modelId:candidate.model,modelName:candidate.model,label:'TEACHER_NOT_BEAST_VOICE',trainingStatus:'candidate_not_trained',scope:'local device only'},{source:'explicit_provider_teacher',trainingStatus:'candidate_not_trained'});
@@ -239,7 +239,7 @@
   // Opt-in provider help runs on the same real Talk/Call path, not
   // from a background tick. The native mouth stays the visible speaker.
   let cloudTeacherModule=null;
-  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1';
+  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1';
   const cloudTurnConfigured=()=>{try{return !!localStorage.getItem('zeref.turnTeacher.v1');}catch{return false;}};
   async function cloudTeacherConfig() {
     if(!cloudTurnConfigured())return null;
@@ -250,7 +250,8 @@
     await cloudTeacherConfig();
     const status=cloudTeacherModule?.turnTeacherStatus(localStorage);
     const prefix='Speaker: Zeref, always, from her pinned brain. ';
-    const line=status?.state==='active'?prefix+'Cloud teacher assist enabled: '+status.model+' (TEACHER_NOT_BEAST_VOICE). Eligible Talk/Call messages; no local helper weights.':
+    const numericTeacherOn=status?.state==='active'&&cloudTeacherModule?.turnTeacherNumericSensorsEnabled(localStorage,status);
+    const line=status?.state==='active'?prefix+'Cloud teacher assist enabled: '+status.model+' (TEACHER_NOT_BEAST_VOICE). Eligible Talk/Call messages; no local helper weights.'+(numericTeacherOn?' Numeric eyes/ears sharing opted in for public sensory questions only.':' Numeric device sharing off.'):
       status?.state==='paused'?prefix+'Cloud teacher selected: '+status.model+' · PAUSED: '+cloudTeacherModule.turnTeacherPauseText(status.reason)+'. Zeref answers locally; resume cloud mode when ready.':
       guestMouth()?prefix+'Local teacher assist: '+(window.__zerefLocalModel?.name||'selected model')+' behind glass.':
       prefix+'Teacher assist: none active. Enable a cloud teacher in Settings or a local helper in Models.';
@@ -262,20 +263,40 @@
   }
   let lastCloudTurnHint='';
   window.addEventListener('zeref-cloud-teacher-changed',()=>{lastCloudTurnHint='';void paintCloudTeacher();});
-  window.addEventListener('storage',e=>{if(e.key==='zeref.turnTeacher.v1'||e.key==='zeref.providers.v1'||e.key==='zeref.providerKeys.v1')void paintCloudTeacher();});
+  window.addEventListener('storage',e=>{if(e.key==='zeref.turnTeacher.v1'||e.key==='zeref.providers.v1'||e.key==='zeref.providerKeys.v1'||e.key==='zeref.turnTeacherSensors.v1')void paintCloudTeacher();});
   // Last selected native mouth remains unchanged; no model loads here.
   if(cloudTurnConfigured())void paintCloudTeacher();
   async function collectCloudTeacher(text,turnOptions) {
-    await cloudTeacherConfig();
+    const active=await cloudTeacherConfig();
     if(!cloudTeacherModule?.turnTeacherStatus(localStorage))return null;
+    // First assisted turn may arrive before the idle host loader. Load
+    // the existing small host and status reader only under the separate
+    // numeric consent; this never requests camera/mic permission.
+    if(active&&cloudTeacherModule.turnTeacherNumericSensorsEnabled(localStorage,active)&&!document.hidden){
+      try{
+        if(!window.__onyxxPhysicsRuntime)await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1');
+        await window.__onyxxPhysicsRuntime?.prepareSenses?.();
+      }catch{/* no fresh source means no numeric teacher context */}
+    }
     const result=await cloudTeacherModule.assistTurn(localStorage,text,{
       evaluation:new URLSearchParams(location.search).has('evaluation'),
       resumed:turnOptions.recovered,turnId:turnOptions.turnId,
+      // This reads a fresh existing local snapshot only after separate
+      // cloud numeric opt-in inside the serialized request dispatch.
+      readSensors:()=>window.__onyxxPhysicsRuntime?.freshSensorPacket?.()||null,
     });
     if(!result.candidate)return {...result,context:'',persisted:false};
     const candidate=result.candidate;
     const live=await loadLiveLearning(),screen=live.screenStudyCandidate(candidate.candidate);
     if(!screen.accepted)return {...result,status:'screened-out',candidate:null,context:'',persisted:false};
+    // A sensor-assisted tutor might echo private numeric observations.
+    // Keep it ephemeral in this native turn; do not write a teacher row,
+    // queue a study candidate, or create a public corpus contribution.
+    if(candidate.sensorContextPrivate===true){
+      const context=cloudTeacherModule.privateNumericTeacherContext(candidate);
+      if(!context)return {...result,status:'screened-out',candidate:null,context:'',persisted:false};
+      return {...result,context,persisted:false,memoryHash:null};
+    }
     // Existing append-only device ledger; no upload, promotion or
     // additional native/Hebbian write is performed by the teacher.
     const row=await recordMemoryEvent('guest_teacher_turn',{prompt:candidate.prompt,response:candidate.candidate,providerId:candidate.providerId,modelId:candidate.model,modelName:candidate.model,label:'TEACHER_NOT_BEAST_VOICE',trainingStatus:'candidate_not_trained',scope:'local device only',turnId:turnOptions.turnId,teacherRequestScope:result.contextMode||'unknown'},{source:'cloud_turn_teacher',trainingStatus:'candidate_not_trained'});
@@ -1356,7 +1377,7 @@
   async function mountPrivateTrainingTools(){
     if(privateToolsMounted||$('public-training-settings'))return;privateToolsMounted=true;
     try{
-      const m=await import('./zeref-public-training.mjs?v=1');
+      const m=await import('./zeref-public-training.mjs?v=1-sensorcloud1');
       const parent=$('public-memory-settings');if(!parent){privateToolsMounted=false;return;}
       parent.insertAdjacentHTML('afterend',`<div class="settings-group" id="public-training-settings">
         <h3>Teach the public beast</h3>
@@ -1429,7 +1450,7 @@
           await sender.setLocalSense('sight',false);await sender.setLocalSense('sound',false);await sender.setLocalBio(false);
           const released=await window.__zerefStopDeviceModels();
           if(released.pending)throw Error('Model release not confirmed; close and reopen before trying again.');
-          const host=await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1');
+          const host=await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1');
           host.microContinuityClock.pause();
           for(let i=0;i<80&&host.microContinuityClock.status().inFlight;i++)await sleep(50);
           if(host.microContinuityClock.status().inFlight)throw Error('Local memory writer still active. No deletion attempted.');
@@ -1753,7 +1774,7 @@
         // The HER54 host is a small shared module. On iOS the guest shelf
         // (onyxx-models.mjs) loads only on a Models tab tap, so Talk must
         // load the host itself or the pinned brain gets no condition54.
-        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1');
+        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1');
         physicsRuntime = window.__onyxxPhysicsRuntime || null;
         if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
         if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
@@ -1993,7 +2014,7 @@
       } catch (err) {
         note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
       }
-      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, cloudTeacherCandidateHash:cloudTeacher?.memoryHash||null, cloudTeacherPromptKept:!!cloudTeacher?.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'), planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null, planetarySkillContextDisplaced: r.servingReceipt?.planetarySkillContextDisplaced || [] });
+      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, cloudTeacherCandidateHash:cloudTeacher?.memoryHash||null, cloudTeacherPromptKept:!!cloudTeacher?.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'), cloudTeacherNumericFields:cloudTeacher?.numericSensorFields||null, cloudTeacherSensorPrivate:cloudTeacher?.candidate?.sensorContextPrivate===true, planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null, planetarySkillContextDisplaced: r.servingReceipt?.planetarySkillContextDisplaced || [] });
       let correctionReceipt = null;
       let liveSignals = liveSignalsBefore;
       let liveStudyPlan = null;
@@ -2152,6 +2173,7 @@
         lastCloudTurnHint=kept?'Teacher context kept':cloudTeacher.persisted?'Teacher saved, not kept':cloudTeacher.status==='private-or-over-limit'?'Teacher skipped (local turn)':cloudTeacher.status==='deadline'?'Teacher timed out':cloudTeacher.status==='needs-public-topic'?'Teacher needs public topic':'Teacher not used';
         paintMouthChip();
         receiptLines.push('Cloud teacher · '+(cloudTeacher.model||'configured provider')+' · TEACHER_NOT_BEAST_VOICE · '+cloudTeacher.status+' · request scope '+(cloudTeacher.contextMode||'none')+' · '+(kept?'teacher candidate reached native prompt':'no current cloud candidate confirmed in native prompt')+' · '+(cloudTeacher.persisted?'local candidate saved '+cloudTeacher.memoryHash:'no confirmed candidate save')+' · candidate_not_trained; Zeref generated the visible reply herself.');
+        if(cloudTeacher.numericSensorFields?.length)receiptLines.push('Private current-turn teacher numeric context: '+cloudTeacher.numericSensorFields.join(', ')+' · separate opted-in Cloudflare typed route · client MEASURED local numbers, not objects or speech · not saved as a teacher lesson or public training row.');
         if(cloudTeacher.candidate)receiptLines.push('Teacher candidate, not Zeref speech: '+cloudTeacher.candidate.candidate.slice(0,900));
       }
       if (planetaryModule && planetarySkill) {
@@ -2972,7 +2994,7 @@
     if (openBtn && screen) openBtn.addEventListener('click', function () {
       window.__zerefOpenSection?.('talk', false);
       callOpen = true; screen.hidden = false;
-      import('./call-world.mjs?v=1-sense1-private1-sourceage1').then(({openWorld}) => {
+      import('./call-world.mjs?v=1-sense1-private1-sourceage1-sensorcloud1').then(({openWorld}) => {
         if (callOpen) openWorld(() => speakingNow ? 'speak' : listening ? 'listen' : busy ? 'think' : null);
       }).catch(() => { if (callOpen) setCallState('Movement unavailable. Call controls still work.', ''); });
       try {
