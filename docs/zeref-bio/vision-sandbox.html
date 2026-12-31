@@ -1,0 +1,53 @@
+<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: 'wasm-unsafe-eval'; connect-src blob:; worker-src blob:; img-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'">
+<script>
+/* Same sandbox boundary as face-sandbox.html. Verified asset buffers in,
+   one isolated frame in, one uncertain category and score out. */
+const source=`
+let runtime=null,nonce=null,urls=[],used=false;
+const url=(b,type)=>{const u=URL.createObjectURL(new Blob([b],{type}));urls.push(u);return u;};
+const send=(kind,details={})=>self.postMessage({kind,nonce,...details});
+self.onmessage=async({data})=>{
+ if(data.kind==='init'&&!runtime){
+  nonce=data.nonce;try{
+   const [js,loader,wasm,model]=data.buffers;
+   const mod=await import(url(js,'text/javascript'));
+   runtime=await mod.ImageClassifier.createFromOptions({
+    wasmLoaderPath:url(loader,'text/javascript'),wasmBinaryPath:url(wasm,'application/wasm')
+   },{baseOptions:{modelAssetBuffer:new Uint8Array(model),delegate:'CPU'},runningMode:'IMAGE',
+     maxResults:1,scoreThreshold:.32,canvas:new OffscreenCanvas(256,256)});
+   send('ready');
+  }catch{send('error');}return;
+ }
+ if(data.nonce!==nonce||data.kind!=='frame'||!runtime||used)return;used=true;
+ const {width,height,atMs,buffer}=data;
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<16||height<16||width>256||height>256||
+    buffer?.byteLength!==width*height*4||!Number.isSafeInteger(atMs)){send('absent');return;}
+ const bytes=new Uint8ClampedArray(buffer);
+ try{
+  // Uniform/covered-camera guard; not a semantic confidence calibration.
+  let sum=0,sum2=0,n=0;for(let i=0;i<bytes.length;i+=4){const x=(.2126*bytes[i]+.7152*bytes[i+1]+.0722*bytes[i+2])/255;sum+=x;sum2+=x*x;n++;}
+  if(sum2/n-(sum/n)**2<.001){send('absent');return;}
+  const result=runtime.classify(new ImageData(bytes,width,height));
+  const cat=result.classifications?.[0]?.categories?.[0],label=cat?.displayName||cat?.categoryName,score=cat?.score;
+  if(typeof label!=='string'||!Number.isFinite(score)||score<.32||score>1){send('absent');return;}
+  send('prediction',{atMs,label,score});
+ }catch{send('absent');}finally{bytes.fill(0);runtime?.close?.();runtime=null;for(const u of urls)URL.revokeObjectURL(u);urls=[];}
+};
+`;
+let w=null,u=null,nonce=null;
+function stop(){if(w){w.terminate();w=null;}if(u){URL.revokeObjectURL(u);u=null;}}
+addEventListener('message',e=>{
+ if(e.source!==parent||!e.data)return;
+ if(e.data.kind==='stop'){stop();return;}
+ if(typeof e.data.nonce!=='string')return;
+ if(e.data.kind==='init'&&!w){
+  nonce=e.data.nonce;u=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));w=new Worker(u);
+  w.onmessage=({data})=>{if(data.nonce===nonce)parent.postMessage(data,'*');};
+  w.onerror=()=>{parent.postMessage({kind:'error',nonce},'*');stop();};
+  w.postMessage(e.data,e.data.buffers);return;
+ }
+ if(e.data.nonce===nonce&&w&&e.data.kind==='frame')w.postMessage(e.data,[e.data.buffer]);
+});
+parent.postMessage({kind:'frame-ready'},'*');
+</script>
