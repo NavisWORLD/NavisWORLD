@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-31T21:28:20Z",
+ "fetched_at": "2026-12-31T21:31:21Z",
  "sources": {
   "diary": {
    "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/latest.json",
@@ -41,7 +41,7 @@
   },
   "batch_age_seconds": 1974.0,
   "record_age_seconds": 1974.0,
-  "head_age_seconds": 171.18316006660461,
+  "head_age_seconds": 351.62592911720276,
   "lag_ticks": 0
  },
  "diary": {
@@ -55,9 +55,9 @@
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
-  "state": "live",
+  "state": "stale",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 95847, 32.3s old",
+  "label": "Rigetti SIMULATED tick 95847, 212.9s old",
   "tick": 95847,
   "source_updated_at": "2026-12-31T21:27:48Z"
  },
