@@ -56,6 +56,14 @@ try:
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.evaluate("window.__sameDocument=42")
         page.fill("#msg", "Typing without reload")
+        page.evaluate("document.getElementById('mouth-details').open=true")
+        page.click("#mouth-teacher-settings")
+        page.wait_for_selector("#settings-sheet[open]")
+        assert page.locator("#settings-cloudflare-setup").is_visible()
+        assert page.evaluate("location.hash") == "#teacher"
+        assert page.evaluate("window.__sameDocument===42")
+        page.click("#settings-close")
+        assert page.input_value("#msg") == "Typing without reload"
         page.click('#call-open')
         assert page.locator("#call-screen").is_visible()
         assert page.evaluate("window.__zerefFreshCallSight()") is None
