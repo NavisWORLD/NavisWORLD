@@ -1,6 +1,6 @@
 // A dedicated worker makes session teardown a realm teardown, not just
 // ORT release in a long-lived page whose WebAssembly.Memory cannot shrink.
-export async function createIsolatedSession(bytes,options,{signal,workerFactory=()=>new Worker(new URL('./session-worker.mjs',import.meta.url),{type:'module'})}={}){
+export async function createIsolatedSession(bytes,options,{signal,workerFactory=()=>new Worker(new URL('./session-worker.mjs',import.meta.url),{type:'module'}),split=null}={}){
  const worker=workerFactory(), pending=new Map(), owner=Symbol('session');
  let next=1,closed=false,tail=Promise.resolve();
  const close=(reason)=>{if(closed)return;closed=true;worker.terminate();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error(reason))}pending.clear()};
@@ -19,8 +19,23 @@ export async function createIsolatedSession(bytes,options,{signal,workerFactory=
   if(signal?.aborted)throw Error('Native worker load stopped');
   // modelBytes returns an exact preallocated buffer. A defensive copy
   // only if the caller supplied a slice, never detach unrelated storage.
-  const input=bytes.byteOffset===0&&bytes.byteLength===bytes.buffer.byteLength?bytes:bytes.slice();
-  metadata=await request('init',{bytes:input,options},[input.buffer]);
+  if(split){
+    const {spec,loadGraph}=split;
+    await request('split-begin',{spec,options});
+    // Tiny pass/head first, native prefix last. Never hold all graph byte
+    // buffers in the page; each verified chunk aggregate transfers once.
+    for(const name of ['pass','post','pre']){
+      if(signal?.aborted)throw Error('Native worker load stopped');
+      const supplied=await loadGraph(name,signal);
+      if(!(supplied instanceof Uint8Array))throw Error('HF split loader must return verified bytes');
+      const input=supplied.byteOffset===0&&supplied.byteLength===supplied.buffer.byteLength?supplied:supplied.slice();
+      await request('split-graph',{name,bytes:input},[input.buffer]);
+    }
+    metadata=await request('split-complete');
+  }else{
+    const input=bytes.byteOffset===0&&bytes.byteLength===bytes.buffer.byteLength?bytes:bytes.slice();
+    metadata=await request('init',{bytes:input,options},[input.buffer]);
+  }
  }catch(e){close('Native worker load failed');throw e}
  finally{signal?.removeEventListener('abort',aborted)}
  const tensor=v=>{
@@ -41,4 +56,13 @@ export async function createIsolatedSession(bytes,options,{signal,workerFactory=
   },
   async release(){await tail;try{if(!closed)await request('release')}finally{close('Native worker released')}}
  };
+}
+
+
+// Explicit shadow opener. No existing Talk load path selects this. The caller
+// supplies one already verified graph aggregate at a time.
+export function createIsolatedSplitSession(spec,loadGraph,options,opts={}){
+ if(spec?.schema!=='zeref-hf-split-worker-shadow/v1'||spec.shadowOnly!==true||typeof loadGraph!=='function')
+  throw Error('HF split shadow contract required');
+ return createIsolatedSession(null,options,{...opts,split:{spec,loadGraph}});
 }
