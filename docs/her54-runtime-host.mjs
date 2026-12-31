@@ -8,7 +8,7 @@
 // Values come from pollers the page already runs. A value the page does
 // not have stays unavailable; nothing here invents a number.
 import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs?v=units3-micro1-body1';
-import {createMicroContinuityClock,microObservation,validateMicroPublicPair} from './zeref-brain/micro-continuity.mjs?v=2-choice-body1';
+import {createMicroContinuityClock,microObservation,validateMicroPublicPair} from './zeref-brain/micro-continuity.mjs?v=2-choice-body1-private1';
 import { selectFreshDeviceSenses } from './zeref-device-sense.mjs?v=senses2';
 
 export const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
@@ -149,7 +149,7 @@ let microPair=validateMicroPublicPair(window.__zerefVerifiedPublicPair?.meta,win
 let microReceipt=null;
 export const microContinuityClock=createMicroContinuityClock({
   prepare:restorePhysicsRuntime,
-  canRun:()=>!document.hidden && !window.__zerefSafeMode && !window.__zerefPeakBusy,
+  canRun:()=>!document.hidden && !window.__zerefSafeMode && !window.__zerefPeakBusy && !window.__zerefPrivateDeletionActive,
   read:now=>{
     const sample=at=>{
       const packet=microObservation(microPair,currentSenses(at),liveCard(),at);
@@ -173,7 +173,7 @@ export const microContinuityClock=createMicroContinuityClock({
   },
 });
 function microVisibility(){
-  if(document.hidden||window.__zerefSafeMode)microContinuityClock.pause();
+  if(document.hidden||window.__zerefSafeMode||window.__zerefPrivateDeletionActive)microContinuityClock.pause();
   else microContinuityClock.start();
 }
 document.addEventListener('zeref-avatar-public-receipt',event=>{
