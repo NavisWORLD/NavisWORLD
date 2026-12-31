@@ -19,6 +19,8 @@
 // This module estimates tokens at 4 chars per token only to bound the
 // resident set; it never claims to be the model's tokenizer.
 
+import {TURN_TEACHER_SENSOR_KEY,numericTeacherRoute,clearNumericTeacherConsent,setNumericTeacherConsent,readNumericTeacherConsent,planNumericTeacherPacket,sensorChannelsRemainAvailable,privateNumericTeacherContext} from './zeref-brain/cloud-teacher-numeric.mjs?v=1';
+export {TURN_TEACHER_SENSOR_KEY,privateNumericTeacherContext};
 export const PROVIDER_SETTINGS_KEY = 'zeref.providers.v1';
 export const PROVIDER_PROFILES_KEY = 'zeref.providerProfiles.v1';
 export const PROVIDER_KEYS_KEY = 'zeref.providerKeys.v1';
@@ -166,6 +168,7 @@ export function clearProviderKeys(storage) {
   storage.removeItem(PROVIDER_KEYS_KEY);
   storage.removeItem(TURN_TEACHER_KEY);
   clearTurnTeacherContext(storage);
+  clearNumericTeacherConsent(storage);
 }
 
 export function redactKey(text, key) {
@@ -293,7 +296,7 @@ export function publicLessonEligible(prompt,key='') {
 
 // Cloud assistance is not enabled just by entering a key or listing models.
 export function clearTurnTeacherContext(storage) { try{storage.removeItem(TURN_TEACHER_CONTEXT_KEY);}catch{} }
-export function disableTurnTeacher(storage) { try { storage.removeItem(TURN_TEACHER_KEY); } catch {} clearTurnTeacherContext(storage); }
+export function disableTurnTeacher(storage) { try { storage.removeItem(TURN_TEACHER_KEY); } catch {} clearTurnTeacherContext(storage); clearNumericTeacherConsent(storage); }
 const publicRouteMatch=(a,b)=>a?.providerId===b?.providerId&&a?.endpoint===b?.endpoint&&a?.model===b?.model;
 function readPublicContext(storage,settings){
   try{const value=JSON.parse(storage.getItem(TURN_TEACHER_CONTEXT_KEY)||'null');
@@ -307,6 +310,29 @@ export function enableTurnTeacherContext(storage,settings){
   catch{return false;}
 }
 export function turnTeacherContextEnabled(storage,settings){return !!readPublicContext(storage,settings);}
+export function enableTurnTeacherNumericSensors(storage,settings){
+  return setNumericTeacherConsent(storage,configuredTurnTeacher(storage),settings);
+}
+export function disableTurnTeacherNumericSensors(storage){clearNumericTeacherConsent(storage);}
+export function turnTeacherNumericSensorsEnabled(storage,settings){
+  const active=configuredTurnTeacher(storage);
+  return !!active&&publicRouteMatch(active,settings)&&!!readNumericTeacherConsent(storage,active);
+}
+// Explicit checkbox action only: authenticated capability read from the
+// trusted relay; no upstream model call and no sensor packet.
+export async function verifyNumericTeacherRelay(settings,key,{fetchImpl=fetch}={}){
+  if(!numericTeacherRoute(settings)||!/^[A-Za-z0-9_-]{20,128}$/.test(key||''))return false;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+  try{
+    const res=await fetchImpl(settings.endpoint+'/sensor-capabilities',{method:'GET',headers:authHeaders(key),credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:controller.signal});
+    if(!res.ok){try{await res.body?.cancel();}catch{}return false;}
+    const reader=res.body?.getReader();if(!reader)return false;
+    let raw='',size=0;const decoder=new TextDecoder();
+    try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2048){await reader.cancel();return false;}raw+=decoder.decode(value,{stream:true});}}finally{reader.releaseLock();}
+    const c=JSON.parse(raw+decoder.decode());
+    return c?.schema==='zeref-teacher-numeric-senses/v1'&&c.upstream_request===false&&JSON.stringify(c.fields)===JSON.stringify(['brightness','hue_deg','motion','loudness']);
+  }catch{return false;}finally{clearTimeout(timer);}
+}
 function clearPublicAnchor(storage,settings){
   const opt=readPublicContext(storage,settings);
   if(opt)try{const {anchor,...consent}=opt;storage.setItem(TURN_TEACHER_CONTEXT_KEY,JSON.stringify(consent));}catch{}
@@ -365,11 +391,13 @@ export function enableTurnTeacher(storage,settings) {
   // The persisted authorization is scoped to an exact provider endpoint
   // and model, with no raw API key, chat, or sensor data in the record.
   clearTurnTeacherContext(storage);
+  clearNumericTeacherConsent(storage);
   try{storage.setItem(TURN_TEACHER_KEY,JSON.stringify({schema:'zeref-turn-teacher/v1',providerId:p.id,endpoint,model,consented:true}));return true;}
   catch{return false;}
 }
 export function pauseTurnTeacher(storage,reason){
   clearTurnTeacherContext(storage);
+  clearNumericTeacherConsent(storage);
   try{const saved=JSON.parse(storage.getItem(TURN_TEACHER_KEY)||'null');
     if(saved?.schema==='zeref-turn-teacher/v1'&&saved.consented===true)
       storage.setItem(TURN_TEACHER_KEY,JSON.stringify({...saved,paused:true,pauseReason:reason}));
@@ -413,8 +441,9 @@ export function turnTeacherPauseText(reason){
 function notifyTurnTeacher() {
   if(typeof window!=='undefined')window.dispatchEvent(new Event('zeref-cloud-teacher-changed'));
 }
-// A single bounded, opt-in foreground call. No history, memory, device
-// signals or automatically resumed text; failed cloud attempts do not retry.
+// A single bounded, opt-in foreground call. Ordinary teacher assistance
+// has no device data. Separately consented typed numeric context only uses
+// the trusted relay, never raw media/history or automatically resumed text.
 export async function assistTurn(storage,userText,opts={}) {
   const settings=configuredTurnTeacher(storage);
   if(!settings){const paused=turnTeacherStatus(storage);return paused?{status:'paused-'+paused.reason,model:paused.model,providerId:paused.providerId,label:'TEACHER_NOT_BEAST_VOICE',candidate:null}:{status:'off',candidate:null};}
@@ -432,8 +461,18 @@ export async function assistTurn(storage,userText,opts={}) {
     if(storage.getItem(guardKey)===turnId)return {...base,status:'already-attempted',candidate:null};
     storage.setItem(guardKey,turnId);
   }catch{return {...base,status:'local-only-no-storage',candidate:null};}
+  const numericConsent=readNumericTeacherConsent(storage,settings);
+  // Read only at actual serialized dispatch, not while waiting in a queue.
+  // No sensor acquisition is initiated here. A revoked or stale source
+  // simply leaves the ordinary public lesson path unchanged.
+  const numericSensorProvider=numericConsent&&typeof opts.readSensors==='function'&&['current-public-tutor','current-public-only'].includes(plan.mode)?()=>{
+    const active=configuredTurnTeacher(storage),consent=readNumericTeacherConsent(storage,active);
+    if(!consent||consent.consentId!==numericConsent.consentId||!publicRouteMatch(active,settings)||loadProviderKey(storage,settings.providerId,settings.endpoint)!==key)return null;
+    const fresh=opts.readSensors();
+    return planNumericTeacherPacket({consent,active,question:String(userText||'').trim(),publicEligible:publicLessonEligible(userText,key),requestPrefix:plan.request,device:fresh?.summary,receipt:fresh?.receipt,now:Date.now()});
+  }:null;
   try {
-    const result=await generate(settings,key,settings.model,[{role:'user',content:plan.request}],{mode:'slow',fetchImpl:opts.fetchImpl,timeoutMs:opts.timeoutMs||15000});
+    const result=await generate(settings,key,settings.model,[{role:'user',content:plan.request}],{mode:'slow',fetchImpl:opts.fetchImpl,timeoutMs:opts.timeoutMs||15000,numericSensorProvider});
     // If consent or credential was revoked while in flight, don't attach it.
     const active=configuredTurnTeacher(storage);
     if(!active||active.providerId!==settings.providerId||active.endpoint!==settings.endpoint||active.model!==settings.model||loadProviderKey(storage,settings.providerId,settings.endpoint)!==key)
@@ -442,11 +481,26 @@ export async function assistTurn(storage,userText,opts={}) {
     // the resulting cross-turn candidate cannot be attached or retained.
     if(plan.mode==='public-followup'&&readPublicContext(storage,settings)?.consentId!==plan.consentId)
       return {...base,status:'context-revoked',contextMode:plan.mode,candidate:null};
+    if(result.numericSensor){
+      const still=numericSensorProvider?.();
+      if(!still||still.consentId!==result.numericSensor.consentId||!sensorChannelsRemainAvailable(result.numericSensor.fields,still.fields)){
+        clearPublicAnchor(storage,settings);
+        return {...base,status:'numeric-sensors-revoked-or-stale',contextMode:'current-public-numeric-sensor',candidate:null};
+      }
+    }
     if(contextlessCandidate(result.text)){
       clearPublicAnchor(storage,settings);
       return {...base,status:'teacher-needs-context',contextMode:plan.mode,candidate:null};
     }
     const candidate=providerLessonCandidate(settings,userText,result.text);
+    if(result.numericSensor){
+      // The teacher may repeat private numbers in its answer. Never make
+      // that candidate a public follow-up anchor or durable curriculum row.
+      clearPublicAnchor(storage,settings);
+      if(candidate)Object.assign(candidate,{sensorContextPrivate:true,publicTrainingEligible:false,scope:'private current-turn-only sensor clue'});
+      return {...base,status:candidate?'candidate':'screened-out',contextMode:'current-public-numeric-sensor',
+        numericSensorFields:result.numericSensor.fields.slice(),candidate};
+    }
     if(candidate)rememberPublicAnchor(storage,settings,plan,userText,candidate,key);
     else clearPublicAnchor(storage,settings);
     return {...base,status:candidate?'candidate':'screened-out',contextMode:plan.mode,candidate};
@@ -464,10 +518,15 @@ export async function assistTurn(storage,userText,opts={}) {
 }
 
 
-export function generateRequest(settings, key, model, messages, mode = 'resident') {
+export function generateRequest(settings, key, model, messages, mode = 'resident', numericSensorPacket=null) {
   const p = providerById(settings.providerId);
   const ep = resolveEndpoint(settings);
   const caps = MODE_CAPS[mode] || MODE_CAPS.resident;
+  if(numericSensorPacket){
+    if(!numericTeacherRoute(settings)||numericSensorPacket.schema!=='zeref-teacher-numeric-senses/v1')throw Error('Numeric sensor route unavailable');
+    return {url:ep+'/sensor-chat/completions',init:{method:'POST',headers:authHeaders(key),credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
+      body:JSON.stringify({model,messages,stream:true,max_tokens:caps.replyTokens,sensor_context:numericSensorPacket})}};
+  }
   if (p.kind === 'ollama') {
     return {
       url: ep + '/api/chat',
@@ -561,7 +620,9 @@ async function generateOnce(settings, key, model, turns, opts) {
       }));
     } catch { /* checkpoint is best effort */ }
   }
-  const req = generateRequest(settings, key, model, folded.messages, mode);
+  let numericPlan=null;
+  try{numericPlan=opts.numericSensorProvider?.()||null;}catch{/* no verified numeric context */}
+  const req = generateRequest(settings, key, model, folded.messages, mode,numericPlan?.packet||null);
   activeController = new AbortController();
   const deadline=setTimeout(()=>activeController?.abort(),Math.min(45000,Math.max(100,opts.timeoutMs||45000)));
   let text = '';
@@ -593,7 +654,8 @@ async function generateOnce(settings, key, model, turns, opts) {
     clearTimeout(deadline);activeController = null;
     if (storage) { try { storage.removeItem(PROVIDER_CHECKPOINT_KEY); } catch { /* done */ } }
   }
-  return { text: redactKey(text, key), receipt: folded.receipt, providerId: settings.providerId, model };
+  return { text: redactKey(text, key), receipt: folded.receipt, providerId: settings.providerId, model,
+    ...(numericPlan?{numericSensor:{fields:numericPlan.fields.slice(),consentId:numericPlan.consentId}}:{}) };
 }
 
 export async function listModels(settings, key, opts = {}) {
@@ -660,6 +722,10 @@ if (typeof document !== 'undefined') {
     const contextToggle=document.createElement('input');contextToggle.type='checkbox';contextToggle.id='provider-public-context';
     contextLabel.append(contextToggle,document.createTextNode(' Help with follow-up questions: reuse the last short standalone public educational question and the tutor’s own clue from this same provider for up to 30 minutes. Off by default. No native chat history, memory, or device signals. Turning off clears the saved topic.'));
     turnLabel.after(contextLabel);
+    const sensorLabel=document.createElement('label');sensorLabel.id='provider-numeric-sensors-row';sensorLabel.className='small';
+    const sensorToggle=document.createElement('input');sensorToggle.type='checkbox';sensorToggle.id='provider-numeric-sensors';
+    sensorLabel.append(sensorToggle,document.createTextNode(' Share current numeric eyes/ears with this Cloudflare teacher for explicit public sensory questions: brightness, hue, motion and microphone loudness only. Off by default. Camera and mic capture still require separate permission. No images, audio, words, face or bio readings, identity or chat history. The clue is private to the current turn, not a public lesson. Turn off here to stop sharing; provider credits still apply.'));
+    contextLabel.after(sensorLabel);
   }
   let settings = loadProviderSettings(storage);
   const els = {
@@ -673,9 +739,10 @@ if (typeof document !== 'undefined') {
     charge: $('provider-charge'), chargeRow: $('provider-charge-row'),
     turnTeacher:$('provider-turn-teacher'),turnTeacherRow:$('provider-turn-teacher-row'),
     publicContext:$('provider-public-context'),publicContextRow:$('provider-public-context-row'),
+    numericSensors:$('provider-numeric-sensors'),numericSensorsRow:$('provider-numeric-sensors-row'),
   };
   if (els.select) {
-    let listed=[], catalogEpoch=0, cfVerified=null;
+    let listed=[], catalogEpoch=0, cfVerified=null,sensorEnableEpoch=0;
     const cloudflareVerified=()=>cfVerified?.endpoint===resolveEndpoint(settings)&&cfVerified?.model===settings.model&&cfVerified?.key===loadProviderKey(storage,settings.providerId,settings.endpoint);
     const resetCatalog=()=>{listed=[];cfVerified=null;catalogEpoch++;if(els.catalog){els.catalog.replaceChildren(new Option('List models first',''));els.catalog.disabled=true;}if(els.charge)els.charge.checked=false;};
     const syncTurnCheckbox=()=>{
@@ -684,6 +751,9 @@ if (typeof document !== 'undefined') {
       if(els.turnTeacher)els.turnTeacher.checked=armed;
       if(els.publicContext){els.publicContext.checked=armed&&turnTeacherContextEnabled(storage,selected);els.publicContext.disabled=!armed;}
       if(els.publicContextRow)els.publicContextRow.hidden=providerById(settings.providerId).kind==='local';
+      const sensorRoute=numericTeacherRoute(selected);
+      if(els.numericSensorsRow)els.numericSensorsRow.hidden=!sensorRoute;
+      if(els.numericSensors){els.numericSensors.checked=armed&&sensorRoute&&turnTeacherNumericSensorsEnabled(storage,selected);els.numericSensors.disabled=!armed||!sensorRoute;}
     };
     const showCatalog=()=>{if(!els.catalog)return;els.catalog.replaceChildren(new Option('Choose an exact model tag',''),...listed.map(m=>new Option(m,m)));els.catalog.disabled=!listed.length;els.catalog.value=listed.includes(settings.model)?settings.model:'';};
     for (const p of PROVIDERS) {
@@ -767,6 +837,24 @@ if (typeof document !== 'undefined') {
       else els.status.textContent='Enable this cloud teacher first.';
       syncTurnCheckbox();
     });
+    els.numericSensors?.addEventListener('change',async()=>{
+      const epoch=++sensorEnableEpoch;
+      const selected={providerId:settings.providerId,endpoint:resolveEndpoint(settings),model:settings.model};
+      if(!els.numericSensors.checked){disableTurnTeacherNumericSensors(storage);cancelGeneration();notifyTurnTeacher();els.status.textContent='Cloud numeric sensor sharing off. Local capture is controlled separately.';return;}
+      const active=configuredTurnTeacher(storage),key=loadProviderKey(storage,selected.providerId,selected.endpoint);
+      if(!numericTeacherRoute(selected)||!publicRouteMatch(active,selected)||!key){syncTurnCheckbox();els.status.textContent='Enable the trusted Cloudflare teacher first.';return;}
+      els.numericSensors.disabled=true;
+      els.status.textContent='Checking numeric sensor route support. No sensor data or model request is sent.';
+      const supported=await verifyNumericTeacherRelay(selected,key);
+      const current=configuredTurnTeacher(storage);
+      if(epoch!==sensorEnableEpoch)return;
+      if(!supported||!els.numericSensors.checked||!publicRouteMatch(current,selected)||loadProviderKey(storage,selected.providerId,selected.endpoint)!==key||!enableTurnTeacherNumericSensors(storage,selected)){
+        syncTurnCheckbox();els.status.textContent='Numeric sensor sharing was not enabled. The ordinary public teacher can still work.';return;
+      }
+      notifyTurnTeacher();syncTurnCheckbox();
+      els.status.textContent='Numeric sensor sharing enabled for this teacher only. Fresh opted-in numbers may accompany explicit public sensory questions.';
+    });
+    window.addEventListener('storage',e=>{if(e.key===TURN_TEACHER_SENSOR_KEY){sensorEnableEpoch++;cancelGeneration();syncTurnCheckbox();notifyTurnTeacher();}});
     window.addEventListener('zeref-cloud-teacher-changed',()=>{syncTurnCheckbox();const t=turnTeacherStatus(storage);if(t?.state==='paused')els.status.textContent='Cloud mode paused: '+turnTeacherPauseText(t.reason)+'. No automatic retry. Resume explicitly after checking access.';});
     els.test.addEventListener('click', async () => {
       persist();

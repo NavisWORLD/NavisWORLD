@@ -128,6 +128,12 @@ window.__onyxxPhysicsRuntime = {
   },
   snapshot() { return physicsRuntime.snapshot(); },
   freshSenses,
+  // Separate cloud numeric consent may read this current source packet.
+  // No permission request, no new sampling or stored history.
+  freshSensorPacket(now=Date.now()) {
+    if(document.hidden||window.__zerefPrivateDeletionActive)return selectFreshDeviceSenses(null,null,now);
+    return currentSenses(now);
+  },
   // The exact opt-in snapshot that entered this turn’s recurrence. It is
   // measured at capture, not a new sensor reading at receipt time.
   turnSenses() { return lastTurnDeviceSenses ? structuredClone(lastTurnDeviceSenses) : null; },
