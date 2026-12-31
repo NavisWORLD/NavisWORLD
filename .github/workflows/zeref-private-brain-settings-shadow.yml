@@ -1,0 +1,26 @@
+name: Private brain Settings shadow
+on:
+  pull_request:
+    paths:
+      - docs/zeref-brain/private-brain-settings-shadow.mjs
+      - docs/zeref-brain/git-memory.mjs
+      - scripts/test_private_brain_settings_shadow.mjs
+      - .github/workflows/zeref-private-brain-settings-shadow.yml
+permissions:
+  contents: read
+jobs:
+  synthetic-page-controller:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned synthetic IndexedDB fixture
+        run: npm install --no-save --no-package-lock --ignore-scripts fake-indexeddb@6.2.4
+      - name: Exact local ledger and no-network shadow controller
+        run: |
+          node --check docs/zeref-brain/private-brain-settings-shadow.mjs
+          node --test scripts/test_private_brain_settings_shadow.mjs
