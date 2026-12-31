@@ -1,0 +1,119 @@
+{
+  "aggregate": {
+    "bytes": 209049668,
+    "order": [
+      "pre",
+      "pass",
+      "post"
+    ],
+    "sha256": "e4ead9c2c819049feba07e341f7cf57d397c3968bc9b35e67ab9b3ba7fe915c2"
+  },
+  "base_parameters": 49994832,
+  "checkpoint_sha256": "e7350f7288c0031cadbba1b56e5e461fdc787c2405789a7b32710a864cfdf069",
+  "dims": {
+    "bos_id": 1,
+    "cond_extra_dim": 8,
+    "cond_width": 62,
+    "eos_id": 2,
+    "head_dim": 64,
+    "hebbian_dim": 32,
+    "max_seq_len": 2048,
+    "n_heads": 4,
+    "n_layers": 46,
+    "state_width": 54,
+    "vocab_size": 4096
+  },
+  "graphs": {
+    "pass": {
+      "bytes": 2532300,
+      "chunks": [
+        {
+          "bytes": 2532300,
+          "file": "hf-pass.onnx.part00",
+          "sha256": "370b512559f9b84f25e74a3b5009281568bf16c76bdc70bb77814bebeda2481e"
+        }
+      ],
+      "sha256": "370b512559f9b84f25e74a3b5009281568bf16c76bdc70bb77814bebeda2481e"
+    },
+    "post": {
+      "bytes": 4334230,
+      "chunks": [
+        {
+          "bytes": 4334230,
+          "file": "hf-post.onnx.part00",
+          "sha256": "b89ca771a8cabd0db9b2f711f420b721c47338da07c02b674527853e796ab0bd"
+        }
+      ],
+      "sha256": "b89ca771a8cabd0db9b2f711f420b721c47338da07c02b674527853e796ab0bd"
+    },
+    "pre": {
+      "bytes": 202183138,
+      "chunks": [
+        {
+          "bytes": 33554432,
+          "file": "hf-pre.onnx.part00",
+          "sha256": "b3a7d49d62d01d797d436222b16283b196136baa070db3c7296d10edafe881ad"
+        },
+        {
+          "bytes": 33554432,
+          "file": "hf-pre.onnx.part01",
+          "sha256": "815410470483f8e3f77c20850e3a90fb7828dccb5592970661fe4a8194b0fef8"
+        },
+        {
+          "bytes": 33554432,
+          "file": "hf-pre.onnx.part02",
+          "sha256": "6da6a20d128679b3a7b521c4a16b6031ca0799ebe407a8d63770520cf2e5a8b1"
+        },
+        {
+          "bytes": 33554432,
+          "file": "hf-pre.onnx.part03",
+          "sha256": "ed75d7ad9401248302f69ab3006590267d36d87fbb979ee4d4cf363fb2267543"
+        },
+        {
+          "bytes": 33554432,
+          "file": "hf-pre.onnx.part04",
+          "sha256": "f280bf0a06b288230661c0323e2a383566837b8e03111c7e0922248480019b4e"
+        },
+        {
+          "bytes": 33554432,
+          "file": "hf-pre.onnx.part05",
+          "sha256": "c1647b5475dda5886bb3a6807025e5cd1fd0320e7e6991b283aace92561d8a75"
+        },
+        {
+          "bytes": 856546,
+          "file": "hf-pre.onnx.part06",
+          "sha256": "529c95f870f187f93fcfa8250ebcd3dd16f1094c292887dd672b64754da408ec"
+        }
+      ],
+      "sha256": "d7ab4eb4d80164defc55a142387d12a21e95cac18ef0162aab759d6de654891d"
+    }
+  },
+  "hf_source_revision": "3347ba877d70f90deb4921e9f8858462ba6eb79f",
+  "hf_source_sha256": "09736aaa6daeb5f4d775dc888f6ace70b356935860ac08a473da3dfbeb76cd35",
+  "label": "DERIVED",
+  "mode": "hard",
+  "monolithic_onnx_sha256": "8b0e2badcae22fbb4a2035e84e31795f3ae26d46902207f4b71578a42890515c",
+  "passes": 4,
+  "production_routed": false,
+  "proof": {
+    "durable_writes": 0,
+    "guest_isolated": true,
+    "head_sha": "ac3df13b794e23a7bd335041741579f6a5bd931b",
+    "physical_iphone_verified": false,
+    "run_id": "53021978979",
+    "staged_worker_transfer": true,
+    "terminal_core_verified": true,
+    "worker_cases": 2,
+    "worker_file": "worker-proof.json",
+    "worker_selected_tokens_evaluated": 8,
+    "worker_sha256": "89b9400c3570331629e9eb69fd34b092cab6bb798c9e1aef00771b2ef90a1894"
+  },
+  "release_tag": "zeref-hf-split-60464-e7350f7288c0",
+  "schema": "zeref-hf-split-release/v1",
+  "sidecar_parameters": 622679,
+  "tau": 0.9,
+  "tokenizer_sha256": "f704e9b75e816cc4ef203bc6c4afeeb966cbc11f369fb3b5f4d81c1505c8619c",
+  "total_parameters": 50617511,
+  "training_steps": 60464,
+  "worker_revision": "56c274a454994f37aaabaf70cecb517b284650d6"
+}
