@@ -130,6 +130,7 @@ window.__onyxxPhysicsRuntime = {
   freshSenses,
   // Separate cloud numeric consent may read this current source packet.
   // No permission request, no new sampling or stored history.
+  prepareSenses: prepareSenseProvider,
   freshSensorPacket(now=Date.now()) {
     if(document.hidden||window.__zerefPrivateDeletionActive)return selectFreshDeviceSenses(null,null,now);
     return currentSenses(now);

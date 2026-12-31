@@ -267,8 +267,17 @@
   // Last selected native mouth remains unchanged; no model loads here.
   if(cloudTurnConfigured())void paintCloudTeacher();
   async function collectCloudTeacher(text,turnOptions) {
-    await cloudTeacherConfig();
+    const active=await cloudTeacherConfig();
     if(!cloudTeacherModule?.turnTeacherStatus(localStorage))return null;
+    // First assisted turn may arrive before the idle host loader. Load
+    // the existing small host and status reader only under the separate
+    // numeric consent; this never requests camera/mic permission.
+    if(active&&cloudTeacherModule.turnTeacherNumericSensorsEnabled(localStorage,active)&&!document.hidden){
+      try{
+        if(!window.__onyxxPhysicsRuntime)await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1');
+        await window.__onyxxPhysicsRuntime?.prepareSenses?.();
+      }catch{/* no fresh source means no numeric teacher context */}
+    }
     const result=await cloudTeacherModule.assistTurn(localStorage,text,{
       evaluation:new URLSearchParams(location.search).has('evaluation'),
       resumed:turnOptions.recovered,turnId:turnOptions.turnId,
