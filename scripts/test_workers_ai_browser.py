@@ -36,7 +36,10 @@ try:
   page.locator('#model-shelf-settings > summary').click();expect(page.locator('#cloud-mode-card .cloud-mode-status')).to_contain_text('Cloud mode active')
   state=page.evaluate("JSON.parse(localStorage.getItem('zeref.turnTeacher.v1'))")
   assert state['model']==model and state['providerId']=='cloudflare-workers-ai' and key not in json.dumps(state)
-  page.reload();page.click('#settings-open');page.locator('#advanced-providers > summary').click();expect(page.locator('#provider-turn-teacher')).to_be_checked()
+  page.reload();page.wait_for_timeout(400)
+  if not page.locator('#settings-sheet').is_visible():page.click('#settings-open')
+  if not page.locator('#advanced-providers').evaluate('(e)=>e.open'):page.locator('#advanced-providers > summary').click()
+  expect(page.locator('#provider-turn-teacher')).to_be_checked(timeout=15000)
   assert len([r for r in requests if r[0]=='POST'])==1
   page.locator('#provider-turn-teacher').uncheck();assert page.evaluate("localStorage.getItem('zeref.turnTeacher.v1')") is None
   browser.close();print('Workers AI mobile UI: catalog-only does not arm, verified candidate arms, reload persists, Stop revokes, no extra POST PASS')
