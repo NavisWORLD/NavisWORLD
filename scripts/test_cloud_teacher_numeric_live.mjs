@@ -54,6 +54,7 @@ assert.equal(active.status,'candidate');assert.equal(active.contextMode,'current
 assert.equal(active.candidate.sensorContextPrivate,true);assert.equal(active.candidate.publicTrainingEligible,false);
 assert.deepEqual(active.numericSensorFields,['brightness','hue_deg','motion','loudness']);assert.equal(reads,2);
 assert.equal(routeCalls.at(-1).url,endpoint+'/sensor-chat/completions');
+assert.match(routeCalls.at(-1).body.messages[0].content,/^Tutor Zeref: give one brief relevant clue/);
 const packet=routeCalls.at(-1).body.sensor_context;
 assert.deepEqual(packet,{schema:'zeref-teacher-numeric-senses/v1',label:'CLIENT_MEASURED',consent:'explicit-numeric-teacher-opt-in/v1',values:{brightness:.7,hue_deg:225,motion:.2,loudness:.4}});
 assert.match(upstreamCalls.at(-1).body.messages[0].content,/Client-reported current local MEASURED numeric summaries only, not objects or speech: brightness=0.7, hue_deg=225, motion=0.2, loudness=0.4/);
@@ -62,6 +63,7 @@ const native=assembleServingMessages({history:[],text:question,contextText:priva
 assert.ok(native.allocation.kept.some(x=>x.kind==='teacherSuggestion'));
 assert.ok(native.messages.some(x=>x.content.includes('The numbers indicate bright light')));
 const old=await turn('stale',()=>sample(true));assert.equal(old.contextMode,'current-public-tutor');assert.equal(routeCalls.at(-1).url,endpoint+'/chat/completions');
+assert.match(routeCalls.at(-1).body.messages[0].content,/^Tutor Zeref: answer directly with one simple factual sentence/);
 assert.equal((await assistTurn(storage,'Why is that?',{turnId:'followup',fetchImpl,readSensors:()=>sample()})).status,'needs-public-topic');
 revokeInFlight=true;
 const revoked=await turn('revoke');assert.equal(revoked.status,'numeric-sensors-revoked-or-stale');assert.equal(revoked.candidate,null);assert.equal(storage.getItem(TURN_TEACHER_SENSOR_KEY),null);
