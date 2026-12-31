@@ -81,6 +81,8 @@ jobs:
         run: node scripts/test_step_signal.mjs
       - name: Onyxx model loading policy tests
         run: |
+          node scripts/test_onyxx_providers.mjs
+          node scripts/test_workers_ai_relay.mjs
           node scripts/test_onyxx_model_policy.mjs
           node scripts/test_model_preflight.mjs
           node scripts/test_verified_model_chunks.mjs
@@ -112,6 +114,7 @@ jobs:
           node scripts/test_zeref_permissions.mjs
           python scripts/test_zeref_permissions_browser.py
           python scripts/test_cloud_device_browser.py
+          python scripts/test_workers_ai_browser.py
       - name: Test Live Math in a phone-sized browser
         run: |
           python scripts/test_live_math_browser.py
