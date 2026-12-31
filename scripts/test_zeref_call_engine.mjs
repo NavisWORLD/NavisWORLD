@@ -145,3 +145,29 @@ assert.ok(engineBytes < 24000 && uiBytes < 20000, 'lazy call modules stay phone 
 for (const src of [engine, callUi, read('../docs/zeref-call.css')]) assert.doesNotMatch(src, /—/);
 assert.doesNotMatch(callSection, /—|Emma|I was first/i);
 console.log('zeref call engine contract: PASS receipt=' + a.receipt + ' segments=' + a.segments.length + ' callDomNodes=' + nodes);
+
+// Real Talk/Call handler code, browser speech service events simulated.
+// No microphone request or external speech service in this fixture.
+const {runInNewContext}=await import('node:vm');
+const micSource=chat.slice(chat.indexOf('    function micFeedback('),chat.indexOf('    var micBtn =',chat.indexOf('    function micFeedback(')));
+function micHarness({supported=true,draft='',ready=true}={}){
+  let instance=null,sent=0,timer=null;
+  const n={};for(const key of ['mic','call-listen','call-user-line'])n[key]={textContent:'',setAttribute(){}};
+  class SpeechFixture {constructor(){instance=this;}start(){}abort(){this.aborted=true;}}
+  const ctx={micStatus:{textContent:''},state:{textContent:''},callOpen:false,callUi:null,busy:false,loading:false,releasing:false,deviceStopPending:false,
+    msg:{value:draft,dispatchEvent(){},focus(){}},window:{},brain:ready?{}:null,guestMouth:()=>false,speakingNow:false,bargeIn(){},setCallState(){},
+    SR:supported?SpeechFixture:null,recognition:null,listening:false,micStartTimer:null,Event:class {},
+    $:id=>n[id],setTimeout:fn=>(timer=fn,1),clearTimeout(){timer=null;},submitMessage(){sent++;}};
+  runInNewContext(micSource+'\nstartListening();',ctx);
+  return {ctx,n,instance:()=>instance,sent:()=>sent,timeout:()=>timer?.()};
+}
+const mic=micHarness();assert.match(mic.ctx.state.textContent,/Starting dictation/);
+mic.instance().onstart();assert.match(mic.ctx.state.textContent,/Dictation listening/);assert.equal(mic.n.mic.textContent,'Stop');
+mic.instance().onresult({results:[Object.assign([{transcript:'Hello Zeref'}],{isFinal:true})]});assert.equal(mic.sent(),1);assert.equal(mic.ctx.msg.value,'Hello Zeref');
+const denied=micHarness();denied.instance().onerror({error:'not-allowed'});assert.match(denied.ctx.state.textContent,/iOS Settings/);assert.equal(denied.sent(),0);assert.equal(denied.n.mic.textContent,'Mic');
+const blocked=micHarness({ready:false});blocked.instance().onstart();blocked.instance().onresult({results:[Object.assign([{transcript:'Hello'}],{isFinal:true})]});assert.equal(blocked.sent(),0);assert.match(blocked.ctx.state.textContent,/draft is saved/);assert.equal(blocked.ctx.msg.value,'Hello');
+const ended=micHarness();ended.instance().onend();assert.match(ended.ctx.state.textContent,/without a final message/);assert.equal(ended.sent(),0);
+const stalled=micHarness();stalled.timeout();assert.match(stalled.ctx.state.textContent,/did not start/);
+const missing=micHarness({supported:false});assert.match(missing.ctx.state.textContent,/keyboard microphone/);assert.equal(missing.sent(),0);
+const typing=micHarness({draft:'Existing draft'});typing.instance().onstart();typing.instance().onresult({results:[Object.assign([{transcript:'more words'}],{isFinal:true})]});assert.equal(typing.ctx.msg.value,'Existing draft more words');assert.equal(typing.sent(),0);
+console.log('Talk/Call dictation lifecycle: 7 fixture paths passed, no real microphone claims.');
