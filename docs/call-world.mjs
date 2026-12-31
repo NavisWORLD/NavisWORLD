@@ -326,7 +326,7 @@ export async function openWorld(phase) {
     }
   });
   on(document, 'keydown', (e) => {
-    if (e.key === 'Escape') toggle(false);
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) toggle(false);
   });
   const point = (e) => {
     const rect = scene.getBoundingClientRect(),
