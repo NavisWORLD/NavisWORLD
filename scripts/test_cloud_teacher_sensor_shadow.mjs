@@ -25,7 +25,7 @@ assert.equal(direct.status,'planned-locally-shadow-only');
 const longQuestion='Explain the current light measurements and '+('details '.repeat(53));
 const over=planShadowNumericTeacherClue({...base,question:longQuestion,requestPrefix:longQuestion});
 assert.equal(over.clue,null);
-for(const patch of [{consent:null},{consentId:'revoked_consent_123456'},{route:{...route,model:'different'}},{route:{...route,endpoint:'https://other.example'}},{route:{...route,teacherActive:false}},{publicEligible:false},{question:'What can you see about my face?'},{question:'Explain photosynthesis.'},{question:'What color is secret@example.org?'},{now:14001},{now:9000},{requestPrefix:'X'.repeat(450)},{requestPrefix:'Prior public topic: unrelated\\nCurrent public question: Explain the current light and sound measurements.'}]){
+for(const patch of [{consent:null},{consentId:'revoked_consent_123456'},{route:{...route,model:'different'}},{route:{...route,endpoint:'https://other.example'}},{route:{...route,teacherActive:false}},{publicEligible:false},{question:'What can you see about my face?'},{question:'Explain photosynthesis.'},{question:'What color is secret@example.org?'},{question:'Explain light at 123 Main Street.'},{question:'Describe sound near Alex Smith.'},{question:'What is the camera reading of my room?'},{now:14001},{now:9000},{requestPrefix:'X'.repeat(450)},{requestPrefix:'Prior public topic: unrelated\\nCurrent public question: Explain the current light and sound measurements.'}]){
   const result=planShadowNumericTeacherClue({...base,...patch});
   assert.equal(result.clue,null,JSON.stringify(patch));assert.equal(result.send,false);
 }
