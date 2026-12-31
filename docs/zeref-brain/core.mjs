@@ -17,7 +17,7 @@
 // decision). There is no unseeded randomness anywhere: with the same thread and the same receipt, a reply replays exactly.
 import { allocateContextText, CONTEXT_CHAR_BUDGET } from './context-budget.mjs?v=payload1';
 import { selectRepeatRepair, repeatRepairPick } from './talk-intent.mjs?v=senses2-focus1';
-import { turnGrounding } from './turn-grounding.mjs?v=senses2-focus1-sourceage1';
+import { turnGrounding } from './turn-grounding.mjs?v=senses2-focus1-sourceage1-vision1';
 import { foldConversation } from './folded-continuity.mjs?v=fold3';
 import {
   resolveConditioningSpec, sparkColumnsNote, stepColumnsNote,

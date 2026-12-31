@@ -29,9 +29,26 @@ PHOTOS = [
     ("sofa1.png", 57774, "dd8aba6acd24a388ea758cea726a4f8a39c2f0ef483873759e9184be287a1f8a", "couch"),
     ("sofa2.png", 68328, "ca292247f075a3ec0cf4da7070331f9b6aecfeb8d98a32914cc1f87e07eef123", "couch"),
 ]
-FIXTURE = r"""<!doctype html><script type="module">
+FIXTURE = r"""<!doctype html><video id="senses-preview" muted playsinline></video><button id="scan">Scan</button><button id="choose">Choose</button><script type="module">
 import {classifyOneFrame,checkedVisionPrediction} from './docs/zeref-bio/vision-classifier.mjs';
+import {scanLocalVision,selectLocalVision,takeSelectedLocalVision,getLocalVisionStatus} from './docs/zeref-bio/vision-controller.mjs?v=2';
 window.ready=true;
+window.controllerPrepare=async()=>{
+  const image=new Image();image.src='green_apple.png';await image.decode();
+  const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+  const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+  const stream=canvas.captureStream(15),track=stream.getVideoTracks()[0];
+  const video=document.getElementById('senses-preview');video.srcObject=stream;window.fixtureDraw=setInterval(()=>ctx.drawImage(image,0,0),100);await video.play();
+  window.stopFixtureCamera=()=>{track.stop();window.dispatchEvent(new Event('zeref-senses-state'));};
+  const rawFetch=window.fetch.bind(window);window.fetch=(u,o)=>rawFetch(String(u).startsWith('https://')?'/'+String(u).split('/').at(-1):u,o);
+  window.controllerResult=null;window.selectedResult=null;
+  window.__zerefAcquireModelLease=async()=>true;
+  window.__zerefSetPeakBusy=x=>{window.__zerefPeakBusy=x;};
+  document.getElementById('scan').onclick=async()=>{window.controllerResult=await scanLocalVision();};
+  document.getElementById('choose').onclick=()=>{window.selectedResult=selectLocalVision();};
+  window.takeVision=()=>takeSelectedLocalVision();
+  window.visionStatus=()=>getLocalVisionStatus();
+};
 let active=false;
 window.scan=async(file,mode='normal')=>{
  let image;
@@ -71,7 +88,7 @@ with TemporaryDirectory() as folder:
     root=Path(folder)
     dest=root/"docs/zeref-bio"
     dest.mkdir(parents=True)
-    for name in ("vision-classifier.mjs","vision-sandbox.html"):
+    for name in ("vision-classifier.mjs","vision-sandbox.html","vision-controller.mjs","vision-evidence.mjs"):
         shutil.copyfile(ROOT/"docs/zeref-bio"/name,dest/name)
     for url,size,digest in ASSETS:
         download(url,root/url.rsplit("/",1)[1],size,digest)
@@ -118,5 +135,27 @@ with TemporaryDirectory() as folder:
                 print(json.dumps(out),flush=True)
                 assert not external,external
                 assert rows[1]["compatible"] and rows[3]["compatible"],out
+                # Real controller using a public image rendered into a local
+                # media stream. No user camera, no native model co-residency.
+                page.evaluate("window.controllerPrepare()")
+                page.locator("#scan").click()
+                page.wait_for_function("window.controllerResult!==null")
+                controller=page.evaluate("window.controllerResult")
+                assert matches(controller["summary"],"apple"),controller
+                assert page.evaluate("window.takeVision()") is None
+                page.locator("#choose").click()
+                assert page.evaluate("window.selectedResult") is True
+                selected=page.evaluate("window.takeVision()")
+                assert selected["selected"] and matches(selected,"apple"),selected
+                assert page.evaluate("window.takeVision()") is None
+                assert page.evaluate("window.visionStatus().summary") is None
+                page.locator("#scan").click()
+                page.wait_for_function("window.visionStatus().summary!==null")
+                page.locator("#choose").click()
+                page.evaluate("window.stopFixtureCamera()")
+                assert page.evaluate("window.takeVision()") is None
+                assert page.evaluate("window.visionStatus().summary") is None
+                assert not external,external
+                print(json.dumps({"schema":"cst-selected-vision-controller/v1","one_shot":True,"missing_consent_absent":True,"revoked_absent":True,"public_fixture_category":selected["category"],"provider_requests":len(external),"native_prompt_test":"separate test_turn_grounding.mjs"}),flush=True)
     finally:
         srv.shutdown()

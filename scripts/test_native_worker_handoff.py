@@ -32,7 +32,24 @@ try:
     const restored=b.adaptiveState;
     const r=await b.talk([],'Why are birds animals?',{...args,adaptiveCommit:false});
     output.push({text:r.text,tokenIds:r.tokenIds,accounting:r.adaptiveState.tokenAccounting,verified:r.adaptiveState.readback_verified});
-    await b.release();return {pin:man.provenance.training_steps,mode,restored,output,navs:performance.getEntriesByType('navigation').length};
+    // Actual pinned native ONNX, matched scratch inputs, no teacher or
+    // camera. Synthetic selected ESTIMATEs are disjoint from smoke photos.
+    const visionRows=[];let visionCommit=null;
+    if(isolatedWorker){
+     const {VISION_QUESTION}=await import('/zeref-bio/vision-evidence.mjs?v=1');
+     const categories=['ceramic mug','guitar'];
+     const base={schema:'cst-local-vision-estimate/v1',source:'camera_classifier',label:'ESTIMATE',engine:'EfficientNet-Lite0/ImageNet (MediaPipe 0.10.21)',selected:true,confidence:.91};
+     for(const category of categories){
+      for(const arm of ['authentic','swapped','absent','stale']){
+       const v=arm==='absent'?null:{...base,category:arm==='swapped'?categories.find(c=>c!==category):category,atMs:Date.now()-(arm==='stale'?16000:0)};
+       const row=await b.talk([],VISION_QUESTION,{...args,maxPromptTokens:448,maxNewTokens:12,turnEvidence:{vision:v},adaptiveCommit:false});
+       visionRows.push({category,arm,text:row.text,tokenIds:row.tokenIds,grounding:row.servingReceipt.groundingSources,accounting:row.adaptiveState.tokenAccounting,turn:row.adaptiveState.turn});
+      }
+     }
+     const row=await b.talk([],VISION_QUESTION,{...args,maxPromptTokens:448,maxNewTokens:12,turnEvidence:{vision:{...base,category:categories[0],atMs:Date.now()}},adaptiveCommit:true});
+     visionCommit={text:row.text,grounding:row.servingReceipt.groundingSources,accounting:row.adaptiveState.tokenAccounting,turn:row.adaptiveState.turn,verified:row.adaptiveState.readback_verified};
+    }
+    await b.release();return {pin:man.provenance.training_steps,mode,restored,output,visionRows,visionCommit,navs:performance.getEntriesByType('navigation').length};
    }""",isolate)
    rows.append(result);print("NATIVE_WORKER_PARITY",json.dumps(result),flush=True)
    assert result["restored"]["turn"]==2
@@ -43,6 +60,18 @@ try:
   for x,y in zip(rows[0]["output"],rows[1]["output"]):
    assert x["tokenIds"]==y["tokenIds"] and x["text"]==y["text"]
    assert x["accounting"]["finalFastSha256"]==y["accounting"]["finalFastSha256"]
+  vision=rows[1]["visionRows"]
+  assert len(vision)==8 and all(x["turn"]==2 and x["accounting"]["durableMatrixWrites"]==0 for x in vision),vision
+  assert len({x["accounting"]["initialFastSha256"] for x in vision})==1,vision
+  for x in vision:
+   assert ("ESTIMATE local object classifier" in x["grounding"])==(x["arm"] in ("authentic","swapped")),x
+  for category in ("ceramic mug","guitar"):
+   g={x["arm"]:x for x in vision if x["category"]==category}
+   assert g["absent"]["tokenIds"]==g["stale"]["tokenIds"],g
+  committed=rows[1]["visionCommit"]
+  assert committed["turn"]==3 and committed["verified"] and committed["accounting"]["durableMatrixWrites"]==1 and committed["accounting"]["counterfactualDurableWrites"]==0,committed
+  assert "ESTIMATE local object classifier" in committed["grounding"],committed
+  print("VISION_NATIVE_SHADOW",json.dumps({"label":"SYNTHETIC selected categories, matched native ONNX scratch and one committed fixture turn","raw":vision,"commit":committed,"semanticExactByArm":{a:sum(x["category"] in x["text"].lower() for x in vision if x["arm"]==a) for a in ("authentic","swapped","absent","stale")},"physicalDevice":False}),flush=True)
   # Actual app route and model shelf, not a synthetic allocation.
   page=browser.new_page(**pw.devices["iPhone 15 Pro"])
   page.goto(url+"/index.html",wait_until="load")

@@ -56,3 +56,27 @@ Original SHA256, derived SHA256, respectively:
 - green_apple.png: `d9f20ff03819374556a6f34d9cf8865c753393d42611a3e4555572c402516e6a` → `b28d3bbd5596229660a2585faffe1859814d6a3018651d0c3f1e9d3802aaabe4`
 - sofa1.png: `32ef85e045ff48d56192f5d713b9f5a8af171f02d3b4344da03e78ee40cf0713` → `dd8aba6acd24a388ea758cea726a4f8a39c2f0ef483873759e9184be287a1f8a`
 - sofa2.png: `e35b9b0403ee4257e79d42a8754c6416575446213e6954317115e24adb618d86` → `ca292247f075a3ec0cf4da7070331f9b6aecfeb8d98a32914cc1f87e07eef123`
+
+## Selected native-turn routing (v2)
+
+The separate **Ask Zeref about this estimate** button arms one fresh local
+classification and asks a single explicit question through the normal native
+Talk path. An explicit tap may wake the verified cached mouth after the
+classifier releases its exclusive slot. If the model takes too long to load,
+consent is revoked, page hides, or 15-second source age is exceeded, the
+selected estimate is unavailable; no fabricated object answer is generated.
+One-shot take clears the category state. The normal reply is written by
+Zeref's own pinned weights and may contain a mistaken estimate. No extra
+cloud/borrowed teacher request, no additional independent thought or idle
+study, no new cond62 slot or standalone Hebbian write. Existing ordinary
+local conversation memory may contain her generated reply; the raw frame,
+category estimate and score themselves are not separately persisted or sent
+to a teacher, and there is no automatic public curriculum admission.
+
+The native grounding section says ESTIMATE and uncertainty, not MEASURED
+object or identity. Prompt assembly tests correct, swapped, absent, stale,
+invalid and unrelated questions and context budget. The real browser fixture
+checks selected state using the same public apple image through a local media
+stream, explicit choice, one-use consumption and revocation. This is not a
+physical-device or semantic accuracy measurement; native correct-vs-swapped
+free-generation evaluation is still required.
