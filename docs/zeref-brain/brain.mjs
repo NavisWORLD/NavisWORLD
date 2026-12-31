@@ -3,12 +3,13 @@
 // against the sha256 values in manifest.json before use; a mismatch stops everything (no fallback).
 // The verified file is kept in Cache Storage, keyed by its sha256, so the next visit skips the download.
 import * as ort from './ort/ort.wasm.min.mjs';
-import { createIsolatedSession } from './isolated-session.mjs';
+import { createIsolatedSession,createIsolatedSplitSession } from './isolated-session.mjs?v=hf-split1';
+import {readHFSplitManifest,splitBase,splitWorkerSpec,splitLoopContract} from './hf-split-manifest.mjs?v=1';
 import { verifyLoop46 } from './loop46.mjs';
 import { validateChunkManifest,readVerifiedModelChunks,dropVerifiedParts } from './verified-model-chunks.mjs?v=parts-only1-pages1-range2';
 export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
-import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2-terminal1-fold3-skill2-focus1-sourceage1-vision1';
+import { reply, resolveConditioningSpec } from './core.mjs?v=fold1c-note1-loop46-repair1-senses2-terminal1-fold3-skill2-focus1-sourceage1-vision1-hfsplit1';
 import { loadRecord } from './qrec.mjs';
 import { restoreHebbianFastState, saveHebbianFastState, measureFastTurn, saveVerifiedHebbianTurn } from './adaptive-state.mjs?v=heb2-terminal1-pinsha1';
 
@@ -92,7 +93,16 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   const custom = opts.adaptiveStore || null;
   if(custom && (typeof custom.restore !== 'function' || typeof custom.save !== 'function' || typeof opts.sessionKey !== 'string' || !opts.sessionKey.startsWith('beast-local-'))) throw new Error('Local beast requires explicit isolated adaptive storage');
   const restoreState=custom?custom.restore:restoreHebbianFastState,saveState=custom?custom.save:saveHebbianFastState;
-  let { bytes, from, resumedChunks, downloadedChunks, cacheComplete, cacheStats } = await modelBytes(man, onProgress, { signal: opts.signal || null });
+  // Explicit alternate route only. Re-read its proof at the current pin;
+  // normal Wake never loads or downloads any alternate graph.
+  let split=null;
+  if(opts.hfSplit){
+    split=await readHFSplitManifest(man,{signal:opts.signal||null});
+    if(!split||split.aggregate.sha256!==opts.hfSplit.aggregate?.sha256)throw Error('HF split release changed or unavailable');
+    if(opts.isolatedWorker===false)throw Error('HF split needs the dedicated native worker');
+  }
+  let bytes=null,from='cache',resumedChunks=0,downloadedChunks=0,cacheComplete=true,cacheStats=null;
+  if(!split)({bytes,from,resumedChunks,downloadedChunks,cacheComplete,cacheStats}=await modelBytes(man, onProgress, { signal: opts.signal || null }));
   if (opts.signal && opts.signal.aborted) { bytes = null; throw new Error('Stopped before tokenizer'); }
   let tokenizer = await verifiedTokenizer(man);
   // The quantum-record dice (default reply mode). If the record can't be read or verified, the page says so
@@ -105,12 +115,11 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   } else {
     try { record = await loadRecord(BASE); } catch (err) { recordError = err && err.message ? err.message : 'quantum record unavailable'; }
   }
-  onProgress({ phase: 'starting his brain', loaded: man.onnx.bytes, total: man.onnx.bytes });
+  onProgress({ phase: 'starting his brain', loaded: split?0:man.onnx.bytes, total: split?split.aggregate.bytes:man.onnx.bytes });
   if (opts.signal && opts.signal.aborted) { bytes = null; throw new Error('Stopped before model allocation'); }
   // The ordered, digest-addressed verified parts are the saved model.
   // Do not build another 206 MB Response before the isolated WASM session.
   // The previous full-file cache remains readable for existing saved pins.
-  const stored = cacheComplete === true;
   await new Promise(resolve => setTimeout(resolve, 0));
   if (opts.signal?.aborted) { bytes = null; throw new Error('Stopped before session build'); }
   // Leanest session build on a phone: WASM only, graph optimizer off,
@@ -119,9 +128,26 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   const sessionOptions = { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled', executionMode: 'sequential', intraOpNumThreads: 1, interOpNumThreads: 1, enableCpuMemArena: false, enableMemPattern: false }; // no retained arena growth across turns on a phone
   let session;
   try {
-    session = (opts.isolatedWorker ?? (typeof window !== "undefined" && typeof Worker === "function"))
-      ? await createIsolatedSession(bytes,sessionOptions,{signal:opts.signal})
-      : await ort.InferenceSession.create(bytes, sessionOptions);
+    if(split){
+      let done=0;
+      cacheStats={savedBytes:0,savedPages:0,failedPages:0,networkBytes:0,reusedBytes:0,rangeRequests:0,rangeAttempts:0,rangeFallbacks:0,opened:true,failures:{},rangeFaults:{}};
+      session=await createIsolatedSplitSession(splitWorkerSpec(split),async(name,signal)=>{
+        const graph=split.graphs[name];
+        const r=await readVerifiedModelChunks({onnx:graph},splitBase(),p=>onProgress({...p,loaded:done+p.loaded,total:split.aggregate.bytes}),{signal});
+        done+=graph.bytes;resumedChunks+=r.resumedChunks||0;downloadedChunks+=r.downloadedChunks||0;
+        if(r.from!=='cache')from='download';
+        cacheComplete=cacheComplete&&r.cacheComplete===true;
+        const c=r.cacheStats||{};
+        for(const k of ['savedBytes','savedPages','failedPages','networkBytes','reusedBytes','rangeRequests','rangeAttempts','rangeFallbacks'])cacheStats[k]+=c[k]||0;
+        cacheStats.opened=cacheStats.opened&&c.opened===true;
+        for(const key of ['failures','rangeFaults'])for(const [k,v] of Object.entries(c[key]||{}))cacheStats[key][k]=(cacheStats[key][k]||0)+v;
+        return r.bytes;
+      },sessionOptions,{signal:opts.signal});
+    }else{
+      session = (opts.isolatedWorker ?? (typeof window !== "undefined" && typeof Worker === "function"))
+        ? await createIsolatedSession(bytes,sessionOptions,{signal:opts.signal})
+        : await ort.InferenceSession.create(bytes, sessionOptions);
+    }
   } finally {
     bytes = null; // the runtime holds its own weights now; drop ours
   }
@@ -176,13 +202,17 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
     try { await session.release(); } catch { /* failed capability check */ }
     throw new Error('ONNX session has an undeclared condition input; refusing an ambiguous model contract');
   }
+  let loopContract=null;
   try {
-    verifyLoop46(man, session.outputNames);
+    if(split){
+      if(!session.outputNames?.includes('loop46_depth')||!session.outputNames?.includes('loop46_executed'))throw Error('HF split worker missing actual pass receipts');
+      loopContract=splitLoopContract(split);
+    }else loopContract=verifyLoop46(man,session.outputNames);
   } catch (error) {
     try { await session.release(); } catch { /* no use after rejection */ }
     throw error;
   }
-  const cached = stored;
+  const cached = cacheComplete === true;
   const sessionKey = custom?opts.sessionKey:'bb-deada969';
   const checkpointSha256=man.provenance.checkpoint_sha256;
   if(!custom && (typeof checkpointSha256!=='string'||!/^[a-f0-9]{64}$/.test(checkpointSha256))){
@@ -239,7 +269,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
   }
   return {
     manifest: man, conditioning: conditionSpec, from, cached, resumedChunks, downloadedChunks, cacheStats:cacheStats||null, seconds: (performance.now() - t0) / 1000,
-    sha256: man.onnx.sha256, record, recordError,
+    sha256: split?split.aggregate.sha256:man.onnx.sha256, route:split?'hf-split':'native', modelBytes:split?split.aggregate.bytes:man.onnx.bytes, record, recordError,
     adaptiveState: {
       restored: restoredUsable,
       status: restored.status,
@@ -274,7 +304,7 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
           // The selected terminal token has not yet traversed the graph
           // in ordinary decoding. Flush it before persisting this turn.
           commitFinalToken: opts.adaptiveCommit !== false,
-          conditioning: conditionSpec, loop46: man.loop46 ?? null,
+          conditioning: conditionSpec, loop46: loopContract,
           initialCondition: condition,
           conditionProvider: conditionSpec
             ? (opts.conditionProvider ?? opts.condition54Provider ?? null) : null,
@@ -284,8 +314,9 @@ export async function loadBrain(man, onProgress = () => {}, opts = {}) {
             ? (opts.conditionStepSignal ?? null) : null,
           conditionDiagnostics: !!conditionSpec
             && (opts.conditionDiagnostics ?? opts.condition54Diagnostics) === true });
+      if(split)result.servingReceipt.hfSplit={schema:'zeref-hf-split-serving/v1',label:'DERIVED',mode:split.mode,releaseTag:split.release_tag,checkpointSha256,sourceRevision:split.hf_source_revision,sourceSha256:split.hf_source_sha256,graphAggregateSha256:split.aggregate.sha256,workerProofSha256:split.proof.worker_sha256,physicalIPhoneVerified:false};
       const finalFastSha256 = await sha256Hex(result.fastState);
-      const accounting = { ...result.hebbianAccounting,
+      const accounting = { ...result.hebbianAccounting, nativeRoute:split?'hf-split':'native', hfGraphAggregateSha256:split?split.aggregate.sha256:null,
         checkpointSha256,
         predecessorStateSha256: adaptiveParentSha256,
         migration:pendingMigration,

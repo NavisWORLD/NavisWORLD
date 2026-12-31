@@ -20,7 +20,11 @@ self.onmessage=async({data:m})=>{
   if(m.kind==='split-begin'){
    if(session||split)throw Error('Session already initialized');
    const spec=m.spec,keys=['pass','post','pre'];
-   if(spec?.schema!=='zeref-hf-split-worker-shadow/v1'||spec.shadowOnly!==true||
+   const shadow=spec?.schema==='zeref-hf-split-worker-shadow/v1'&&spec.shadowOnly===true;
+   const live=spec?.schema==='zeref-hf-split-worker/v1'&&spec.shadowOnly===false&&
+      /^[0-9a-f]{64}$/.test(spec.proof_sha256||'')&&Number.isInteger(spec.training_steps)&&
+      spec.release_tag===`zeref-hf-split-${spec.training_steps}-${String(spec.checkpoint_sha256||'').slice(0,12)}`;
+   if((!shadow&&!live)||
       !/^[0-9a-f]{64}$/.test(spec.checkpoint_sha256||'')||!spec.graphs||
       Object.keys(spec.graphs).length!==3||keys.some(n=>!Number.isInteger(spec.graphs[n]?.bytes)||spec.graphs[n].bytes<1||spec.graphs[n].bytes>512*1024*1024||!/^[0-9a-f]{64}$/.test(spec.graphs[n].sha256||''))||
       !['hard','fixed','soft'].includes(spec.mode)||!Number.isInteger(spec.passes)||spec.passes<1||spec.passes>4||
@@ -39,7 +43,7 @@ self.onmessage=async({data:m})=>{
   }
   if(m.kind==='split-complete'){
    if(!split||session||split.index!==3)throw Error('Incomplete HF split session');
-   const {createHFSplitSession}=await import('./hf-split-session.mjs');
+   const {createHFSplitSession}=await import('./hf-split-session.mjs?v=1');
    session=createHFSplitSession(ort,split.graphs,split.spec);split=null;
    reply({inputNames:session.inputNames,outputNames:session.outputNames});return;
   }

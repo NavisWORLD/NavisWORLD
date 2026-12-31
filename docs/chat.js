@@ -1070,7 +1070,8 @@
       : mouthCached === true ? 'Mouth: saved on device'
       : mouthCached === false ? 'Mouth: ' + size + ' download' : 'Mouth: checking saved copy';
     const cloudHint=window.__zerefCloudTeacherState==='active'?' · '+(lastCloudTurnHint||'Cloud teacher ready'):window.__zerefCloudTeacherState==='paused'?' · Cloud teacher paused':'';
-    if(chip)chip.textContent=compact+cloudHint;
+    if(chip)chip.textContent=compact+(brain?.route==='hf-split'?' · HF causal loop':'')+cloudHint;
+    const hfButton=$('brain-hf-go');if(hfButton)hfButton.hidden=!(hfSplitManifest&&hfSplitManifest.checkpoint_sha256===(pendingCandidate||manifest)?.provenance?.checkpoint_sha256&&!loading&&brain?.route!=='hf-split');
     if (intro) {
       intro.hidden = wakeCompleted || mouthCached !== false || !Number.isFinite(bytes);
       intro.textContent = 'First wake downloads her mouth once, ' + size + ', then checks and saves it if this browser allows.';
@@ -1082,20 +1083,34 @@
   async function hasCached(man) {
     try { const m=await import('./model-preflight.mjs?v=profile2-chunks1-pages1-range2'); return await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href))===man.onnx.bytes; } catch { return false; }
   }
-  async function pinnedPreflight(man) {
+  async function pinnedPreflight(man,split=null) {
     const m = await import('./model-preflight.mjs?v=profile2-chunks1-pages1-range2');
     // Stale saved copies go before the space check, with a plain
     // receipt. A fresh download needs the space, so saved teacher
     // copies go too; a saved brain only needs old pins cleaned.
     const evictText = ''; // Storage deletion is an explicit Settings action, never a wake side effect.
     const device = await m.collectDeviceInputs();
-    const cachedBytes = await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href));
-    return {plan:m.planModelPreflight({...device,isIOS:IS_IOS,hostConsent:m.deviceHostConsent(),kind:'pinned',device:'wasm',modelBytes:man?.onnx?.bytes,cachedBytes,contextTokens:448,safeMode:window.__zerefSafeMode}),text:m.preflightText,evictText};
+    const cachedBytes = split ? await (await import('./zeref-brain/hf-split-manifest.mjs?v=1')).splitCachedBytes(split) : await m.cachedPinnedBytes(man,new URL('zeref-brain/',location.href));
+    return {plan:m.planModelPreflight({...device,isIOS:IS_IOS,hostConsent:m.deviceHostConsent(),kind:'pinned',device:'wasm',modelBytes:split?split.aggregate.bytes:man?.onnx?.bytes,cachedBytes,contextTokens:448,safeMode:window.__zerefSafeMode}),text:m.preflightText,evictText};
   }
   // A newer approved checkpoint the pin poll found. It is loaded only when
   // the user taps the brain button, never on its own: loading a second 96.7 MB
   // brain while the first session is still alive doubles peak memory on a phone.
-  let pendingCandidate = null, brainIdleTimer=null, brainLoadAbort=null, deviceStopPending=false, lastDevicePlan=null;
+  let pendingCandidate = null, brainIdleTimer=null, brainLoadAbort=null, deviceStopPending=false, lastDevicePlan=null,hfSplitManifest=null,hfMetadataBusy=false;
+  async function refreshHFSplit(target){
+    if(hfMetadataBusy||!target||loading)return;
+    if(hfSplitManifest?.checkpoint_sha256===target.provenance?.checkpoint_sha256)return;
+    hfSplitManifest=null;hfMetadataBusy=true;
+    try{
+      const m=await import('./zeref-brain/hf-split-manifest.mjs?v=1');hfSplitManifest=await m.readHFSplitManifest(target);
+      if(hfSplitManifest&&!$('brain-hf-go')){
+        const button=document.createElement('button');button.type='button';button.className='brain-go wake-compact';button.id='brain-hf-go';button.textContent='HF Wake';button.title='Same pinned native model with compact HF loop; one model at a time';button.hidden=true;
+        button.addEventListener('click',()=>{load(false,'hf-split').catch(err=>{bLine.textContent=err?.message||'HF loop unavailable';paintMouthChip();});});
+        bGo.after(button);
+      }
+    }catch{/* An absent, stale or invalid alternate never affects normal Wake. */}
+    finally{hfMetadataBusy=false;paintMouthChip();}
+  }
   const bStop=$('brain-stop');
   // A bounded UI observer follows the existing loader's real receipts.
   // It never begins a download or touches its model allocation.
@@ -1172,7 +1187,7 @@
   // turn, then released immediately. No new allocation is started here.
   window.__zerefDeviceRuntimeStatus=()=>{
     const g=window.__zerefLocalModel;
-    return {brain:!!brain,brainLoading:!!loading,replyInFlight:busy,
+    return {brain:!!brain,route:brain?.route||null,brainLoading:!!loading,replyInFlight:busy,
       helper:g?.name||null,helperLoading:g?.loading===true,
       helperDevice:g?.device||null,plan:g?.loadReceipt||lastDevicePlan,
       stopPending:deviceStopPending,modelResident:!!brain||!!g?.name};
@@ -1189,7 +1204,7 @@
     deviceStopPending=!released;
     return {pending:!released,reason:released?'Model sessions released.':'Waiting for model release.'};
   };
-  function load(internal) {
+  function load(internal,requestedRoute='native') {
     if(window.__zerefPrivateDeletionActive)return Promise.reject(new Error('Private memory reset in progress; reopen Zeref.'));
     if (deviceStopPending) return Promise.reject(new Error("Device work is stopping; tap again when released."));
     if (loading) return loading;
@@ -1202,7 +1217,9 @@
       return Promise.resolve(null);
     }
     const target = pendingCandidate || manifest;
-    bGo.hidden = true; bWarn.hidden = true; bBar.hidden = false; bBar.value = 0;
+    const split=requestedRoute==='hf-split'?hfSplitManifest:null;
+    if(requestedRoute==='hf-split'&&(!split||split.checkpoint_sha256!==target?.provenance?.checkpoint_sha256))return Promise.reject(new Error('HF loop release is not verified for this pin; normal Wake remains available.'));
+    bGo.hidden = true; if($('brain-hf-go'))$('brain-hf-go').hidden=true; bWarn.hidden = true; bBar.hidden = false; bBar.value = 0;
     brainLoadAbort=new AbortController();if(bStop)bStop.hidden=false;
     // Wake tap, before any model is resident or peak busy: if the spark
     // and step signal blocks have not landed yet (light boot defers
@@ -1221,7 +1238,7 @@
     setPeak(true);
     let modelLoadStage='preflight';
     loading = Promise.resolve(sparkWarm).then(async () => {
-      const {plan,text,evictText} = await pinnedPreflight(target);lastDevicePlan=plan;window.__zerefRecordModelProfile?.(plan.allowed?'preflight_allowed':'preflight_refused','brain',plan);
+      const {plan,text,evictText} = await pinnedPreflight(target,split);lastDevicePlan=plan;window.__zerefRecordModelProfile?.(plan.allowed?'preflight_allowed':'preflight_refused','brain',plan);
       bLine.textContent='Checking this device first. '+(evictText?evictText+' ':'')+text(plan);
       if(!plan.allowed)throw new Error(text(plan));
       if(brainLoadAbort.signal.aborted)throw new Error('Model load stopped');
@@ -1231,19 +1248,20 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
-    }, { skipDiceTable: LIGHT_TALK && !dice, signal: brainLoadAbort.signal, isolatedWorker:true })).then(async (b) => {
+    }, { skipDiceTable: LIGHT_TALK && !dice, signal: brainLoadAbort.signal, isolatedWorker:true, hfSplit:split })).then(async (b) => {
       if(brainLoadAbort.signal.aborted||document.hidden){await b.release();throw new Error('Model stopped and released')}
-      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; mouthCached = b.from === 'cache' || b.cached === true; wakeCompleted = true; saveUI(uiWakeKey, '1'); rememberVisit(); setResident(true, 'brain');window.__zerefRecordModelProfile?.('resident','brain',{seconds:b.seconds,runtimeIsolation:b.runtimeIsolation});armBrainIdle();
-      bLine.textContent = 'Pinned mouth loaded in this browser · step ' + manifest.provenance.training_steps.toLocaleString('en-US') +
+      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; if(!split)mouthCached = b.from === 'cache' || b.cached === true; wakeCompleted = true; saveUI(uiWakeKey, '1'); rememberVisit(); setResident(true, 'brain');window.__zerefRecordModelProfile?.('resident','brain',{seconds:b.seconds,runtimeIsolation:b.runtimeIsolation});armBrainIdle();
+      if(b.route==='hf-split'){bGo.textContent='Switch native';bGo.hidden=false;}
+      bLine.textContent = (b.route==='hf-split'?'HF causal loop loaded in the pinned native mouth · step ':'Pinned mouth loaded in this browser · step ') + manifest.provenance.training_steps.toLocaleString('en-US') +
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
         ' in ' + b.seconds.toFixed(1) + ' seconds' + (b.from === 'download' && !b.cached ? '. This browser did not confirm a complete saved copy; verified saved chunks can resume next wake.' : '.');
       if (b.from === 'download') bLine.textContent += ' Verified chunks: ' + b.resumedChunks + ' resumed, ' + b.downloadedChunks + ' downloaded.';
-      if(b.cacheStats){const c=b.cacheStats;bLine.textContent+=' Storage pages: '+mb(c.savedBytes||0)+' of '+mb(manifest.onnx.bytes)+' saved, '+c.savedPages+' written, '+c.failedPages+' failed'+(c.failedPages?' ('+Object.entries(c.failures||{}).map(([k,v])=>k+': '+v).join(', ')+')':(c.opened?'':' (browser cache unavailable)'))+'. Verified transfer: '+mb(c.networkBytes||0)+' network payload, '+mb(c.reusedBytes||0)+' cached; '+(c.rangeRequests||0)+' of '+(c.rangeAttempts||0)+' ranges completed, '+(c.rangeFallbacks||0)+' fallbacks'+(c.rangeFallbacks?' ('+Object.entries(c.rangeFaults||{}).map(([k,v])=>k+': '+v).join(', ')+')':'')+'.';}
+      if(b.cacheStats){const c=b.cacheStats;bLine.textContent+=' Storage pages: '+mb(c.savedBytes||0)+' of '+mb(b.modelBytes||manifest.onnx.bytes)+' saved, '+c.savedPages+' written, '+c.failedPages+' failed'+(c.failedPages?' ('+Object.entries(c.failures||{}).map(([k,v])=>k+': '+v).join(', ')+')':(c.opened?'':' (browser cache unavailable)'))+'. Verified transfer: '+mb(c.networkBytes||0)+' network payload, '+mb(c.reusedBytes||0)+' cached; '+(c.rangeRequests||0)+' of '+(c.rangeAttempts||0)+' ranges completed, '+(c.rangeFallbacks||0)+' fallbacks'+(c.rangeFallbacks?' ('+Object.entries(c.rangeFaults||{}).map(([k,v])=>k+': '+v).join(', ')+')':'')+'.';}
       const adaptive = b.adaptiveState || {};
       bLine.textContent += ' · Hebbian state ' + (adaptive.status === 'MIGRATED' ? 'migrated from pin ' + adaptive.previousPin + ', archived, turn ' + adaptive.turn : adaptive.restored ? 'restored, turn ' + adaptive.turn : 'new local state (' + (adaptive.status || 'not found') + (adaptive.archiveKey ? ', old state archived' : '') + ')');
       send.disabled = false;
@@ -1270,6 +1288,7 @@
       bLine.textContent = 'Her brain files could not be read (' + (err && err.message ? err.message : 'fetch failed') + '). Use the GitHub chat below, or reload this page to try again.';
       return;
     }
+    void refreshHFSplit(manifest);
     const size = manifest.onnx.bytes;
     setGrow('grow-served', 'Served model: Rawrphos (QC67) browser step ' + manifest.provenance.training_steps.toLocaleString('en-US') + ' (manifest read on this device; pin comparison in Info, one model at a time)');
     // Crash fix (2026-12-04): the brain NEVER loads on its own. On a phone the
@@ -1542,7 +1561,7 @@
       if (!Number.isInteger(nextStep) || nextStep <= oldStep) {
         throw new Error('new manifest is not a forward checkpoint pin');
       }
-      pendingCandidate = candidate;
+      pendingCandidate = candidate;void refreshHFSplit(candidate);
       bLine.textContent = 'A newer approved checkpoint is available (step ' + nextStep + '). Tap the button to switch; Zeref keeps running step ' + oldStep + ' until then.';
       bGo.textContent = 'Switch';
       bGo.hidden = false;
@@ -1554,7 +1573,7 @@
       pinRefreshBusy = false;
     }
   }
-  setInterval(() => { if (!document.hidden && !peakBusy() && !modelResident()) refreshApprovedPin(); }, LIGHT_TALK ? 5 * 60 * 1000 : PIN_POLL_MS);
+  setInterval(() => { if (!document.hidden && !peakBusy()) {void refreshHFSplit(pendingCandidate||manifest);if(!modelResident())refreshApprovedPin();} }, LIGHT_TALK ? 5 * 60 * 1000 : PIN_POLL_MS);
 
   // Long text (a story, a teaching page) is more than one message can carry. It is never cut and
   // never sent in pieces from here: it goes in through her feed, where the engine reads it in small
@@ -2244,6 +2263,7 @@
         const skill = planetaryModule.skillReceipt(planetarySkill,serving?.planetarySkillPresent===true);
         receiptLines.push('PLANETARY · local CST procedure · '+skill.status+(skill.skill?' · '+skill.skill:'')+' · '+(skill.signature_verified?'signature verified':'no attachment')+' · no external calls or separate writes · Tim / Farnsworth concept credit'+(serving?.planetarySkillContextDisplaced?.length?' · optional excerpts replaced: '+serving.planetarySkillContextDisplaced.join(', '):''));
       }
+      if(serving?.hfSplit)receiptLines.push('HF causal loop · DERIVED · exact checkpoint '+serving.hfSplit.checkpointSha256.slice(0,12)+' · original HF weights '+serving.hfSplit.sourceSha256.slice(0,12)+' · native reply · physical iPhone validation pending.');
       if (serving?.loop46) {
         const row = serving.loop46;
         receiptLines.push('Loop after layer 46 · DERIVED · selected ' + row.selectedPasses
