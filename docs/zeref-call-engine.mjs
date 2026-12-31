@@ -226,11 +226,11 @@ export function deriveProsody({ text, seed, state, profileId, profile } = {}) {
  * and the state does not change. */
 export const CALL_STATES = ['idle', 'listening', 'thinking', 'speaking', 'interrupted'];
 const TRANSITIONS = {
-  idle: { open: 'idle', listen: 'listening', reply_ready: 'speaking', thinking: 'thinking', end: 'idle', error: 'idle' },
+  idle: { open: 'idle', listen: 'listening', heard_final:'thinking', reply_text:'idle', reply_ready: 'speaking', thinking: 'thinking', end: 'idle', error: 'idle' },
   listening: { heard_final: 'thinking', stop_listening: 'idle', barge_in: 'listening', end: 'idle', error: 'idle' },
-  thinking: { reply_ready: 'speaking', barge_in: 'interrupted', listen: 'listening', end: 'idle', error: 'idle' },
+  thinking: { reply_text:'idle', reply_ready: 'speaking', barge_in: 'interrupted', listen: 'listening', end: 'idle', error: 'idle' },
   speaking: { speech_end: 'idle', barge_in: 'interrupted', listen: 'interrupted', stop_speaking: 'idle', end: 'idle', error: 'idle' },
-  interrupted: { listen: 'listening', reply_ready: 'speaking', stop_listening: 'idle', end: 'idle', error: 'idle' },
+  interrupted: { listen: 'listening', heard_final:'thinking',reply_text:'idle', reply_ready: 'speaking', stop_listening: 'idle', end: 'idle', error: 'idle' },
 };
 export class CallMachine {
   constructor() { this.state = 'idle'; this.turns = 0; this.bargeIns = 0; }

@@ -323,3 +323,13 @@
 #moon-toy {
   z-index: 110 !important;
 }
+
+/* In-call typing and a visible retry path, including Safari keyboard dictation. */
+.moon-captions { max-height: 38%; }
+#call-composer { display:flex; gap:8px; align-items:center; margin:6px auto 2px; width:100%; padding:4px; box-sizing:border-box; background:#15192eea; border-radius:16px; }
+#call-draft { flex:1; min-width:0; border:1px solid #8584ae; background:#11152a; color:#fff; border-radius:12px; min-height:44px; padding:8px 10px; font:16px system-ui; }
+#call-send { min-height:44px; border-radius:12px; padding:7px 12px; border:0; color:#111626; background:#a9f0d4; font-weight:650; }
+#call-send:disabled { opacity:.55; }
+#call-voice-controls { display:flex; flex-wrap:wrap; gap:7px; }
+#call-profile-controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+@media(max-height:490px){.moon-captions{max-height:46%;}}

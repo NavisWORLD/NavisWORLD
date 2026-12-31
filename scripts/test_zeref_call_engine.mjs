@@ -55,7 +55,10 @@ assert.equal(m.dispatch('reply_ready').to, 'speaking');
 assert.equal(m.dispatch('speech_end').to, 'idle');
 assert.equal(m.turns, 2);
 assert.equal(m.bargeIns, 1);
-const bad = m.dispatch('heard_final');
+assert.equal(m.dispatch('heard_final').to,'thinking','typed or queued call send from idle');
+assert.equal(m.dispatch('reply_text').to,'idle','muted text-only reply ends turn');
+assert.equal(m.turns,3);
+const bad = m.dispatch('speech_end');
 assert.equal(bad.accepted, false);
 assert.equal(m.state, 'idle', 'invalid move does not change state');
 
@@ -111,7 +114,7 @@ assert.match(callUi, /TEACHER_NOT_BEAST_VOICE/);
 assert.match(callUi, /borrowed mouth/);
 
 // Lazy load: engine and call UI load only from the Call tap path.
-assert.match(chat, /import\('\.\/zeref-call\.mjs\?v=permissions1'\)/);
+assert.match(chat, /import\('\.\/zeref-call\.mjs\?v=permissions1-callturn1'\)/);
 assert.doesNotMatch(index, /zeref-call\.mjs/);
 assert.doesNotMatch(index, /zeref-call\.css/);
 assert.match(callUi, /zeref-call\.css\?v=call1/);

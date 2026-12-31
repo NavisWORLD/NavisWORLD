@@ -12,7 +12,7 @@ import {
   CallMachine, SummaryRing, VOICE_PROFILES, createVoiceProfile,
   deriveProsody, getProfile, isFresh, mimicProfile, senseSlots,
   summarizeFrame, summarizeWindow,
-} from './zeref-call-engine.mjs?v=call1';
+} from './zeref-call-engine.mjs?v=call1-turn1';
 
 const PROFILE_KEY = 'zeref-call-profile-v1';
 const $ = (id) => document.getElementById(id);
@@ -63,26 +63,13 @@ export function initCallExperience(hooks) {
   function ensureDom() {
     const screen = $('call-screen');
     if (!screen || $('call-profile')) return;
-    const box = document.createElement('div');
-    box.className = 'call-fluid';
-    box.innerHTML = [
-      '<p class="call-speaker" id="call-speaker">Zeref</p>',
-      '<p class="call-user-line" id="call-user-line" aria-live="polite"></p>',
-      '<label class="call-profile-label" for="call-profile">Zeref voice profile, synthetic, hers</label>',
-      '<select id="call-profile" aria-label="Zeref voice profile"></select>',
-      '<div class="call-actions">',
-      '<button type="button" class="brain-go" id="call-interrupt">Interrupt</button>',
-      '<button type="button" class="brain-go" id="call-mic-numbers" aria-pressed="false">Mic numbers: off</button>',
-      '<button type="button" class="brain-go" id="call-create-voice">Create Zeref voice</button>',
-      '<button type="button" class="brain-go" id="call-mimic" disabled>Make consented mimic from my mic numbers</button>',
-      '</div>',
-      '<p class="small" id="call-sense">Audio senses: OFF. No numbers are made until you turn mic numbers on. Summaries only, no raw audio kept.</p>',
-      '<p class="small">Teacher help, when loaded, stays behind glass labelled TEACHER_NOT_BEAST_VOICE. Zeref writes and speaks the reply herself, device voice is a borrowed mouth.</p>',
-      '<details class="call-receipts" id="call-receipts"><summary>Call receipts</summary>',
-      '<pre id="call-receipt-text">No call receipt yet.</pre></details>',
-    ].join('');
-    const actions = screen.querySelector('.call-actions');
-    if (actions) screen.insertBefore(box, actions); else screen.append(box);
+    // The original Call controls already exist. Do not create duplicate IDs
+    // before the animated body moves them into its layout.
+    const box=document.createElement('div');box.className='call-fluid';box.id='call-profile-controls';
+    const label=document.createElement('label');label.htmlFor='call-profile';label.textContent='Synthetic voice profile';
+    const select=document.createElement('select');select.id='call-profile';select.setAttribute('aria-label','Zeref voice profile');
+    box.append(label,select);
+    (document.getElementById('moon-drawer')||screen).append(box);
   }
 
   function paintProfiles() {

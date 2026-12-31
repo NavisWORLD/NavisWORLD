@@ -68,6 +68,7 @@ function mount() {
     <slot name="call-line"></slot>
     <slot name="call-state"></slot>
     <slot name="call-wave"></slot>
+    <slot name="call-composer"></slot>
     </div>
     <slot name="call-preview"></slot>
     <div class="moon-dock">
@@ -78,7 +79,7 @@ function mount() {
     </div>
     <div id="moon-drawer" hidden>
       <h3>Call settings</h3>
-      <p>Tap to look. Drag the star to play. Tap Zeref to call her back. Mic uses browser dictation, which may use your device provider. Wake Zeref in Talk for native replies.</p>
+      <p>Tap to look. Drag the star to play. Tap Zeref to call her back. Mic uses browser dictation, which may use your device provider. Use Mic or type below. An explicit message wakes Zeref if needed; the device budget still applies.</p>
       <button type="button" id="body-home">Come here</button>
       <div id="body-gestures" aria-label="Request a movement"></div>
       <button type="button" id="body-up">More like this</button>
@@ -94,16 +95,19 @@ function mount() {
     <slot name="call-sense"></slot>
     <slot name="call-measured"></slot>
     <p class="small">Teacher help stays behind glass, labelled TEACHER_NOT_BEAST_VOICE. Device voice is a borrowed mouth.</p>
+    <slot name="call-profile-controls"></slot>
+    <slot name="call-voice-controls"></slot>
     <slot name="call-receipts"></slot>
       <pre id="body-receipt"></pre>
     </div>
   `;
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = 'call-world.css?v=1';
+  style.href = 'call-world.css?v=1-callturn1';
   document.head.append(style);
   for (const slot of template.content.querySelectorAll('slot')) {
-    slot.replaceWith(slot.name === 'avatar' ? (img.closest('.za-shell') ?? img) : $(slot.name));
+    const node=slot.name==='avatar'?(img.closest('.za-shell')??img):$(slot.name);
+    if(node)slot.replaceWith(node);else slot.remove();
   }
   root.replaceChildren(template.content);
   for (const action of gestures) {
