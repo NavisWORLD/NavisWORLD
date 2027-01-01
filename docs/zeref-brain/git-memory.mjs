@@ -10,6 +10,8 @@ const EVENTS = 'memory_events';
 const META = 'memory_meta';
 const GENESIS = '0'.repeat(64);
 let appendQueue = Promise.resolve();
+const PRIVATE_LEDGER_LOCK='zeref-memory-writer-v2';
+const lockWriter=fn=>globalThis.navigator?.locks?.request?globalThis.navigator.locks.request(PRIVATE_LEDGER_LOCK,fn):fn();
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -128,7 +130,7 @@ async function appendOne({ type, content, metadata = {}, sessionKey = IDENTITY }
 }
 
 export function appendMemoryEvent(event) {
-  const run = appendQueue.then(() => appendOne(event));
+  const run = appendQueue.then(() => lockWriter(()=>appendOne(event)));
   appendQueue = run.catch(() => {});
   return run;
 }
@@ -437,7 +439,59 @@ export async function exportGitMemoryBundle() {
   return [stableJson(header), ...events.map(stableJson)].join('\n') + '\n';
 }
 
-export async function importGitMemoryBundle(text) {
+
+// Bounded private backup: never allocate the entire history beside the mouth.
+export async function exportBoundedPrivateBundle(maxEvents=1024,maxBytes=262144) {
+  const before=await readMemoryHead();
+  if(before.sequence>maxEvents)throw Object.assign(Error('LEDGER_CAP'),{code:'LEDGER_CAP'});
+  const db=await openDB(), rows=[];let total=512;
+  try{
+    await walkRecentEvents(db,maxEvents+1,row=>{
+      total+=new TextEncoder().encode(stableJson(row)).byteLength+1;
+      if(total>maxBytes||rows.length>=maxEvents)throw Object.assign(Error('LEDGER_CAP'),{code:'LEDGER_CAP'});
+      rows.push(row);
+    });
+  }finally{db.close();}
+  rows.reverse();
+  const verified=await verifyMemoryLedger(rows),after=await readMemoryHead();
+  if(!verified.valid||rows.length!==before.sequence||verified.head!==before.head||after.head!==before.head)throw Object.assign(Error('LOCAL_LEDGER_CHANGED'),{code:'LOCAL_LEDGER_CHANGED'});
+  const header={schema:'zeref-git-memory-bundle-v1',identity:IDENTITY,eventCount:rows.length,head:verified.head,exportedAt:new Date().toISOString()};
+  const text=[stableJson(header),...rows.map(stableJson)].join('\n')+'\n';
+  if(new TextEncoder().encode(text).byteLength>maxBytes)throw Object.assign(Error('LEDGER_CAP'),{code:'LEDGER_CAP'});
+  return text;
+}
+// Secure cloud restore has the cross-tab writer lock AND an atomic head CAS,
+// protecting against a stale client that predates Web Locks integration.
+export async function withQuiescedPrivateLedger(fn){
+  if(!globalThis.navigator?.locks?.request)throw Object.assign(Error('PRIVATE_LOCKS_UNAVAILABLE'),{code:'PRIVATE_LOCKS_UNAVAILABLE'});
+  return lockWriter(()=>fn(importBoundedPrivateBundle));
+}
+async function importBoundedPrivateBundle(text){
+  if(typeof text!=='string'||new TextEncoder().encode(text).byteLength>262144)throw Error('LEDGER_CAP');
+  const lines=text.trim().split(/\r?\n/),header=JSON.parse(lines.shift()),rows=lines.map(JSON.parse);
+  if(rows.length>1024||header.schema!=='zeref-git-memory-bundle-v1'||header.identity!==IDENTITY||header.eventCount!==rows.length)throw Error('INVALID_LEDGER');
+  const verified=await verifyMemoryLedger(rows);
+  if(!verified.valid||verified.head!==header.head)throw Error('LEDGER_HASH_MISMATCH');
+  const local=await exportBoundedPrivateBundle(),localLines=local.trim().split(/\r?\n/),localHeader=JSON.parse(localLines.shift()),existing=localLines.map(JSON.parse);
+  if(existing.length>rows.length||existing.some((x,i)=>x.hash!==rows[i].hash))throw Error('LOCAL_RESTORE_CONFLICT');
+  const missing=rows.slice(existing.length);
+  if(!missing.length)return {imported:0,total:rows.length,head:verified.head};
+  const db=await openDB();
+  try{
+    const tx=db.transaction([EVENTS,META],'readwrite'),done=txDone(tx),meta=tx.objectStore(META),headReq=meta.get('head');
+    headReq.onsuccess=()=>{
+      const current=headReq.result;
+      if((current?.hash||GENESIS)!==localHeader.head||(current?.sequence||0)!==existing.length){tx.abort();return;}
+      for(const event of missing)tx.objectStore(EVENTS).add(event);
+      meta.put({key:'head',hash:verified.head,sequence:rows.length});
+    };
+    await done;
+    return {imported:missing.length,total:rows.length,head:verified.head};
+  }finally{db.close();}
+}
+
+export function importGitMemoryBundle(text){return lockWriter(()=>importGitMemoryBundleUnlocked(text));}
+async function importGitMemoryBundleUnlocked(text) {
   const lines = String(text || '').trim().split(/\r?\n/);
   if (lines.length < 1) throw new Error('memory bundle is empty');
   let header, rows;
@@ -469,9 +523,12 @@ export async function importGitMemoryBundle(text) {
     if (!missing.length) return { imported: 0, total: rows.length, head: importedCheck.head };
     const tx = db.transaction([EVENTS, META], 'readwrite');
     const done = txDone(tx);
-    const store = tx.objectStore(EVENTS);
-    for (const event of missing) store.add(event);
-    tx.objectStore(META).put({ key: 'head', hash: importedCheck.head, sequence: rows.length });
+    const store = tx.objectStore(EVENTS),meta=tx.objectStore(META),fresh=meta.get('head');
+    fresh.onsuccess=()=>{
+      if((fresh.result?.hash||GENESIS)!==(existing.at(-1)?.hash||GENESIS)||(fresh.result?.sequence||0)!==existing.length){tx.abort();return;}
+      for (const event of missing) store.add(event);
+      meta.put({ key: 'head', hash: importedCheck.head, sequence: rows.length });
+    };
     await done;
     return { imported: missing.length, total: rows.length, head: importedCheck.head };
   } finally {

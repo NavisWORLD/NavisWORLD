@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { IDBFactory } from 'fake-indexeddb';
-import { appendMemoryEvent, exportGitMemoryBundle, readMemoryHead } from '../docs/zeref-brain/git-memory.mjs';
+import { appendMemoryEvent, exportGitMemoryBundle, exportBoundedPrivateBundle, readMemoryHead } from '../docs/zeref-brain/git-memory.mjs';
 import { createLivePrivateBrainSettings, createPrivateBrainSettingsShadow, inspectPrivateLedgerBundle,
   mountPrivateBrainSettingsShadow, PRIVATE_BRAIN_LIMITS } from '../docs/zeref-brain/private-brain-settings-shadow.mjs';
 
@@ -70,7 +70,7 @@ function deferred() { let resolve; const promise=new Promise(r=>{resolve=r;}); r
 // Block all live networking: even a programming error cannot leak data to real endpoints.
 globalThis.fetch = () => { throw Error('LIVE NETWORK FORBIDDEN'); };
 
-test('no live factory, no mount-time network, explicit consent auto owner and exact actual ledger round trip',async()=>{
+test('no unconfigured live factory, no mount-time network, explicit consent auto owner and exact actual ledger round trip',async()=>{
   resetLocal(); await sample();
   const server=fakeBackend(), storage=memoryStorage(), c=controller(server,storage);
   assert.throws(()=>createLivePrivateBrainSettings(),/PRIVATE_BRIDGE_NOT_DEPLOYED/);
@@ -180,4 +180,28 @@ test('unmounted settings renderer requires explicit checkboxes; no key input or 
   assert.equal(c.state().enabled,true); assert.equal(sync.disabled,false); assert.equal(eraseButton.disabled,true);
   erase.checked=true; await erase.fire('change'); await eraseButton.fire('click');
   assert.equal(c.state().erased,true);
+});
+
+test('fixed production endpoint controller: no network until opt in, actual bounded ledger round trip and pause/erase',async()=>{
+ resetLocal();await sample();
+ const server=fakeBackend(),storage=memoryStorage(),previousFetch=globalThis.fetch;
+ const nav=globalThis.navigator,descriptor=Object.getOwnPropertyDescriptor(nav,'locks');
+ let locked=0;
+ Object.defineProperty(nav,'locks',{configurable:true,value:{request:async(name,fn)=>{assert.match(name,/^zeref-/);locked++;return fn();}}});
+ globalThis.fetch=(url,opts)=>{assert.ok(url.startsWith('https://zeref-private-brain.pheras-king.workers.dev/'));return server.fixtureFetch(url.replace('https://zeref-private-brain.pheras-king.workers.dev',base),opts);};
+ try{
+  const c=createLivePrivateBrainSettings({storage});assert.equal(c.state().shadow,false);assert.equal(server.calls.length,0);
+  await assert.rejects(c.enable(false),/EXPLICIT_CLOUD_CONSENT_REQUIRED/);assert.equal(server.calls.length,0);
+  await c.enable(true);assert.equal(c.state().enabled,true);
+  const expected=await readMemoryHead();await c.sync();assert.equal(c.state().remote.head,expected.head);
+  c.pause();const count=server.calls.length;await assert.rejects(c.sync(),/EXPLICIT_CLOUD_CONSENT_REQUIRED/);assert.equal(server.calls.length,count);
+  await c.enable(true);resetLocal();await c.restore(true);assert.deepEqual(await readMemoryHead(),expected);
+  await c.revoke(true);assert.equal(c.state().hasPrivateOwner,false);assert.ok(locked>=5);
+ }finally{globalThis.fetch=previousFetch;if(descriptor)Object.defineProperty(nav,'locks',descriptor);else delete nav.locks;}
+});
+test('bounded private backup fails before whole-history allocation at the byte cap',async()=>{
+ resetLocal();
+ for(let n=0;n<5;n++)await appendMemoryEvent({type:'memory_note',content:String(n)+'x'.repeat(60000)});
+ await assert.rejects(exportBoundedPrivateBundle(),/LEDGER_CAP/);
+ assert.equal((await readMemoryHead()).sequence,5);
 });

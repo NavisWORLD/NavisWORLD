@@ -978,10 +978,11 @@
   async function recordMemoryEvent(type, content, metadata) {
     if(window.__zerefPrivateDeletionActive)return null;
     try {
-      const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+      const memory = await import('./zeref-brain/git-memory.mjs?v=memory2');
       const receipt=await memory.appendMemoryEvent({ type, content, metadata, sessionKey: IDENTITY_KEY });
       const status=$('git-memory-status');
       if(status&&receipt?.hash)status.textContent='Saved locally · '+receipt.sequence+' ledger events · head '+receipt.hash.slice(0,16)+' · latest append committed.';
+      if(receipt?.hash)privateBrainAfterAppend();
       return receipt;
     } catch (err) {
       note('Memory event was not persisted: ' + (err && err.message ? err.message : 'unknown error'));
@@ -1335,6 +1336,60 @@
     bGo.hidden = false;
     try { const {plan,text}=await pinnedPreflight(manifest);if(!brain&&!loading){lastDevicePlan=plan;bWarn.hidden=false;bWarn.textContent='Preflight: '+text(plan);paintMouthChip();} } catch {}
   }
+  // Opt-in backup uses the reviewed automatic capability, never a provider key.
+  // No network on mount. Once opted in, coalesce newly committed local events;
+  // do not compete with native Talk/Call generation, upload while hidden, or retry in a loop.
+  let privateBrainController=null, privateBrainView=null, privateBrainMounting=null;
+  let privateBrainDirty=false,privateBrainTimer=null,privateBrainLast=0,privateBrainWasEnabled=false;
+  const privateBrainOpted=()=>{try{return localStorage.getItem('zeref.privateBrainConsent.v1')==='1';}catch{return false;}};
+  const privateBrainIdle=()=>!window.__zerefPrivateDeletionActive&&!busy&&!loading&&!releasing&&!studyBusy&&!window.__zerefPeakBusy;
+  function pausePrivateBrainBackup(){
+    clearTimeout(privateBrainTimer);privateBrainTimer=null;privateBrainDirty=false;
+    try{
+      if(privateBrainController)privateBrainController.pause();
+      else{localStorage.setItem('zeref.privateBrainConsentEpoch.v1',String(Number(localStorage.getItem('zeref.privateBrainConsentEpoch.v1')||'0')+1));localStorage.removeItem('zeref.privateBrainConsent.v1');}
+      privateBrainView?.refresh();
+    }catch{}
+  }
+  async function mountAzurePrivateBrain(){
+    if(privateBrainController)return privateBrainController;
+    if(privateBrainMounting)return privateBrainMounting;
+    const root=$('azure-private-memory-control'),status=$('azure-private-memory-status');if(!root)return null;
+    privateBrainMounting=(async()=>{
+      try{
+        const mod=await import('./zeref-brain/private-brain-settings-shadow.mjs?v=azure-live1');
+        privateBrainController=mod.createLivePrivateBrainSettings({storage:localStorage,canWrite:privateBrainIdle});
+        privateBrainWasEnabled=privateBrainController.state().enabled;
+        privateBrainView=mod.mountPrivateBrainSettings(root,privateBrainController,document,()=>{
+          const enabled=privateBrainController.state().enabled;
+          if(enabled&&!privateBrainWasEnabled)privateBrainAfterAppend();
+          if(!enabled){clearTimeout(privateBrainTimer);privateBrainTimer=null;privateBrainDirty=false;}
+          privateBrainWasEnabled=enabled;
+        });
+        if(status)status.textContent='Optional private Azure backup. Use Enable private brain below; no visitor API key. Your local memory remains on this device unless you opt in.';
+        return privateBrainController;
+      }catch{if(status)status.textContent='Private Azure backup unavailable in this browser. Local memory still works; no cloud data sent.';return null;}
+    })();
+    try{return await privateBrainMounting;}finally{privateBrainMounting=null;}
+  }
+  function privateBrainQueue(){
+    if(privateBrainTimer||!privateBrainDirty||!privateBrainOpted()||document.hidden||window.__zerefPrivateDeletionActive)return;
+    privateBrainTimer=setTimeout(async()=>{
+      privateBrainTimer=null;
+      if(!privateBrainOpted()||document.hidden||window.__zerefPrivateDeletionActive)return;
+      const controller=await mountAzurePrivateBrain();if(!controller?.state().enabled)return;
+      if(!privateBrainIdle()||controller.state().busy){privateBrainQueue();return;}
+      privateBrainDirty=false;privateBrainLast=Date.now();
+      try{await controller.sync();}catch{/* controller records only safe status; no automatic retry until another append */}
+      finally{privateBrainView?.refresh();if(privateBrainDirty)privateBrainQueue();}
+    },Math.max(1000,60000-(Date.now()-privateBrainLast)));
+  }
+  function privateBrainAfterAppend(){if(!privateBrainOpted()||window.__zerefPrivateDeletionActive)return;privateBrainDirty=true;privateBrainQueue();}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(privateBrainTimer);privateBrainTimer=null;}else privateBrainQueue();});
+  window.addEventListener('storage',e=>{if(e.key==='zeref.privateBrainConsent.v1'||e.key==='zeref.privateBrainConsentEpoch.v1'){privateBrainView?.refresh();if(!privateBrainOpted()){clearTimeout(privateBrainTimer);privateBrainTimer=null;privateBrainDirty=false;}}});
+  $('advanced-memory')?.addEventListener('toggle',()=>{if($('advanced-memory').open)void mountAzurePrivateBrain();});
+  // Reload preserves consent but only backs up after a new durable append.
+
   const exportMemoryButton = $('export-git-memory');
   const importMemoryButton = $('import-git-memory');
   const memoryFile = $('git-memory-file');
@@ -1348,7 +1403,7 @@
       importMemoryButton.disabled = true;
       try {
         if (LIGHT_TALK) throw new Error('light talk: full ledger import is paused on this device to protect the tab; bounded memory retrieval in Talk still runs');
-        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory2');
         const result = await memory.importBundle(await file.text());
         if (memoryStatus) memoryStatus.textContent = 'Restored ' + result.imported + ' new events · ' + result.total + ' total verified · head ' + result.head.slice(0, 16) + '.';
       } catch (err) {
@@ -1365,7 +1420,7 @@
       exportMemoryButton.disabled = true;
       try {
         if (LIGHT_TALK) throw new Error('light talk: full ledger export is paused on this device to protect the tab; bounded memory retrieval in Talk still runs');
-        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory2');
         const verification = await memory.verifyMemoryLedger();
         if (!verification.valid) throw new Error(verification.reason || 'ledger verification failed');
         const result = await memory.downloadGitMemoryBundle();
@@ -1382,7 +1437,7 @@
   const refreshMemoryHead = async () => {
     if(window.__zerefPrivateDeletionActive)return;
     try {
-      const memory=await import('./zeref-brain/git-memory.mjs?v=memory1');
+      const memory=await import('./zeref-brain/git-memory.mjs?v=memory2');
       const head=await memory.readMemoryHead();
       if(memoryStatus)memoryStatus.textContent='Saved locally · '+head.sequence+' ledger events · head '+head.head.slice(0,16)+' · latest head verified (not full-chain audit).';
     } catch(err) {
@@ -1528,7 +1583,7 @@
         if(busy||loading||releasing||studyBusy||window.__zerefPeakBusy){result.textContent='Stop the current reply, study or model load first. No data changed.';return;}
         del.disabled=true;result.textContent='Pausing local learning before deletion…';
         try{
-          window.__zerefPrivateDeletionActive=true;clearCallTeacher();
+          window.__zerefPrivateDeletionActive=true;clearCallTeacher();pausePrivateBrainBackup();
           try{localStorage.setItem(m.PRIVATE_DELETE_EPOCH,crypto.randomUUID());}catch{}
           clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
           window.__zerefStopCallMedia?.('all');
@@ -1556,7 +1611,7 @@
   window.addEventListener('storage',e=>{
     if(e.key!=='zeref.privateMemoryEpoch.v1')return;
     try{sessionStorage.removeItem('zeref-call-draft-v1');}catch{}const callInput=$('call-draft');if(callInput)callInput.value='';
-    window.__zerefPrivateDeletionActive=true;clearCallTeacher();clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
+    window.__zerefPrivateDeletionActive=true;clearCallTeacher();pausePrivateBrainBackup();clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
     window.__zerefStopCallMedia?.('all');
     window.__zerefStopDeviceModels?.().catch(()=>{});
     note('Private memory was reset in another tab. Close and reopen this tab before starting a new local session.');
@@ -1770,7 +1825,7 @@
         let memoryText = '';
         let memoryReceipt = null;
         try {
-          const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+          const memory = await import('./zeref-brain/git-memory.mjs?v=memory2');
           memoryReceipt = await memory.retrieveMemoryContextBounded(text, { limit: 3 });
           memoryText = memoryReceipt.text || '';
         } catch (err) {
@@ -1809,7 +1864,7 @@
         contextInfo.error = err && err.message ? err.message : 'knowledge context unavailable';
       }
       if (!LIGHT_TALK) try {
-        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory2');
         const memoryText = await memory.retrieveMemoryContext(text, 5);
         if (memoryText) contextInfo.text = [contextInfo.text, memoryText].filter(Boolean).join('\n\n');
       } catch (err) {
@@ -1961,7 +2016,7 @@
       // pack above already carried teacher records and the landed teacher
       // shelf, so this desktop full-ledger pass does not run twice.
       if (!LIGHT_TALK) try {
-        const sharedMemory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+        const sharedMemory = await import('./zeref-brain/git-memory.mjs?v=memory2');
         const teacherContext = await sharedMemory.retrieveMemoryContext(text, 6);
         if (teacherContext) contextInfo.text = [contextInfo.text, teacherContext].filter(Boolean).join('\n\n');
       } catch (err) {

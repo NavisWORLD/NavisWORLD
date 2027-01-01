@@ -1,6 +1,6 @@
 // Shadow controller for the proposed #1673 Azure bridge. No live route, no mount on import.
 // The production factory stays disabled until a separately reviewed deployment and consent proof.
-import { exportGitMemoryBundle, importGitMemoryBundle, readMemoryHead, verifyMemoryLedger } from './git-memory.mjs';
+import { exportGitMemoryBundle, importGitMemoryBundle, readMemoryHead, verifyMemoryLedger, exportBoundedPrivateBundle, withQuiescedPrivateLedger } from './git-memory.mjs?v=memory2';
 
 export const PRIVATE_BRAIN_LIMITS = Object.freeze({ events: 1024, bytes: 262144 });
 const OWNER = 'zeref.privateBrainCapability.v1';
@@ -9,6 +9,7 @@ const CONSENT_EPOCH = 'zeref.privateBrainConsentEpoch.v1';
 const TOKEN = /^zpb1\.[0-9a-f]{64}$/;
 const SHA = /^[0-9a-f]{64}$/;
 const FIXTURE_ENDPOINT = 'https://zeref-private-brain.fixture.workers.dev';
+const LIVE_ENDPOINT = 'https://zeref-private-brain.pheras-king.workers.dev';
 const ZERO = '0'.repeat(64);
 const code = name => Object.assign(new Error(name), { code: name });
 const safeCode = (value, fallback = 'PRIVATE_BRIDGE_UNAVAILABLE') =>
@@ -53,8 +54,9 @@ function publicStatus(data) {
 // Requires a shared cross-tab owner lock and a separate writer-quiescence gate (for import).
 // A production mount must supply real locks; synthetic fixtures use deterministic test gates.
 // No default browser fetch or arbitrary endpoint argument is accepted here.
-export function createPrivateBrainSettingsShadow({ storage, fixtureFetch, withOwnerLock,
-    withQuiescedLedger, ledger = defaultLedger } = {}) {
+export function createPrivateBrainSettingsShadow(options={}) {return createPrivateBrainController({...options,shadow:true,endpoint:FIXTURE_ENDPOINT});}
+function createPrivateBrainController({ storage, fixtureFetch, withOwnerLock,
+    withQuiescedLedger, ledger = defaultLedger, shadow, endpoint } = {}) {
   if (!storage?.getItem || !storage?.setItem || !storage?.removeItem ||
       typeof fixtureFetch !== 'function' || typeof withOwnerLock !== 'function' ||
       typeof withQuiescedLedger !== 'function' || !ledger?.head || !ledger?.exportBundle || !ledger?.importBundle)
@@ -69,7 +71,7 @@ export function createPrivateBrainSettingsShadow({ storage, fixtureFetch, withOw
   }
   function state() {
     // Never expose credential, message contents, endpoint input, or raw server error bodies.
-    return Object.freeze({ shadow: true, busy, enabled: consented() && !!token(), hasPrivateOwner: !!token(),
+    return Object.freeze({ shadow, busy, enabled: consented() && !!token(), hasPrivateOwner: !!token(),
       erased, remote, local, error, limits: PRIVATE_BRAIN_LIMITS });
   }
   async function call(method, path, body, credential = token()) {
@@ -78,9 +80,9 @@ export function createPrivateBrainSettingsShadow({ storage, fixtureFetch, withOw
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     let response, data;
     try {
-      response = await fixtureFetch(FIXTURE_ENDPOINT + path, {
+      response = await fixtureFetch(endpoint + path, {
         method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-        credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
+        credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', signal:AbortSignal.timeout(20000),
       });
       data = await response.json();
     } catch { throw code('PRIVATE_BRIDGE_UNAVAILABLE'); }
@@ -207,23 +209,37 @@ export function createPrivateBrainSettingsShadow({ storage, fixtureFetch, withOw
   });
 }
 
-// Deliberate hard barrier: no actual endpoint configured or live network activation.
-export function createLivePrivateBrainSettings() { throw code('PRIVATE_BRIDGE_NOT_DEPLOYED'); }
+// Fixed, reviewed HTTPS service only. No user-provided destination, no API key.
+// Real browser cross-tab lock; no weaker fallback. Only explicit actions make calls.
+export function createLivePrivateBrainSettings({storage,canWrite=()=>true} = {}) {
+  if(!storage||!globalThis.navigator?.locks?.request)throw code('PRIVATE_BRIDGE_NOT_DEPLOYED');
+  let importWhileLocked=null;
+  const withOwnerLock=fn=>navigator.locks.request('zeref-private-brain-owner-v1',()=>{if(!canWrite())throw code('LOCAL_LEDGER_BUSY');return fn();});
+  const withQuiescedLedger=fn=>withQuiescedPrivateLedger(async importer=>{
+    if(!canWrite())throw code('LOCAL_LEDGER_BUSY');
+    importWhileLocked=importer;try{return await fn();}finally{importWhileLocked=null;}
+  });
+  const ledger={head:readMemoryHead,exportBundle:exportBoundedPrivateBundle,importBundle:text=>{if(!importWhileLocked)throw code('LOCAL_LEDGER_BUSY');return importWhileLocked(text);}};
+  return createPrivateBrainController({storage,fixtureFetch:(url,opts)=>globalThis.fetch(url,opts),withOwnerLock,withQuiescedLedger,ledger,shadow:false,endpoint:LIVE_ENDPOINT});
+}
 
 // Unmounted renderer, tested via a synthetic document. No lifecycle or network starts on import.
 // Future integration must call this only after proof and user-facing privacy review.
-export function mountPrivateBrainSettingsShadow(root, controller, doc = root?.ownerDocument) {
-  if (!root || !doc?.createElement || controller?.state()?.shadow !== true) throw code('SHADOW_FIXTURE_REQUIRED');
+export function mountPrivateBrainSettingsShadow(root, controller, doc = root?.ownerDocument) {if(controller?.state()?.shadow!==true)throw code('SHADOW_FIXTURE_REQUIRED');return mountPrivateBrainSettings(root,controller,doc);}
+export function mountPrivateBrainSettings(root, controller, doc = root?.ownerDocument, onChange=()=>{}) {
+  if (!root || !doc?.createElement || typeof controller?.state()?.shadow !== 'boolean') throw code('SHADOW_FIXTURE_REQUIRED');
+  const shadow=controller.state().shadow;
   const section = doc.createElement('section');
-  section.dataset.privateBrainShadow = '1';
+  section.dataset.privateBrainShadow = shadow?'1':'0';
+  if(!shadow)section.className='settings-group';
   const add = (tag, text, parent = section) => {
     const node = doc.createElement(tag); node.textContent = text; parent.append(node); return node;
   };
-  add('h3', 'Private cloud brain (shadow preview)');
+  add('h3', shadow?'Private cloud brain (shadow preview)':'My private Azure brain');
   add('p', 'Your private local brain works without an account key. Optional Azure backup needs explicit consent; the server issues a private owner credential automatically.');
-  add('p', 'This shadow is not connected to Azure. Cloud backup will contain the verified local experience ledger, which may include conversations, lesson candidates and numeric receipts; not model weights or raw media. No public upload.');
+  add('p', (shadow?'This shadow is not connected to Azure. ':'Optional automatic backup to NavisWORLD’s Azure storage. ')+ 'Cloud backup contains the verified local experience ledger, which may include conversations, lesson candidates and numeric receipts; not model weights or raw media. No public upload or teacher access.');
   add('p', 'Clearing browser storage can lose cloud recovery access. Export local memory first. Cloud erasure confirms active record absence, not provider-managed backups.');
-  const consentLabel = add('label', ' I choose private cloud storage for my local memory.');
+  const consentLabel = add('label', shadow?' I choose private cloud storage for my local memory.':' I choose automatic private Azure backups of my local experience ledger.');
   const consent = doc.createElement('input'); consent.type = 'checkbox'; consentLabel.prepend(consent);
   const enable = add('button', 'Enable private brain');
   const sync = add('button', 'Sync verified local memory');
@@ -234,9 +250,9 @@ export function mountPrivateBrainSettingsShadow(root, controller, doc = root?.ow
   const eraseLabel = add('label', ' I confirm revocation and deletion of my active cloud record.');
   const eraseCheck = doc.createElement('input'); eraseCheck.type = 'checkbox'; eraseLabel.prepend(eraseCheck);
   const erase = add('button', 'Revoke and delete cloud memory');
-  const status = add('p', 'Shadow preview; no live cloud connection.');
+  const status = add('p', shadow?'Shadow preview; no live cloud connection.':'Private cloud storage off. No visitor key required.');
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-  for (const button of [enable, sync, pause, restore, erase]) button.type = 'button';
+  for (const button of [enable, sync, pause, restore, erase]) {button.type = 'button';if(!shadow)button.className='brain-go';}
   function refresh() {
     const s = controller.state();
     enable.disabled = s.busy || !consent.checked || s.enabled;
@@ -246,17 +262,17 @@ export function mountPrivateBrainSettingsShadow(root, controller, doc = root?.ow
     erase.disabled = s.busy || !s.hasPrivateOwner || !eraseCheck.checked;
     const receipt = s.remote ? ' Remote ' + s.remote.eventCount + ' events, rev ' + s.remote.revision + ', head ' + s.remote.head + '.' : '';
     const localInfo = s.local ? ' Local backup ' + s.local.eventCount + ' events, ' + s.local.bytes + ' bytes.' : '';
-    status.textContent = 'Shadow only. ' + (s.erased ? 'Active cloud record absent.' : s.enabled ? 'Consent active.' : 'Cloud storage paused.') +
+    status.textContent = (shadow?'Shadow only. ':'') + (s.erased ? 'Active cloud record absent.' : s.enabled ? 'Consent active.' : 'Cloud storage paused.') +
       receipt + localInfo + ' Cap: ' + s.limits.events + ' events / ' + s.limits.bytes + ' bytes.' + (s.error ? ' ' + s.error : '');
   }
   const run = fn => async () => {
     try { const pending = fn(); refresh(); await pending; } catch { /* safe controller status only */ }
-    finally { refresh(); }
+    finally { refresh(); onChange(); }
   };
   for (const box of [consent, restoreCheck, eraseCheck]) box.addEventListener('change', refresh);
   enable.addEventListener('click', run(() => controller.enable(consent.checked)));
   sync.addEventListener('click', run(() => controller.sync()));
-  pause.addEventListener('click', () => { controller.pause(); consent.checked = false; refresh(); });
+  pause.addEventListener('click', () => { controller.pause(); consent.checked = false; refresh(); onChange(); });
   restore.addEventListener('click', run(() => controller.restore(restoreCheck.checked)));
   erase.addEventListener('click', run(() => controller.revoke(eraseCheck.checked)));
   root.append(section); refresh();
