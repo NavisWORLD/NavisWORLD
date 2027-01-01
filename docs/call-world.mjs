@@ -70,6 +70,7 @@ function mount() {
     <slot name="call-speaker"></slot>
     <slot name="call-user-line"></slot>
     <slot name="call-line"></slot>
+    <slot name="call-teacher"></slot>
     <slot name="call-state"></slot>
     <slot name="call-wave"></slot>
     <slot name="call-composer"></slot>
