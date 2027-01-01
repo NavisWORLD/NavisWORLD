@@ -258,18 +258,45 @@ export function liveLearningReceipt({ correction = null, correctionReceipt = nul
   return parts.join(' · ');
 }
 
-// A narrow executable idle lane. A fresh saved teacher candidate is a
-// novelty *receipt*, not a claim of new semantic knowledge. All other
-// proposed outer actions remain shadow-only; only study/rest are eligible.
-// Required correction study is never gated by this discretionary choice.
-export function chooseTeacherStudy({enabled=false, candidateHash, turnHash, checkpointStep, tick}={}) {
-  const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
-  if(!enabled||!hex(candidateHash)||!hex(turnHash))return null;
-  const proposal=chooseOuterAction({mode:'idle',values:{novelty:1},
+// A narrow executable idle feedback lane. All action weights, permissions,
+// native parameters, and protected growth paths remain unchanged. Teacher
+// lesson uptake and prior saved study screening are local delivery/lexical
+// proxies, never semantic accuracy or evidence of weight learning.
+const feedbackHash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+const FEEDBACK_TTL_MS=5*60*1000;
+export function bindTeacherStudyFeedback({event,savedHash,checkpointStep,providerId,model,now=Date.now()}={}){
+  if(event?.source!=='zeref-autonomous-study'||event.trainingStatus!=='candidate_not_trained'||event.committed!==false||
+    event.conditionCoreVerified!==true||event.teacherCandidatePromptKept!==true||
+    typeof event.accepted!=='boolean'||!feedbackHash(savedHash)||!feedbackHash(event.sourceTurnHash)||
+    !feedbackHash(event.teacherCandidateHash)||!Number.isSafeInteger(checkpointStep)||checkpointStep<1||
+    typeof providerId!=='string'||!providerId||typeof model!=='string'||!model||
+    typeof event.intent!=='string'||!Object.hasOwn(STUDY_TOPICS,event.intent)||!Number.isFinite(now))return null;
+  return {schema:'zeref-teacher-study-feedback/v1',label:'DERIVED',studyHash:savedHash,
+    sourceTurnHash:event.sourceTurnHash,candidateHash:event.teacherCandidateHash,
+    checkpointStep,providerId,model,intent:event.intent,screenAccepted:event.accepted,at:now};
+}
+export function chooseTeacherStudy({enabled=false,candidateHash,turnHash,checkpointStep,tick,
+  providerId,model,intent,clueKept=null,priorFeedback=null,now=Date.now()}={}){
+  if(!enabled||!feedbackHash(candidateHash)||!feedbackHash(turnHash))return null;
+  const previous=priorFeedback,valid=previous?.schema==='zeref-teacher-study-feedback/v1'&&previous.label==='DERIVED'&&
+    feedbackHash(previous.studyHash)&&feedbackHash(previous.sourceTurnHash)&&feedbackHash(previous.candidateHash)&&
+    previous.sourceTurnHash!==turnHash&&previous.checkpointStep===checkpointStep&&
+    typeof providerId==='string'&&!!providerId&&previous.providerId===providerId&&
+    typeof model==='string'&&!!model&&previous.model===model&&
+    typeof intent==='string'&&previous.intent===intent&&typeof previous.screenAccepted==='boolean'&&
+    Number.isFinite(now)&&Number.isFinite(previous.at)&&now>=previous.at&&now-previous.at<=FEEDBACK_TTL_MS;
+  // Failed local screening motivates more practice, not a claim that the
+  // teacher's answer is correct. A displaced clue also merits a retry.
+  // Absence of evidence stays null. No corrective study is blocked.
+  const errorProxy=clueKept===false||valid?Math.min(1,(clueKept===false ? .25 : 0)+(valid&&!previous.screenAccepted ? .5 : 0)):null;
+  const proposal=chooseOuterAction({mode:'idle',values:{novelty:1,predictionError:errorProxy},
     capabilities:{study:true},seed:turnHash,source:{chainHash:turnHash,checkpointStep,tick}});
   return {schema:'zeref-teacher-study-choice/v1',label:'DERIVED',
     policy:'bounded local study or rest',noveltyBasis:'fresh persisted teacher candidate receipt; not semantic novelty',
     candidateHash,turnHash,chosen:proposal.chosen,top:proposal.top,gate:proposal.gate,
+    feedback:{label:'DERIVED',clueKept:typeof clueKept==='boolean'?clueKept:null,priorStudyHash:valid?previous.studyHash:null,
+      priorScreenAccepted:valid?previous.screenAccepted:null,deliveryAndScreenErrorProxy:errorProxy,
+      semanticAccuracy:null,weightsChanged:false,externalRequests:0},
     dispatched:false,executed:false};
 }
 

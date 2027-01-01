@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {bindTeacherStudyFeedback} from '../docs/zeref-brain/live-learning.mjs';
 
 const boot=readFileSync(new URL('../docs/boot-guard.js',import.meta.url),'utf8');
 const chat=readFileSync(new URL('../docs/chat.js',import.meta.url),'utf8');
@@ -81,11 +82,12 @@ const legacy=startBoot(store(),{navigation:{type:1},timing:{navigationStart:100,
 assert.equal(legacy.reloadCount,1);
 assert.equal(legacy.navigationTiming.loadCompleteMs,80);
 
-function harness({draft='',fail=false}={}){
+function harness({draft='',fail=false,teacher=false}={}){
   let callback,finish,reject,peak=0,releases=0,arms=0,calls=0;
   const ctx={
     document:{hidden:false,getElementById:()=>null},busy:false,studyBusy:false,loading:null,releasing:null,deviceStopPending:false,
     liveLearningStudyCount:0,liveLearningStudyTimer:null,lastLiveLearningStudyAt:0,brainIdleTimer:123,
+    teacherFeedbackEpoch:1,lastTeacherStudyFeedback:null,teacherStudyEnabled:()=>teacher,studyNotesEnabled:()=>false,autonomousStatus:null,
     msg:{value:draft},send:{disabled:false},
     setTimeout:fn=>(callback=fn,1),clearTimeout(){},
     brain:{conditioning:{dimensions:62},talk:(h,t,o)=>{assert.equal(o.condition.length,62);assert.equal(o.adaptiveCommit,false);calls++;return new Promise((a,b)=>{finish=a;reject=b;});}},
@@ -94,12 +96,14 @@ function harness({draft='',fail=false}={}){
     sparkSignalForTurn:async()=>({conditioningModule:{assembleConditionVector:()=>Array(62).fill(0),capturePrefillCondition62:()=>({vector62:Array(62).fill(0),receipt:{vector_sha256:'fixture'},presentMask:Array(62).fill(false)})}}),freshSensorSummary:()=>null,
     setPeak(on){peak+=on?1:-1;ctx.window.__zerefPeakBusy=peak>0;},
     guestMouth:()=>false,armBrainIdle(){arms++;},LIGHT_TALK:true,
-    loadLiveLearning:async()=>({screenStudyCandidate:()=>({text:'candidate',accepted:true}),liveLearningReceipt:()=>''}),
-    recordMemoryEvent:async()=>{},
+    loadLiveLearning:async()=>({screenStudyCandidate:()=>({text:'candidate',accepted:true}),liveLearningReceipt:()=>'',bindTeacherStudyFeedback,studyNoteForDisplay:()=>null}),
+    recordMemoryEvent:async()=>teacher?{hash:'d'.repeat(64)}:null,
   };
-  vm.runInNewContext(studySource+'\nscheduleAutonomousStudy({prompt:"study",topic:"topic",intent:"general"},null);',ctx);
+  const plan={prompt:'study',topic:'topic',intent:'general',...(teacher?{optionalTeacherStudy:true,teacherFeedbackEpoch:1,teacherProviderId:'cloudflare',teacherModel:'fixture',sourceTurnHash:'a'.repeat(64),teacherCandidateHash:'b'.repeat(64),teacherContext:'teacher clue'}:{})};
+  ctx.fixturePlan=plan;
+  vm.runInNewContext(studySource+'\nscheduleAutonomousStudy(fixturePlan,null);',ctx);
   const run=()=>callback();
-  return {ctx,run,finish:()=>fail?reject(Error('fixture error')):finish({text:'candidate'}),counts:()=>({calls,releases,arms,peak})};
+  return {ctx,run,finish:()=>fail?reject(Error('fixture error')):finish({text:'candidate',conditionReceipts:[{stage:'prefill_seq_gt_1',condition_hash:'fixture'}],servingReceipt:{contextSections:[{kind:'teacherSuggestion'}]}}),counts:()=>({calls,releases,arms,peak})};
 }
 const h=harness(),run=h.run();
 assert.equal(h.ctx.busy,true,'Talk must not run on the occupied session');
@@ -120,3 +124,15 @@ const typed=harness({draft:'pending message'});await typed.run();
 assert.equal(typed.counts().calls,0,'active draft gets priority');
 assert.equal(typed.ctx.msg.value,'pending message');
 console.log('Mobile study, pressure teardown, cross-tab crash marker, bounded profile: PASS');
+
+const guided=harness({teacher:true}),guidedRun=guided.run();
+await new Promise(r=>setImmediate(r));guided.finish();await guidedRun;
+assert.equal(guided.ctx.lastTeacherStudyFeedback.studyHash,'d'.repeat(64));
+assert.equal(guided.ctx.lastTeacherStudyFeedback.screenAccepted,true);
+assert.equal(guided.ctx.lastTeacherStudyFeedback.teacherContext,undefined);
+const cancelled=harness({teacher:true});cancelled.ctx.teacherFeedbackEpoch=2;await cancelled.run();
+assert.equal(cancelled.counts().calls,0,'revoked teacher epoch cannot dispatch a pending study');
+const revoked=harness({teacher:true}),revokedRun=revoked.run();
+await new Promise(r=>setImmediate(r));revoked.ctx.teacherFeedbackEpoch=2;revoked.finish();await revokedRun;
+assert.equal(revoked.ctx.lastTeacherStudyFeedback,null,'revoked epoch cannot seed a new feedback choice');
+console.log('Teacher study dispatch, saved feedback, and revoke-before/during-study verified with simulated mobile runtime');
