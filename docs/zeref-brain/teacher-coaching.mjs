@@ -2,7 +2,7 @@
 const clean=(s,limit)=>typeof s==='string'?s.trim().slice(0,limit):'';
 export function wantsCameraLesson(value){
   const q=clean(value,300).toLowerCase();
-  return /\b(?:what (?:do|can|could|are) you (?:see|seeing|looking at)|do you see|can you see|use your eyes|describe (?:what you see|the (?:room|scene|view|picture|image|camera view)|my (?:shirt|clothes|outfit))|what (?:am i|is (?:he|she)) wearing|what (?:color|colour) (?:is|are) (?:my|the) (?:shirt|clothes|outfit))\b/.test(q);
+  return /\b(?:what (?:do|can|could|are) you (?:see|seeing|looking at)|do you see|can you see|use your eyes|describe (?:what you see|the (?:room|scene|view|picture|image|camera view)|my (?:shirt|clothes|outfit))|(?:look at me|see me|see through the camera)|what (?:am i|is (?:he|she)) wearing|what (?:color|colour) (?:is|are) (?:my|the) (?:shirt|clothes|outfit))\b/.test(q);
 }
 export function coachingCard({question,teacher,vision,localVision=false,kept=false}={}){
   const candidate=teacher?.candidate;
@@ -12,11 +12,11 @@ export function coachingCard({question,teacher,vision,localVision=false,kept=fal
   const clue=selected?clean(vision.description,600):valid&&candidate.sensorContextPrivate!==true?clean(candidate.candidate,900):'';
   if(!camera&&!clue)return null;
   return {
-    title:selected?'Camera teacher estimate · not Zeref speech':clue?'Teacher answer · '+(kept?'used in native prompt':'prompt use unconfirmed'):'Teach Zeref what the camera sees',
+    title:selected?(vision.liveSession?'Live camera teacher estimate · not Zeref speech':'Camera teacher estimate · not Zeref speech'):clue?'Teacher answer · '+(kept?'used in native prompt':'prompt use unconfirmed'):'Teach Zeref what the camera sees',
     clue,
-    source:selected?'Selected private frame · estimated objects and colors, not identification.':clue?'Cloud teacher help, not Zeref speech. Zeref receives this as teaching context; saved context is not proof of weight learning.':'',
+    source:selected?(vision.liveSession?'Fresh private live-session frame · estimated objects and colors, not identification.':'Selected private frame · estimated objects and colors, not identification.'):clue?'Cloud teacher help, not Zeref speech. Zeref receives this as teaching context; saved context is not proof of weight learning.':'',
     camera,
-    cameraHint:camera?'Camera and microphone badges are numeric signals, not an image description. To teach objects or colors, open Permissions, choose Teach with cloud vision, preview one frame and explicitly send it.':null
+    cameraHint:camera?'Camera and microphone badges are numeric signals, not an image description. To teach objects or colors, open Permissions, choose Teach with cloud vision, preview one frame and explicitly send it, or separately start a bounded live vision session.':null
   };
 }
 export function mountCoachingCard(document,bubble,input){

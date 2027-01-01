@@ -67,4 +67,13 @@ const revoke=async(url,init)=>{const res=await vf(url,init);allowed=false;return
 assert.equal(await requestVisionTeacher({storage,config:cfg,jpeg,allowed:()=>allowed,fetchImpl:revoke}),null);
 assert.equal(visionCalls,2,'revocation after capability never sends image');
 assert.equal(await requestVisionTeacher({storage,config:cfg,jpeg,allowed:()=>false,fetchImpl:vf}),null);
+allowed=true;
+const liveCap=await (await handle(request('/live-vision-capabilities'),visionUpstream)).json();
+assert.deepEqual(liveCap,{schema:'zeref-teacher-one-frame/v1',model,max_side:384,max_jpeg_bytes:98304,upstream_request:false,consent:'explicit-live-vision-session/v1',min_interval_ms:30000,max_frames:12});
+const liveBody={...visionBody,consent:'explicit-live-vision-session/v1'};
+assert.equal((await handle(request('/live-vision-chat/completions','POST',visionBody),visionUpstream)).status,400);
+assert.equal((await handle(request('/vision-chat/completions','POST',liveBody),visionUpstream)).status,400);
+assert.equal(visionCalls,2);
+const liveResult=await requestVisionTeacher({storage,config:cfg,jpeg,allowed:()=>allowed,fetchImpl:vf,live:true});
+assert.equal(liveResult.description,estimate.description);assert.equal(visionCalls,3);
 console.log('Selected image BYOK vision relay and client fixture: consent, origin, key, model, size, no URL/history, revoke, estimate only PASS');

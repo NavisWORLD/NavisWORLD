@@ -129,7 +129,7 @@ function mountPermissions() {
       ask.textContent='Ask Zeref about this estimate';ask.disabled=true;
       row.append(ask);rows[key].ask=ask;
       const cloud=document.createElement('button');cloud.type='button';cloud.textContent='Teach with cloud vision (optional)';
-      cloud.addEventListener('click',async()=>{cloud.disabled=true;try{const m=await import('./zeref-bio/cloud-vision-teacher.mjs?v=2');m.mountCloudVision(row,dialog);cloud.remove();}catch{cloud.disabled=false;cloud.textContent='Cloud vision unavailable · try again';}});
+      cloud.addEventListener('click',async()=>{cloud.disabled=true;try{const m=await import('./zeref-bio/cloud-vision-teacher.mjs?v=3');m.mountCloudVision(row,dialog);cloud.remove();}catch{cloud.disabled=false;cloud.textContent='Cloud vision unavailable · try again';}});
       row.append(cloud);
     }
   }
