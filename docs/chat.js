@@ -88,6 +88,10 @@
   // Availability only, never starts a model or a study. Shadow policy cannot call the handlers.
   window.__zerefShadowChoiceCapabilities=()=>({native:!!brain,study:!!brain&&!busy&&!loading&&!releasing&&!deviceStopPending&&!document.hidden});
   let lastLiveLearningStudyAt = 0;
+  let lastTeacherStudyFeedback = null;
+  let teacherFeedbackEpoch = 0;
+  function clearTeacherStudyFeedback(){lastTeacherStudyFeedback=null;teacherFeedbackEpoch++;}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTeacherStudyFeedback();});
   const autonomyKey='zeref.autonomousTeacherStudy.v1';
   function teacherStudyEnabled(){try{return localStorage.getItem(autonomyKey)==='1';}catch{return false;}}
   const studyNotesKey='zeref.autonomousStudyNotes.v1';
@@ -107,12 +111,13 @@
         <label class="small"><input type="checkbox" id="autonomous-teacher-study"> Let Zeref study with her connected teacher between turns</label>
         <label class="small"><input type="checkbox" id="autonomous-study-notes"> Show Zeref’s own saved study notes in Talk</label>
         <p class="small" id="autonomous-teacher-status" role="status">Off. Normal Talk learning and corrections continue.</p>
-        <p class="small">Optional bounded native study reuses a saved teacher lesson while this app is visible and idle. No extra cloud requests, no second model, no claim of trained base weights.</p>
+        <p class="small">Optional bounded native study reuses a saved teacher lesson while this app is visible and idle. Confirmed clue delivery and saved study screening help choose study or rest on the next matching turn. No extra cloud requests, no second model, no claim of trained base weights.</p>
       </div>
 `);
     autonomousToggle=$('autonomous-teacher-study');autonomousStatus=$('autonomous-teacher-status');
     autonomousToggle.addEventListener('change',()=>{
       try{localStorage.setItem(autonomyKey,autonomousToggle.checked?'1':'0');}catch{}
+      clearTeacherStudyFeedback();
       paintAutonomy();
     });
     studyNotesToggle=$('autonomous-study-notes');
@@ -126,7 +131,7 @@
   $('tab-settings')?.addEventListener('click',mountAutonomy);
 
   async function loadLiveLearning() {
-    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1-category2-notes1');
+    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1-category2-notes1-feedback1');
     return liveLearningModule;
   }
   function scheduleAutonomousStudy(plan, receiptBubble) {
@@ -135,7 +140,7 @@
     if (now - lastLiveLearningStudyAt < 20000) return;
     clearTimeout(liveLearningStudyTimer);
     liveLearningStudyTimer = setTimeout(async () => {
-      if (window.__zerefPrivateDeletionActive || document.hidden || busy || loading || releasing || deviceStopPending || window.__zerefPeakBusy || !brain || msg.value.trim() || (plan.optionalTeacherStudy && !teacherStudyEnabled())) return;
+      if (window.__zerefPrivateDeletionActive || document.hidden || busy || loading || releasing || deviceStopPending || window.__zerefPeakBusy || !brain || msg.value.trim() || (plan.optionalTeacherStudy && (!teacherStudyEnabled() || plan.teacherFeedbackEpoch!==teacherFeedbackEpoch))) return;
       // The same resident session writes one Hebbian state. Claim its turn
       // before the first await so Talk, helper loads, pressure and idle
       // release cannot overlap this study pass.
@@ -195,6 +200,9 @@
           source: 'zeref-autonomous-study', trainingStatus: 'candidate_not_trained',
           checkpointStep: manifest?.provenance?.training_steps || null,
         });
+        if(plan.optionalTeacherStudy&&plan.teacherFeedbackEpoch===teacherFeedbackEpoch&&teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&!deviceStopPending){
+          lastTeacherStudyFeedback=live.bindTeacherStudyFeedback({event,savedHash:savedStudy?.hash,checkpointStep:manifest?.provenance?.training_steps,providerId:plan.teacherProviderId,model:plan.teacherModel});
+        }
         window.__zerefLastLiveLearning = { ...(window.__zerefLastLiveLearning || {}), study: event };
         const studyStatus=document.getElementById('talk-learning-status');
         if(studyStatus)studyStatus.textContent='Native study '+(savedStudy?.hash?(event.accepted?'candidate saved for review':'screened-out result recorded'):'save unconfirmed')+'; not trained.';
@@ -290,8 +298,8 @@
     return status;
   }
   let lastCloudTurnHint='';
-  window.addEventListener('zeref-cloud-teacher-changed',()=>{lastCloudTurnHint='';void paintCloudTeacher();});
-  window.addEventListener('storage',e=>{if(e.key==='zeref.turnTeacher.v1'||e.key==='zeref.providers.v1'||e.key==='zeref.providerKeys.v1'||e.key==='zeref.turnTeacherSensors.v1')void paintCloudTeacher();});
+  window.addEventListener('zeref-cloud-teacher-changed',()=>{clearTeacherStudyFeedback();lastCloudTurnHint='';void paintCloudTeacher();});
+  window.addEventListener('storage',e=>{if(e.key===autonomyKey)clearTeacherStudyFeedback();if(e.key==='zeref.turnTeacher.v1'||e.key==='zeref.providers.v1'||e.key==='zeref.providerKeys.v1'||e.key==='zeref.turnTeacherSensors.v1'){clearTeacherStudyFeedback();void paintCloudTeacher();}});
   // Last selected native mouth remains unchanged; no model loads here.
   if(cloudTurnConfigured())void paintCloudTeacher();
   async function collectCloudTeacher(text,turnOptions) {
@@ -2211,9 +2219,14 @@
             liveStudyPlan.teacherCandidateHash=cloudTeacher.memoryHash;
             liveStudyPlan.optionalTeacherStudy=!liveSignals.needsStudy&&!liveCorrection;
             if(liveStudyPlan.optionalTeacherStudy){
-              teacherStudyChoice=live.chooseTeacherStudy({enabled:teacherStudyEnabled(),candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,checkpointStep:step,tick:physicsSnapshot?.tick});
+              teacherStudyChoice=live.chooseTeacherStudy({enabled:teacherStudyEnabled(),candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,checkpointStep:step,tick:physicsSnapshot?.tick,providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,intent:liveStudyPlan.intent,clueKept:!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'),priorFeedback:lastTeacherStudyFeedback});
+              // One recent matching feedback receipt may inform one choice, not a permanent score.
+              if(teacherStudyChoice?.feedback?.priorStudyHash)lastTeacherStudyFeedback=null;
               if(teacherStudyChoice?.chosen==='study'){
                 liveStudyPlan.teacherStudyChoice=teacherStudyChoice;
+                liveStudyPlan.teacherProviderId=cloudTeacher.candidate?.providerId;
+                liveStudyPlan.teacherModel=cloudTeacher.candidate?.model;
+                liveStudyPlan.teacherFeedbackEpoch=teacherFeedbackEpoch;
                 liveStudyPlan.topic='teacher-supported topic practice';
               }else{
                 // A discretionary study may rest; corrections and other
@@ -2415,7 +2428,7 @@
         if (liveSignals?.repetitionReceipt) receiptLines.push('Intent ' + liveSignals.intent + ' · DERIVED lexical repetition check ' + JSON.stringify(liveSignals.repetitionReceipt) + ' · not a semantic pass score');
         if(privateBodyChoice)receiptLines.push('Private body choice · DERIVED from ESTIMATE · proposed '+privateBodyChoice.chosen+' · no action executed or raw feature values saved.');
         if(outerChoice) receiptLines.push('Outer choice (shadow, no action executed): '+outerChoice.chosen+' · top '+outerChoice.top.map(x=>x.action+' '+x.score.toFixed(3)).join(', ')+' · consolidation gate '+(outerChoice.gate===null?'ABSENT':outerChoice.gate.toFixed(3)));
-        if(teacherStudyChoice)receiptLines.push('Autonomous teacher choice: '+teacherStudyChoice.chosen+' · local study or rest only · selected, execution requires saved study receipt.');
+        if(teacherStudyChoice)receiptLines.push('Autonomous teacher choice: '+teacherStudyChoice.chosen+' · local study or rest only · selected, execution requires saved study receipt.'+(teacherStudyChoice.feedback?.priorStudyHash?' · prior saved study screening informs this choice; not proof of learning.':''));
         if (liveStudyPlan&&!visionTurn&&!liveCameraRequested) receiptLines.push('autonomous study eligible between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
       } catch { /* receipt only */ }
       if(liveSignals?.intent==='senses'){

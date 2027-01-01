@@ -195,3 +195,35 @@ const noteArgs={event:nativeNote,savedHash:'a'.repeat(64),enabled:true,visible:t
 assert.equal(studyNoteForDisplay(noteArgs),nativeNote.nativeRawCandidate);
 for(const patch of [{enabled:false},{visible:false},{savedHash:'bad'},{event:{...nativeNote,accepted:false}},{event:{...nativeNote,source:'cloud-teacher'}},{event:{...nativeNote,committed:true}},{event:{...nativeNote,nativeRawCandidate:'I am Zeref. Rawr.'}}])assert.equal(studyNoteForDisplay({...noteArgs,...patch}),null);
 console.log('Opt-in native study display is verbatim, local, saved and screened');
+
+const {bindTeacherStudyFeedback}=await import('../docs/zeref-brain/live-learning.mjs');
+const now=1000000, nativeStudy={source:'zeref-autonomous-study',trainingStatus:'candidate_not_trained',
+  committed:false,conditionCoreVerified:true,teacherCandidatePromptKept:true,accepted:false,
+  sourceTurnHash:'1'.repeat(64),teacherCandidateHash:'2'.repeat(64),intent:'general',nativeRawCandidate:'private fixture'};
+const bindArgs={event:nativeStudy,savedHash:'3'.repeat(64),checkpointStep:61104,providerId:'cloudflare',model:'test',now};
+const feedback=bindTeacherStudyFeedback(bindArgs);
+assert.equal(feedback.screenAccepted,false);
+assert.equal(feedback.studyHash,bindArgs.savedHash);
+assert.ok(!JSON.stringify(feedback).includes('private fixture'));
+for(const patch of [{savedHash:'bad'},{event:{...nativeStudy,teacherCandidatePromptKept:false}},{event:{...nativeStudy,conditionCoreVerified:false}},{event:{...nativeStudy,committed:true}},{event:{...nativeStudy,accepted:null}}])assert.equal(bindTeacherStudyFeedback({...bindArgs,...patch}),null);
+const choiceArgs={enabled:true,candidateHash:'4'.repeat(64),turnHash:'8'.repeat(64),checkpointStep:61104,providerId:'cloudflare',model:'test',intent:'general',clueKept:true,now:now+100};
+const control=chooseTeacherStudy(choiceArgs);
+const received=chooseTeacherStudy({...choiceArgs,priorFeedback:feedback});
+const passed=chooseTeacherStudy({...choiceArgs,priorFeedback:{...feedback,screenAccepted:true}});
+const displaced=chooseTeacherStudy({...choiceArgs,clueKept:false});
+const studyP=x=>x.top.find(y=>y.action==='study').p;
+assert.ok(studyP(received)>studyP(control));
+assert.ok(studyP(displaced)>studyP(control));
+assert.equal(studyP(passed),studyP(control));
+assert.equal(received.feedback.priorStudyHash,feedback.studyHash);
+assert.equal(received.feedback.deliveryAndScreenErrorProxy,.5);
+assert.equal(received.feedback.semanticAccuracy,null);
+assert.equal(received.feedback.weightsChanged,false);
+assert.equal(received.feedback.externalRequests,0);
+assert.equal(received.executed,false);
+for(const patch of [{model:'different'},{providerId:'other'},{intent:'why'},{checkpointStep:61105},{now:now+300001},{now:now-1},{turnHash:feedback.sourceTurnHash}]){
+  const stale=chooseTeacherStudy({...choiceArgs,priorFeedback:feedback,...patch});
+  assert.equal(stale.feedback.priorStudyHash,null);
+}
+assert.equal(chooseTeacherStudy({...choiceArgs,enabled:false,priorFeedback:feedback}),null);
+console.log(JSON.stringify({schema:'zeref-teacher-study-feedback/v1',control:studyP(control),screenMiss:studyP(received),clueDisplaced:studyP(displaced),screenPass:studyP(passed),samePinAndProvider:true,semanticAccuracy:null,extraRequests:0}));
