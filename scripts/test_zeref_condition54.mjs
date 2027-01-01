@@ -447,8 +447,8 @@ console.log('Zeref browser condition54 tensor test passed: HER54 DERIVED masked 
      const imports=Array.from(read(path).matchAll(/her54-runtime-host\.mjs\?v=[\w-]+/g),m=>m[0]);
      assert.ok(imports.length>0&&imports.every(x=>x===host),path+' uses one exact HER54 host');
    }
-   const provider='onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor2';
-   for(const path of ['../docs/chat.js','../docs/boot-guard.js','../docs/onyxx-models.mjs']){
+   const provider='onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor3';
+   for(const path of ['../docs/chat.js','../docs/boot-guard.js','../docs/onyxx-models.mjs','../docs/call-world.mjs','../docs/zeref-bio/cloud-vision-teacher.mjs']){
      const imports=Array.from(read(path).matchAll(/onyxx-providers\.mjs\?v=[\w-]+/g),m=>m[0]);
      assert.ok(imports.length>0&&imports.every(x=>x===provider),path+' uses one exact provider');
    }
