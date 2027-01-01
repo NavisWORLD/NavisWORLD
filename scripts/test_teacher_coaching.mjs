@@ -14,8 +14,8 @@ assert.equal(coachingCard({question:'What do you see?',vision}).clue,vision.desc
 class Elem{constructor(tag){this.tag=tag;this.children=[];this.attrs={};}append(...nodes){this.children.push(...nodes);}setAttribute(k,v){this.attrs[k]=v;}set innerHTML(_){throw Error('never use HTML from teacher');}}
 const root=new Elem('div');const doc={createElement:tag=>new Elem(tag)};
 const result=mountCoachingCard(doc,root,{question:'What do you see?',teacher,kept:true});
-assert.equal(result.open,true);assert.equal(root.children.length,1);const body=result.children[1];assert.equal(body.children[0].textContent,teacher.candidate.candidate);assert.equal(body.children.at(-1).attrs['data-permissions-open'],'');assert.equal(body.children.at(-1).type,'button');
-assert.equal(mountCoachingCard(doc,root,{question:'What is fruit?',teacher,kept:true}).open,true);
-assert.equal(mountCoachingCard(doc,root,{question:'What do you see?',vision}).open,true);
+assert.equal(result.open,false);assert.equal(root.children.length,1);const body=result.children[1];assert.equal(body.children[0].textContent,teacher.candidate.candidate);assert.equal(body.children.at(-1).attrs['data-permissions-open'],'');assert.equal(body.children.at(-1).type,'button');
+assert.equal(mountCoachingCard(doc,root,{question:'What is fruit?',teacher,kept:true}).open,false);
+assert.equal(mountCoachingCard(doc,root,{question:'What do you see?',vision}).open,false);
 assert.equal(mountCoachingCard(doc,root,{question:'Hello'}),null);
 console.log('Teacher coaching: source distinction, evidence limits, explicit permission shortcut, safe text only');

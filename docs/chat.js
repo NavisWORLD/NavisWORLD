@@ -2396,7 +2396,7 @@
       // camera permission, memory write, or training claim from this display-only path.
       if(!document.hidden&&!window.__zerefPrivateDeletionActive){
         try{
-          const coach=await import('./zeref-brain/teacher-coaching.mjs?v=2');
+          const coach=await import('./zeref-brain/teacher-coaching.mjs?v=3');
           const input={question:text,teacher:cloudTeacher,vision:turnOptions.cloudVision,
             localVision:!!turnOptions.localVision,kept:!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')};
           const card=coach.mountCoachingCard(document,b,input);

@@ -31,7 +31,8 @@ export function mountCoachingCard(document,bubble,input){
   if(card.camera){const hint=document.createElement('p');hint.textContent=card.cameraHint;body.append(hint);
     const button=document.createElement('button');button.type='button';button.textContent='Open camera teaching';button.setAttribute('data-permissions-open','');body.append(button);}
   section.append(body);bubble.append(section);
-  // Show the current teacher answer immediately; the user can collapse it.
-  section.open=true;
+  // Keep the native conversation clean. The teacher remains active;
+  // this is only a presentation preference and never changes learning.
+  section.open=false;
   return section;
 }

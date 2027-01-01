@@ -73,7 +73,10 @@ try:
   reply=page.locator('#call-line').text_content()
   spoken=page.evaluate('callTestSpoken.slice()')
   assert norm(''.join(spoken))==norm(reply),(spoken,reply)
-  wait("document.getElementById('call-teacher').querySelector('details[open]')!==null")
+  wait("document.getElementById('call-teacher').querySelector('details')!==null")
+  assert not page.locator('#call-teacher details').evaluate('(e)=>e.open')
+  assert not page.locator('#call-teacher').get_by_text(teacher_text,exact=True).is_visible()
+  page.locator('#call-teacher summary').click()
   assert page.locator('#call-teacher').get_by_text(teacher_text,exact=True).is_visible()
   assert 'Teacher answer' in page.locator('#call-teacher summary').text_content()
   assert len(teacher_posts)==1 and teacher_text not in ''.join(spoken),teacher_posts
