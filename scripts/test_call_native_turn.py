@@ -86,6 +86,7 @@ try:
   assert page.locator('#log .msg.him').count()>=1
   receipt=page.locator('#log .msg.him').first.locator('details.receipt-details:not(.zeref-teacher-coaching)').text_content()
   assert 'opted-in Call mic window' in receipt and 'durable matrix writes 1' in receipt,receipt
+  assert 'Browser turn timing (ms, monotonic;' in receipt and 'nativeFirstPieceMs ' in receipt and 'turnToVisibleMs ' in receipt,receipt
   assert page.evaluate('performance.timeOrigin')==origin
   # Second turn tests typed fallback and per-call voice mute, not a fake answer.
   page.click('#moon-settings');page.click('#call-voice');page.click('#moon-settings')
@@ -103,7 +104,7 @@ try:
   wait(f"document.querySelectorAll('#log .msg.him details').length>{count} && !window.__zerefPeakBusy")
   talk=page.locator('#log .msg.him').last
   talkReceipt=talk.locator('details.receipt-details:not(.zeref-teacher-coaching)').text_content()
-  assert 'durable matrix writes 1' in talkReceipt and page.evaluate('window.__zerefDeviceRuntimeStatus().route')=='native'
+  assert 'turnToVisibleMs ' in talkReceipt and 'contextPackMs ' in talkReceipt and 'durable matrix writes 1' in talkReceipt and page.evaluate('window.__zerefDeviceRuntimeStatus().route')=='native'
   assert page.evaluate('performance.timeOrigin')==origin
   print('CALL_NATIVE_PROOF',json.dumps({'environment':'Chromium iPhone-sized; simulated recognition/synthesis callbacks and fake microphone; actual native graph','talkReply':talk.locator('.text').text_content(),'talkDurableWrites':1,'nativeReply':reply,'spokenSegments':spoken,'micGrounding':True,'durableWrite':1,'secondTurnTyped':True,'talkDraftPreserved':True,'refreshes':0,'physicalIPhone':False}),flush=True)
   browser.close()

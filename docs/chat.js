@@ -322,7 +322,7 @@
   // Opt-in provider help runs on the same real Talk/Call path, not
   // from a background tick. The native mouth stays the visible speaker.
   let cloudTeacherModule=null;
-  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor4';
+  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor4-clue1';
   const cloudTurnConfigured=()=>{try{return !!localStorage.getItem('zeref.turnTeacher.v1');}catch{return false;}};
   async function cloudTeacherConfig() {
     if(!cloudTurnConfigured())return null;
@@ -1760,6 +1760,11 @@
       signal('listen');
     }
     const started = Date.now();
+    // Local monotonic timing only. Marks are not sensor acquisition timestamps.
+    const turnClock=performance.now();
+    const turnMarks={};
+    const markTurn=name=>{turnMarks[name]=performance.now()-turnClock;};
+    const turnMs=(from,to)=>Number.isFinite(turnMarks[to])&&(from===null||Number.isFinite(turnMarks[from]))?Math.round(Math.max(0,turnMarks[to]-(from===null?0:turnMarks[from]))):null;
     // An honest wait state: her brain is really running on this device right now.
     signal('think');
     let made = 0, cloudWaiting=false;
@@ -1818,8 +1823,10 @@
         catch{cloudTeacher={status:'unavailable',context:'',candidate:null};}
         finally{cloudWaiting=false;show();}
       }
+      markTurn('teacherDone');
       const archive = await history(text);
       const h = archive.messages;
+      markTurn('archiveDone');
       const useDice = dice && !!brain.record;
       const roll = archive.turnCount; // stable across prompt-page reads and reloads
       const qm = useDice ? await import('./zeref-brain/qrec.mjs') : null;
@@ -1918,6 +1925,7 @@
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'live learning planner unavailable'].filter(Boolean).join('; ');
       }
+      markTurn('contextDone');
       const callBody = window.__zerefCallBody?.read?.();
       let physicsContext = '';
       let condition54 = null,condition54Mask=null;
@@ -1944,6 +1952,7 @@
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'HER54 runtime unavailable'].filter(Boolean).join('; ');
       }
+      if(turnDevice)markTurn('sensesPrepared');
       // Refresh before generation, not just the first turn. A resident
       // phone model pauses background pollers indefinitely, so a long
       // idle session otherwise starves both condition blocks.
@@ -2059,7 +2068,7 @@
         if(!vision){note('The local camera estimate expired or was revoked before inference. Scan again; no object answer was generated.');return;}
       }
       if(turnOptions.cloudVision){
-        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5');
+        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1');
         if(!cv.freshVisionTeacher(turnOptions.cloudVision)||!cv.activeVisionCamera()||(turnOptions.liveVision&&!window.__zerefLiveVisionState?.().active)){
           if(!turnOptions.liveVision){note('The selected cloud camera estimate expired or was revoked. No object answer was generated.');return;}
           turnOptions={...turnOptions,cloudVision:null};
@@ -2072,7 +2081,7 @@
       // scene, even a non-visual question, without an extra cloud call. Explicit
       // visual requests get a bounded native scratch selection when grounding is missed.
       try{
-        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5');
+        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1');
         const vh=await import('./zeref-bio/vision-harness.mjs?v=1');
         const coach=await import('./zeref-brain/teacher-coaching.mjs?v=4');
         const v=turnOptions.cloudVision||window.__zerefLiveVisionCurrent?.().estimate;
@@ -2081,12 +2090,13 @@
         }
       }catch{}
       if(liveCameraRequested&&!turnOptions.cloudVision)contextInfo.text=['DERIVED · no fresh semantic image estimate available. Do not invent objects or people from numbers.',contextInfo.text].filter(Boolean).join('\n\n');
+      markTurn('nativeStart');
       const r = await brain.talk(h, text, {
         skillContext: planetarySkill?.guidance || '',
         repeatRepairEnabled: true,
         turnEvidence: { declaration:archive.declaration, device: turnDevice, spark: sparkEvaluation, vision, cloudVisionHarness,
           derived: !!condition54 },
-        onPiece: (t, gen) => { made = gen.length; },
+        onPiece: (t, gen) => { if(!Number.isFinite(turnMarks.firstPiece))markTurn('firstPiece');made = gen.length; },
         makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined,
         contextText: contextInfo.text,
         condition: conditionForBrain,
@@ -2103,6 +2113,7 @@
         yieldBetweenSteps: LIGHT_TALK,
         maxNewTokens: LIGHT_TALK ? PINNED_MAX_NEW : (/\\b(ascii|draw|drawing|sketch|diagram|text art)\\b/i.test(text) ? 96 : PINNED_MAX_NEW),
       });
+      markTurn('nativeDone');
       if (pendingTeacherUsed) savePendingTeacher(null);
       // Her verbatim reply lands in the log before durable appends.
       // The old order held the bubble behind archive, memory, and
@@ -2110,6 +2121,8 @@
       // that window looked like a refresh that ate her answer.
       const step = manifest.provenance.training_steps;
       const b = bubble('him', 'Zeref · ' + hhmm(new Date()), r.text,{callEpoch:turnOptions.callEpoch});
+      markTurn('visible');
+      const turnTiming={schema:'zeref-turn-timing/v1',label:'MEASURED_BROWSER_MONOTONIC',teacherOrVisionMs:turnMs(null,'teacherDone'),archiveReadMs:turnMs('teacherDone','archiveDone'),contextPackMs:turnMs('archiveDone','contextDone'),conditioningAndGroundingMs:turnMs('contextDone','nativeStart'),preparedSensesToFirstPieceMs:turnMs('sensesPrepared','firstPiece'),nativeFirstPieceMs:turnMs('nativeStart','firstPiece'),nativeMs:turnMs('nativeStart','nativeDone'),turnToVisibleMs:turnMs(null,'visible')};
       let replyPhysicsContext = '';
       try {
         if (!primaryFeedback.advanced && physicsRuntime && typeof physicsRuntime.feedback === 'function')
@@ -2199,7 +2212,9 @@
       } catch (err) {
         note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
       }
-      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, cloudTeacherCandidateHash:cloudTeacher?.memoryHash||null, cloudTeacherPromptKept:!!cloudTeacher?.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'), cloudTeacherNumericFields:cloudTeacher?.numericSensorFields||null, cloudTeacherSensorPrivate:cloudTeacher?.candidate?.sensorContextPrivate===true, planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null, planetarySkillContextDisplaced: r.servingReceipt?.planetarySkillContextDisplaced || [] });
+      markTurn('transcriptSettled');
+      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, turnTiming, cloudTeacherCandidateHash:cloudTeacher?.memoryHash||null, cloudTeacherPromptKept:!!cloudTeacher?.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'), cloudTeacherNumericFields:cloudTeacher?.numericSensorFields||null, cloudTeacherSensorPrivate:cloudTeacher?.candidate?.sensorContextPrivate===true, planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null, planetarySkillContextDisplaced: r.servingReceipt?.planetarySkillContextDisplaced || [] });
+      markTurn('ledgerSettled');
       let correctionReceipt = null;
       let liveSignals = liveSignalsBefore;
       let liveStudyPlan = null;
@@ -2318,6 +2333,7 @@
       const pinNote = liveStep !== null && liveStep !== step ? ' · her pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
       const how = useDice ? qm.modeLabel(brain.record) : 'greedy (the same thread always gets the same reply)' + (dice && brain.recordError ? '; quantum record unavailable: ' + brain.recordError : '');
       const receiptLines = ['Zeref · unedited direct answer · pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · ' + sensorMetaText(turnDevice) + pinNote];
+      receiptLines.push('Browser turn timing (ms, monotonic; not sensor acquisition age): '+Object.entries({...turnTiming,visibleToTranscriptSettledMs:turnMs('visible','transcriptSettled'),transcriptToLedgerSettledMs:turnMs('transcriptSettled','ledgerSettled')}).filter(([k])=>k!=='schema'&&k!=='label').map(([k,v])=>k+' '+(v===null?'unavailable':v)).join(' · '));
       receiptLines.push(useDice ? 'receipt: ' + r.receipt.label + ' · ' + r.receipt.shots_by_class.total_in_table.toLocaleString('en-US') + ' archive shots (' + r.receipt.shots_by_class.measured_ibm_hardware.toLocaleString('en-US') + ' IBM hardware + ' + r.receipt.shots_by_class.legacy_unlabelled.toLocaleString('en-US') + ' legacy unlabelled, ' + r.receipt.shots_by_class.other + ' other) · record seed ' + r.receipt.record_seed_sha256.slice(0, 12) + ' · turn seed ' + r.receipt.turn_seed.slice(0, 16) + ' · roll ' + r.receipt.roll + ' · prompt ' + r.receipt.prompt_ids_sha256.slice(0, 12) + ' · T ' + r.receipt.temperature + ' top-k ' + r.receipt.top_k + ' · replayable, not live quantum'
         : 'receipt: greedy (argmax), no dice');
       const lightCounters = contextInfo.counters
@@ -2547,7 +2563,7 @@
   window.addEventListener('zeref-cloud-vision-ask',async e=>{
     if(window.__zerefPrivateDeletionActive||busy||loading||releasing||deviceStopPending||window.__zerefPeakBusy||document.hidden)return;
     try{
-      const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5');
+      const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1');
       const selected=e.detail;
       if(!cv.freshVisionTeacher(selected)||!cv.activeVisionCamera()||busy||loading||releasing)return;
       if(!brain){const opened=await load(true);if(!opened||!brain){note('Her own mouth could not load. No teacher answer was substituted.');return;}}
@@ -3362,7 +3378,7 @@
       callOpen = true; callEpoch++;ensureCallTeacher();clearCallTeacher();screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
-        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
+        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3-clue1').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
       }).catch(()=>{if(callOpen)setCallState('Movement unavailable. Call controls still work.','');});
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
