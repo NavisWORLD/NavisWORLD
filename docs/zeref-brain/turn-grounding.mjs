@@ -1,3 +1,4 @@
+import { visionGrounding } from '../zeref-bio/vision-harness.mjs?v=1';
 import { selectedVisionGrounding } from '../zeref-bio/vision-evidence.mjs?v=1';
 import { classifyTalkIntent } from './talk-intent.mjs?v=senses2-focus1';
 // Local, bounded evidence for the last system message in the trained Talk
@@ -63,12 +64,13 @@ export function sensorObservations(device, text, hasObjectEstimate=false) {
   return { facts, sources };
 }
 
-export function turnGrounding(history, text, { device, spark, derived, declaration, vision } = {}) {
+export function turnGrounding(history, text, { device, spark, derived, declaration, vision, cloudVisionHarness } = {}) {
   const facts = [], sources = [];
   const object=selectedVisionGrounding(vision,text);
   if(object){facts.push(object.fact);sources.push(object.source);}
+  const cloud=visionGrounding(cloudVisionHarness);if(cloud){facts.push(cloud.fact);sources.push(cloud.source);}
   if (classifyTalkIntent(text) === 'senses' || ambientAsked(text) || implicitVisualAsked(text) || /\b(?:sense[sd]?|sensing|sensors?|measure[ds]?|simulated|derived|light|sound)\b/i.test(text)) {
-    const observed = sensorObservations(device, text, !!object);
+    const observed = sensorObservations(device, text, !!object||!!cloud);
     facts.push(...observed.facts); sources.push(...observed.sources);
     if (spark?.applied === true && spark.status === 'fresh') {
       if (spark.mask36?.slice(0, 24).some(Boolean)) {

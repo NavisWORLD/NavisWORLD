@@ -16,8 +16,8 @@
 // quantum-record dice (qrec.mjs, sha256 over RECORDED IBM shot records; default since Cory's 2026-11-21 7:00 PM CT
 // decision). There is no unseeded randomness anywhere: with the same thread and the same receipt, a reply replays exactly.
 import { allocateContextText, CONTEXT_CHAR_BUDGET } from './context-budget.mjs?v=payload1';
-import { selectRepeatRepair, repeatRepairPick } from './talk-intent.mjs?v=senses2-focus1';
-import { turnGrounding } from './turn-grounding.mjs?v=senses2-focus1-sourceage1-vision1';
+import { selectRepeatRepair, repeatRepairPick } from './talk-intent.mjs?v=senses2-focus1-harness1';
+import { turnGrounding } from './turn-grounding.mjs?v=senses2-focus1-sourceage1-vision1-harness1';
 import { foldConversation } from './folded-continuity.mjs?v=fold3';
 import {
   resolveConditioningSpec, sparkColumnsNote, stepColumnsNote,
@@ -666,6 +666,7 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
   let scratchAccounting = null;
   const repair = await selectRepeatRepair(primary, {
     decode: (ids) => tokenizer.decode(ids), history, text, enabled: repeatRepairEnabled,
+    cloudVisionHarness: assembled.groundingSources.includes('ESTIMATE private cloud camera observation') ? opts.turnEvidence?.cloudVisionHarness : null,
     generateScratch: async () => {
       const candidate = await generate(ort, session, dims, promptIds, {
         ...opts, maxNewTokens, conditionProvider: null, condition54Provider: null,
