@@ -2390,6 +2390,15 @@
       document.dispatchEvent(new CustomEvent('zeref-live-turn-measurement',{detail:{pin:step,adaptive:r.adaptiveState,condition:avatarCond}}));
       if (kept) receiptLines.push(kept.slice(3));
       b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts'+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?' · object estimate':'')+(turnDevice?.sight?' · camera':'')+(turnDevice?.sound?' · mic':'')+(cloudTeacher?.context&&serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')?' · teacher context':''), receiptLines));
+      // Surface the actual source-labelled clue, not another speaker. No extra teacher request,
+      // camera permission, memory write, or training claim from this display-only path.
+      if(!document.hidden&&!window.__zerefPrivateDeletionActive){
+        try{
+          const coach=await import('./zeref-brain/teacher-coaching.mjs?v=1');
+          coach.mountCoachingCard(document,b,{question:text,teacher:cloudTeacher,vision:turnOptions.cloudVision,
+            localVision:!!turnOptions.localVision,kept:!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')});
+        }catch{/* optional coaching display cannot affect the native response */}
+      }
       if (liveStudyPlan&&!visionTurn) scheduleAutonomousStudy(liveStudyPlan, b);
       if (r.text.trim() === '') note('She produced no words this turn (an empty reply). Nothing was put in her place.');
       signal('reply');
