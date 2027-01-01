@@ -492,6 +492,7 @@
     if (cls.indexOf('him') === 0 && meta.indexOf('Zeref') === 0 && text) { try { window.dispatchEvent(new CustomEvent('zeref-reply', { detail: { text: text, primary: cls === 'him', callEpoch: replyInfo.callEpoch ?? null } })); } catch (e) { /* voice is optional */ } }
     return d;
   }
+  function ensureCallTeacher(){if($('call-teacher'))return;const line=$('call-line');if(!line)return;const target=document.createElement('div');target.id='call-teacher';target.setAttribute('aria-live','polite');target.hidden=true;line.after(target);}
   function clearCallTeacher(){const target=$('call-teacher');if(target){target.replaceChildren();target.hidden=true;}}
   function note(text) {
     const d = document.createElement('div'); d.className = 'err'; d.textContent = text; log.append(d); foldLog();
@@ -3262,7 +3263,7 @@
     var openBtn = $('call-open'), screen = $('call-screen'), endBtn = $('call-end');
     if (openBtn && screen) openBtn.addEventListener('click', function () {
       window.__zerefOpenSection?.('talk', false);
-      callOpen = true; callEpoch++;clearCallTeacher();screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
+      callOpen = true; callEpoch++;ensureCallTeacher();clearCallTeacher();screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
         return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
