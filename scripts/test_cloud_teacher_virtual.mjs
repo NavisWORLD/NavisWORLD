@@ -12,7 +12,8 @@ function fixture(){
 }
 test('opt-in only, fixed simulated geometry, ordinary teacher single request without raw sensors',async()=>{
  disableVirtualTeacher();const f=fixture();
- assert.equal(await assistVirtualTeacher(f.options()),null);assert.equal(f.attempts,0);
+ let sceneReads=0;
+ assert.equal(await assistVirtualTeacher({...f.options(),readScene:()=>{sceneReads++;return packet;}}),null);assert.equal(f.attempts,0);assert.equal(sceneReads,0);
  assert.equal(enableVirtualTeacher(active),true);
  const r=await assistVirtualTeacher(f.options());assert.equal(f.attempts,1);assert.equal(f.sent,1);
  assert.equal(r.contextMode,'current-simulated-virtual-scene');assert.equal(r.virtualGeometry.label,'SIMULATED');
@@ -25,7 +26,8 @@ test('opt-in only, fixed simulated geometry, ordinary teacher single request wit
 });
 test('not virtual, invalid scene, missing consent, recovered and expired selection never send',async()=>{
  disableVirtualTeacher();const f=fixture();enableVirtualTeacher(active);
- assert.equal(await assistVirtualTeacher({...f.options(),question:'Tell me a joke'}),null);
+ let unrelatedReads=0;
+ assert.equal(await assistVirtualTeacher({...f.options(),question:'Tell me a joke',readScene:()=>{unrelatedReads++;return packet;}}),null);assert.equal(unrelatedReads,0);
  assert.equal(await assistVirtualTeacher({...f.options(),question:'Where are you? password here'}),null);
  assert.equal(await assistVirtualTeacher({...f.options(),turnOptions:{turnId:'fixture',recovered:true}}),null);
  f.setScene({outcome:{...packet.outcome,x:NaN}});assert.equal(await assistVirtualTeacher(f.options()),null);
