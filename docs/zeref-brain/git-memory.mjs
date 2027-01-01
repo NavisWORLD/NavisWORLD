@@ -111,6 +111,10 @@ async function appendOne({ type, content, metadata = {}, sessionKey = IDENTITY }
           writeTx.abort();
           return;
         }
+        if(type==='pocket_visit'){
+          if(globalThis.__zerefPrivateDeletionActive){writeTx.abort();return;}
+          writeTx.objectStore(META).put({key:'pocket-v3',hash});
+        }
         writeTx.objectStore(EVENTS).add({ ...event, hash });
         writeTx.objectStore(META).put({ key: 'head', hash, sequence });
       };
@@ -470,7 +474,10 @@ export async function importGitMemoryBundle(text) {
     const tx = db.transaction([EVENTS, META], 'readwrite');
     const done = txDone(tx);
     const store = tx.objectStore(EVENTS);
-    for (const event of missing) store.add(event);
+    for (const event of missing) {
+      store.add(event);
+      if(event.type==='pocket_visit')tx.objectStore(META).put({key:'pocket-v3',hash:event.hash});
+    }
     tx.objectStore(META).put({ key: 'head', hash: importedCheck.head, sequence: rows.length });
     await done;
     return { imported: missing.length, total: rows.length, head: importedCheck.head };
@@ -503,4 +510,25 @@ if (typeof window !== 'undefined') {
     retrieveBounded: retrieveMemoryContextBounded,
     downloadBundle: downloadGitMemoryBundle,
   };
+}
+
+// Local-only O(1) index into the same append-only ledger, erased with it.
+export async function latestPocketVisit(){
+ const db=await openDB();
+ try {
+   const tx=db.transaction([META,EVENTS],'readonly');
+   const row=await new Promise((resolve,reject)=>{
+     const q=tx.objectStore(META).get('pocket-v3');
+     tx.onabort=()=>reject(tx.error);
+     q.onsuccess=()=>{
+       if(!q.result)return resolve(null);
+       const e=tx.objectStore(EVENTS).get(q.result.hash);
+       e.onsuccess=()=>resolve(e.result);
+     };
+   });
+   if(row?.type!=='pocket_visit')return null;
+   const {hash,...event}=row;
+   if(hash!==await sha256(event))return null;
+   return JSON.parse(event.content);
+ }finally{db.close()}
 }

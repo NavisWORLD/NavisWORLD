@@ -1,6 +1,6 @@
 // A read-only projection of the local body policy onto safe Talk ledges.
 // Only the message gutter is in bounds. Never traverse the page over text.
-import { choose, initial } from './zeref-brain/body.mjs?v=valley2';
+import { choose, initial } from './zeref-brain/body.mjs?v=pocket3';
 
 const $ = (id) => document.getElementById(id);
 const log = $('log'),
@@ -42,6 +42,7 @@ const allowed = () =>
   !document.hidden &&
   !window.__zerefPeakBusy &&
   !window.__zerefSafeMode &&
+  !window.__zerefLocalModel?.active &&
   $('call-screen').hidden &&
   !document.querySelector('dialog[open]') &&
   log.clientHeight > 0;
@@ -77,6 +78,19 @@ function landing(bubble) {
   for (const dx of [0, size / 2, size])
     for (const dy of [0, size * 0.55, (size * 139) / 128 + 6])
       if (document.elementFromPoint(x + dx, top + dy) !== log) return null;
+  // Also keep the full hop envelope clear of controls in clipped disclosure panels.
+  for (const control of document.querySelectorAll('button,textarea,summary,input,select,[role=button]')) {
+    const b = control.getBoundingClientRect();
+    if (
+      b.width &&
+      b.height &&
+      b.right > x - 2 &&
+      b.left < x + size + 2 &&
+      b.bottom > top - 2 &&
+      b.top < top + (size * 139) / 128 + 8
+    )
+      return null;
+  }
   return { bubble, left, size, offset: top - r.top + 6 };
 }
 function visit(second = false) {

@@ -120,10 +120,10 @@ export function choose(s, input = {}) {
     run: 0.2 + s.energy * 0.18,
     jump: s.contact ? 0.78 : 0.23,
     sit: 0.21,
-    rest: t?.kind === 'bed' && near ? 4 : tired ? 3 : 0.11,
+    rest: t?.kind === 'bed' && near ? 4 : tired ? 3 : 0.11 + 0.28 * clamp(input.weather ?? 0),
     approach: t && !near ? 2.6 : null,
     retreat: s.contact || s.boundary ? 0.95 : null,
-    investigate: free ? 0.47 : null,
+    investigate: free ? 0.47 + (input.discovery ? 0.16 : 0) : null,
     play: t?.kind === 'toy' && near ? 3 : null,
     wave: t?.kind === 'home' && near ? 3 : free ? 0.15 : null,
     listen: phase === 'listen' ? 6 : senses.mic > 0.12 ? 1.7 : null,
@@ -254,8 +254,17 @@ export function advance(prev, input = {}) {
   s.vx = 0.52 * s.vx + 0.48 * velocity(dx);
   s.vy = 0.52 * s.vy + 0.48 * velocity(dy);
   const dt = speed ? Math.min(0.1, range / Math.max(0.001, Math.hypot(s.vx, s.vy))) : 0.1;
-  const x = s.x + s.vx * dt,
-    y = s.y + s.vy * dt;
+  const proposed = input.airborne ? { x: s.x, y: s.y } : input.ground?.(s.x + s.vx * dt, s.y + s.vy * dt);
+  const x = proposed?.x ?? s.x + s.vx * dt,
+    y = proposed?.y ?? s.y + s.vy * dt;
+  if (input.airborne) {
+    s.vx = s.vy = 0;
+    s.privateAction = true;
+  }
+  if (proposed?.contact) {
+    s.vx = (x - prev.x) / dt;
+    s.vy = (y - prev.y) / dt;
+  }
   s.x = clamp(x);
   s.y = clamp(y);
   s.dx = s.x - prev.x;
@@ -265,15 +274,17 @@ export function advance(prev, input = {}) {
   if (y !== s.y) s.vy = 0;
   s.z = a === 'jump' ? Math.max(0, 4 * (s.elapsed / duration) * (1 - s.elapsed / duration)) : 0;
   s.contact =
-    s.z > 0
+    s.z > 0 || input.airborne
       ? null
       : s.boundary
         ? 'edge'
-        : s.target && dist(s, s.target) < 0.105
-          ? s.target.kind
-          : stones.some((p) => dist(s, p) < 0.095)
-            ? 'crystal'
-            : null;
+        : proposed?.contact
+          ? proposed.contact
+          : s.target && dist(s, s.target) < 0.105
+            ? s.target.kind
+            : stones.some((p) => dist(s, p) < 0.095)
+              ? 'crystal'
+              : null;
   if (a === 'approach' && s.contact === s.target?.kind) s.remaining = 0;
   s.blocked ||= s.boundary;
   s.touched ||= !!s.contact && !s.boundary;

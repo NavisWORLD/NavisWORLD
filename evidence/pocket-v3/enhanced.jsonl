@@ -1,0 +1,2 @@
+{"size": [1190, 740], "browser": "158.0.8127.0", "backend": "WebGL2", "software": true, "peakReleased": true, "refreshes": 0, "maxSampledHeap": 15293660, "ms": 23844, "draws": 2, "callbackSamples": 100}
+{"size": [390, 844], "browser": "158.0.8127.0", "backend": "WebGPU", "software": true, "peakReleased": true, "refreshes": 0, "maxSampledHeap": 15435776, "ms": 47961, "draws": 44, "callbackSamples": 100}

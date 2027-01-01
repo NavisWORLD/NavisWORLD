@@ -515,3 +515,103 @@
     bottom: var(--keyboard, 0px);
   }
 }
+/* The camera surface owns only pixels. All interaction stays in Call. */
+#moon-scene[data-rig] :is(#moon-actor, .moon-rock) {
+  display: none;
+}
+#call-screen:has(#island-name:not([hidden])) .moon-head {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  filter: drop-shadow(0 1px 5px #100d31);
+}
+#call-screen:has(#island-name:not([hidden])) .moon-head h2 {
+  font-size: 22px;
+  letter-spacing: 0.07em;
+}
+#call-screen:has(#island-name:not([hidden])) .moon-captions {
+  background: #10102bdd;
+  box-shadow: 0 4px 30px #0d102644;
+}
+#island-name {
+  pointer-events: auto;
+  cursor: pointer;
+  font:
+    500 17px/1.3 Georgia,
+    serif;
+  color: #fff7dc;
+  background: #0b102cba;
+  border: 1px solid #fae1b968;
+  padding: 8px 18px;
+  border-radius: 24px;
+  min-height: 44px;
+  margin: 4px 0;
+}
+#island-name:before {
+  content: '✧';
+  padding-right: 9px;
+  color: #ffd198;
+}
+#island-name:after {
+  content: '⌄';
+  padding-left: 10px;
+}
+#routes {
+  border: 1px solid #9c84ea66;
+  border-radius: 16px;
+  margin: 10px 0;
+  padding: 10px;
+}
+#routes legend {
+  color: #ffdda9;
+}
+#routes button {
+  margin: 2px;
+}
+#trail {
+  font-size: 13px;
+  line-height: 1.4;
+}
+#moon-scene[data-rig]:after {
+  display: block;
+  position: absolute;
+  content: '';
+  pointer-events: none;
+  inset: 0;
+  background: linear-gradient(#0708249c, transparent 24%, transparent 69%, #070924ec);
+  width: 100%;
+  height: 100%;
+  transform: none;
+  border: none;
+  filter: none;
+  box-shadow: none;
+  border-radius: 0;
+  aspect-ratio: auto;
+}
+@media (max-height: 520px) {
+  #call-screen:has(#island-name:not([hidden])) .moon-head {
+    align-items: start;
+    left: 12px;
+    transform: none;
+    width: auto;
+  }
+  #call-screen:has(#island-name:not([hidden])) .moon-head h2 {
+    display: none;
+  }
+}
+
+#moon-scene[data-region='1']:not([data-rig]) canvas {
+  filter: hue-rotate(-58deg);
+}
+#moon-scene[data-region='2']:not([data-rig]) canvas {
+  filter: hue-rotate(33deg) saturate(1.4);
+}
+#moon-scene[data-region='3']:not([data-rig]) canvas {
+  filter: hue-rotate(-26deg) brightness(1.12);
+}
+#moon-scene[data-region='4']:not([data-rig]) canvas {
+  filter: hue-rotate(91deg) brightness(1.28);
+}
+#moon-scene.in-flight #moon-toy {
+  visibility: hidden;
+}
