@@ -30,26 +30,30 @@ def exercise():
         assert page.locator("#destinations button").last.is_disabled()
         page.locator("#destinations button").nth(2).click()
         wait(
-            page, "window.__zerefCallBody.read()?.outcome.world?.to==='Amethyst Grotto'"
+            page,
+            "window.__zerefCallBody?.read()?.outcome.world?.to==='Amethyst Grotto'",
         )
         wait(
             page,
-            "window.__zerefCallBody.read()?.outcome.world?.place==='Amethyst Grotto'",
+            "window.__zerefCallBody?.read()?.outcome.world?.place==='Amethyst Grotto'",
         )
-        wait(page, "!!window.__zerefMicroContinuityReceipt?.last?.virtualBody?.world")
+        wait(
+            page,
+            "window.__zerefMicroContinuityReceipt?.last?.virtualBody?.world?.place==='Amethyst Grotto'",
+        )
         page.click("#island-name")
         page.click("#drop-star")
         page.touchscreen.tap(100, 475)
         wait(
             page,
-            "['approach','play'].includes(window.__zerefCallBody.read()?.outcome.action)",
+            "['approach','play'].includes(window.__zerefCallBody?.read()?.outcome.action)",
         )
         page.click("#call-end")
         assert page.input_value("#msg") == "Separate Talk draft"
         page.click("#call-open")
         wait(
             page,
-            "window.__zerefCallBody.read()?.outcome.world?.place==='Amethyst Grotto'",
+            "window.__zerefCallBody?.read()?.outcome.world?.place==='Amethyst Grotto'",
         )
         assert not page.locator("#moon-scene canvas").count()
         page.click("#call-end")
