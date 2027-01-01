@@ -303,7 +303,7 @@
     // numeric consent; this never requests camera/mic permission.
     if(active&&cloudTeacherModule.turnTeacherNumericSensorsEnabled(localStorage,active)&&!document.hidden){
       try{
-        if(!window.__onyxxPhysicsRuntime)await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1');
+        if(!window.__onyxxPhysicsRuntime)await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1-bodybio1');
         await window.__onyxxPhysicsRuntime?.prepareSenses?.();
       }catch{/* no fresh source means no numeric teacher context */}
     }
@@ -676,7 +676,7 @@
       const loaded = await Promise.all([
         import('./zeref-brain/spark-signal.mjs?v=direct1'),
         import('./zeref-brain/step-signal.mjs?v=step3-clock'),
-        import('./zeref-brain/conditioning.mjs?v=step1-prefill1c'),
+        import('./zeref-brain/conditioning.mjs?v=step1-prefill1c-mask1'),
       ]);
       sparkSignalModule = loaded[0];
       stepSignalModule = loaded[1];
@@ -1532,11 +1532,11 @@
           try{localStorage.setItem(m.PRIVATE_DELETE_EPOCH,crypto.randomUUID());}catch{}
           clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
           window.__zerefStopCallMedia?.('all');
-          const sender=await import('./onyxx-sender.mjs?v=senses3-bio-sourceage1');
+          const sender=await import('./onyxx-sender.mjs?v=senses3-bio-sourceage1-bodybio1');
           await sender.setLocalSense('sight',false);await sender.setLocalSense('sound',false);await sender.setLocalBio(false);
           const released=await window.__zerefStopDeviceModels();
           if(released.pending)throw Error('Model release not confirmed; close and reopen before trying again.');
-          const host=await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1');
+          const host=await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1-bodybio1');
           host.microContinuityClock.pause();
           for(let i=0;i<80&&host.microContinuityClock.status().inFlight;i++)await sleep(50);
           if(host.microContinuityClock.status().inFlight)throw Error('Local memory writer still active. No deletion attempted.');
@@ -1864,7 +1864,7 @@
       }
       const callBody = window.__zerefCallBody?.read?.();
       let physicsContext = '';
-      let condition54 = null;
+      let condition54 = null,condition54Mask=null;
       let physicsBefore = null;
       let physicsRuntime = null;
       let turnDevice = null;
@@ -1872,7 +1872,7 @@
         // The HER54 host is a small shared module. On iOS the guest shelf
         // (onyxx-models.mjs) loads only on a Models tab tap, so Talk must
         // load the host itself or the pinned brain gets no condition54.
-        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1');
+        if (!window.__onyxxPhysicsRuntime) await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1-bodybio1');
         physicsRuntime = window.__onyxxPhysicsRuntime || null;
         if (physicsRuntime && typeof physicsRuntime.snapshot === 'function') physicsBefore = physicsRuntime.snapshot();
         if (physicsRuntime && typeof physicsRuntime.prepareTurn === 'function') {
@@ -1880,6 +1880,7 @@
           turnDevice=physicsRuntime.turnSenses?.() || null;
           const physicsSnapshot = typeof physicsRuntime.snapshot === 'function' ? physicsRuntime.snapshot() : null;
           if (physicsSnapshot && Array.isArray(physicsSnapshot.state) && physicsSnapshot.state.length === 54) {
+            condition54Mask=physicsSnapshot.state.map(Number.isFinite);
             condition54 = physicsSnapshot.state.map((value) =>
               Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
           }
@@ -1906,23 +1907,23 @@
         ? brain.conditioning.dimensions
         : (manifest && manifest.conditioning && manifest.conditioning.dimensions === 62 ? 62 : 54);
       let frozenPrefill62 = null;
-      const assembleForBrain = (her54, capturePrefill = false) => {
+      const assembleForBrain = (her54, capturePrefill = false,her54Mask=null) => {
         if (!her54) return her54;
         if (sparkTurn.conditioningModule) {
           if (capturePrefill && conditionDimensions === 62) {
             frozenPrefill62 = sparkTurn.conditioningModule.capturePrefillCondition62({
-              her54, sparkEvaluation, stepEvaluation });
+              her54,her54Mask, sparkEvaluation, stepEvaluation });
             return frozenPrefill62.vector62.slice();
           }
           return sparkTurn.conditioningModule.assembleConditionVector({
-            dimensions: conditionDimensions, her54,
+            dimensions: conditionDimensions, her54,her54Mask,
             sparkEvaluation, stepEvaluation });
         }
         // Adapter modules failed to load: HER54 slots 0-17 with exact
         // zeros elsewhere, labelled absent in the receipt. Never a
         // wrong-width vector into the graph.
         const out = Array(conditionDimensions).fill(0);
-        for (let i = 0; i < 18; i++) out[i] = her54[i];
+        for (let i = 0; i < 18; i++) out[i] = her54Mask?.[i]===false?0:her54[i];
         return out;
       };
       const condition54Hash = condition54 ? await (async (values) => {
@@ -1963,7 +1964,7 @@
             throw new Error('HER54 runtime returned an invalid 54D state');
           const her54 = snapshot.state.map((value) =>
             Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
-          return assembleForBrain(her54, capturePrefill && stage === 'prefill');
+          return assembleForBrain(her54, capturePrefill && stage === 'prefill',snapshot.state.map(Number.isFinite));
         };
       };
       // Shared teacher memory flows back into Zeref's own pinned inference,
@@ -1983,7 +1984,7 @@
       sparkTurn = await sparkSignalForTurn();
       sparkEvaluation = sparkTurn.evaluation;
       stepEvaluation = sparkTurn.stepEvaluation;
-      const conditionForBrain = assembleForBrain(condition54, true);
+      const conditionForBrain = assembleForBrain(condition54, true,condition54Mask);
       const condition54ForBrain = conditionForBrain;
       const primaryFeedback = { advanced: false };
       const diagnostics = new URLSearchParams(location.search).get('her54-diagnostics') === '1';
@@ -2066,7 +2067,7 @@
           ? independentSnapshot.state.map((value) => Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0)
           : condition54;
         const independentFeedback = { advanced: false };
-        const independentConditionForBrain = assembleForBrain(independentCondition54);
+        const independentConditionForBrain = assembleForBrain(independentCondition54,false,independentSnapshot?.state?.length===54?independentSnapshot.state.map(Number.isFinite):condition54Mask);
         const independentCondition54ForBrain = independentConditionForBrain;
         independent = await brain.talk(
           [...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }],
@@ -2134,7 +2135,7 @@
       let correctionReceipt = null;
       let liveSignals = liveSignalsBefore;
       let liveStudyPlan = null;
-      let outerChoice = null;
+      let outerChoice = null,privateBodyChoice=null;
       let teacherStudyChoice = null;
       try {
         const live = await loadLiveLearning();
@@ -2162,6 +2163,7 @@
           const choice=await import("./zeref-brain/outer-choice.mjs");
           const values=choice.turnFeatures({signals:liveSignals,correction:liveCorrection,adaptive:r.adaptiveState,device:turnDevice});
           outerChoice=choice.chooseOuterAction({mode:"turn",values,capabilities:{native:!!brain,study:!!brain,sense:values.sensorFreshness===1},seed:memoryReceipt.hash,source:{chainHash:memoryReceipt.hash,checkpointStep:step,tick:physicsSnapshot?.tick}});
+          privateBodyChoice=await physicsRuntime?.turnPrivateBodyChoice?.(outerChoice)||null;
         }catch{/* Shadow policy never cancels existing correction/study handling. */}
         {
           await recordMemoryEvent('live_learning_event', {
@@ -2173,6 +2175,7 @@
             response: r.text,
             trainingStatus: liveCorrection ? 'queued_training_pool' : liveSignals.needsStudy ? 'corrective_education_queued' : 'experience_record',
             repetitionReceipt, outerChoice,
+            ...(privateBodyChoice?{privateBodyChoice}:{}),
             sourceTurnHash: memoryReceipt?.hash || null,
             cloudTeacherCandidateHash:cloudTeacher?.memoryHash||null,
           }, { source: 'zeref-live-learning', checkpointStep: step, parentTurnHash: memoryReceipt?.hash || null });
@@ -2395,6 +2398,7 @@
         const liveLine = live.liveLearningReceipt({ correction: liveCorrection, correctionReceipt, signals: liveSignals });
         if (liveLine) receiptLines.push(liveLine);
         if (liveSignals?.repetitionReceipt) receiptLines.push('Intent ' + liveSignals.intent + ' · DERIVED lexical repetition check ' + JSON.stringify(liveSignals.repetitionReceipt) + ' · not a semantic pass score');
+        if(privateBodyChoice)receiptLines.push('Private body choice · DERIVED from ESTIMATE · proposed '+privateBodyChoice.chosen+' · no action executed or raw feature values saved.');
         if(outerChoice) receiptLines.push('Outer choice (shadow, no action executed): '+outerChoice.chosen+' · top '+outerChoice.top.map(x=>x.action+' '+x.score.toFixed(3)).join(', ')+' · consolidation gate '+(outerChoice.gate===null?'ABSENT':outerChoice.gate.toFixed(3)));
         if(teacherStudyChoice)receiptLines.push('Autonomous teacher choice: '+teacherStudyChoice.chosen+' · local study or rest only · selected, execution requires saved study receipt.');
         if (liveStudyPlan&&!visionTurn&&!liveCameraRequested) receiptLines.push('autonomous study eligible between turns: ' + liveStudyPlan.topic + ' · bounded, visible page only, candidate_not_trained until landing and promotion receipts');
@@ -3281,7 +3285,7 @@
       callOpen = true; callEpoch++;ensureCallTeacher();clearCallTeacher();screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
-        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor3').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
+        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor3-bodybio1').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
       }).catch(()=>{if(callOpen)setCallState('Movement unavailable. Call controls still work.','');});
       try {
         var AC = window.AudioContext || window.webkitAudioContext;

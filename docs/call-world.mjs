@@ -523,5 +523,5 @@ export async function openWorld(phase) {
   on(window, 'pageshow', resume);
   resume();
   if (!window.__zerefSafeMode && !window.__onyxxPhysicsRuntime)
-    await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1');
+    await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1-bodybio1');
 }

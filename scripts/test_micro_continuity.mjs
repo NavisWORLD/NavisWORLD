@@ -58,7 +58,7 @@ clock.pause();assert.ok(cancelled>0);visible=true;await clock.step();assert.equa
 clock.start();assert.equal(clock.status().running,true);clock.pause();
 const host=readFileSync(new URL('../docs/her54-runtime-host.mjs',import.meta.url),'utf8');
 const boot=readFileSync(new URL('../docs/boot-guard.js',import.meta.url),'utf8');
-assert.match(host,/type:'her54_micro_fold'/);assert.match(host,/canRun:\(\)=>!document.hidden && !window.__zerefSafeMode && !window.__zerefPeakBusy/);
+assert.match(host,/type:'her54_micro_fold'/);assert.match(host,/canRun:\(\)=>!document.hidden && !window.__zerefSafeMode && !window.__zerefPrivateDeletionActive && \(!window.__zerefPeakBusy/);assert.match(host,/bodyFeedbackConsent\(\)&&window.__zerefFaceOnlyPeak\?\.\(\)===true&&!window.__zerefModelResident&&!window.__zerefLocalModel\?\.active/);
 assert.match(host,/document.addEventListener\('visibilitychange',microVisibility\)/);
 assert.match(boot,/import\('\.\/her54-runtime-host\.mjs\?v=units3/);
 console.log('Micro continuity: exact public source parity, freshness, bounded DERIVED recurrence, single-flight, stopped hidden, verified local fold, no token writes.');

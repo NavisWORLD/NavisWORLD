@@ -94,22 +94,25 @@ const sound = {
 };
 
 let bioPreview=null,bioEpoch=0,bioPending=false;
+function bioTrack(v){return v?.srcObject?.getVideoTracks?.()[0];}
+function bioCamera(){if(document.hidden||window.__zerefPrivateDeletionActive)return null;return [sight.video,document.getElementById('call-preview')].find(v=>{const t=bioTrack(v);return t?.readyState==='live'&&t.enabled&&!t.muted&&v.readyState>=2;})||null;}
 function bioNotify(){window.dispatchEvent(new CustomEvent('zeref-bio-preview-state'));}
 export function getLocalBioStatus(){
  const b=bioPreview?.status()||{active:false,state:'off',estimate:null,label:'ABSENT',quality:null};
  const last=window.__zerefMicroContinuityReceipt?.last;
  const age=Number.isFinite(last?.atMs)?Date.now()-last.atMs:Infinity;
  const choice=b.active&&b.estimate&&age>=0&&age<=2500?previewBioChoice(last.outerChoice,b.quality,true):null;
- return {...b,pending:bioPending,supported:typeof document.createElement==='function',faceDetection:typeof window.FaceDetector==='function',cameraActive:usableTrack(sight),choice};
+ return {...b,pending:bioPending,supported:typeof document.createElement==='function',faceDetection:typeof window.FaceDetector==='function',cameraActive:!!bioCamera(),choice};
 }
 export async function setLocalBio(on){
  if(!on){bioEpoch++;bioPending=false;bioPreview?.stop();bioPreview=null;bioNotify();return getLocalBioStatus();}
- if(bioPending||bioPreview?.status().active||!usableTrack(sight)||document.hidden||navigator.userActivation?.isActive===false)return getLocalBioStatus();
+ if(bioPending||bioPreview?.status().active||!bioCamera()||document.hidden||navigator.userActivation?.isActive===false)return getLocalBioStatus();
  const epoch=++bioEpoch;bioPending=true;bioNotify();
  try{
-  const {createBioPreview}=await import('./zeref-bio/preview.mjs?v=2');
-  if(epoch!==bioEpoch||document.hidden||!usableTrack(sight))return getLocalBioStatus();
-  bioPreview=createBioPreview({mode:typeof window.FaceDetector==='function'?'face':'fingertip',video:()=>sight.video,allowed:()=>usableTrack(sight),visible:()=>!document.hidden,makeDetector:()=>new window.FaceDetector({fastMode:true,maxDetectedFaces:2}),makeCanvas:()=>document.createElement('canvas'),onChange:bioNotify});
+  const {createBioPreview}=await import('./zeref-bio/preview.mjs?v=3');
+  if(epoch!==bioEpoch||document.hidden||!bioCamera())return getLocalBioStatus();
+  const video=bioCamera(),track=bioTrack(video);
+  bioPreview=createBioPreview({mode:typeof window.FaceDetector==='function'?'face':'fingertip',video:()=>video,allowed:()=>bioCamera()===video&&bioTrack(video)===track,visible:()=>!document.hidden,makeDetector:()=>new window.FaceDetector({fastMode:true,maxDetectedFaces:2}),makeCanvas:()=>document.createElement('canvas'),onChange:bioNotify});
   bioPreview.start(true);
  }finally{if(epoch===bioEpoch){bioPending=false;bioNotify();}}
  return getLocalBioStatus();

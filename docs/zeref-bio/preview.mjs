@@ -41,7 +41,7 @@ export function createBioPreview({video,allowed,visible,makeDetector,makeCanvas,
  const fingertip=mode==='fingertip';
  let active=false,epoch=0,timer=null,detector=null,canvas=null,ctx=null,box=null,boxAt=null,detectAt=null,detecting=false,lastSample=null,lastEstimate=null,lastEvaluated=null,pulse=null,state='off';
  const status=()=>{const a=lastEstimate&&now()-lastEstimate.at;const estimate=active&&allowed()&&visible()&&a!==null&&finite(a)&&a>=0&&a<=2500?lastEstimate.value:null;
-  return {active,state,mode:fingertip?'fingertip':'face',estimate,label:estimate?'ESTIMATE':'ABSENT',verifiedAgainstFingertip:false,quality:estimate?.sqi??null,vector:bioPreviewVector(estimate,{consent:active,ageMs:estimate?a:null})};};
+  return {active,state,mode:fingertip?'fingertip':'face',estimate,estimateAtMs:estimate?lastEstimate.at:null,label:estimate?'ESTIMATE':'ABSENT',verifiedAgainstFingertip:false,quality:estimate?.sqi??null,vector:bioPreviewVector(estimate,{consent:active,ageMs:estimate?a:null})};};
  function reset(){box=null;boxAt=null;lastSample=null;lastEstimate=null;lastEvaluated=null;pulse?.reset();}
  function stop(){active=false;epoch++;if(timer!==null){clearTimer(timer);timer=null;}reset();detector=null;detecting=false;ctx=null;if(canvas){canvas.width=0;canvas.height=0;}canvas=null;pulse=null;detectAt=null;state='off';onChange();}
  function safeBox(b,v){

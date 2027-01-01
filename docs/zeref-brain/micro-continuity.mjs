@@ -1,6 +1,7 @@
 // One visible-document clock. It never fetches, opens a model, requests a
 // sensor or creates a token. Every executed state transition has a receipt;
 // fold blocks are appended to the existing local ledger, never uploaded.
+import {bodyFeedbackReceipt,scorePrivateBodyChoice} from '../zeref-bio/private-body-feedback.mjs?v=1';
 import {buildCond62,her54BodySummary,vectorSha256} from './cond62.mjs';
 import {chooseOuterAction,idleFeatures,entropyProxy} from './outer-choice.mjs';
 const finite = Number.isFinite;
@@ -111,6 +112,9 @@ export function createMicroContinuityClock({prepare=async()=>{},canRun,read,adva
         const choiceValues=idleFeatures({observation:source.observation,source:source.source,stateDelta:result.deltaL2});
         choice=chooseOuterAction({mode:'idle',values:choiceValues,capabilities:{...choiceCapabilities(),sense:choiceValues.sensorFreshness===1},seed:choiceSeed,source:{chainHash:source.source.publicChainHead??head??beforeHash,tick:after.tick}});
       } catch { /* Shadow policy never suppresses the original receipt. */ }
+      const privateInput=source.observation.privateBody;
+      const privateBody=privateInput?bodyFeedbackReceipt(privateInput,await hash(privateInput),result.privateBodyDelta):null;
+      const privateChoice=privateBody?await scorePrivateBodyChoice(choice,privateInput,hash).catch(()=>null):null;
       const data={schema:'zeref-micro-continuity-step/v1',label:'DERIVED',microIndex:count+1,atMs:at,observedIntervalMs:last&&at>=last.atMs?at-last.atMs:null,computeMs,
         previousMicroHash:head??beforeHash,stateBeforeSha256:beforeHash,stateAfterSha256:afterHash,
         fromTick:before.tick,toTick:after.tick,computedChannels:result.computedChannels,deltaL2:result.deltaL2,
@@ -120,6 +124,7 @@ export function createMicroContinuityClock({prepare=async()=>{},canRun,read,adva
         publicVectorAtReceipt:source.source.publicVectorAtReceipt,publicVectorAtUse:source.source.publicVectorAtUse,
         sparkPresent:source.source.sparkPresent,stepPresent:source.source.stepPresent,
         sight:source.source.sight,sound:source.source.sound,outerChoice:choice,
+        ...(privateBody?{privateBodyFeedback:privateBody,privateBodyChoice:privateChoice}:{}),
         nativeModelInvocations:0,nativeTokensGenerated:0,committedHebbianTokenWrites:0};
       const receiptSha256=await hash(data);
       last={...data,receiptSha256};head=receiptSha256;lastState=after;count++;pending.push(last);

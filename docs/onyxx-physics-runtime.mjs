@@ -11,6 +11,8 @@
 // Transformers.js receives a compact state context in its prompt. This adapter
 // does not claim to inject tensors into model weights or ONNX internals.
 
+import {checkedBodyFeedback} from './zeref-bio/private-body-feedback.mjs?v=1';
+
 function finite(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
@@ -75,6 +77,9 @@ function projectObservation(observation, message) {
       finite(o.bodyBias) && Math.abs(o.bodyBias) <= .35) {
     core[11] = Math.max(-1,Math.min(1,(messageBias ?? 0) + o.bodyBias));
   }
+  // Explicit local body estimate modulates the existing bounded scalar bias only.
+  const privateBody=checkedBodyFeedback(o.privateBody);
+  if(privateBody)core[11]=Math.max(-1,Math.min(1,(core[11]??0)+privateBody.drive));
   // The local v1 selector attaches explicit frame evidence. Keep legacy
   // unlabeled callers unchanged, but undefined hue, first-frame motion,
   // stationary centroid and undetected pitch are not new observations.
@@ -135,6 +140,7 @@ export function createOnyxxRuntime(options = {}) {
   // This is a DERIVED state update, not a native model invocation or weight write.
   function advanceMicro(observation = {}) {
     const projected = projectObservation({ ...observation, messageBias: null }, '');
+    const privateBodyDelta=checkedBodyFeedback(observation.privateBody)?(projected[11]??0)-(projectObservation({...observation,privateBody:null,messageBias:null},'')[11]??0):null;
     const inputMask = projected.map(finite);
     const previousMask = state.map(finite);
     if (finite(observation.ledger?.gain)) setGain(observation.ledger.gain);
@@ -144,7 +150,7 @@ export function createOnyxxRuntime(options = {}) {
       return Math.sin(gain * (previousMask[i] ? v : 0) + (inputMask[i] ? projected[i] : 0));
     });
     tick += 1;
-    return { snapshot: snapshot(), inputMask, previousMask,
+    return { snapshot: snapshot(), inputMask, previousMask,...(privateBodyDelta===null?{}:{privateBodyDelta}),
       computedChannels: state.filter(finite).length,
       deltaL2: Math.sqrt(state.reduce((sum, v, i) => sum + (finite(v) ? (v - (previousMask[i] ? before[i] : 0)) ** 2 : 0), 0)) };
   }
