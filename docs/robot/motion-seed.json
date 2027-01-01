@@ -2,22 +2,22 @@
  "schema": "navisworld-zeref-spark-motion-seed/v1",
  "source": "zeref/live.json",
  "label": "moves chosen from Zeref's recorded state · SIMULATED motion",
- "fetched_at": "2027-01-01T10:27:46Z",
+ "fetched_at": "2027-01-01T10:58:27Z",
  "heartbeat": {
   "state": "STALE",
   "label": "SIMULATED per-second tick, deterministic",
-  "recorded_tick": 2579,
-  "xp_live": 32004.959,
+  "recorded_tick": 2580,
+  "xp_live": 32015.9585,
   "signals": {
-   "energy": 97.79,
-   "signal": 49.05,
-   "memory": 98.96,
-   "resonance": 89.87
+   "energy": 100,
+   "signal": 49.59,
+   "memory": 98.76,
+   "resonance": 85.15
   },
-  "batch_age_seconds": 2751.0,
-  "record_age_seconds": 2751.0,
-  "head_age_seconds": 96.01526403427124,
-  "lag_ticks": 1
+  "batch_age_seconds": 2045.0,
+  "record_age_seconds": 2045.0,
+  "head_age_seconds": 120.66541194915771,
+  "lag_ticks": 0
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
@@ -32,9 +32,9 @@
  "spark": {
   "state": "live",
   "source": "zeref-spark branch (Rigetti simulator, not a QPU)",
-  "label": "Rigetti SIMULATED tick 96622, 41.0s old",
-  "tick": 96622,
-  "source_updated_at": "2027-01-01T10:27:06Z"
+  "label": "Rigetti SIMULATED tick 96652, 82.1s old",
+  "tick": 96652,
+  "source_updated_at": "2027-01-01T10:57:06Z"
  },
  "brain": {
   "label": "PINNED (GitHub Actions published checkpoint)",
