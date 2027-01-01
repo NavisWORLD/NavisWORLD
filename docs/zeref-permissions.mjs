@@ -102,7 +102,7 @@ function mountPermissions() {
     <p class="zeref-permissions-note">On iPhone, if a permission is blocked, open Safari's page menu → Website Settings (or iOS Settings → Apps → Safari → Camera / Microphone), choose Ask or Allow, and return here. Other browsers use the address-bar site permission control. Reopening this sheet never asks again.</p>`;
   const specs = [
     ['microphone', 'Microphone', 'Loudness and pitch numbers only in the local senses feed. Mic / Listen starts dictation separately.'],
-    ['camera', 'Camera', 'Brightness, colour, image motion and gaze numbers only. Preview stays on this device.'],
+    ['camera', 'Camera', 'Live in the visible page until stopped or suspended: brightness, colour, motion and gaze numbers continuously reach the local sensing loop. Pixels stay on this device; separately opt in to teacher observations in Models.'],
     ['light', 'Light / visual senses', 'Uses the camera permission, not a second request. Engine sky values without a fresh camera sample are DERIVED.'],
     ['bio', 'Optional bio preview', 'Separate opt-in on the active camera. If face detection is unavailable, cover the active lens gently with a fingertip in good light, hold still for about 30 seconds. No extra camera request or flashlight. Pulse is ESTIMATE, unvalidated. No raw video, readings, or biometric template saved or sent. Not a trained cond62 channel.'],
     ['face', 'Local facial geometry', 'Separate optional preview: downloads 13.5 MB of verified detector files from jsDelivr and Hugging Face before any face is processed. The isolated detector sees only local camera frames and returns coarse geometry estimates, never raw video, full landmarks or a biometric template. Stop the mouth or helper before starting. No model training or upload in this shadow version.'],
@@ -129,7 +129,7 @@ function mountPermissions() {
       ask.textContent='Ask Zeref about this estimate';ask.disabled=true;
       row.append(ask);rows[key].ask=ask;
       const cloud=document.createElement('button');cloud.type='button';cloud.textContent='Teach with cloud vision (optional)';
-      cloud.addEventListener('click',async()=>{cloud.disabled=true;try{const m=await import('./zeref-bio/cloud-vision-teacher.mjs?v=1');m.mountCloudVision(row,dialog);cloud.remove();}catch{cloud.disabled=false;cloud.textContent='Cloud vision unavailable · try again';}});
+      cloud.addEventListener('click',async()=>{cloud.disabled=true;try{const m=await import('./zeref-bio/cloud-vision-teacher.mjs?v=2');m.mountCloudVision(row,dialog);cloud.remove();}catch{cloud.disabled=false;cloud.textContent='Cloud vision unavailable · try again';}});
       row.append(cloud);
     }
   }
