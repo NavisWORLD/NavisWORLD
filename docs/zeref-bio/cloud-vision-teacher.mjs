@@ -1,7 +1,7 @@
 // Explicit one-frame or bounded foreground session BYOK teaching. Never persist media.
 // Camera permission remains with the existing local senses controller.
 import {configuredTurnTeacher,loadProviderKey,validateEndpoint,pauseTurnTeacher} from '../onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor3';
-import {createLiveVisionSession,LIVE_INTERVAL_MS,LIVE_MAX_FRAMES} from './live-vision-session.mjs?v=1';
+import {createLiveVisionSession,LIVE_INTERVAL_MS,LIVE_MAX_FRAMES} from './live-vision-session.mjs?v=2';
 export const VISION_MODEL='@cf/google/gemma-4-26b-a4b-it';
 export const VISION_SCHEMA='zeref-teacher-one-frame/v1';
 export const VISION_QUESTION='What objects can you describe in this selected camera view?';
@@ -81,6 +81,7 @@ export function mountCloudVision(row,dialog){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLive();});window.addEventListener('pagehide',stopLive);window.addEventListener('zeref-cloud-teacher-changed',stopLive);document.addEventListener('zeref-body-revoke',stopLive);window.addEventListener('zeref-senses-state',()=>session.check());
  window.__zerefLiveVisionState=()=>session.check();
  window.__zerefLiveVisionForTurn=async()=>({active:session.check().active,estimate:await session.waitFresh()});
+ window.__zerefLiveVisionCurrent=()=>({active:session.check().active,estimate:session.read()});
  let frame=null,at=0,selectedConfig=null,previewTrack=null,controller=null,timer=null;
  const clear=()=>{frame=null;selectedConfig=null;previewTrack=null;at=0;img.hidden=true;img.removeAttribute('src');send.disabled=true;cancel.disabled=true;if(!session.state().active)liveButton.disabled=true;clearTimeout(timer);};
  const stop=()=>{controller?.abort();controller=null;clear();preview.disabled=false;};
@@ -101,13 +102,13 @@ export function mountCloudVision(row,dialog){
  });
  send.addEventListener('click',async()=>{
   if(navigator.userActivation?.isActive===false||!frame||!valid()||Date.now()-at>MAX_AGE||!sameVisionConfig(selectedConfig,visionConfig(localStorage)))return;
-  const jpeg=frame,cfg=selectedConfig;clear();const ctrl=new AbortController();controller=ctrl;preview.disabled=true;cancel.disabled=false;
+  const jpeg=frame,cfg=selectedConfig,capturedAtMs=at;clear();const ctrl=new AbortController();controller=ctrl;preview.disabled=true;cancel.disabled=false;
   status.textContent='Gemma is looking at the selected image…';const timeout=setTimeout(()=>ctrl.abort(),22000);
   try{const result=await requestVisionTeacher({storage:localStorage,config:cfg,jpeg,signal:ctrl.signal,allowed:()=>valid()&&controller===ctrl});
    if(!result||!valid()||controller!==ctrl){status.textContent='Vision teacher unavailable or consent revoked. No image answer was substituted.';return;}
    status.textContent='Teacher estimate received. Zeref is writing her own answer.';
    // Synchronous event carries only the temporary description, never the pixels.
-   window.dispatchEvent(new CustomEvent('zeref-cloud-vision-ask',{detail:result}));
+   window.dispatchEvent(new CustomEvent('zeref-cloud-vision-ask',{detail:Object.freeze({...result,atMs:capturedAtMs,receivedAtMs:Date.now()})}));
   }catch{status.textContent='Vision teacher unavailable; no image answer was substituted.';}
   finally{clearTimeout(timeout);if(controller===ctrl){controller=null;preview.disabled=false;cancel.disabled=true;}}
  });

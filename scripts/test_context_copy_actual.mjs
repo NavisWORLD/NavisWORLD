@@ -21,4 +21,11 @@ const decoded=t.decode(r.promptIds), exact=new RegExp('\\b'+target+'\\b','i').te
 if(decoded.includes(target)!==present)throw Error('target survival '+kind);
 console.log(JSON.stringify({kind,present,target,kept:decoded.includes(target),prompt:formatPrompt(r.messages),reply:r.text,exact,ids:r.tokenIds,promptTokens:r.promptIds.length}));
 }
+const {buildVisionHarness}=await import(base+'../zeref-bio/vision-harness.mjs');
+const scene=buildVisionHarness({schema:'zeref-teacher-one-frame/v1',label:'ESTIMATE',source:'TEACHER_NOT_BEAST_VOICE',model:'@cf/google/gemma-4-26b-a4b-it',description:'A black shirt rests on a grey pillow beside white window blinds.',atMs:Date.now()},{visualAsk:true});
+const observed=await reply(ort,s,man.dims,t,[],'What do you see?',{turnEvidence:{cloudVisionHarness:scene},repeatRepairEnabled:true,maxNewTokens:24});
+const control=await reply(ort,s,man.dims,t,[],'What do you see?',{turnEvidence:{},repeatRepairEnabled:true,maxNewTokens:24});
+if(!observed.servingReceipt.groundingSources.includes('ESTIMATE private cloud camera observation')||!t.decode(observed.promptIds).includes('black shirt')||t.decode(control.promptIds).includes('black shirt'))throw Error('live scene grounding differential');
+if(observed.servingReceipt.repeatRepair.scratchCommits!==0||observed.servingReceipt.repeatRepair.committedFastStatesExpected!==1||!observed.servingReceipt.repeatRepair.visionFeedback)throw Error('native scratch accounting');
+console.log('VISION_HARNESS_NATIVE '+JSON.stringify({observed:observed.text,control:control.text,feedback:observed.servingReceipt.repeatRepair.visionFeedback,grounding:observed.servingReceipt.groundingSources,selectedBranch:observed.hebbianAccounting.selectedBranch,notTeacherSpeech:true}));
 await s.release();

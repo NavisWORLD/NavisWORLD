@@ -87,12 +87,14 @@ with TemporaryDirectory() as d:
                 live.click()
                 page.wait_for_function('window.__zerefLiveVisionState?.().fresh===true')
                 info=page.evaluate('window.__zerefLiveVisionForTurn()');assert info['active'] and info['estimate']['liveSession'] is True
+                assert page.evaluate('window.__zerefLiveVisionCurrent().estimate.atMs')==info['estimate']['atMs']
                 assert page.evaluate('calls.filter(x=>x.kind==="live-post").length')==1
                 assert page.evaluate('calls.find(x=>x.kind==="live-post").body.consent')=='explicit-live-vision-session/v1'
                 assert page.get_by_role('button',name='Stop sharing live camera snapshots with the cloud teacher').is_visible()
                 page.get_by_role('button',name='Stop live vision',exact=True).click()
                 assert not page.evaluate('window.__zerefLiveVisionState().active')
                 assert page.evaluate('window.__zerefLiveVisionForTurn()')['estimate'] is None
+                assert page.evaluate('window.__zerefLiveVisionCurrent().estimate') is None
                 assert page.evaluate('calls.filter(x=>x.kind==="live-post").length')==1
                 preview.click();page.evaluate('window.stopCamera()');assert send.is_disabled()
                 assert page.evaluate('calls.filter(x=>x.kind==="post").length')==1
