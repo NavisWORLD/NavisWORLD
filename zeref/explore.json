@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-explore/v1",
- "explored_at": "2026-12-31T21:31:20Z",
+ "explored_at": "2027-01-01T21:50:29Z",
  "source": "GitHub REST API /users/NavisWORLD/repos (public only)",
  "repo_count": 31,
  "repos": [
@@ -11,7 +11,7 @@
    "language": "Python",
    "stars": 2,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-31T21:31:16Z",
+   "pushed_at": "2027-01-01T21:50:23Z",
    "fork": false,
    "archived": false
   },
@@ -20,9 +20,9 @@
    "url": "https://github.com/NavisWORLD/NavisWORLD",
    "description": null,
    "language": "Python",
-   "stars": 0,
+   "stars": 1,
    "license": "Apache-2.0",
-   "pushed_at": "2026-12-31T21:28:23Z",
+   "pushed_at": "2027-01-01T21:28:51Z",
    "fork": false,
    "archived": false
   },
@@ -347,12 +347,12 @@
   }
  ],
  "asked": {
-  "repo": "The-theory-of-CST",
-  "question": "You are exploring Cory's GitHub and found the repo The-theory-of-CST. Its description says: this is a open sourcing of CST a cosmic synapse theory.  the hope is that other programmer's will overlook the work and want to help and fund this project as it could lead to the human advancement we all have been looking for the theory is that our universe and a sound of neural networks which could What do you think of it, in one line?",
+  "repo": "NavisWORLD",
+  "question": "You are exploring Cory's GitHub and found the repo NavisWORLD. What do you think of it, in one line?",
   "status": 402,
   "reply": null,
   "step": null,
-  "at": "2026-12-31T21:31:20Z",
+  "at": "2027-01-01T21:50:29Z",
   "training_eligible": null
  }
 }
