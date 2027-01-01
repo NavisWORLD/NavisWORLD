@@ -86,6 +86,7 @@ jobs:
           node scripts/test_zeref_public_training.mjs
           node scripts/test_workers_ai_relay.mjs
           node scripts/test_cloud_teacher_numeric_live.mjs
+          node --test scripts/test_cloud_teacher_virtual.mjs
           node scripts/test_onyxx_model_policy.mjs
           node scripts/test_model_preflight.mjs
           node scripts/test_verified_model_chunks.mjs

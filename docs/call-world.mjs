@@ -149,6 +149,30 @@ export async function openWorld(phase) {
     on = (node, type, fn) => node.addEventListener(type, fn, { signal: lifetime.signal });
   const low = (navigator.deviceMemory || 8) <= 2 || window.__zerefSafeMode;
   const rocks = scene.querySelectorAll('.moon-rock');
+  // A separate Call-only opt-in for the selected teacher. Only the
+  // projected SIMULATED body packet can leave the device, not real senses.
+  const geometryLabel=document.createElement('label'),geometryToggle=document.createElement('input'),geometryStatus=document.createElement('p');
+  geometryToggle.type='checkbox';geometryToggle.id='virtual-teacher-geometry';geometryLabel.className='small';geometryStatus.className='small';geometryStatus.setAttribute('role','status');
+  geometryLabel.append(geometryToggle,document.createTextNode(' Let the selected cloud teacher help with questions about Zeref’s virtual position and movement during this Call.'));
+  geometryStatus.textContent='Off. Only simulated position/action/contact, never camera, audio, face, bio data or chat history. Provider usage may apply.';
+  drawer.append(geometryLabel,geometryStatus);
+  let geometryModule=null,geometryEpoch=0;
+  function stopGeometryTeacher(){geometryEpoch++;geometryToggle.checked=false;geometryModule?.disableVirtualTeacher();}
+  on(geometryToggle,'change',async()=>{
+    if(!geometryToggle.checked){stopGeometryTeacher();geometryStatus.textContent='Virtual geometry sharing off.';return;}
+    const epoch=++geometryEpoch;
+    try{
+      const mod=await import('./zeref-brain/cloud-teacher-virtual.mjs?v=1');
+      const t=await import('./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor2');
+      if(lifetime.signal.aborted||epoch!==geometryEpoch||!geometryToggle.checked)return;
+      geometryModule=mod;
+      if(!mod.enableVirtualTeacher(t.configuredTurnTeacher(localStorage))){stopGeometryTeacher();geometryStatus.textContent='Load a cloud teacher in Settings first.';return;}
+      geometryStatus.textContent='On for this Call. Fresh simulated geometry accompanies relevant world questions, never automatically from each heartbeat.';
+    }catch{stopGeometryTeacher();geometryStatus.textContent='Virtual teacher unavailable. Zeref still has her local world.';}
+  });
+  on(window,'zeref-cloud-teacher-changed',()=>{if(geometryToggle.checked){stopGeometryTeacher();geometryStatus.textContent='Teacher changed. Opt in again to share geometry.';}});
+  on(document,'visibilitychange',()=>{if(document.hidden&&geometryToggle.checked){stopGeometryTeacher();geometryStatus.textContent='Virtual geometry paused while hidden.';}});
+
   let cam = null,
     renderer = null,
     flat = false,
@@ -276,6 +300,7 @@ export async function openWorld(phase) {
     save();
   }
   function close() {
+    stopGeometryTeacher();geometryLabel.remove();geometryStatus.remove();
     pause();
     $('call-screen').style.removeProperty('--keyboard');
     $('call-screen').classList.remove('composing');
