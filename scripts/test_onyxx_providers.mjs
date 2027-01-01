@@ -312,6 +312,10 @@ assert.match(identityTest.request,/Cory Davis's BEAST BOX software, not Fairy Ta
 assert.match(identityTest.request,/HER54\/cond62 to native mouth; Hebbian updates and folded memory/);
 assert.match(identityTest.request,/No live physical readings in text/);
 assert.ok(identityTest.request.length<=500);
+assert.match(identityTest.request,/one useful next lesson or test/);
+assert.match(identityTest.request,/never invent readings or observers/);
+const statedEmotion=planTeacherLesson(continuity,cloud,'Zeref, I am mad at you.', 'fixture-turn-key');
+if(statedEmotion.request)assert.match(statedEmotion.request,/Acknowledge stated feelings/);
 let groundingCalls=0;
 const fakeTutor=answer=>async()=>{groundingCalls++;return Response.json({message:{content:answer},done:true});};
 for(const [i,q,a,status] of [
