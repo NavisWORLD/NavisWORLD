@@ -78,5 +78,7 @@ if __name__=='__main__':
     from test_pocket_browser import exercise, server as pocket_server
     try:
         exercise()
+        from test_living_trails import run as exercise_trails
+        exercise_trails()
     finally:
         pocket_server.shutdown()

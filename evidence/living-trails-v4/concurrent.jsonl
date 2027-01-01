@@ -1,0 +1,2 @@
+{"deviceGiBHint": 8, "browser": "158.0.8127.0", "maxSampledJSHeapBytes": 21716100, "tapMs": 509, "navigations": 1, "intervalMedianMs": 66.60000000000036, "intervalP95Ms": 116.69999999999891, "samples": 88, "tick": 70, "mode": "perspective"}
+{"deviceGiBHint": 1, "browser": "158.0.8127.0", "maxSampledJSHeapBytes": 21211824, "tapMs": 484, "navigations": 1, "intervalMedianMs": 16.700000000000728, "intervalP95Ms": 116.59999999999945, "samples": 137, "tick": 69, "mode": "2d"}
