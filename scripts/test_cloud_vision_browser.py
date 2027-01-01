@@ -19,6 +19,8 @@ window.calls=[];window.estimate=null;window.delay=false;
 window.addEventListener('zeref-cloud-vision-ask',e=>{window.estimate=e.detail;const target=document.getElementById('coaching');target.replaceChildren();mountCoachingCard(document,target,{question:'What do you see?',vision:e.detail,kept:true});});
 window.fetch=async(url,init)=>{
  const path=new URL(url).pathname;
+ if(path.endsWith('live-vision-capabilities')){calls.push({kind:'live-capability'});return Response.json({schema:VISION_SCHEMA,model:VISION_MODEL,max_side:384,max_jpeg_bytes:98304,upstream_request:false,consent:'explicit-live-vision-session/v1',min_interval_ms:30000,max_frames:12});}
+ if(path.endsWith('live-vision-chat/completions')){const body=JSON.parse(init.body);calls.push({kind:'live-post',body});return Response.json({schema:VISION_SCHEMA,model:VISION_MODEL,label:'ESTIMATE',source:'TEACHER_NOT_BEAST_VOICE',description:'A red rectangle on white.'});}
  if(path.endsWith('vision-capabilities')){
   calls.push({kind:'capability'});
   if(window.delay)await new Promise(r=>setTimeout(r,400));
@@ -37,7 +39,7 @@ window.stopCamera=()=>{stream.getVideoTracks()[0].stop();window.dispatchEvent(ne
 </script>"""
 with TemporaryDirectory() as d:
     root=Path(d)
-    for f in ['docs/onyxx-providers.mjs','docs/zeref-brain/cloud-teacher-numeric.mjs','docs/zeref-brain/cloud-teacher-sensor-shadow.mjs','docs/zeref-bio/cloud-vision-teacher.mjs','docs/zeref-brain/teacher-coaching.mjs']:
+    for f in ['docs/onyxx-providers.mjs','docs/zeref-brain/cloud-teacher-numeric.mjs','docs/zeref-brain/cloud-teacher-sensor-shadow.mjs','docs/zeref-bio/cloud-vision-teacher.mjs','docs/zeref-bio/live-vision-session.mjs','docs/zeref-brain/teacher-coaching.mjs']:
         dest=root/f;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/f,dest)
     (root/'fixture.html').write_text(FIXTURE)
     srv=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=root))
@@ -77,6 +79,21 @@ with TemporaryDirectory() as d:
                 page.wait_for_function('calls.length===3')
                 discard.click();page.wait_for_timeout(500)
                 assert page.evaluate('calls.filter(x=>x.kind==="post").length')==1
+                live=page.get_by_role('button',name='Start live vision (12 frames per session)')
+                assert live.is_disabled()
+                page.get_by_text('I consent to automatic camera snapshots',exact=False).click()
+                assert live.is_disabled()
+                preview.click();assert live.is_enabled()
+                live.click()
+                page.wait_for_function('window.__zerefLiveVisionState?.().fresh===true')
+                info=page.evaluate('window.__zerefLiveVisionForTurn()');assert info['active'] and info['estimate']['liveSession'] is True
+                assert page.evaluate('calls.filter(x=>x.kind==="live-post").length')==1
+                assert page.evaluate('calls.find(x=>x.kind==="live-post").body.consent')=='explicit-live-vision-session/v1'
+                assert page.get_by_role('button',name='Stop sharing live camera snapshots with the cloud teacher').is_visible()
+                page.get_by_role('button',name='Stop live vision',exact=True).click()
+                assert not page.evaluate('window.__zerefLiveVisionState().active')
+                assert page.evaluate('window.__zerefLiveVisionForTurn()')['estimate'] is None
+                assert page.evaluate('calls.filter(x=>x.kind==="live-post").length')==1
                 preview.click();page.evaluate('window.stopCamera()');assert send.is_disabled()
                 assert page.evaluate('calls.filter(x=>x.kind==="post").length')==1
                 print('CLOUD_VISION_BROWSER_FIXTURE: one explicit selected JPEG, discard/revoke no upload, temporary estimate only; simulated provider')
