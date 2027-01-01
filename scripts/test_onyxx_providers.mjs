@@ -212,7 +212,7 @@ assert.equal(helped.candidate.trainingStatus,'candidate_not_trained');
 assert.equal(turnRequests[0].body.messages.length,1);
 assert.match(turnRequests[0].body.messages[0].content,/^Tutor Zeref:.*\nCurrent public question: Explain a tree\.$/);
 assert.equal(helped.contextMode,'current-public-tutor');
-assert.match(turnRequests[0].body.messages[0].content,/answer directly with one simple factual sentence; correct mistakes/);
+assert.match(turnRequests[0].body.messages[0].content,/"you" means Zeref, a native companion, not the teacher/);
 assert.equal(turnRequests[0].body.model,cloud.model);
 assert.equal(turnRequests[0].url,'https://relay.test/api/chat');
 assert.equal((await assistTurn(auto,'Explain a tree.',{turnId:'one',fetchImpl:lessonFetch})).status,'already-attempted');
