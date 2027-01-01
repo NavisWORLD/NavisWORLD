@@ -305,6 +305,27 @@ const roleMismatch=await assistTurn(continuity,'What can you learn?',{turnId:'pr
 assert.equal(roleMismatch.status,'teacher-role-mismatch');assert.equal(roleMismatch.candidate,null);
 const confused=await assistTurn(continuity,'Explain a tree.',{turnId:'meta',fetchImpl:async()=>Response.json({message:{content:"I don't have the context of what that is."},done:true})});
 assert.equal(confused.status,'teacher-needs-context');assert.equal(confused.candidate,null);
+// Regression from the reported name collision and invented physical senses.
+// Synthetic fixtures, never owner chat/sensor records.
+const identityTest=planTeacherLesson(continuity,cloud,'How can Zeref grow?', 'fixture-turn-key');
+assert.match(identityTest.request,/Cory Davis's BEAST BOX software, not Fairy Tail/);
+assert.match(identityTest.request,/HER54\/cond62 to native mouth; Hebbian updates and folded memory/);
+assert.match(identityTest.request,/No live physical readings in text/);
+assert.ok(identityTest.request.length<=500);
+let groundingCalls=0;
+const fakeTutor=answer=>async()=>{groundingCalls++;return Response.json({message:{content:answer},done:true});};
+for(const [i,q,a,status] of [
+ [0,'How can Zeref grow?','Zeref grows by mastering ancient magic and forbidden knowledge.','teacher-identity-mismatch'],
+ [1,'How does it feel to have sensors?','It feels like a continuous influx of temperature, pressure, and proximity readings.','teacher-ungrounded-sensing'],
+ [2,'How can Zeref grow?','Zeref can practice short lessons, retain updates and measure recall with the teacher disconnected.','candidate'],
+ [3,'What do you see?','Zeref has no current image or physical readings in this text request.','candidate'],
+ [4,'Explain Zeref in Fairy Tail.','The R-System is a fictional plot element.','candidate']
+]){
+ const r=await assistTurn(continuity,q,{turnId:'grounding-'+i,fetchImpl:fakeTutor(a)});
+ assert.equal(r.status,status);assert.equal(!!r.candidate,status==='candidate');
+}
+assert.equal(groundingCalls,5);
+console.log('Teacher grounding: BEAST BOX identity, runtime facts, fiction/sensor mismatch rejection, valid teaching, bounded one-call receipt PASS');
 disableTurnTeacher(continuity);assert.equal(continuity.getItem(TURN_TEACHER_CONTEXT_KEY),null);
 console.log('Public tutor continuity: explicit route-scoped opt-in, referential skip, bounded prior public Q/clue, TTL, private reset, revoke race, and contextless candidate rejection PASS');
 

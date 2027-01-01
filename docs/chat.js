@@ -267,7 +267,7 @@
   // Opt-in provider help runs on the same real Talk/Call path, not
   // from a background tick. The native mouth stays the visible speaker.
   let cloudTeacherModule=null;
-  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor3';
+  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor4';
   const cloudTurnConfigured=()=>{try{return !!localStorage.getItem('zeref.turnTeacher.v1');}catch{return false;}};
   async function cloudTeacherConfig() {
     if(!cloudTurnConfigured())return null;
@@ -2004,7 +2004,7 @@
         if(!vision){note('The local camera estimate expired or was revoked before inference. Scan again; no object answer was generated.');return;}
       }
       if(turnOptions.cloudVision){
-        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=4');
+        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5');
         if(!cv.freshVisionTeacher(turnOptions.cloudVision)||!cv.activeVisionCamera()||(turnOptions.liveVision&&!window.__zerefLiveVisionState?.().active)){
           if(!turnOptions.liveVision){note('The selected cloud camera estimate expired or was revoked. No object answer was generated.');return;}
           turnOptions={...turnOptions,cloudVision:null};
@@ -2017,7 +2017,7 @@
       // scene, even a non-visual question, without an extra cloud call. Explicit
       // visual requests get a bounded native scratch selection when grounding is missed.
       try{
-        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=4');
+        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5');
         const vh=await import('./zeref-bio/vision-harness.mjs?v=1');
         const coach=await import('./zeref-brain/teacher-coaching.mjs?v=4');
         const v=turnOptions.cloudVision||window.__zerefLiveVisionCurrent?.().estimate;
@@ -2485,7 +2485,7 @@
   window.addEventListener('zeref-cloud-vision-ask',async e=>{
     if(window.__zerefPrivateDeletionActive||busy||loading||releasing||deviceStopPending||window.__zerefPeakBusy||document.hidden)return;
     try{
-      const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=4');
+      const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5');
       const selected=e.detail;
       if(!cv.freshVisionTeacher(selected)||!cv.activeVisionCamera()||busy||loading||releasing)return;
       if(!brain){const opened=await load(true);if(!opened||!brain){note('Her own mouth could not load. No teacher answer was substituted.');return;}}
@@ -3300,7 +3300,7 @@
       callOpen = true; callEpoch++;ensureCallTeacher();clearCallTeacher();screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
-        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor3-bodybio1-pocket3').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
+        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
       }).catch(()=>{if(callOpen)setCallState('Movement unavailable. Call controls still work.','');});
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
