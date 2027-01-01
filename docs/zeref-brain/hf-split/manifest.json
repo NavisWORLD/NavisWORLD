@@ -6,10 +6,10 @@
       "pass",
       "post"
     ],
-    "sha256": "e4ead9c2c819049feba07e341f7cf57d397c3968bc9b35e67ab9b3ba7fe915c2"
+    "sha256": "5120057b83fd61d4639e5b4cb921cd55916d0d628c73bc30fce4b5aff4708f6c"
   },
   "base_parameters": 49994832,
-  "checkpoint_sha256": "e7350f7288c0031cadbba1b56e5e461fdc787c2405789a7b32710a864cfdf069",
+  "checkpoint_sha256": "f7fac5cecba6506da70309f9b5140f1cd4e3b08a7325f87aa83705b7c4c2cfba",
   "dims": {
     "bos_id": 1,
     "cond_extra_dim": 8,
@@ -41,10 +41,10 @@
         {
           "bytes": 4334230,
           "file": "hf-post.onnx.part00",
-          "sha256": "b89ca771a8cabd0db9b2f711f420b721c47338da07c02b674527853e796ab0bd"
+          "sha256": "d1aa1c1930b4d645eb69739b81a493c2588d90165c956028091f5cce79c1a51a"
         }
       ],
-      "sha256": "b89ca771a8cabd0db9b2f711f420b721c47338da07c02b674527853e796ab0bd"
+      "sha256": "d1aa1c1930b4d645eb69739b81a493c2588d90165c956028091f5cce79c1a51a"
     },
     "pre": {
       "bytes": 202183138,
@@ -52,68 +52,68 @@
         {
           "bytes": 33554432,
           "file": "hf-pre.onnx.part00",
-          "sha256": "b3a7d49d62d01d797d436222b16283b196136baa070db3c7296d10edafe881ad"
+          "sha256": "2e41925cdfc2e6bd864e27d9c96d048f53f6962fcf98b4fe38d03d49dae0ff93"
         },
         {
           "bytes": 33554432,
           "file": "hf-pre.onnx.part01",
-          "sha256": "815410470483f8e3f77c20850e3a90fb7828dccb5592970661fe4a8194b0fef8"
+          "sha256": "e7bd18322b496f00e20a4663d3083bd93547d853bde95d60f71e7d1cedf96d37"
         },
         {
           "bytes": 33554432,
           "file": "hf-pre.onnx.part02",
-          "sha256": "6da6a20d128679b3a7b521c4a16b6031ca0799ebe407a8d63770520cf2e5a8b1"
+          "sha256": "8e3ceb4db3ac67d8d3b53e729c8b618da971bda9d7f43e6814ea17ec07015732"
         },
         {
           "bytes": 33554432,
           "file": "hf-pre.onnx.part03",
-          "sha256": "ed75d7ad9401248302f69ab3006590267d36d87fbb979ee4d4cf363fb2267543"
+          "sha256": "e37cbdd7e8d148c54414a799f386317dee54f60192c69aa377a56eb482f9296f"
         },
         {
           "bytes": 33554432,
           "file": "hf-pre.onnx.part04",
-          "sha256": "f280bf0a06b288230661c0323e2a383566837b8e03111c7e0922248480019b4e"
+          "sha256": "d1cfabb697ed3c03e05192c22f123f309b81bdf7e3e3b4235bf22e3a123c7b9d"
         },
         {
           "bytes": 33554432,
           "file": "hf-pre.onnx.part05",
-          "sha256": "c1647b5475dda5886bb3a6807025e5cd1fd0320e7e6991b283aace92561d8a75"
+          "sha256": "85dc7efccc244d35f00c2acd74dce241e60c802c5199cb48160db79a8e5750a9"
         },
         {
           "bytes": 856546,
           "file": "hf-pre.onnx.part06",
-          "sha256": "529c95f870f187f93fcfa8250ebcd3dd16f1094c292887dd672b64754da408ec"
+          "sha256": "360d40b098a75a5971c6aab03c19b581e0c3b8c241162244f2fd0f0f5713840a"
         }
       ],
-      "sha256": "d7ab4eb4d80164defc55a142387d12a21e95cac18ef0162aab759d6de654891d"
+      "sha256": "5ba600428699d2cd09bfec5d398c72ed1847ffa943dbb1ffc3e365c0263e5219"
     }
   },
   "hf_source_revision": "3347ba877d70f90deb4921e9f8858462ba6eb79f",
   "hf_source_sha256": "09736aaa6daeb5f4d775dc888f6ace70b356935860ac08a473da3dfbeb76cd35",
   "label": "DERIVED",
   "mode": "hard",
-  "monolithic_onnx_sha256": "8b0e2badcae22fbb4a2035e84e31795f3ae26d46902207f4b71578a42890515c",
+  "monolithic_onnx_sha256": "5f5d9e26396853ee645b71c205024dee4d627dadbe9fa86d8d6f576de1f16b38",
   "passes": 4,
   "production_routed": false,
   "proof": {
     "durable_writes": 0,
     "guest_isolated": true,
-    "head_sha": "ac3df13b794e23a7bd335041741579f6a5bd931b",
+    "head_sha": "2f12ab6ed5ce0817ee6745d0266b6515df4cc5b1",
     "physical_iphone_verified": false,
-    "run_id": "53021978979",
+    "run_id": "53046690239",
     "staged_worker_transfer": true,
     "terminal_core_verified": true,
     "worker_cases": 2,
     "worker_file": "worker-proof.json",
     "worker_selected_tokens_evaluated": 8,
-    "worker_sha256": "89b9400c3570331629e9eb69fd34b092cab6bb798c9e1aef00771b2ef90a1894"
+    "worker_sha256": "b308e5c3ac5785c677c08385c2453e723d8fbf9da9461f915684631a843d4b14"
   },
-  "release_tag": "zeref-hf-split-60464-e7350f7288c0",
+  "release_tag": "zeref-hf-split-60784-f7fac5cecba6",
   "schema": "zeref-hf-split-release/v1",
   "sidecar_parameters": 622679,
   "tau": 0.9,
   "tokenizer_sha256": "f704e9b75e816cc4ef203bc6c4afeeb966cbc11f369fb3b5f4d81c1505c8619c",
   "total_parameters": 50617511,
-  "training_steps": 60464,
+  "training_steps": 60784,
   "worker_revision": "56c274a454994f37aaabaf70cecb517b284650d6"
 }
