@@ -200,8 +200,10 @@ try:
   coach=current_reply.locator("details.zeref-teacher-coaching")
   expect(coach).to_be_attached(timeout=180000)
   expect(coach.locator("summary")).to_have_text("Teacher answer · used in native prompt")
+  expect(coach.get_by_text(teacher_text,exact=True)).to_be_hidden()
+  assert not coach.evaluate('(e)=>e.open')
+  coach.locator('summary').click()
   expect(coach.get_by_text(teacher_text,exact=True)).to_be_visible()
-  assert coach.evaluate('(e)=>e.open')
   expect(page.locator("#send")).to_be_enabled(timeout=180000)
   receipt=native_receipt.text_content()
   assert "Cloud teacher" in receipt and "teacher candidate reached native prompt" in receipt,receipt
