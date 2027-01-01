@@ -1,7 +1,7 @@
 {
   "scope": "actual dedicated native worker in hosted Chromium viewport 390x844; not physical Safari",
   "workerRevision": "56c274a454994f37aaabaf70cecb517b284650d6",
-  "checkpoint": "f7fac5cecba6506da70309f9b5140f1cd4e3b08a7325f87aa83705b7c4c2cfba",
+  "checkpoint": "860bfe45c6527cfd56eaaefeb31eb37d2a24a1c604ca4d69258632201c51b4b3",
   "results": [
     {
       "seed": 73633,
@@ -63,16 +63,16 @@
       ],
       "positions": 23,
       "selectedTokensEvaluated": 4,
-      "fastHash": "31ba085f3f36db930fd1cc02528f524a8eeb86b3f19ebcfeb4188c611095394c",
+      "fastHash": "9b0edce8267cacc6cf52ade3f01aff6ca2ce1d45a983545375f976c8af558a69",
       "durableWrites": 0
     },
     {
       "seed": 73637,
       "tokens": [
-        468,
-        907,
-        390,
-        262
+        334,
+        1185,
+        15,
+        269
       ],
       "executed": [
         4,
@@ -130,7 +130,7 @@
       ],
       "positions": 25,
       "selectedTokensEvaluated": 4,
-      "fastHash": "b8205a30a64975d0c43a16d9b9c1f7be2224f7441cd0cc8c8f4043581f930360",
+      "fastHash": "a878e06b332011fad394fd50a0aded7e1a7b22845b4b26d9521183340d0173dd",
       "durableWrites": 0
     }
   ],
@@ -169,7 +169,7 @@
       "hebbianWrites": 23,
       "her54Written": false
     },
-    "fastHash": "489d1a702493d58c197b53733434d66bee7189a298faae5b7ee5380080955f34",
+    "fastHash": "fe9d4f387365def2bf5492ac0b9631aae9c30085c2f9bc543e812209800b537f",
     "scratchEqual": true,
     "initialUnchanged": true,
     "durableWrites": 0
@@ -234,7 +234,7 @@
     ],
     "positions": 23,
     "selectedTokensEvaluated": 4,
-    "fastHash": "31ba085f3f36db930fd1cc02528f524a8eeb86b3f19ebcfeb4188c611095394c",
+    "fastHash": "9b0edce8267cacc6cf52ade3f01aff6ca2ce1d45a983545375f976c8af558a69",
     "durableWrites": 0
   },
   "guestIsolation": true,
