@@ -300,15 +300,16 @@ function stepBlockFromEvaluation(evaluation) {
 }
 
 export function assembleCondition62({ her54, sparkEvaluation = null,
-    stepEvaluation = null, nowMs = Date.now(), bodySummaryOnly = false } = {}) {
+    stepEvaluation = null, nowMs = Date.now(), bodySummaryOnly = false,her54Mask=null } = {}) {
   const state = checkedHer54(her54);
+  if(her54Mask!==null&&(!Array.isArray(her54Mask)||her54Mask.length!==54||her54Mask.some(v=>typeof v!=='boolean')))throw Error('HER54 mask must contain 54 booleans');
   return buildCond62({
     scope: 'browser',
     nowMs,
-    dyn12: { values: state.slice(0, 12), age_s: 0,
+    dyn12: { values: state.slice(0, 12),mask:her54Mask?.slice(0,12), age_s: 0,
       source: 'browser:local_her54_runtime_dyn12',
       label: 'DERIVED (local HER54 runtime)' },
-    her54Body: her54BodySummary(state, { age_s: 0,
+    her54Body: her54BodySummary(state, { age_s: 0,mask54:her54Mask,
       source: 'browser:local_her54_runtime_body_12_17' }),
     bodySummaryOnly,
     spark: sparkBlockFromEvaluation(sparkEvaluation),
@@ -325,11 +326,11 @@ export function capturePrefillCondition62(options = {}) {
     presentMask: Object.freeze([...built.presentMask]), receipt: built.receipt });
 }
 
-export function assembleConditionVector({ dimensions, her54, sparkEvaluation = null, stepEvaluation = null, nowMs = Date.now() } = {}) {
+export function assembleConditionVector({ dimensions, her54, sparkEvaluation = null, stepEvaluation = null, nowMs = Date.now(),her54Mask=null } = {}) {
   if (dimensions !== 54 && dimensions !== 62) {
     throw new Error('conditioning dimensions must be 54 or 62, got '
       + JSON.stringify(dimensions ?? null));
   }
-  const built = assembleCondition62({ her54, sparkEvaluation, stepEvaluation, nowMs });
+  const built = assembleCondition62({ her54, sparkEvaluation, stepEvaluation, nowMs,her54Mask });
   return built.vector62.slice(0, dimensions);
 }

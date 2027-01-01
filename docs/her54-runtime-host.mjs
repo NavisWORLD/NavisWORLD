@@ -7,8 +7,9 @@
 // guest shelf, no worker, and no model, so it is safe at the Talk peak.
 // Values come from pollers the page already runs. A value the page does
 // not have stays unavailable; nothing here invents a number.
-import { createOnyxxRuntime } from './onyxx-physics-runtime.mjs?v=units3-micro1-body1-frame1';
-import {createMicroContinuityClock,microObservation,validateMicroPublicPair} from './zeref-brain/micro-continuity.mjs?v=2-choice-body1-private1';
+import { createOnyxxRuntime,projectObservation } from './onyxx-physics-runtime.mjs?v=units3-micro1-body1-frame1-biofeedback1';
+import {bodyFeedbackConsent,deriveBodyFeedback,bodyFeedbackReceipt,scorePrivateBodyChoice} from './zeref-bio/private-body-feedback.mjs?v=1';
+import {createMicroContinuityClock,microObservation,validateMicroPublicPair} from './zeref-brain/micro-continuity.mjs?v=2-choice-body1-private1-biofeedback1';
 import { selectFreshDeviceSenses } from './zeref-device-sense.mjs?v=senses3-sourceage1';
 
 export const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
@@ -16,11 +17,11 @@ export const physicsRuntime = createOnyxxRuntime({ identity: 'bb-deada969' });
 let physicsRestorePromise = null;
 let lastDeviceSenseReceipt = null;
 let lastTurnDeviceSenses = null;
-let senseStatusReader = null;
+let senseStatusReader = null,bioStatusReader=null,lastTurnPrivateBody=null,lastTurnPrivateReceipt=null;
 let senseModulePromise = null;
 async function prepareSenseProvider() {
-  if (!senseModulePromise) senseModulePromise = import('./onyxx-sender.mjs?v=senses3-bio-sourceage1')
-    .then(module => { senseStatusReader = module.getLocalSenseStatus || null; })
+  if (!senseModulePromise) senseModulePromise = import('./onyxx-sender.mjs?v=senses3-bio-sourceage1-bodybio1')
+    .then(module => { senseStatusReader = module.getLocalSenseStatus || null; bioStatusReader=module.getLocalBioStatus||null; })
     .catch(() => { senseStatusReader = null; });
   await senseModulePromise;
 }
@@ -33,6 +34,11 @@ function currentSenses(now=Date.now()) {
   return selectFreshDeviceSenses(sender,call,now,status,callSight);
 }
 export function freshSenses(now=Date.now()) { return currentSenses(now).summary; }
+function privateBodyAt(now=Date.now()){
+ if(!bodyFeedbackConsent()||document.hidden||window.__zerefPrivateDeletionActive||!globalThis.crypto?.subtle)return null;
+ return deriveBodyFeedback({consent:true,now,face:window.__zerefReadFaceStatus?.()||null,bio:bioStatusReader?.()||null});
+}
+async function hashPrivate(value){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)));return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 
 async function restorePhysicsRuntime() {
   if (!physicsRestorePromise) {
@@ -69,7 +75,12 @@ export async function prepareRuntimeTurn(text, messageBias, body = {}) {
     senses: sensed.summary,
     messageBias: Number.isFinite(messageBias) ? messageBias : null,
   };
+  lastTurnPrivateBody=privateBodyAt();lastTurnPrivateReceipt=null;
+  if(lastTurnPrivateBody)observation.privateBody=lastTurnPrivateBody;
+  const prior=lastTurnPrivateBody?projectObservation({...observation,privateBody:null},text)[11]:null;
+  const actual=lastTurnPrivateBody?projectObservation(observation,text)[11]:null;
   physicsRuntime.observe(observation, text);
+  if(lastTurnPrivateBody)lastTurnPrivateReceipt=bodyFeedbackReceipt(lastTurnPrivateBody,await hashPrivate(lastTurnPrivateBody),(actual??0)-(prior??0));
   return physicsRuntime.context();
 }
 
@@ -146,7 +157,9 @@ window.__onyxxPhysicsRuntime = {
     for(let i=0;i<18;i++){mask[i]=Number.isFinite(n[i]);c[i]=mask[i]?n[i]:0;}
     return {n,c,mask,source:packet.source.publicVectorAtUse};
   },
-  sensorReceipt() { return {...lastDeviceSenseReceipt,observationNormalization:"device-unit-v1: MEASURED luma/motion/loudness already in [0,1]; tanh(value), same HER54 coordinates; legacy callers unchanged"}; },
+  turnPrivateBodyReceipt(){return lastTurnPrivateReceipt;},
+  async turnPrivateBodyChoice(base){return bodyFeedbackConsent()?scorePrivateBodyChoice(base,lastTurnPrivateBody,hashPrivate):null;},
+  sensorReceipt() { return {...lastDeviceSenseReceipt,...(lastTurnPrivateReceipt?{privateBodyFeedback:lastTurnPrivateReceipt}:{}),observationNormalization:"device-unit-v1: MEASURED luma/motion/loudness already in [0,1]; tanh(value), same HER54 coordinates; legacy callers unchanged"}; },
 };
 
 // The visible document has one micro-continuity clock, independent of the
@@ -156,11 +169,14 @@ let microPair=validateMicroPublicPair(window.__zerefVerifiedPublicPair?.meta,win
 let microReceipt=null;
 export const microContinuityClock=createMicroContinuityClock({
   prepare:restorePhysicsRuntime,
-  canRun:()=>!document.hidden && !window.__zerefSafeMode && !window.__zerefPeakBusy && !window.__zerefPrivateDeletionActive,
+  // Tiny numerical clock only may run at a separately consented exclusive face preview.
+  // Native/helper residency gate stays unchanged.
+  canRun:()=>!document.hidden && !window.__zerefSafeMode && !window.__zerefPrivateDeletionActive && (!window.__zerefPeakBusy || (bodyFeedbackConsent()&&window.__zerefFaceOnlyPeak?.()===true&&!window.__zerefModelResident&&!window.__zerefLocalModel?.active)),
   read:now=>{
     const sample=at=>{
       const packet=microObservation(microPair,currentSenses(at),liveCard(),at);
       Object.assign(packet.observation,bodyObservation());
+      const privateBody=privateBodyAt(at);if(privateBody)packet.observation.privateBody=privateBody;
       return packet;
     };
     return {...sample(now),refresh:()=>sample(Date.now())};

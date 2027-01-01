@@ -1,7 +1,9 @@
 // Uses the existing opted-in camera track; never requests a device.
-function localVideo(){return document.getElementById('senses-preview');}
-function cameraUsable(){
- const v=localVideo(),track=v?.srcObject?.getVideoTracks?.()[0];
+function trackOf(v){return v?.srcObject?.getVideoTracks?.()[0];}
+function localVideo(){return ['senses-preview','call-preview'].map(id=>document.getElementById(id)).find(v=>v&&cameraUsable(v))||null;}
+function cameraUsable(v=null){
+ if(!v)v=['senses-preview','call-preview'].map(id=>document.getElementById(id)).find(x=>{const t=trackOf(x);return t?.readyState==='live'&&t.enabled&&!t.muted;})||null;
+ const track=trackOf(v);
  return !!(v&&track&&track.readyState==='live'&&track.enabled===true&&!track.muted&&!document.hidden);
 }
 // A separately opted-in detector allocation, never co-resident with a mouth.
@@ -34,7 +36,8 @@ export async function setLocalFace(on){
   window.__zerefMarkModelPeak?.('face-mapping','mediapipe-0.10.21');
   const {createFaceMappingPreview}=await import('./face-landmark-runtime.mjs?v=1');
   if(epoch!==faceEpoch||!cameraUsable()||document.hidden)return getLocalFaceStatus();
-  const p=createFaceMappingPreview({video:()=>localVideo(),allowed:()=>cameraUsable(),onChange:status=>{faceReason=status.state;faceNotify();},
+  const video=localVideo(),track=trackOf(video);
+  const p=createFaceMappingPreview({video:()=>video,allowed:()=>!!video&&cameraUsable(video)&&trackOf(video)===track,onChange:status=>{faceReason=status.state;faceNotify();},
    onReleased:()=>{faceRelease();if(facePreview===p)facePreview=null;}});
   facePreview=p;await p.start(true);
  }catch{faceReason='Local face mapping unavailable';}
@@ -46,4 +49,6 @@ if(typeof window!=='undefined'){
 window.addEventListener?.('zeref-senses-state',()=>{if(!cameraUsable()&&(facePreview||faceStarting))void setLocalFace(false);});
 window.addEventListener?.('pagehide',()=>{void setLocalFace(false);});
 window.__zerefStopFaceMapping=()=>setLocalFace(false);
+window.__zerefReadFaceStatus=()=>getLocalFaceStatus();
+window.__zerefFaceOnlyPeak=()=>facePeak===true&&faceLease===true&&facePreview?.status()?.summary!=null;
 }

@@ -1,8 +1,9 @@
 // Zeref's one permission sheet. Permission != active capture != stored choice.
 // Only a contextual tap starts a browser permission request. Status reads,
 // reopening, visibility restoration and storage preference changes never do.
-import { getLocalSenseStatus, setLocalSense, getLocalBioStatus, setLocalBio } from './onyxx-sender.mjs?v=senses3-bio-sourceage1';
-import {getLocalFaceStatus,setLocalFace} from './zeref-bio/face-mapping-controller.mjs';
+import { getLocalSenseStatus, setLocalSense, getLocalBioStatus, setLocalBio } from './onyxx-sender.mjs?v=senses3-bio-sourceage1-bodybio1';
+import {getLocalFaceStatus,setLocalFace} from './zeref-bio/face-mapping-controller.mjs?v=bodybio1';
+import {bodyFeedbackConsent,setBodyFeedbackConsent} from './zeref-bio/private-body-feedback.mjs?v=1';
 import {getLocalVisionStatus,scanLocalVision,stopLocalVision,selectLocalVision} from './zeref-bio/vision-controller.mjs?v=2';
 
 export const PERMISSION_PREF_KEY = 'zeref-permissions-v1';
@@ -106,6 +107,7 @@ function mountPermissions() {
     ['light', 'Light / visual senses', 'Uses the camera permission, not a second request. Engine sky values without a fresh camera sample are DERIVED.'],
     ['bio', 'Optional bio preview', 'Separate opt-in on the active camera. If face detection is unavailable, cover the active lens gently with a fingertip in good light, hold still for about 30 seconds. No extra camera request or flashlight. Pulse is ESTIMATE, unvalidated. No raw video, readings, or biometric template saved or sent. Not a trained cond62 channel.'],
     ['face', 'Local facial geometry', 'Separate optional preview: downloads 13.5 MB of verified detector files from jsDelivr and Hugging Face before any face is processed. The isolated detector sees only local camera frames and returns coarse geometry estimates, never raw video, full landmarks or a biometric template. Stop the mouth or helper before starting. No model training or upload in this shadow version.'],
+    ['body-feedback', 'Local body feedback', 'Optional: use fresh local face geometry and quality-gated pulse ESTIMATES as a small DERIVED body bias. No emotion, deception or health inference; no raw bio/face values sent to teacher or public training. Derived body state may be saved in this private device brain. Stops on camera revoke or hiding.'],
     ['vision', 'One-frame object preview', 'Uses your existing Beast Box ImageNet classifier. Explicit one-frame local estimate, not a scene description or training. Downloads 28.4 MB of verified detector assets. Stop the mouth or helper first. Ask Zeref uses the selected estimate once in her native local reply, within 15 seconds; she may be wrong. No frame or estimate is uploaded or saved; her ordinary reply stays in local conversation memory.'],
     ['motion', 'Device motion', 'Local acceleration magnitude only; not a new cond62 input. Camera-derived motion uses the camera switch instead.'],
     ['notifications', 'Notifications', 'Optional browser permission. No automatic push alerts are scheduled by this sheet.'],
@@ -159,6 +161,7 @@ function mountPermissions() {
   }
   function stopMedia(kind) {
     const sense = kind === 'camera' ? 'sight' : 'sound';
+    if(kind==='camera')setBodyFeedbackConsent(false);
     setLocalSense(sense, false);
     if (typeof window.__zerefStopCallMedia === 'function') window.__zerefStopCallMedia(kind);
     else if (kind === 'microphone') window.__zerefCall?.stopMicNumbers?.('Turned off in Permissions.');
@@ -231,17 +234,20 @@ function mountPermissions() {
       }
     }
     const bio=getLocalBioStatus(),br=rows.bio;
-    br.label.textContent=!bio.supported?'Local camera sampling unavailable · no estimate':bio.pending?'Starting local preview':bio.estimate?'ESTIMATE · '+bio.estimate.bpm+' bpm · SQI '+bio.estimate.sqi.toFixed(2)+' · unvalidated'+(bio.choice?' · local shadow '+bio.choice.authentic+' (no bio stored or applied)':''):bio.active?bio.state:bio.faceDetection?'Bio preview off · face mode available':'Bio preview off · fingertip mode available';
+    br.label.textContent=!bio.supported?'Local camera sampling unavailable · no estimate':bio.pending?'Starting local preview':bio.estimate?'ESTIMATE · '+bio.estimate.bpm+' bpm · SQI '+bio.estimate.sqi.toFixed(2)+' · unvalidated'+(bio.choice?' · local shadow '+bio.choice.authentic+' (preview only)':''):bio.active?bio.state:bio.faceDetection?'Bio preview off · face mode available':'Bio preview off · fingertip mode available';
     br.button.textContent=bio.pending?'Cancel bio preview':bio.active?'Stop bio preview':!bio.cameraActive?'Start camera first':bio.faceDetection?'Opt in to local face pulse estimate':'Opt in to fingertip pulse estimate';
     br.button.disabled=!bio.supported||(!bio.cameraActive&&!bio.active&&!bio.pending);
     br.button.setAttribute('aria-pressed',String(bio.active));
     const f=getLocalFaceStatus(),fr=rows.face;
     fr.label.textContent=!f.supported?'Local face mapping unavailable in this browser':f.summary?
-      'ESTIMATE · 478 landmarks / 52 coefficients · phase '+f.summary.phaseRad.toFixed(3)+' rad · local shadow only':
+      'ESTIMATE · 478 landmarks / 52 coefficients · phase '+f.summary.phaseRad.toFixed(3)+' rad · geometric balance '+(1-Math.abs(f.summary.phaseRad-Math.PI/4)/(Math.PI/4)).toFixed(3)+' · rate '+(f.summary.phaseRateRadS===null?'ABSENT':Math.abs(f.summary.phaseRateRadS).toFixed(3)+' rad/s')+' · geometry only':
       f.active||f.starting?f.state:f.modelBusy?'Stop the loaded mouth or helper first':f.state==='off'?'Face mapping off':f.state;
     fr.button.textContent=f.active||f.starting?'Stop facial geometry':!f.cameraActive?'Start camera first':f.modelBusy?'Stop model first':'Opt in to local face mapping';
     fr.button.disabled=!f.supported||(!f.active&&!f.starting&&(!f.cameraActive||f.modelBusy));
     fr.button.setAttribute('aria-pressed',String(f.active));
+    const feedback=rows['body-feedback'],enabled=bodyFeedbackConsent();
+    feedback.label.textContent=enabled?'ON · fresh preview estimates may affect the local body only; unavailable channels remain ABSENT.':'OFF · preview only; no private body feedback.';
+    feedback.button.textContent=enabled?'Stop local body feedback':'Enable local body feedback';feedback.button.setAttribute('aria-pressed',String(enabled));feedback.button.disabled=!enabled&&!mediaSummary('camera').active;
     const v=getLocalVisionStatus(),vr=rows.vision;
     vr.label.textContent=!v.supported?'Local classifier unavailable in this browser':v.summary?'ESTIMATE · '+v.summary.category+' · score '+v.summary.confidence.toFixed(3)+' · local estimate':v.pending?v.state:v.modelBusy?'Stop the loaded mouth or helper first':v.state==='off'?'Object preview off':v.state;
     vr.button.textContent=v.pending?'Cancel scan':v.summary?'Clear estimate':!v.cameraActive?'Start camera first':v.modelBusy?'Stop model first':'Scan one camera frame';
@@ -298,6 +304,8 @@ function mountPermissions() {
     } else if (kind === 'face') {
       const f=getLocalFaceStatus();
       if(f.active||f.starting)await setLocalFace(false);else if(allowTap())await setLocalFace(true);
+    } else if (kind === 'body-feedback') {
+      if(bodyFeedbackConsent())setBodyFeedbackConsent(false);else if(allowTap()&&mediaSummary('camera').active)setBodyFeedbackConsent(true);
     } else if (kind === 'vision') {
       const v=getLocalVisionStatus();
       if(v.pending||v.summary)stopLocalVision();else if(allowTap())await scanLocalVision();

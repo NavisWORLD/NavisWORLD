@@ -130,7 +130,7 @@ const chatSource = readFileSync(new URL('../docs/chat.js', import.meta.url), 'ut
 const physicsSource = readFileSync(new URL('../docs/onyxx-physics-runtime.mjs', import.meta.url), 'utf8');
 const modelAdapterSource = readFileSync(new URL('../docs/her54-runtime-host.mjs', import.meta.url), 'utf8');
 const guestShelfSource = readFileSync(new URL('../docs/onyxx-models.mjs', import.meta.url), 'utf8');
-assert.ok(guestShelfSource.includes("from './her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1'"));
+assert.ok(guestShelfSource.includes("from './her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1-bodybio1'"));
 assert.ok(!browserSource.includes("conditionSpec.per_token_dynamic !== true"),
   'per-token dynamic feed is outside training support and must not be required');
 assert.ok(browserSource.includes('frozen for the whole turn'));
@@ -442,7 +442,7 @@ console.log('Zeref browser condition54 tensor test passed: HER54 DERIVED masked 
  {
    const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
    const paths=['../docs/chat.js','../docs/call-world.mjs','../docs/boot-guard.js','../docs/onyxx-models.mjs'];
-   const host='her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1';
+   const host='her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1-bodybio1';
    for(const path of paths) {
      const imports=Array.from(read(path).matchAll(/her54-runtime-host\.mjs\?v=[\w-]+/g),m=>m[0]);
      assert.ok(imports.length>0&&imports.every(x=>x===host),path+' uses one exact HER54 host');
@@ -452,7 +452,7 @@ console.log('Zeref browser condition54 tensor test passed: HER54 DERIVED masked 
      const imports=Array.from(read(path).matchAll(/onyxx-providers\.mjs\?v=[\w-]+/g),m=>m[0]);
      assert.ok(imports.length>0&&imports.every(x=>x===provider),path+' uses one exact provider');
    }
-   const sender='onyxx-sender.mjs?v=senses3-bio-sourceage1';
+   const sender='onyxx-sender.mjs?v=senses3-bio-sourceage1-bodybio1';
    for(const path of ['../docs/chat.js','../docs/her54-runtime-host.mjs','../docs/boot-guard.js','../docs/zeref-permissions.mjs']){
      const imports=Array.from(read(path).matchAll(/onyxx-sender\.mjs\?v=[\w-]+/g),m=>m[0]);
      assert.ok(imports.length>0&&imports.every(x=>x===sender),path+' uses one exact sender');
