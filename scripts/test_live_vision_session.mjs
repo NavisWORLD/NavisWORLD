@@ -24,3 +24,11 @@ test('revoke in flight aborts and rejects late estimate',async()=>{
  const s=createLiveVisionSession({allowed:()=>allowed,capture:()=> 'fixture',request:o=>{signal=o.signal;return new Promise(r=>{resolve=r;});}});
  s.start({config:{},track:{},consented:true});assert.ok(signal);allowed=false;s.check();assert.equal(signal.aborted,true);resolve({description:'late'});await flush();assert.equal(s.read(),null);
 });
+
+test('freshness starts at capture, not a delayed teacher response',async()=>{
+ let now=1000,resolve;
+ const s=createLiveVisionSession({now:()=>now,allowed:()=>true,capture:()=> 'fixture',request:()=>new Promise(r=>{resolve=r;})});
+ s.start({config:{},track:{},consented:true});now=18000;resolve({description:'delayed scene'});await flush();
+ assert.equal(s.read().atMs,1000);assert.equal(s.read().receivedAtMs,18000);
+ now=31001;assert.equal(s.read(),null);s.stop();
+});

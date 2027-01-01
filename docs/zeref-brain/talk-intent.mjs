@@ -1,3 +1,4 @@
+import { visionLexicalScore } from '../zeref-bio/vision-harness.mjs?v=1';
 // Serving-side intent measurement and retrieval hints only. This module
 // never supplies or edits a Zeref reply. Exact owner teaching is separate.
 export function talkWords(value) {
@@ -103,16 +104,20 @@ export function repeatRepairScore(text, recent, intent) {
 
 // Both candidates are native outputs. A failed retry never replaces the
 // primary, and all scoring is explicitly lexical rather than proof of intent.
-export async function selectRepeatRepair(primary, { decode, history = [], text = '', enabled = false, generateScratch }) {
+export async function selectRepeatRepair(primary, { decode, history = [], text = '', enabled = false, generateScratch, cloudVisionHarness = null }) {
   const recent = history.filter(m=>m.role==='assistant').slice(-3).map(m=>String(m.content || ''));
   const intent = classifyTalkIntent(text);
   const pText = decode(primary.tokenIds);
   const before = repeatRepairScore(pText,recent,intent);
+  const visionBefore=visionLexicalScore(cloudVisionHarness,pText);
+  const visionRetry=!!visionBefore&&visionBefore.matched===0;
   const receipt = {schema:'zeref-repeat-repair/v1',label:'DERIVED',intent,enabled,
     attempted:false,selected:'primary',repeatBefore:before.repeated,repeatAfter:before.repeated,
     thirdBefore:before.thirdIdentical,thirdAfter:before.thirdIdentical,scratchCommits:0,
     committedFastStatesExpected:1,policy:'single sequential scratch draw after exact repeat only; lexical measurement, not semantic proof'};
-  if (!enabled || !before.repeated) return { result: primary, receipt };
+  if(visionBefore)receipt.visionFeedback={label:'DERIVED',source:'ESTIMATE private cloud camera observation',before:visionBefore,after:visionBefore,attempted:false,semanticProof:false};
+  if (!enabled || (!before.repeated&&!visionRetry)) return { result: primary, receipt };
+  if(visionRetry){receipt.policy='single sequential native scratch after missing teacher observation terms; lexical only';receipt.visionFeedback.attempted=true;}
   receipt.attempted=true;
   try {
     const alt=await generateScratch();
@@ -124,11 +129,14 @@ export async function selectRepeatRepair(primary, { decode, history = [], text =
     // Do not trade a repeated greeting/recall/etc. for an unrelated
     // sentence. For an explicit repair, changing the whole native reply
     // is itself a user-requested measurement, not proof of understanding.
-    const maintainsIntent = intent==='repair' || after.formHit===null || after.formHit===true;
-    if (after.score>before.score && !after.repeated && maintainsIntent
+    const visionAfter=visionLexicalScore(cloudVisionHarness,altText);
+    const visionImproved=visionRetry&&!!visionAfter&&visionAfter.matched>visionBefore.matched;
+    const maintainsIntent = intent==='repair' || after.formHit===null || after.formHit===true || visionImproved;
+    if ((visionRetry?visionImproved:after.score>before.score) && !after.repeated && maintainsIntent
         && !(after.unsolicitedIdentity && !before.unsolicitedIdentity)
         && !(after.unsolicitedFear && !before.unsolicitedFear)) {
       receipt.selected='alternate'; receipt.repeatAfter=after.repeated; receipt.thirdAfter=after.thirdIdentical;
+      if(receipt.visionFeedback)receipt.visionFeedback.after=visionAfter;
       return { result:alt,receipt };
     }
     receipt.reason='alternate was empty, repeated, introduced drift, or failed the requested lexical form';

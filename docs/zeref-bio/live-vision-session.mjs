@@ -25,8 +25,8 @@ export function createLiveVisionSession({now=Date.now,setTimer=setTimeout,clearT
     const value=await request({config:s.config,jpeg,signal:controller.signal,allowed:()=>valid(s)});
     if(!valid(s)||controller.signal.aborted){if(session===s)stop('revoked or expired');return null;}
     if(!value){stop('provider unavailable or quota reached');return null;}
-    // atMs originates after a verified provider response; no raw frame retained.
-    last=Object.freeze({...value,atMs:now(),liveSession:true});reason='observing';emit();return last;
+    // Capture timestamp, not response timestamp, determines freshness.
+    last=Object.freeze({...value,atMs:requestedAt,receivedAtMs:now(),liveSession:true});reason='observing';emit();return last;
    }catch{if(session===s)stop('provider unavailable');return null;}
    finally{jpeg=null;clearTimer(expiry);}
   })();

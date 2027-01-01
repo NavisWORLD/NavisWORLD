@@ -1271,7 +1271,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1-cachefamily1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1-cachefamily1-harness1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1747,6 +1747,7 @@
     }
     try {
       let cloudTeacher=null;
+      let cloudVisionHarness=null;
       // A separately consented foreground vision session is the same camera track,
       // not a new camera permission. Reuse a fresh estimate on visual asks instead of a blind text teacher call.
       if(!visionTurn&&window.__zerefLiveVisionState?.().active){
@@ -2003,7 +2004,7 @@
         if(!vision){note('The local camera estimate expired or was revoked before inference. Scan again; no object answer was generated.');return;}
       }
       if(turnOptions.cloudVision){
-        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=3');
+        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=4');
         if(!cv.freshVisionTeacher(turnOptions.cloudVision)||!cv.activeVisionCamera()||(turnOptions.liveVision&&!window.__zerefLiveVisionState?.().active)){
           if(!turnOptions.liveVision){note('The selected cloud camera estimate expired or was revoked. No object answer was generated.');return;}
           turnOptions={...turnOptions,cloudVision:null};
@@ -2012,11 +2013,23 @@
           contextInfo.sources.push('ESTIMATE · private '+(turnOptions.liveVision?'live':'selected')+' camera teacher · not a training example');
         }
       }
+      // The shared live session is RAM-only. Every native turn can receive the current
+      // scene, even a non-visual question, without an extra cloud call. Explicit
+      // visual requests get a bounded native scratch selection when grounding is missed.
+      try{
+        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=4');
+        const vh=await import('./zeref-bio/vision-harness.mjs?v=1');
+        const coach=await import('./zeref-brain/teacher-coaching.mjs?v=4');
+        const v=turnOptions.cloudVision||window.__zerefLiveVisionCurrent?.().estimate;
+        if(v&&cv.activeVisionCamera()&&cv.freshVisionTeacher(v)&&(!v.liveSession||window.__zerefLiveVisionState?.().active)){
+          cloudVisionHarness=vh.buildVisionHarness(v,{visualAsk:coach.wantsCameraLesson(text)||!!turnOptions.cloudVision});
+        }
+      }catch{}
       if(liveCameraRequested&&!turnOptions.cloudVision)contextInfo.text=['DERIVED · no fresh semantic image estimate available. Do not invent objects or people from numbers.',contextInfo.text].filter(Boolean).join('\n\n');
       const r = await brain.talk(h, text, {
         skillContext: planetarySkill?.guidance || '',
         repeatRepairEnabled: true,
-        turnEvidence: { declaration:archive.declaration, device: turnDevice, spark: sparkEvaluation, vision,
+        turnEvidence: { declaration:archive.declaration, device: turnDevice, spark: sparkEvaluation, vision, cloudVisionHarness,
           derived: !!condition54 },
         onPiece: (t, gen) => { made = gen.length; },
         makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined,
@@ -2320,6 +2333,8 @@
           + ' passes · evaluated ' + row.executedPasses + ' · Hebbian writes (graph contract) '
           + row.hebbianWrites + ' · tokens at depth 1/2/3/4: ' + row.depthHistogram.join('/'));
       }
+      if(serving?.groundingSources?.includes('ESTIMATE private cloud camera observation')) receiptLines.push('Private camera harness · fresh teacher observation reached final native prefill system evidence · no raw media retained.');
+      if(serving?.repeatRepair?.visionFeedback)receiptLines.push('Camera teaching feedback · '+JSON.stringify(serving.repeatRepair.visionFeedback)+' · lexical only, not semantic or weight learning proof.');
       if(turnOptions.cloudVision) receiptLines.push('Private Gemma '+(turnOptions.liveVision?'live ':'selected ')+'vision estimate · '+(serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')?'teacher section kept in native prompt':'teacher prompt use unconfirmed')+' · one selected frame shared with the consented provider · native reply, not trained vision. No frame saved or public lesson.');
       if(turnOptions.localVision) receiptLines.push('Local object estimate · '+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?'kept in native prompt':'not confirmed in native prompt')+' · one selected frame · no category or frame sent to teacher · not trained object recognition.');
       if (serving?.groundingSources?.length) {
@@ -2470,7 +2485,7 @@
   window.addEventListener('zeref-cloud-vision-ask',async e=>{
     if(window.__zerefPrivateDeletionActive||busy||loading||releasing||deviceStopPending||window.__zerefPeakBusy||document.hidden)return;
     try{
-      const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=3');
+      const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=4');
       const selected=e.detail;
       if(!cv.freshVisionTeacher(selected)||!cv.activeVisionCamera()||busy||loading||releasing)return;
       if(!brain){const opened=await load(true);if(!opened||!brain){note('Her own mouth could not load. No teacher answer was substituted.');return;}}
