@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "2d338206ca6ca03b6a2e35635712ca5d420fdfdfc4b19b1c06d14c3871e03d95",
+ "checkpoint_sha256": "3cd6213c4f75f31550a9a0ef6af2f14c23342ffe793745deea314722be4c4443",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
@@ -17809,9 +17809,13 @@
     334,
     1185,
     17,
+    595,
+    1275,
+    85,
+    17,
     2
    ],
-   "reply": " I remember, and I remember.",
+   "reply": " I remember, and I remember. Rawr.",
    "onnx_python_ids_equal": true
   },
   {
