@@ -20,8 +20,19 @@ try:
   browser=pw.chromium.launch(executable_path=os.getenv('PLAYWRIGHT_CHROMIUM_EXECUTABLE'),args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
   page=browser.new_context(**pw.devices['iPhone 15 Pro']).new_page()
   page.route('https://**/*',lambda route:route.abort())
+  teacher_posts=[]
+  teacher_status=[200]
+  teacher_text='A tree is a woody plant with a trunk.'
+  url=f'http://127.0.0.1:{server.server_port}'
+  def remote_teacher(route):
+   headers={'access-control-allow-origin':url,'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'content-type,authorization'}
+   if route.request.method=='OPTIONS':route.fulfill(status=204,headers=headers)
+   elif route.request.url.endswith('/api/tags'):route.fulfill(status=200,headers=headers,json={'models':[{'name':'fixture-cloud:1'}]})
+   else:
+    teacher_posts.append(json.loads(route.request.post_data));route.fulfill(status=teacher_status[0],headers=headers,json={'message':{'content':teacher_text},'done':True})
+  page.route('https://call-teacher.test/**',remote_teacher)
   page.add_init_script("""
-    window.callTestSpoken=[];window.callTestStarted=0;window.callTestPrompt='Hello Zeref';
+    window.callTestSpoken=[];window.callTestStarted=0;window.callTestPrompt='What is a tree?';
     class FakeRecognition{
       start(){window.callTestStarted++;setTimeout(()=>{this.onstart?.();setTimeout(()=>{const item=[{transcript:window.callTestPrompt}];item.isFinal=true;this.onresult?.({results:[item]});},10)},10);}
       abort(){} stop(){}
@@ -39,7 +50,16 @@ try:
     page.wait_for_timeout(100)
    raise AssertionError((expr,page.locator('#call-state').text_content(),page.locator('#brain-line').text_content()))
   page.fill('#msg','Keep this separate Talk draft')
-  page.click('#settings-open');page.click('#device-compute-toggle');page.click('#settings-close')
+  page.click('#settings-open');page.click('#device-compute-toggle')
+  page.locator('#advanced-providers > summary').click()
+  page.select_option('#provider-select','ollama-byok-relay')
+  page.fill('#provider-endpoint','https://call-teacher.test')
+  page.fill('#provider-model','fixture-cloud:1')
+  page.fill('#provider-key','fixture-turn-help-key');page.locator('#provider-key').press('Tab')
+  page.click('#provider-test');wait("document.getElementById('provider-status').textContent.includes('Connected')",30)
+  page.select_option('#provider-catalog','fixture-cloud:1');page.check('#provider-turn-teacher')
+  assert teacher_posts==[]
+  page.click('#settings-close')
   page.click('#call-open')
   wait('!!window.__zerefCallBody?.read() && !!window.__zerefCall',30)
   assert page.locator('#call-draft').count()==1 and page.locator('#call-mic-numbers').count()==1 and page.locator('#call-profile').count()==1
@@ -53,18 +73,24 @@ try:
   reply=page.locator('#call-line').text_content()
   spoken=page.evaluate('callTestSpoken.slice()')
   assert norm(''.join(spoken))==norm(reply),(spoken,reply)
+  wait("document.getElementById('call-teacher').querySelector('details[open]')!==null")
+  assert page.locator('#call-teacher').get_by_text(teacher_text,exact=True).is_visible()
+  assert 'Teacher answer' in page.locator('#call-teacher summary').text_content()
+  assert len(teacher_posts)==1 and teacher_text not in ''.join(spoken),teacher_posts
   assert page.input_value('#msg')=='Keep this separate Talk draft'
   assert page.evaluate('callTestStarted')==1
   assert page.evaluate('window.__zerefDeviceRuntimeStatus().route')=='native'
   assert page.locator('#log .msg.him').count()>=1
-  receipt=page.locator('#log .msg.him').first.locator('details').text_content()
+  receipt=page.locator('#log .msg.him').first.locator('details.receipt-details:not(.zeref-teacher-coaching)').text_content()
   assert 'opted-in Call mic window' in receipt and 'durable matrix writes 1' in receipt,receipt
   assert page.evaluate('performance.timeOrigin')==origin
   # Second turn tests typed fallback and per-call voice mute, not a fake answer.
   page.click('#moon-settings');page.click('#call-voice');page.click('#moon-settings')
-  page.fill('#call-draft','What is a tree?');page.click('#call-send')
+  teacher_status[0]=402
+  page.fill('#call-draft','What is a flower?');page.click('#call-send')
   wait("document.getElementById('call-draft').value==='' && document.getElementById('call-state').textContent.includes('muted')")
   assert page.evaluate('callTestSpoken.slice()')==spoken
+  assert page.locator('#call-teacher').is_hidden() and len(teacher_posts)==2
   assert page.input_value('#msg')=='Keep this separate Talk draft'
   assert page.evaluate('performance.timeOrigin')==origin
   page.click('#call-end');assert page.evaluate('!window.__zerefCall.freshAudioSummary()')
@@ -73,7 +99,7 @@ try:
   page.click('#send')
   wait(f"document.querySelectorAll('#log .msg.him details').length>{count} && !window.__zerefPeakBusy")
   talk=page.locator('#log .msg.him').last
-  talkReceipt=talk.locator('details').text_content()
+  talkReceipt=talk.locator('details.receipt-details:not(.zeref-teacher-coaching)').text_content()
   assert 'durable matrix writes 1' in talkReceipt and page.evaluate('window.__zerefDeviceRuntimeStatus().route')=='native'
   assert page.evaluate('performance.timeOrigin')==origin
   print('CALL_NATIVE_PROOF',json.dumps({'environment':'Chromium iPhone-sized; simulated recognition/synthesis callbacks and fake microphone; actual native graph','talkReply':talk.locator('.text').text_content(),'talkDurableWrites':1,'nativeReply':reply,'spokenSegments':spoken,'micGrounding':True,'durableWrite':1,'secondTurnTyped':True,'talkDraftPreserved':True,'refreshes':0,'physicalIPhone':False}),flush=True)

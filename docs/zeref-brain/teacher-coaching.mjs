@@ -12,9 +12,9 @@ export function coachingCard({question,teacher,vision,localVision=false,kept=fal
   const clue=selected?clean(vision.description,600):valid&&candidate.sensorContextPrivate!==true?clean(candidate.candidate,900):'';
   if(!camera&&!clue)return null;
   return {
-    title:selected?'Camera teacher estimate · not Zeref speech':clue?'Teacher clue · '+(kept?'used in native prompt':'prompt use unconfirmed'):'Teach Zeref what the camera sees',
+    title:selected?'Camera teacher estimate · not Zeref speech':clue?'Teacher answer · '+(kept?'used in native prompt':'prompt use unconfirmed'):'Teach Zeref what the camera sees',
     clue,
-    source:selected?'Selected private frame · estimated objects and colors, not identification.':clue?'Teacher material, not Zeref speech. Kept context is not proof that her weights learned it.':'',
+    source:selected?'Selected private frame · estimated objects and colors, not identification.':clue?'Cloud teacher help, not Zeref speech. Zeref receives this as teaching context; saved context is not proof of weight learning.':'',
     camera,
     cameraHint:camera?'Camera and microphone badges are numeric signals, not an image description. To teach objects or colors, open Permissions, choose Teach with cloud vision, preview one frame and explicitly send it.':null
   };
@@ -31,7 +31,7 @@ export function mountCoachingCard(document,bubble,input){
   if(card.camera){const hint=document.createElement('p');hint.textContent=card.cameraHint;body.append(hint);
     const button=document.createElement('button');button.type='button';button.textContent='Open camera teaching';button.setAttribute('data-permissions-open','');body.append(button);}
   section.append(body);bubble.append(section);
-  // On a camera question show the next action; other clues stay one tap away.
-  if(card.camera)section.open=true;
+  // Show the current teacher answer immediately; the user can collapse it.
+  section.open=true;
   return section;
 }

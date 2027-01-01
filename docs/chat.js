@@ -492,6 +492,8 @@
     if (cls.indexOf('him') === 0 && meta.indexOf('Zeref') === 0 && text) { try { window.dispatchEvent(new CustomEvent('zeref-reply', { detail: { text: text, primary: cls === 'him', callEpoch: replyInfo.callEpoch ?? null } })); } catch (e) { /* voice is optional */ } }
     return d;
   }
+  function ensureCallTeacher(){if($('call-teacher'))return;const line=$('call-line');if(!line)return;const target=document.createElement('div');target.id='call-teacher';target.setAttribute('aria-live','polite');target.hidden=true;line.after(target);}
+  function clearCallTeacher(){const target=$('call-teacher');if(target){target.replaceChildren();target.hidden=true;}}
   function note(text) {
     const d = document.createElement('div'); d.className = 'err'; d.textContent = text; log.append(d); foldLog();
     d.scrollIntoView({ block: 'end', behavior: 'smooth' });
@@ -1526,7 +1528,7 @@
         if(busy||loading||releasing||studyBusy||window.__zerefPeakBusy){result.textContent='Stop the current reply, study or model load first. No data changed.';return;}
         del.disabled=true;result.textContent='Pausing local learning before deletion…';
         try{
-          window.__zerefPrivateDeletionActive=true;
+          window.__zerefPrivateDeletionActive=true;clearCallTeacher();
           try{localStorage.setItem(m.PRIVATE_DELETE_EPOCH,crypto.randomUUID());}catch{}
           clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
           window.__zerefStopCallMedia?.('all');
@@ -1554,7 +1556,7 @@
   window.addEventListener('storage',e=>{
     if(e.key!=='zeref.privateMemoryEpoch.v1')return;
     try{sessionStorage.removeItem('zeref-call-draft-v1');}catch{}const callInput=$('call-draft');if(callInput)callInput.value='';
-    window.__zerefPrivateDeletionActive=true;clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
+    window.__zerefPrivateDeletionActive=true;clearCallTeacher();clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
     window.__zerefStopCallMedia?.('all');
     window.__zerefStopDeviceModels?.().catch(()=>{});
     note('Private memory was reset in another tab. Close and reopen this tab before starting a new local session.');
@@ -2394,9 +2396,12 @@
       // camera permission, memory write, or training claim from this display-only path.
       if(!document.hidden&&!window.__zerefPrivateDeletionActive){
         try{
-          const coach=await import('./zeref-brain/teacher-coaching.mjs?v=1');
-          coach.mountCoachingCard(document,b,{question:text,teacher:cloudTeacher,vision:turnOptions.cloudVision,
-            localVision:!!turnOptions.localVision,kept:!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')});
+          const coach=await import('./zeref-brain/teacher-coaching.mjs?v=2');
+          const input={question:text,teacher:cloudTeacher,vision:turnOptions.cloudVision,
+            localVision:!!turnOptions.localVision,kept:!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')};
+          const card=coach.mountCoachingCard(document,b,input);
+          // Same current-turn teaching card in Call, never fed to speech synthesis.
+          if(card&&turnOptions.callTurn)window.dispatchEvent(new CustomEvent('zeref-call-teacher',{detail:{callEpoch:turnOptions.callEpoch,card:card.cloneNode(true)}}));
         }catch{/* optional coaching display cannot affect the native response */}
       }
       if (liveStudyPlan&&!visionTurn) scheduleAutonomousStudy(liveStudyPlan, b);
@@ -2974,6 +2979,7 @@
       if(text.length>MAX||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)){setCallState('Message cannot be sent yet. Edit the text and try again.','');return;}
       if(busy||releasing||deviceStopPending||(window.__zerefPeakBusy&&!loading)){setCallState('She is still working. Your message stays here; tap Send when ready.','');return;}
       callTurnBusy=true;paintCallControls();stopListening();stopSpeakingNow();
+      clearCallTeacher();
       let heard=$('call-user-line');if(heard)heard.textContent=text;
       const before=callReplyCount;
       try{
@@ -3082,6 +3088,11 @@
         nextSegment();
       } catch (e) { stopSpeakingNow(); if (callOpen){callUi?.dispatch('error');setCallState('Device speech could not start. Her caption is intact; use Speak last reply in Call settings.','');} if (statusNode) statusNode.textContent = 'Device speech could not start here. Her written reply is still in Talk.'; }
     }
+    window.addEventListener('zeref-call-teacher',function(e){
+      if(!callOpen||document.hidden||window.__zerefPrivateDeletionActive||e.detail?.callEpoch!==callEpoch)return;
+      const target=$('call-teacher'),card=e.detail?.card;
+      if(target&&card?.classList?.contains('zeref-teacher-coaching')){target.replaceChildren(card);target.hidden=false;}
+    });
     window.addEventListener('zeref-reply', function (e) {
       var text = e && e.detail && e.detail.text;
       if(e.detail?.callEpoch!=null&&e.detail.primary!==false&&text)callReplyCount++;
@@ -3252,10 +3263,10 @@
     var openBtn = $('call-open'), screen = $('call-screen'), endBtn = $('call-end');
     if (openBtn && screen) openBtn.addEventListener('click', function () {
       window.__zerefOpenSection?.('talk', false);
-      callOpen = true; callEpoch++;screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
+      callOpen = true; callEpoch++;ensureCallTeacher();clearCallTeacher();screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
-        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
+        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
       }).catch(()=>{if(callOpen)setCallState('Movement unavailable. Call controls still work.','');});
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
@@ -3267,7 +3278,7 @@
     });
     if (endBtn && screen) endBtn.addEventListener('click', function () {
       window.__zerefCallBody?.close();
-      callOpen = false;callEpoch++;if(callOwnLoad)brainLoadAbort?.abort();stopListening(); stopCamera(); stopSpeakingNow();
+      callOpen = false;callEpoch++;clearCallTeacher();if(callOwnLoad)brainLoadAbort?.abort();stopListening(); stopCamera(); stopSpeakingNow();
       if (callUi) callUi.end();
       screen.hidden = true;
       var p = $('chat-presence'); if (p) p.textContent = 'Growing · her own words';

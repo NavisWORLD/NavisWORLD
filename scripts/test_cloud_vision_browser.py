@@ -64,7 +64,7 @@ with TemporaryDirectory() as d:
                 packet=result['calls'][1]['body']
                 assert set(packet)=={'model','schema','consent','jpeg'} and packet['jpeg'].startswith('/9j/')
                 assert packet['consent']=='explicit-selected-frame/v1'
-                page.get_by_text('Camera teacher estimate · not Zeref speech',exact=True).click()
+                assert page.get_by_text('Camera teacher estimate · not Zeref speech',exact=True).is_visible()
                 assert page.get_by_text('A red rectangle on white.',exact=True).is_visible()
                 assert not page.get_by_role('button',name='Open camera teaching').count()
                 assert result['estimate']['source']=='TEACHER_NOT_BEAST_VOICE' and 'jpeg' not in result['estimate'] and result['src'] is None
