@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {gardenSnapshot,chooseGarden,runGarden,gardenVault,gardenZip,SCHEMA} from '../docs/zeref-brain/memory-garden.mjs';
+const h=n=>n.toString(16).padStart(64,'0'),now=Date.UTC(2027,0,1);
+const row=(n,type,content)=>({hash:h(n),type,content:JSON.stringify(content),timestamp:new Date(now+n).toISOString()});
+const correction=(n,answer)=>row(n,'correction_lesson',{label:'TAUGHT',trainingStatus:'queued_training_pool',sourceTurnHash:h(n+80),trigger:'pear',user:'What is a pear?',assistant:answer});
+const rows=[row(1,'zeref_turn',{prompt:'[private](https://example.test)',response:'native words',rawCamera:'secret-camera'}),correction(2,'fruit'),correction(3,'a kind of fruit'),row(4,'memory_garden_skill',{schema:SCHEMA,skill:'reflect',lessonHashes:[h(2)]})];
+const window={verified:true,head:h(4),complete:true,rows};
+const snap=gardenSnapshot(window);
+assert.equal(snap.unreflected.length,1);assert.equal(snap.unreflected[0].hash,h(3));
+assert.equal(snap.conflicts.length,1);assert.equal(snap.conflicts[0].older,h(2));
+const reflect=chooseGarden(snap,{trigger:'correction',now:now+10});assert.equal(reflect.skill,'reflect');assert.deepEqual(reflect.lessonHashes,[h(3)]);
+assert.equal(reflect.lessons[0].trainingStatus,'candidate_not_trained');
+assert.equal(chooseGarden(snap,{explicit:'meditate',now}).principleProposals[0].status,'proposed_supersession_not_deleted');
+const ruminate=chooseGarden(snap,{explicit:'ruminate',now});assert.deepEqual(ruminate.lessonHashes,[h(3)]);
+const idle=chooseGarden(snap,{now});assert.ok(Math.abs(Object.values(idle.probabilities).reduce((a,b)=>a+b,0)-1)<1e-10);
+assert.throws(()=>gardenSnapshot({...window,verified:false}));
+let read=0,appends=[];const io={read:async()=>{read++;return window},append:async v=>{appends.push(v);return {hash:h(5)}},trigger:'correction',pin:61104,cycle:134,now};
+assert.equal(await runGarden({...io,allowed:()=>false}),null);assert.equal(read,0);
+const result=await runGarden({...io,allowed:()=>true});assert.equal(result.receipt.hash,h(5));assert.equal(appends.length,1);assert.equal(appends[0].expectedPreviousHash,h(4));assert.equal(appends[0].content.publicTraining,false);assert.equal(appends[0].content.executed,true);assert.equal(appends[0].content.weightsChanged,false);
+let allow=true;assert.equal(await runGarden({...io,read:async()=>{allow=false;return window},allowed:()=>allow}),null);assert.equal(appends.length,1);
+assert.throws(()=>gardenVault(snap,{pin:61104,cycle:134}));
+const files=gardenVault(snap,{pin:61104,cycle:134,privateView:true});
+for(const text of Object.values(files)){assert.match(text,/chain_head: /);assert.match(text,/pin: 61104/);assert.match(text,/cycle: 134/);assert.ok(!text.includes('secret-camera'));}
+assert.match(files['Messages.md'],/native words/);assert.ok(!files['Messages.md'].includes('[private]('));
+const zip=gardenZip(files),view=new DataView(zip.buffer);assert.equal(view.getUint32(0,true),0x04034b50);assert.equal(view.getUint32(zip.length-22,true),0x06054b50);assert.equal(view.getUint16(zip.length-12,true),7);
+console.log(JSON.stringify({schema:SCHEMA,reflect:reflect.lessonHashes.length,ruminate:ruminate.lessonHashes.length,meditate:snap.conflicts.length,choice:idle.probabilities,files:Object.keys(files),zipBytes:zip.length,rawMedia:false,externalRequests:0,weightsChanged:false}));

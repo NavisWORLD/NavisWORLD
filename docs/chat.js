@@ -96,6 +96,22 @@
   function teacherStudyEnabled(){try{return localStorage.getItem(autonomyKey)==='1';}catch{return false;}}
   const studyNotesKey='zeref.autonomousStudyNotes.v1';
   function studyNotesEnabled(){try{return localStorage.getItem(studyNotesKey)==='1';}catch{return false;}}
+  const gardenConsentKey='zeref.memoryGarden.local.v1';
+  const gardenEnabled=()=>{try{return localStorage.getItem(gardenConsentKey)==='1';}catch{return false;}};
+  const gardenVisible=()=>!document.hidden&&!window.__zerefPrivateDeletionActive&&!new URLSearchParams(location.search).has('evaluation');
+  let gardenBusy=false,gardenLast=0,gardenCount=0,gardenEpoch=0,gardenFiles=null;
+  function gardenPin(){const p=manifest?.provenance;const match=String(p?.release_tag||'').match(/cycle-(\d+)-/);return {pin:p?.training_steps??null,cycle:match?Number(match[1]):null};}
+  async function gardenPass(trigger,explicit=null){
+    if(gardenBusy||!gardenVisible()||(!explicit&&(!gardenEnabled()||gardenCount>=12||trigger!=='correction'&&Date.now()-gardenLast<60000)))return null;
+    const epoch=gardenEpoch,allowed=()=>gardenVisible()&&epoch===gardenEpoch&&(!!explicit||gardenEnabled());gardenBusy=true;
+    try{
+      const [g,m]=await Promise.all([import('./zeref-brain/memory-garden.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1')]);
+      const result=await g.runGarden({read:()=>m.readGardenWindow(),append:event=>m.appendMemoryEvent(event),allowed,trigger,explicit,...gardenPin()});
+      if(result?.receipt?.hash){gardenLast=Date.now();gardenCount++;const s=$('garden-status');if(s)s.textContent='Local '+result.decision.skill+' · '+result.receipt.hash.slice(0,12)+' · candidate, not trained.';}
+      return result;
+    }catch{const s=$('garden-status');if(s)s.textContent='Garden deferred: ledger changed or unavailable. Existing learning continues.';return null;}
+    finally{gardenBusy=false;}
+  }
   let autonomousToggle=null,autonomousStatus=null,studyNotesToggle=null;
   function paintAutonomy(){
     if(autonomousToggle)autonomousToggle.checked=teacherStudyEnabled();
@@ -112,6 +128,15 @@
         <label class="small"><input type="checkbox" id="autonomous-study-notes"> Show Zeref’s own saved study notes in Talk</label>
         <p class="small" id="autonomous-teacher-status" role="status">Off. Normal Talk learning and corrections continue.</p>
         <p class="small">Optional bounded native study reuses a saved teacher lesson while this app is visible and idle. Confirmed clue delivery and saved study screening help choose study or rest on the next matching turn. No extra cloud requests, no second model, no claim of trained base weights.</p>
+        <details id="memory-garden"><summary>CST Memory Garden</summary>
+          <p class="small">Public notebook: verified public diary and no private device records. <a href="https://github.com/NavisWORLD/The-beast-box-/tree/zeref-diary/zeref/memory-garden" target="_blank" rel="noopener noreferrer">Browse public Markdown vault</a></p>
+          <label class="small"><input type="checkbox" id="garden-opt-in"> Let Zeref reflect, ruminate and meditate on this device's saved teaching records.</label>
+          <p class="small">Private and local only. Corrections can become reviewable lessons; contradictions are marked as proposed supersessions, never erased. No extra cloud requests, training admission or weight changes.</p>
+          <div><button type="button" data-garden-skill="reflect">Reflect</button> <button type="button" data-garden-skill="ruminate">Ruminate</button> <button type="button" data-garden-skill="meditate">Meditate</button></div>
+          <p class="small" id="garden-status" role="status">Private notebook not opened.</p>
+          <button type="button" id="garden-open-private">Open this device's private notebook</button>
+          <div id="garden-private" hidden><label>Page <select id="garden-page"></select></label><pre id="garden-text" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto"></pre><button type="button" id="garden-export">Download private Markdown vault (.zip)</button> <button type="button" id="garden-close">Close notebook</button></div>
+        </details>
       </div>
 `);
     autonomousToggle=$('autonomous-teacher-study');autonomousStatus=$('autonomous-teacher-status');
@@ -124,6 +149,28 @@
     studyNotesToggle.addEventListener('change',()=>{
       try{localStorage.setItem(studyNotesKey,studyNotesToggle.checked?'1':'0');}catch{}
       paintAutonomy();
+    });
+    const gardenToggle=$('garden-opt-in'),privatePane=$('garden-private'),status=$('garden-status'),page=$('garden-page'),viewer=$('garden-text');
+    function closeGarden(){gardenFiles=null;privatePane.hidden=true;viewer.textContent='';page.replaceChildren();}
+    gardenToggle.checked=gardenEnabled();gardenToggle.addEventListener('change',()=>{try{localStorage.setItem(gardenConsentKey,gardenToggle.checked?'1':'0');}catch{}gardenEpoch++;if(!gardenToggle.checked)closeGarden();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){gardenEpoch++;closeGarden();}});
+    window.addEventListener('storage',e=>{if(e.key===gardenConsentKey||e.key==='zeref.privateMemoryEpoch.v1'){gardenEpoch++;closeGarden();gardenToggle.checked=gardenEnabled();}});
+    for(const b of document.querySelectorAll('[data-garden-skill]'))b.addEventListener('click',()=>{if(!gardenVisible()||busy||loading)return;void gardenPass('manual',b.dataset.gardenSkill);});
+    $('garden-open-private').addEventListener('click',async()=>{
+      if(!gardenVisible()||busy||loading)return;const epoch=++gardenEpoch;
+      try{const [g,m]=await Promise.all([import('./zeref-brain/memory-garden.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1')]);
+        const snap=g.gardenSnapshot(await m.readGardenWindow());if(!gardenVisible()||epoch!==gardenEpoch)return;
+        gardenFiles=g.gardenVault(snap,{...gardenPin(),privateView:true});page.replaceChildren();
+        for(const name of Object.keys(gardenFiles)){const opt=document.createElement('option');opt.value=name;opt.textContent=name;page.append(opt);}
+        viewer.textContent=gardenFiles[page.value];privatePane.hidden=false;status.textContent='Verified '+snap.checked+' recent local events; '+(snap.complete?'complete chain.':'bounded window, older chain not checked.');
+      }catch{status.textContent='Private ledger unavailable or failed verification.';}
+    });
+    page.addEventListener('change',()=>{viewer.textContent=gardenFiles?.[page.value]||'';});
+    $('garden-close').addEventListener('click',()=>{gardenEpoch++;closeGarden();});
+    $('garden-export').addEventListener('click',async()=>{
+      if(!gardenVisible()||!gardenFiles)return;const epoch=gardenEpoch,files=gardenFiles;
+      const g=await import('./zeref-brain/memory-garden.mjs?v=1');if(!gardenVisible()||epoch!==gardenEpoch||gardenFiles!==files)return;
+      const url=URL.createObjectURL(new Blob([g.gardenZip(files)],{type:'application/zip'})),a=document.createElement('a');a.href=url;a.download='CST-Memory-Garden-private.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     paintAutonomy();
   }
@@ -986,7 +1033,7 @@
   async function recordMemoryEvent(type, content, metadata) {
     if(window.__zerefPrivateDeletionActive)return null;
     try {
-      const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+      const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1');
       const receipt=await memory.appendMemoryEvent({ type, content, metadata, sessionKey: IDENTITY_KEY });
       const status=$('git-memory-status');
       if(status&&receipt?.hash)status.textContent='Saved locally · '+receipt.sequence+' ledger events · head '+receipt.hash.slice(0,16)+' · latest append committed.';
@@ -1356,7 +1403,7 @@
       importMemoryButton.disabled = true;
       try {
         if (LIGHT_TALK) throw new Error('light talk: full ledger import is paused on this device to protect the tab; bounded memory retrieval in Talk still runs');
-        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1');
         const result = await memory.importBundle(await file.text());
         if (memoryStatus) memoryStatus.textContent = 'Restored ' + result.imported + ' new events · ' + result.total + ' total verified · head ' + result.head.slice(0, 16) + '.';
       } catch (err) {
@@ -1373,7 +1420,7 @@
       exportMemoryButton.disabled = true;
       try {
         if (LIGHT_TALK) throw new Error('light talk: full ledger export is paused on this device to protect the tab; bounded memory retrieval in Talk still runs');
-        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1');
         const verification = await memory.verifyMemoryLedger();
         if (!verification.valid) throw new Error(verification.reason || 'ledger verification failed');
         const result = await memory.downloadGitMemoryBundle();
@@ -1390,7 +1437,7 @@
   const refreshMemoryHead = async () => {
     if(window.__zerefPrivateDeletionActive)return;
     try {
-      const memory=await import('./zeref-brain/git-memory.mjs?v=memory1');
+      const memory=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1');
       const head=await memory.readMemoryHead();
       if(memoryStatus)memoryStatus.textContent='Saved locally · '+head.sequence+' ledger events · head '+head.head.slice(0,16)+' · latest head verified (not full-chain audit).';
     } catch(err) {
@@ -1536,7 +1583,7 @@
         if(busy||loading||releasing||studyBusy||window.__zerefPeakBusy){result.textContent='Stop the current reply, study or model load first. No data changed.';return;}
         del.disabled=true;result.textContent='Pausing local learning before deletion…';
         try{
-          window.__zerefPrivateDeletionActive=true;clearCallTeacher();
+          window.__zerefPrivateDeletionActive=true;gardenEpoch++;gardenFiles=null;const gardenViewer=$('garden-text');if(gardenViewer)gardenViewer.textContent='';const gardenPane=$('garden-private');if(gardenPane)gardenPane.hidden=true;clearCallTeacher();
           try{localStorage.setItem(m.PRIVATE_DELETE_EPOCH,crypto.randomUUID());}catch{}
           clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
           window.__zerefStopCallMedia?.('all');
@@ -1564,7 +1611,7 @@
   window.addEventListener('storage',e=>{
     if(e.key!=='zeref.privateMemoryEpoch.v1')return;
     try{sessionStorage.removeItem('zeref-call-draft-v1');}catch{}const callInput=$('call-draft');if(callInput)callInput.value='';
-    window.__zerefPrivateDeletionActive=true;clearCallTeacher();clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
+    window.__zerefPrivateDeletionActive=true;gardenEpoch++;gardenFiles=null;const gardenViewer=$('garden-text');if(gardenViewer)gardenViewer.textContent='';const gardenPane=$('garden-private');if(gardenPane)gardenPane.hidden=true;clearCallTeacher();clearTimeout(liveLearningStudyTimer);clearTimeout(brainIdleTimer);clearTimeout(composerSaveTimer);
     window.__zerefStopCallMedia?.('all');
     window.__zerefStopDeviceModels?.().catch(()=>{});
     note('Private memory was reset in another tab. Close and reopen this tab before starting a new local session.');
@@ -1789,7 +1836,7 @@
         let memoryText = '';
         let memoryReceipt = null;
         try {
-          const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+          const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1');
           memoryReceipt = await memory.retrieveMemoryContextBounded(text, { limit: 3 });
           memoryText = memoryReceipt.text || '';
         } catch (err) {
@@ -1828,7 +1875,7 @@
         contextInfo.error = err && err.message ? err.message : 'knowledge context unavailable';
       }
       if (!LIGHT_TALK) try {
-        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1');
         const memoryText = await memory.retrieveMemoryContext(text, 5);
         if (memoryText) contextInfo.text = [contextInfo.text, memoryText].filter(Boolean).join('\n\n');
       } catch (err) {
@@ -1981,7 +2028,7 @@
       // pack above already carried teacher records and the landed teacher
       // shelf, so this desktop full-ledger pass does not run twice.
       if (!LIGHT_TALK) try {
-        const sharedMemory = await import('./zeref-brain/git-memory.mjs?v=memory1');
+        const sharedMemory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1');
         const teacherContext = await sharedMemory.retrieveMemoryContext(text, 6);
         if (teacherContext) contextInfo.text = [contextInfo.text, teacherContext].filter(Boolean).join('\n\n');
       } catch (err) {
@@ -2167,6 +2214,7 @@
         if (liveCorrection) {
           const linked=live.bindOwnerCorrection(liveCorrection,memoryReceipt,manifest?.provenance);
           if(linked) correctionReceipt=await recordMemoryEvent('correction_lesson',linked.content,linked.metadata);
+          if(correctionReceipt?.hash&&gardenEnabled())await gardenPass('correction');
         }
         const normalizeReply = value => (String(value).toLocaleLowerCase().match(/[\p{L}\p{N}_]+/gu) || []).join(' ');
         const normalizedReply = normalizeReply(r.text);
@@ -2452,6 +2500,7 @@
         }catch{/* optional coaching display cannot affect the native response */}
       }
       if (liveStudyPlan&&!visionTurn&&!liveCameraRequested) scheduleAutonomousStudy(liveStudyPlan, b);
+      if(gardenEnabled()&&!visionTurn&&!liveCameraRequested)setTimeout(()=>{if(!busy&&!loading&&!releasing&&!deviceStopPending&&!msg.value.trim())void gardenPass('idle');},3000);
       if (r.text.trim() === '') note('She produced no words this turn (an empty reply). Nothing was put in her place.');
       signal('reply');
     } catch (err) {

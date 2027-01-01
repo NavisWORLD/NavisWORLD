@@ -70,7 +70,7 @@ function cleanMetadata(metadata) {
   return clean;
 }
 
-async function appendOne({ type, content, metadata = {}, sessionKey = IDENTITY }) {
+async function appendOne({ type, content, metadata = {}, sessionKey = IDENTITY, expectedPreviousHash = null }) {
   if (sessionKey !== IDENTITY) throw new Error('memory identity must be the canonical Zeref key');
   if (typeof type !== 'string' || !/^[a-z][a-z0-9_]{1,47}$/.test(type)) throw new Error('invalid memory event type');
   const body = typeof content === 'string' ? content : stableJson(content);
@@ -87,6 +87,7 @@ async function appendOne({ type, content, metadata = {}, sessionKey = IDENTITY }
       });
       await readDone;
       const previousHash = current ? current.hash : GENESIS;
+      if(expectedPreviousHash!==null&&previousHash!==expectedPreviousHash)throw Error('memory garden window changed; retry from fresh head');
       const sequence = current ? current.sequence + 1 : 1;
       const event = {
         schema: 'zeref-memory-event-v1',
@@ -111,6 +112,7 @@ async function appendOne({ type, content, metadata = {}, sessionKey = IDENTITY }
           writeTx.abort();
           return;
         }
+        if(type==='memory_garden_skill'&&globalThis.__zerefPrivateDeletionActive){writeTx.abort();return;}
         if(type==='pocket_visit'){
           if(globalThis.__zerefPrivateDeletionActive){writeTx.abort();return;}
           writeTx.objectStore(META).put({key:'pocket-v3',hash});
@@ -199,6 +201,21 @@ export async function readMemoryHead() {
   } finally { db.close(); }
 }
 
+// Bounded chain window. Validate every event actually read and its binding
+// to the head, not a false assertion that all older history was checked.
+export async function readGardenWindow(limit=96){
+  if(!Number.isSafeInteger(limit)||limit<1||limit>96)throw Error('invalid garden window limit');
+  const head=await readMemoryHead(),db=await openDB(),rows=[];
+  try{await walkRecentEvents(db,limit,row=>{rows.push(row);});}finally{db.close();}
+  let cursor=head.head,seq=head.sequence;
+  for(const row of rows){
+    const {hash,...event}=row;
+    if(hash!==cursor||event.sequence!==seq||event.identity!==IDENTITY||await sha256(event)!==hash)throw Error('garden window integrity mismatch');
+    cursor=event.previousHash;seq--;
+  }
+  if((seq===0&&cursor!==GENESIS)||(seq>0&&rows.length!==limit)||seq<0)throw Error('garden window incomplete');
+  return {verified:true,head:head.head,sequence:head.sequence,complete:seq===0,rows:rows.reverse()};
+}
 export async function readMemoryEvents() {
   const db = await openDB();
   try {
