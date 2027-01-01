@@ -195,9 +195,14 @@ try:
   page.locator("#send").click()
   expect(page.locator("#log .msg.him")).to_have_count(before+1,timeout=180000)
   current_reply=page.locator("#log .msg.him").last
-  expect(current_reply.locator("details")).to_be_attached(timeout=180000)
+  native_receipt=current_reply.locator("details.receipt-details:not(.zeref-teacher-coaching)")
+  expect(native_receipt).to_be_attached(timeout=180000)
+  coach=current_reply.locator("details.zeref-teacher-coaching")
+  expect(coach).to_be_attached(timeout=180000)
+  expect(coach.locator("summary")).to_have_text("Teacher clue · used in native prompt")
+  expect(coach).to_contain_text(teacher_text)
   expect(page.locator("#send")).to_be_enabled(timeout=180000)
-  receipt=current_reply.text_content()
+  receipt=native_receipt.text_content()
   assert "Cloud teacher" in receipt and "teacher candidate reached native prompt" in receipt,receipt
   assert "candidate_not_trained" in receipt and "readback verified" in receipt,receipt
   assert current_reply.locator(".text").text_content().strip()!=teacher_text, "teacher response must not replace visible native response"
@@ -239,7 +244,7 @@ try:
   expect(page.locator("#send")).to_be_enabled(timeout=180000)
   page.locator("#send").click()
   expect(page.locator("#log .msg.him")).to_have_count(before+1,timeout=180000)
-  expect(page.locator("#log .msg.him").last.locator("details")).to_contain_text("paused-http-402",timeout=180000)
+  expect(page.locator("#log .msg.him").last.locator("details.receipt-details:not(.zeref-teacher-coaching)")).to_contain_text("paused-http-402",timeout=180000)
   expect(page.locator("#send")).to_be_enabled(timeout=180000)
   assert len(teacher_posts)==2 and page.evaluate("JSON.parse(localStorage.getItem('zeref.turnTeacher.v1')).pauseReason")=="http-402"
   expect(page.locator("#mouth-chip")).to_contain_text("Cloud teacher paused")
