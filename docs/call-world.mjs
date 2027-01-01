@@ -8,7 +8,9 @@ import {
   measured,
   outcome,
   stones,
-} from './zeref-brain/body.mjs?v=valley2';
+} from './zeref-brain/body.mjs?v=pocket3';
+import { places, unlocked, fly, step, describe } from './pocket/space.mjs';
+import { recall, consolidate } from './pocket/visits.mjs';
 import { spritePose } from './zeref-avatar.mjs?v=3';
 
 const $ = (id) => document.getElementById(id);
@@ -64,7 +66,8 @@ function mount() {
       <i id="moon-toy" aria-hidden="true">✦</i>
     </div>
     <header class="moon-head">
-      <h2>Zeref</h2><span id="body-status">Moonlit clearing</span>
+      <h2>Zeref</h2>
+    <button type="button" id="island-name" aria-label="Open destinations" hidden>Luna Meadow</button><span id="body-status">Moonlit clearing</span>
     </header>
     <div class="moon-captions">
     <slot name="call-speaker"></slot>
@@ -84,12 +87,19 @@ function mount() {
     </div>
     <div id="moon-drawer" hidden>
       <h3>Call settings</h3>
+      <fieldset id="routes" hidden><legend>Fly to an island</legend>
+       <div id="destinations"></div>
+       <p id="trail"></p>
+       <button type="button" id="drop-star">Place a star</button>
+       <button type="button" id="follow">Follow Zeref</button>
+      </fieldset>
       <div class="view-controls"><button type="button" data-permissions-open aria-haspopup="dialog">Permissions</button><button type="button" data-zeref-voice-preview aria-live="polite">Preview CST voice (nonverbal)</button></div>
       <div class="view-controls">
         <button type="button" id="valley-toggle">Switch to 2D</button>
+        <button type="button" id="full-rig" hidden>Enter Pocket Universe</button>
         <button type="button" id="valley-rest">Visit moon bed</button>
         <label>Orbit <input id="valley-pan" type="range" value="0" min="-1" max="1" step=".05"></label>
-        <label>Zoom <input id="valley-zoom" type="range" value="1" min=".76" max="1.12" step=".02"></label>
+        <label>Zoom <input id="valley-zoom" type="range" value="1" min=".58" max="1.26" step=".02"></label>
       </div>
       <p>Tap to look. Drag the star to play. Tap Zeref to call her back. Mic uses browser dictation, which may use your device provider. Use Mic or type below. An explicit message wakes Zeref if needed; the device budget still applies.</p>
       <button type="button" id="body-home">Come here</button>
@@ -115,7 +125,7 @@ function mount() {
   `;
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = 'call-world.css?v=valley2';
+  style.href = 'call-world.css?v=pocket3';
   document.head.append(style);
   for (const slot of template.content.querySelectorAll('slot')) {
     const node = slot.name === 'avatar' ? (img.closest('.za-shell') ?? img) : $(slot.name);
@@ -152,27 +162,67 @@ export async function openWorld(phase) {
   const rocks = scene.querySelectorAll('.moon-rock');
   // A separate Call-only opt-in for the selected teacher. Only the
   // projected SIMULATED body packet can leave the device, not real senses.
-  const geometryLabel=document.createElement('label'),geometryToggle=document.createElement('input'),geometryStatus=document.createElement('p');
-  geometryToggle.type='checkbox';geometryToggle.id='virtual-teacher-geometry';geometryLabel.className='small';geometryStatus.className='small';geometryStatus.setAttribute('role','status');
-  geometryLabel.append(geometryToggle,document.createTextNode(' Let the selected cloud teacher help with questions about Zeref’s virtual position and movement during this Call.'));
-  geometryStatus.textContent='Off. Only simulated position/action/contact, never camera, audio, face, bio data or chat history. Provider usage may apply.';
-  drawer.append(geometryLabel,geometryStatus);
-  let geometryModule=null,geometryEpoch=0;
-  function stopGeometryTeacher(){geometryEpoch++;geometryToggle.checked=false;geometryModule?.disableVirtualTeacher();}
-  on(geometryToggle,'change',async()=>{
-    if(!geometryToggle.checked){stopGeometryTeacher();geometryStatus.textContent='Virtual geometry sharing off.';return;}
-    const epoch=++geometryEpoch;
-    try{
-      const mod=await import('./zeref-brain/cloud-teacher-virtual.mjs?v=1');
-      const t=await import('./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor3');
-      if(lifetime.signal.aborted||epoch!==geometryEpoch||!geometryToggle.checked)return;
-      geometryModule=mod;
-      if(!mod.enableVirtualTeacher(t.configuredTurnTeacher(localStorage))){stopGeometryTeacher();geometryStatus.textContent='Load a cloud teacher in Settings first.';return;}
-      geometryStatus.textContent='On for this Call. Fresh simulated geometry accompanies relevant world questions, never automatically from each heartbeat.';
-    }catch{stopGeometryTeacher();geometryStatus.textContent='Virtual teacher unavailable. Zeref still has her local world.';}
+  const geometryLabel = document.createElement('label'),
+    geometryToggle = document.createElement('input'),
+    geometryStatus = document.createElement('p');
+  geometryToggle.type = 'checkbox';
+  geometryToggle.id = 'virtual-teacher-geometry';
+  geometryLabel.className = 'small';
+  geometryStatus.className = 'small';
+  geometryStatus.setAttribute('role', 'status');
+  geometryLabel.append(
+    geometryToggle,
+    document.createTextNode(
+      ' Let the selected cloud teacher help with questions about Zeref’s virtual position and movement during this Call.',
+    ),
+  );
+  geometryStatus.textContent =
+    'Off. Only simulated position/action/contact, never camera, audio, face, bio data or chat history. Provider usage may apply.';
+  drawer.append(geometryLabel, geometryStatus);
+  let geometryModule = null,
+    geometryEpoch = 0;
+  function stopGeometryTeacher() {
+    geometryEpoch++;
+    geometryToggle.checked = false;
+    geometryModule?.disableVirtualTeacher();
+  }
+  on(geometryToggle, 'change', async () => {
+    if (!geometryToggle.checked) {
+      stopGeometryTeacher();
+      geometryStatus.textContent = 'Virtual geometry sharing off.';
+      return;
+    }
+    const epoch = ++geometryEpoch;
+    try {
+      const mod = await import('./zeref-brain/cloud-teacher-virtual.mjs?v=1');
+      const t =
+        await import('./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor3');
+      if (lifetime.signal.aborted || epoch !== geometryEpoch || !geometryToggle.checked) return;
+      geometryModule = mod;
+      if (!mod.enableVirtualTeacher(t.configuredTurnTeacher(localStorage))) {
+        stopGeometryTeacher();
+        geometryStatus.textContent = 'Load a cloud teacher in Settings first.';
+        return;
+      }
+      geometryStatus.textContent =
+        'On for this Call. Fresh simulated geometry accompanies relevant world questions, never automatically from each heartbeat.';
+    } catch {
+      stopGeometryTeacher();
+      geometryStatus.textContent = 'Virtual teacher unavailable. Zeref still has her local world.';
+    }
   });
-  on(window,'zeref-cloud-teacher-changed',()=>{if(geometryToggle.checked){stopGeometryTeacher();geometryStatus.textContent='Teacher changed. Opt in again to share geometry.';}});
-  on(document,'visibilitychange',()=>{if(document.hidden&&geometryToggle.checked){stopGeometryTeacher();geometryStatus.textContent='Virtual geometry paused while hidden.';}});
+  on(window, 'zeref-cloud-teacher-changed', () => {
+    if (geometryToggle.checked) {
+      stopGeometryTeacher();
+      geometryStatus.textContent = 'Teacher changed. Opt in again to share geometry.';
+    }
+  });
+  on(document, 'visibilitychange', () => {
+    if (document.hidden && geometryToggle.checked) {
+      stopGeometryTeacher();
+      geometryStatus.textContent = 'Virtual geometry paused while hidden.';
+    }
+  });
 
   let cam = null,
     renderer = null,
@@ -186,8 +236,58 @@ export async function openWorld(phase) {
   } catch {}
   const allowed = () =>
     !flat && !low && !failed && !reduced() && !window.__zerefPeakBusy && !document.hidden && visible;
+  let universe = null,
+    enhanced = null,
+    loading = null,
+    disable3D = false,
+    gpu = true,
+    placing = false;
+  const badge = $('island-name'),
+    routes = $('routes'),
+    links = $('destinations');
+  let accelerated = null,
+    manual = false;
+  const privateVisit = !window.__zerefLocalModel?.active;
+  const worldReady = recall().then((state) => {
+    if (lifetime.signal.aborted || window.__zerefPrivateDeletionActive) return null;
+    universe = state;
+    toyPoint = state.memory.toy[state.memory.at];
+    return state;
+  });
+  function hardware() {
+    if (accelerated !== null) return accelerated;
+    try {
+      const gl = document
+        .createElement('canvas')
+        .getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+      const info = gl?.getExtension('WEBGL_debug_renderer_info');
+      accelerated =
+        !!gl &&
+        !(info && /software|swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      accelerated = false;
+    }
+    return accelerated;
+  }
+  const canEnhance = () =>
+    allowed() &&
+    !disable3D &&
+    (manual || hardware()) &&
+    !window.__zerefModelResident &&
+    !window.__zerefLocalModel?.active;
   function shed() {
+    loading?.abort();
+    loading = null;
+    enhanced?.release();
+    enhanced = null;
+    badge.hidden = routes.hidden = true;
+    toy.hidden = false;
+    placing = false;
+    delete scene.dataset.rig;
+    delete scene.dataset.backend;
     renderer?.release();
+    renderer = null;
     cam = null;
     scene.dataset.renderer = '2d';
     delete scene.dataset.pixels;
@@ -201,23 +301,71 @@ export async function openWorld(phase) {
         ? 'Enter 3D'
         : '2D · adaptive';
     $('valley-pan').disabled = $('valley-zoom').disabled = !enabled;
+    $('full-rig').hidden =
+      !enabled || !!enhanced || disable3D || (!window.__zerefModelResident && (manual || hardware()));
+    $('full-rig').disabled = !!window.__zerefModelResident || !!window.__zerefLocalModel?.active;
     if (!enabled) shed();
+  }
+  on($('full-rig'), 'click', () => {
+    manual = true;
+    shed();
+    loadView();
+    toggle(false);
+  });
+  function recover() {
+    if (!gpu) disable3D = true;
+    gpu = false;
+    shed();
+    if (!lifetime.signal.aborted) loadView();
   }
   async function loadView() {
     options();
-    if (allowed() && !renderer) {
+    if (renderer && canEnhance()) shed();
+    if (!allowed() || loading || enhanced || renderer) return;
+    const token = (loading = new AbortController());
+    const live = () => !token.signal.aborted && !lifetime.signal.aborted && allowed();
+    if (canEnhance()) {
       try {
-        const { valley } = await import('./moon-valley.mjs?v=2');
-        if (!lifetime.signal.aborted && !renderer && allowed()) {
-          renderer = valley(scene);
-          failed = !renderer;
+        const [{ build }, state] = await Promise.all([import('./pocket/view.mjs'), worldReady]);
+        if (!live() || !state) return;
+        if (canEnhance()) {
+          const view = await build(scene, token.signal, recover, gpu, manual);
+          if (!live() || !canEnhance()) {
+            view.release();
+            if (!live()) return;
+          } else {
+            universe = state;
+            enhanced = view;
+            toyPoint = state.memory.toy[state.memory.at];
+            loading = null;
+            return;
+          }
         }
-      } catch {
-        failed = true;
+      } catch (err) {
+        if (!live()) return;
+        console.warn('Pocket graphics unavailable', err);
+        disable3D = true;
       }
-      if (!lifetime.signal.aborted) options();
+    }
+    try {
+      const { valley } = await import('./moon-valley.mjs?v=2');
+      if (live()) {
+        renderer = valley(scene);
+        failed = !renderer;
+      }
+    } catch {
+      if (live()) failed = true;
+    }
+    if (live()) {
+      loading = null;
+      options();
     }
   }
+  on(window, 'memorypressure', () => {
+    disable3D = true;
+    shed();
+    loadView();
+  });
   on($('valley-toggle'), 'click', () => {
     flat = !flat;
     try {
@@ -244,7 +392,7 @@ export async function openWorld(phase) {
   loadView();
   let weights = null;
   try {
-    weights = JSON.parse(sessionStorage.getItem(storageKey));
+    if (privateVisit) weights = JSON.parse(sessionStorage.getItem(storageKey));
   } catch {}
   let s = initial(weights),
     prev = s,
@@ -266,7 +414,10 @@ export async function openWorld(phase) {
   };
   const toggle = (open) => {
     drawer.hidden = !open;
-    if (open) options();
+    if (open) {
+      options();
+      if (universe) travelHUD();
+    }
     $('moon-settings').setAttribute('aria-expanded', String(open));
   };
   const receipt = () =>
@@ -278,7 +429,13 @@ export async function openWorld(phase) {
       ? null
       : packet;
   const save = () => {
-    if (stored === s.updates || window.__zerefPrivateDeletionActive) return;
+    if (
+      !privateVisit ||
+      window.__zerefLocalModel?.active ||
+      stored === s.updates ||
+      window.__zerefPrivateDeletionActive
+    )
+      return;
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(s.weights));
       stored = s.updates;
@@ -288,6 +445,7 @@ export async function openWorld(phase) {
     }
   };
   function pause() {
+    if (privateVisit && universe) consolidate(universe);
     shed();
     cancelAnimationFrame(frame);
     frame = last = 0;
@@ -301,7 +459,9 @@ export async function openWorld(phase) {
     save();
   }
   function close() {
-    stopGeometryTeacher();geometryLabel.remove();geometryStatus.remove();
+    stopGeometryTeacher();
+    geometryLabel.remove();
+    geometryStatus.remove();
     pause();
     $('call-screen').style.removeProperty('--keyboard');
     $('call-screen').classList.remove('composing');
@@ -310,6 +470,60 @@ export async function openWorld(phase) {
     window.__zerefCallBody = null;
   }
   window.__zerefCallBody = { read: receipt, address, close };
+  links.replaceChildren();
+  for (const [i, place] of places.entries()) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = place.name;
+    on(b, 'click', () => {
+      if (universe && fly(universe, i)) {
+        event = null;
+        toggle(false);
+        scene.focus({ preventScroll: true });
+      }
+    });
+    links.append(b);
+  }
+  on(badge, 'click', () => {
+    toggle(true);
+    drawer.scrollTop = 0;
+    links.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+  });
+  on($('drop-star'), 'click', () => {
+    placing = true;
+    toggle(false);
+    scene.focus({ preventScroll: true });
+  });
+  on($('follow'), 'click', () => {
+    $('valley-pan').value = '0';
+    $('valley-zoom').value = '1';
+    toggle(false);
+  });
+  function travelHUD() {
+    badge.hidden = routes.hidden = false;
+    scene.dataset.region = String(universe.memory.at);
+    if (!!universe.flight !== scene.classList.contains('in-flight'))
+      scene.classList.toggle('in-flight', !!universe.flight);
+    const w = universe,
+      m = w.memory;
+    const name = w.flight
+      ? 'Flying to ' + places[w.flight.to].name
+      : placing
+        ? 'Tap the ground'
+        : places[m.at].name;
+    if (badge.textContent !== name) badge.textContent = name;
+    if (drawer.hidden) return;
+    for (const [i, b] of [...links.children].entries()) {
+      b.disabled = i === m.at || !!w.flight || !unlocked(m, i);
+      const text = unlocked(m, i) ? ((m.visited >> i) & 1 ? '✓ ' : '') + places[i].name : 'Hidden path';
+      if (b.textContent !== text) b.textContent = text;
+    }
+    $('trail').textContent = [
+      w.failed ? 'Visit save failed' : w.saved ? 'Private visit #' + w.saved : 'On this device',
+      scene.dataset.backend || 'Light view',
+      unlocked(m, 4) ? 'Sunseed path open' : 'Touch a crystal in Amethyst Grotto to open the hidden path',
+    ].join(' · ');
+  }
   on($('moon-settings'), 'click', () => toggle(drawer.hidden));
   on($('body-gestures'), 'click', (e) => {
     const action = e.target.dataset.gesture;
@@ -339,6 +553,12 @@ export async function openWorld(phase) {
       sense = {};
       s.privateAction = true;
     }
+  });
+  on(scene, 'wheel', (e) => {
+    if (!enhanced || e.ctrlKey) return;
+    e.preventDefault();
+    const z = $('valley-zoom');
+    z.value = String(+z.value - Math.sign(e.deltaY) * 0.04);
   });
   on(scene, 'keydown', (e) => {
     const move = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
@@ -384,8 +604,19 @@ export async function openWorld(phase) {
     pointer = e.pointerId;
     scene.setPointerCapture(pointer);
     dragging = e.target === toy;
-    if (actor.contains(e.target)) address();
-    else event = point(e);
+    const r = scene.getBoundingClientRect();
+    if (
+      !placing &&
+      !dragging &&
+      (actor.contains(e.target) || cam?.hit?.((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height))
+    )
+      address();
+    else {
+      if (placing) dragging = true;
+      event = point(e);
+      placing = false;
+      if (dragging) toyPoint = event;
+    }
   });
   on(scene, 'pointermove', (e) => {
     if (
@@ -410,20 +641,43 @@ export async function openWorld(phase) {
   function tick() {
     const now = Date.now();
     if (!s.tick || s.tick % 10 === 0 || s.remaining === 0 || event || inputs.n === undefined)
-      inputs = window.__onyxxPhysicsRuntime?.bodyInputs?.(now) ?? {};
+      inputs =
+        privateVisit && !window.__zerefLocalModel?.active
+          ? (window.__onyxxPhysicsRuntime?.bodyInputs?.(now) ?? {})
+          : {};
     sense = measured(
       { sight: window.__zerefFreshCallSight?.(), sound: window.__zerefCall?.freshAudioSummary?.() },
       window.__zerefFreshMotion?.(),
       now,
     );
     prev = s;
-    s = advance(s, { ...inputs, event, phase: phase(), senses: sense, teach: teach.checked });
+    const input = { ...inputs, event, phase: phase(), senses: sense, teach: teach.checked };
+    if (window.__zerefPrivateDeletionActive) {
+      universe = null;
+    }
+    if (universe) {
+      s = step(universe, s, input);
+      packet = describe(universe, s);
+      toyPoint = universe.memory.toy[universe.memory.at];
+      travelHUD();
+      if (
+        privateVisit &&
+        universe.dirty &&
+        !window.__zerefPeakBusy &&
+        (!dragging || s.tick % 15 === 0) &&
+        (!universe.failed || s.tick % 100 === 0)
+      )
+        consolidate(universe);
+    } else {
+      s = advance(s, input);
+      const o = outcome(s);
+      packet = { outcome: o, bias: bodyBias(o), grounding: grounding(o) };
+    }
     event = null;
-    const o = outcome(s);
-    packet = { outcome: o, bias: bodyBias(o), grounding: grounding(o) };
+    const o = packet.outcome;
     updated = now;
     if (s.updates - stored >= 6 && s.updates !== prev.updates) save();
-    const label = s.action + ' · virtual world';
+    const label = (universe?.flight ? 'flying' : s.action) + ' · virtual world';
     if (status.textContent !== label) status.textContent = label;
     if (!drawer.hidden && (s.tick % 5 === 1 || s.feedback)) {
       $('body-receipt').textContent = [
@@ -463,6 +717,37 @@ export async function openWorld(phase) {
       pos = { x: lerp('x'), y };
     if (!allowed()) {
       if (cam) shed();
+    } else if (enhanced) {
+      try {
+        cam = enhanced.draw(
+          time,
+          { ...pos, z: lerp('z') },
+          s,
+          universe,
+          +$('valley-pan').value,
+          +$('valley-zoom').value,
+          alpha,
+          toyPoint,
+        );
+        if (cam) {
+          const [u, v, d] = cam.project(toyPoint);
+          toy.style.top = (d > 0 ? Math.max(0.2, Math.min(0.77, v)) : 0.68) * 100 + '%';
+          toy.style.left = Math.max(7, Math.min(93, u * 100)) + '%';
+          const [ax, ay] = cam.project(pos);
+          const overBody =
+            Math.abs(u - ax) * scene.clientWidth < 0.21 * scene.clientHeight &&
+            v < ay + 0.025 &&
+            v > ay - 0.37;
+          toy.style.zIndex = '110';
+          if (overBody && !dragging) toy.style.left = u >= ax ? '87%' : '13%';
+          toy.hidden = !!universe.flight;
+        }
+        return;
+      } catch (error) {
+        console.warn('Pocket renderer failed', error);
+        recover();
+        return;
+      }
     } else if (renderer) {
       try {
         cam = renderer.draw(time, pos, +$('valley-pan').value, +$('valley-zoom').value);
@@ -478,6 +763,8 @@ export async function openWorld(phase) {
       : 0.68 + 0.36 * y;
     place(actor, pos, cam);
     actor.style.transform = 'translate(-50%,-100%) scale(' + depth + ')';
+    if (universe?.flight && !still)
+      actor.style.transform += ' translateY(' + -39 * Math.sin((Math.PI * universe.flight.step) / 26) + '%)';
     const sprite = actor.querySelector('.za-shell');
     if (!sprite) return;
     const [row, col] = still ? [0, 0] : pose(s);
@@ -490,11 +777,20 @@ export async function openWorld(phase) {
     if (s.elapsed === 1) sprite.title = 'SIMULATED · ' + s.action;
   }
   function animate(time) {
-    if (document.hidden || $('call-screen').hidden) return;
+    if (document.hidden || $('call-screen').hidden || window.__zerefPrivateDeletionActive) {
+      pause();
+      return;
+    }
     const still = reduced();
-    if (!last || time - last >= 100) {
+    if (!last) {
       tick();
       last = time;
+    }
+    // Absorb rAF jitter without replaying time spent hidden or compiling shaders.
+    if (time - last > 300) last = time - 100;
+    while (time - last >= 100) {
+      tick();
+      last += 100;
     }
     if (painted && time - painted > 100 && time - painted < 500) slowFrames = Math.min(12, slowFrames + 1);
     if (time - painted >= (still ? 200 : low || window.__zerefPeakBusy || slowFrames > 6 ? 64 : 32)) {

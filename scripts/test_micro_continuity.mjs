@@ -77,3 +77,5 @@ console.log(JSON.stringify({label:'SIMULATED',test:'1000 actual numerical microt
 
 // Committed virtual feedback and matched no-write controls use this same clock.
 await import('./test_call_body.mjs');
+
+await import('./test_pocket.mjs');

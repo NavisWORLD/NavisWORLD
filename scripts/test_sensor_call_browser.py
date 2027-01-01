@@ -73,4 +73,10 @@ def run():
             return {'environment':'Chromium 390x844 fake devices, actual Call controls and shared native prefill assembly; no physical iPhone or model speech proof','source':seen,'afterRevoke':off,'refreshes':0}
     finally:
         server.shutdown();server.server_close()
-if __name__=='__main__': print(json.dumps(run(),sort_keys=True))
+if __name__=='__main__':
+    print(json.dumps(run(),sort_keys=True))
+    from test_pocket_browser import exercise, server as pocket_server
+    try:
+        exercise()
+    finally:
+        pocket_server.shutdown()
