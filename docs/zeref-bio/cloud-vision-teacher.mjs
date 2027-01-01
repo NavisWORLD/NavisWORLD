@@ -1,6 +1,6 @@
 // Explicit one-frame BYOK teaching. No persistent media, no background capture.
 // Camera permission remains with the existing local senses controller.
-import {configuredTurnTeacher,loadProviderKey,validateEndpoint,pauseTurnTeacher} from '../onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor2';
+import {configuredTurnTeacher,loadProviderKey,validateEndpoint,pauseTurnTeacher} from '../onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor3';
 export const VISION_MODEL='@cf/google/gemma-4-26b-a4b-it';
 export const VISION_SCHEMA='zeref-teacher-one-frame/v1';
 export const VISION_QUESTION='What objects can you describe in this selected camera view?';

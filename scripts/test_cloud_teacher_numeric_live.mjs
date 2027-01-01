@@ -62,8 +62,12 @@ assert.equal(JSON.parse(storage.getItem(TURN_TEACHER_CONTEXT_KEY)).anchor,undefi
 const native=assembleServingMessages({history:[],text:question,contextText:privateNumericTeacherContext(active.candidate),countTokens:v=>Math.ceil(v.length/3)});
 assert.ok(native.allocation.kept.some(x=>x.kind==='teacherSuggestion'));
 assert.ok(native.messages.some(x=>x.content.includes('The numbers indicate bright light')));
+const alias=await assistTurn(storage,'Use your camera senses what do you see through the camera',{turnId:'camera-alias',fetchImpl,readSensors:()=>sample()});
+assert.equal(alias.contextMode,'current-public-numeric-sensor');assert.equal(alias.candidate.sensorContextPrivate,true);
+assert.match(routeCalls.at(-1).body.messages[0].content,/Current public question: What do you see\?$/);
+assert.equal(alias.candidate.prompt,'Use your camera senses what do you see through the camera');
 const old=await turn('stale',()=>sample(true));assert.equal(old.contextMode,'current-public-tutor');assert.equal(routeCalls.at(-1).url,endpoint+'/chat/completions');
-assert.match(routeCalls.at(-1).body.messages[0].content,/^Tutor Zeref: answer directly with one simple factual sentence/);
+assert.match(routeCalls.at(-1).body.messages[0].content,/^Tutor Zeref: "you" means Zeref/);
 assert.equal((await assistTurn(storage,'Why is that?',{turnId:'followup',fetchImpl,readSensors:()=>sample()})).status,'needs-public-topic');
 revokeInFlight=true;
 const revoked=await turn('revoke');assert.equal(revoked.status,'numeric-sensors-revoked-or-stale');assert.equal(revoked.candidate,null);assert.equal(storage.getItem(TURN_TEACHER_SENSOR_KEY),null);

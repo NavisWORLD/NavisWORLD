@@ -164,7 +164,7 @@ export async function openWorld(phase) {
     const epoch=++geometryEpoch;
     try{
       const mod=await import('./zeref-brain/cloud-teacher-virtual.mjs?v=1');
-      const t=await import('./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor2');
+      const t=await import('./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor3');
       if(lifetime.signal.aborted||epoch!==geometryEpoch||!geometryToggle.checked)return;
       geometryModule=mod;
       if(!mod.enableVirtualTeacher(t.configuredTurnTeacher(localStorage))){stopGeometryTeacher();geometryStatus.textContent='Load a cloud teacher in Settings first.';return;}
