@@ -8,10 +8,13 @@ import {
   measured,
   outcome,
   stones,
-} from './zeref-brain/body.mjs?v=pocket3';
-import { places, unlocked, fly, step, describe } from './pocket/space.mjs';
-import { recall, consolidate } from './pocket/visits.mjs';
+} from './zeref-brain/body.mjs?v=trail4';
+import { places, unlocked, fly, step, describe } from './pocket/space.mjs?v=trail4';
+import { recall, consolidate } from './pocket/visits.mjs?v=trail4';
 import { spritePose } from './zeref-avatar.mjs?v=3';
+
+import { field, stride } from './pocket/field.mjs';
+import { spring } from './pocket/trails.mjs';
 
 const $ = (id) => document.getElementById(id);
 const storageKey = 'cst-call-motion-v1';
@@ -28,10 +31,12 @@ function place(node, p, cam) {
   node.style.zIndex = String(cam ? Math.round(120 - depth * 7) : 1 + Math.round(p.y * 100));
 }
 // Verified atlas rows. No timers, random states, physics or policy in the renderer.
-export function pose(s) {
+export function pose(s, gait, facing) {
   const [duration, , speed] = actions[s.action];
   const f = s.elapsed / duration;
-  if (speed && Math.hypot(s.vx, s.vy) > 0.035)
+  if (speed && Number.isFinite(gait) && Math.hypot(s.dx, s.dy) > 0.001)
+    return [facing, Math.floor(gait * 8) % 8];
+  if (speed && gait === undefined && Math.hypot(s.vx, s.vy) > 0.035)
     return [s.vx < 0 ? 2 : 1, Math.floor(s.elapsed * (s.action === 'run' ? 1.4 : 0.78)) % 8];
   if (['look', 'turn', 'investigate'].includes(s.action)) {
     const p = spritePose('FRESH', 'ready', s.gaze);
@@ -101,7 +106,7 @@ function mount() {
         <label>Orbit <input id="valley-pan" type="range" value="0" min="-1" max="1" step=".05"></label>
         <label>Zoom <input id="valley-zoom" type="range" value="1" min=".58" max="1.26" step=".02"></label>
       </div>
-      <p>Tap to look. Drag the star to play. Tap Zeref to call her back. Mic uses browser dictation, which may use your device provider. Use Mic or type below. An explicit message wakes Zeref if needed; the device budget still applies.</p>
+      <p>Tap to explore. Lead Zeref to the pink mushroom to bounce, or across the stream to make ripples. Drag the star to play. Tap Zeref to call her back. Mic uses browser dictation, which may use your device provider. Use Mic or type below. An explicit message wakes Zeref if needed; the device budget still applies.</p>
       <button type="button" id="body-home">Come here</button>
       <div id="body-gestures" aria-label="Request a movement"></div>
       <button type="button" id="body-up">More like this</button>
@@ -125,7 +130,7 @@ function mount() {
   `;
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = 'call-world.css?v=pocket3';
+  style.href = 'call-world.css?v=trail4';
   document.head.append(style);
   for (const slot of template.content.querySelectorAll('slot')) {
     const node = slot.name === 'avatar' ? (img.closest('.za-shell') ?? img) : $(slot.name);
@@ -224,6 +229,11 @@ export async function openWorld(phase) {
     }
   });
 
+  let trails = null,
+    trailFailed = false,
+    gait = 0,
+    facing = 1,
+    lastFoot = null;
   let cam = null,
     renderer = null,
     flat = false,
@@ -277,6 +287,7 @@ export async function openWorld(phase) {
     !window.__zerefModelResident &&
     !window.__zerefLocalModel?.active;
   function shed() {
+    trails?.trim();
     loading?.abort();
     loading = null;
     enhanced?.release();
@@ -326,7 +337,7 @@ export async function openWorld(phase) {
     const live = () => !token.signal.aborted && !lifetime.signal.aborted && allowed();
     if (canEnhance()) {
       try {
-        const [{ build }, state] = await Promise.all([import('./pocket/view.mjs'), worldReady]);
+        const [{ build }, state] = await Promise.all([import('./pocket/view.mjs?v=trail4'), worldReady]);
         if (!live() || !state) return;
         if (canEnhance()) {
           const view = await build(scene, token.signal, recover, gpu, manual);
@@ -348,6 +359,10 @@ export async function openWorld(phase) {
       }
     }
     try {
+      if (!trailFailed) {
+        loading = null;
+        return;
+      }
       const { valley } = await import('./moon-valley.mjs?v=2');
       if (live()) {
         renderer = valley(scene);
@@ -448,6 +463,9 @@ export async function openWorld(phase) {
     if (privateVisit && universe) consolidate(universe);
     shed();
     cancelAnimationFrame(frame);
+    trails?.release();
+    trails = null;
+    lastFoot = null;
     frame = last = 0;
     packet = null;
     inputs = {};
@@ -586,6 +604,12 @@ export async function openWorld(phase) {
         16) %
       16;
     const target = cam?.pick(x, y);
+    if (target && !dragging) {
+      const close = (q) => Math.hypot(q.x - target.x, q.y - target.y) < 0.092;
+      if (close(spring)) return { kind: 'tap', x: spring.x, y: spring.y, gaze };
+      const rock = stones.find(close);
+      if (rock) return { kind: 'tap', ...rock, gaze };
+    }
     if (target && !dragging && Math.hypot(target.x - 0.25, target.y - 0.74) < 0.095)
       return { kind: 'bed', x: 0.25, y: 0.74 };
     return {
@@ -716,7 +740,7 @@ export async function openWorld(phase) {
     const y = lerp('y'),
       pos = { x: lerp('x'), y };
     if (!allowed()) {
-      if (cam) shed();
+      if (renderer || enhanced) shed();
     } else if (enhanced) {
       try {
         cam = enhanced.draw(
@@ -730,6 +754,10 @@ export async function openWorld(phase) {
           toyPoint,
         );
         if (cam) {
+          if (trails) {
+            trails.release();
+            trails = null;
+          }
           const [u, v, d] = cam.project(toyPoint);
           toy.style.top = (d > 0 ? Math.max(0.2, Math.min(0.77, v)) : 0.68) * 100 + '%';
           toy.style.left = Math.max(7, Math.min(93, u * 100)) + '%';
@@ -756,10 +784,52 @@ export async function openWorld(phase) {
         options();
       }
     }
-    rocks.forEach((node, i) => place(node, stones[i], cam));
+    if (!renderer && !trailFailed && !window.__zerefSafeMode) {
+      try {
+        trails ??= field(scene);
+        const extra = allowed();
+        cam = trails.draw(
+          time,
+          pos,
+          s,
+          universe,
+          extra ? +$('valley-pan').value : 0,
+          extra ? +$('valley-zoom').value : 1,
+          still,
+          extra,
+        );
+        scene.dataset.renderer = extra ? 'perspective' : '2d';
+      } catch (err) {
+        console.warn('Light trails unavailable', err);
+        trails?.release();
+        trails = null;
+        trailFailed = true;
+        cam = null;
+        loadView();
+      }
+    }
+    rocks.forEach((node, i) => {
+      place(node, stones[i], cam);
+      node.dataset.lit =
+        universe && universe.memory.blooms & (1 << (2 * universe.memory.at + i)) ? 'yes' : 'no';
+    });
     place(toy, toyPoint, cam);
+    if (trails && cam) {
+      const [u, v] = cam.project(toyPoint),
+        [x, y] = cam.project(pos);
+      const close =
+        Math.abs(u - x) * scene.clientWidth < actor.offsetWidth * 0.46 && v > y - 0.21 && v < y + 0.04;
+      if (!dragging && close) toy.style.left = u >= x ? '88%' : '12%';
+      const captionTop =
+        scene.parentElement.querySelector('.moon-captions')?.offsetTop || scene.clientHeight * 0.8;
+      toy.style.top =
+        Math.min(0.71, Math.max(0.25, v), Math.max(0.22, (captionTop - 26) / scene.clientHeight)) * 100 + '%';
+    }
     const depth = cam
-      ? Math.min(1.12, Math.max(0.58, (7.4 / cam.project(pos)[2]) * +$('valley-zoom').value))
+      ? Math.min(
+          1.12,
+          Math.max(0.58, (7.4 / cam.project(pos)[2]) * (allowed() ? +$('valley-zoom').value : 1)),
+        )
       : 0.68 + 0.36 * y;
     place(actor, pos, cam);
     actor.style.transform = 'translate(-50%,-100%) scale(' + depth + ')';
@@ -767,13 +837,35 @@ export async function openWorld(phase) {
       actor.style.transform += ' translateY(' + -39 * Math.sin((Math.PI * universe.flight.step) / 26) + '%)';
     const sprite = actor.querySelector('.za-shell');
     if (!sprite) return;
-    const [row, col] = still ? [0, 0] : pose(s);
+    if (lastFoot && !universe?.flight && s.contact !== 'landing' && !s.z) {
+      const dx = pos.x - lastFoot.x,
+        dy = pos.y - lastFoot.y;
+      gait = stride(gait, Math.hypot(dx, dy));
+      if (Math.abs(dx) > 0.00035) facing = dx < 0 ? 2 : 1;
+    }
+    lastFoot = pos;
+    const flying = universe?.flight;
+    const [row, col] = still
+      ? [0, 0]
+      : flying
+        ? [4, 1 + Math.round(1 + Math.sin(time * 0.014))]
+        : pose(s, gait, facing);
+    actor.dataset.frame = row + '-' + col;
     actor.style.setProperty('--row', row * 10 + '%');
     actor.style.setProperty('--col', (col * 100) / 7 + '%');
-    const breath = s.action === 'breathe' ? 0.035 * Math.sin((Math.PI * s.elapsed) / actions.breathe[0]) : 0;
+    const stepBeat = row === 1 || row === 2 ? Math.sin(2 * Math.PI * gait) : 0;
+    const breath = 0.017 * Math.sin(time * 0.0028) + 0.021 * Math.abs(stepBeat);
+    const lift = lerp('z');
+    actor.style.setProperty('--weight', String(1 - 0.77 * lift));
     sprite.style.transform = still
       ? 'none'
-      : 'translateY(' + -32 * lerp('z') + '%) scaleY(' + (1 + breath) + ')';
+      : 'translateY(' +
+        (-27 * lift - 1.15 * Math.abs(stepBeat)) +
+        '%) rotate(' +
+        2.8 * stepBeat +
+        'deg) scaleY(' +
+        (1 + breath) +
+        ')';
     if (s.elapsed === 1) sprite.title = 'SIMULATED · ' + s.action;
   }
   function animate(time) {

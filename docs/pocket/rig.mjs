@@ -1,7 +1,7 @@
 // Pose only the shipped skinned Moonwraith. The simulation owns intent and root translation.
 import * as T from '../robot/vendor/three.module.min.js';
 import { GLTFLoader } from '../robot/vendor/GLTFLoader.js';
-import { clamp, height, size } from './space.mjs';
+import { clamp, height, size } from './space.mjs?v=trail4';
 
 export async function moonwraith(signal, high, gpu) {
   const url = new URL('../moonwraith/zeref.glb', import.meta.url);
@@ -65,6 +65,7 @@ export async function moonwraith(signal, high, gpu) {
   const mix = (a, b, dt) => a + (b - a) * (1 - Math.exp(-dt));
   const legDir = new T.Vector3(),
     down = new T.Vector3(0, -1, 0);
+  let foot = null;
   function update(s, p, w, dt) {
     time += dt;
     const a = s.action,
@@ -74,7 +75,9 @@ export async function moonwraith(signal, high, gpu) {
     rest = mix(rest, +(a === 'rest' || a === 'sit'), dt * 6);
     wave = mix(wave, +(a === 'wave' || a === 'play'), dt * 10);
     air = mix(air, flying ? 1 : clamp(p.z * 2), dt * 9);
-    stride += dt * (5 + 15 * speed);
+    if (foot && !flying && !p.z && foot.id === w.memory.at)
+      stride = (stride + (Math.hypot(p.x - foot.x, p.y - foot.y) * 2 * Math.PI) / 0.212) % (2 * Math.PI);
+    foot = { x: p.x, y: p.y, id: w.memory.at };
     const goal = ['wave', 'speak', 'listen', 'rest', 'sit'].includes(a)
       ? 0.1
       : flying

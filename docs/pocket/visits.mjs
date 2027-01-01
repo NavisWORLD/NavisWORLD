@@ -1,5 +1,5 @@
 import { appendMemoryEvent, latestPocketVisit } from '../zeref-brain/git-memory.mjs?v=pocket3';
-import { createSpace, restore } from './space.mjs';
+import { createSpace, restore } from './space.mjs?v=trail4';
 let pending = Promise.resolve();
 const isolated = () => !!globalThis.__zerefLocalModel?.active || !!globalThis.__zerefPrivateDeletionActive;
 export async function recall() {

@@ -236,7 +236,7 @@ export function advance(prev, input = {}) {
   if (input.senses?.active && !input.teach) s.privateAction = true;
   s.elapsed++;
   s.remaining--;
-  const goal = s.goal,
+  const goal = input.route?.(s,s.goal) ?? s.goal,
     range = dist(goal, s),
     dx = goal.x - s.x,
     dy = goal.y - s.y;

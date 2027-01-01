@@ -1,8 +1,8 @@
 import * as T from '../robot/vendor/three.module.min.js';
 import { sky, haloMap, seed, texture } from './sky.mjs';
-import { scenery } from './islands.mjs';
-import { moonwraith } from './rig.mjs';
-import { locate, places, clamp, xyz } from './space.mjs';
+import { scenery } from './islands.mjs?v=trail4';
+import { moonwraith } from './rig.mjs?v=trail4';
+import { locate, places, clamp, xyz } from './space.mjs?v=trail4';
 import { enrichFur } from '../moonwraith/fur.mjs';
 
 async function backend(high, allowGPU) {
@@ -112,6 +112,24 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
     );
     shadow.rotation.x = -Math.PI / 2;
     scene.add(shadow);
+    const prints = Array.from({ length: 8 }, () => {
+      const ring = new T.Mesh(
+        new T.RingGeometry(0.76, 1, 14),
+        new T.MeshBasicMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: T.DoubleSide,
+        }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.visible = false;
+      scene.add(ring);
+      return ring;
+    });
+    const trackPos = new T.Vector3();
+    let mark = 0,
+      wet = false,
+      hadAir = false;
     const rng = seed(8532),
       dustSize = high ? 172 : 65;
     const mote = new T.InstancedMesh(
@@ -240,6 +258,27 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
       const airborne = w.flight ? 0 : p.z;
       rig.root.position.fromArray(pos);
       rig.root.position.y += airborne;
+      const onGround = !w.flight && !airborne;
+      if (onGround && (hadAir || trackPos.distanceTo(rig.root.position) > 0.62)) {
+        const ring = prints[mark++ % prints.length];
+        trackPos.copy(rig.root.position);
+        ring.position.copy(trackPos);
+        ring.position.y += 0.058;
+        ring.position.x += mark % 2 ? 0.105 : -0.105;
+        ring.userData.at = time;
+        wet = w.floor === 'brook';
+        ring.userData.splash = wet || hadAir;
+        ring.material.color.setHex(wet ? 0xb4faff : 0xffd383);
+        ring.visible = mark > 1;
+      }
+      hadAir = !onGround;
+      for (const ring of prints)
+        if (ring.visible) {
+          const a = clamp((time - ring.userData.at) / 1.1);
+          ring.material.opacity = 0.74 * (1 - a);
+          ring.scale.setScalar(ring.userData.splash ? 0.12 + 0.51 * a : 0.085);
+          ring.visible = a < 1;
+        }
       rig.update(s, p, w, dt);
       fur?.update(time, null, { dt });
       shadow.position.fromArray(pos);

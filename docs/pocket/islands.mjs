@@ -1,5 +1,6 @@
+import { brook, spring } from './trails.mjs';
 import * as T from '../robot/vendor/three.module.min.js';
-import { places, height, limits } from './space.mjs';
+import { places, height, limits } from './space.mjs?v=trail4';
 import { texture, seed } from './sky.mjs';
 
 const tau = 2 * Math.PI;
@@ -322,6 +323,48 @@ export function scenery(scene, high, halo, env) {
         if (j % 12 === 0) glow(x, y + h * 2, z, c, 0.75);
       }
     }
+    // Same strip and spring footprint that the body samples on the 8 m floor.
+    const ribbon = new T.PlaneGeometry(1, 1, 60, 4);
+    const verts = ribbon.attributes.position;
+    for (let i = 0; i < verts.count; i++) {
+      const x = verts.getX(i) * 9.7,
+        z = 8 * (brook(x / 8 + 0.5) - 0.5) + verts.getY(i) * 0.864;
+      verts.setXYZ(i, x, ground(x, z) + 0.038, z);
+    }
+    ribbon.computeVertexNormals();
+    details.add(new T.Mesh(ribbon, wet));
+    const cap = new T.Group();
+    const sx = (spring.x - 0.5) * 8,
+      sz = (spring.y - 0.5) * 8;
+    cap.position.set(sx, ground(sx, sz), sz);
+    details.add(cap);
+    add(stem, 0xffd095, 0, 0.14, 0, 0.18, 0.38, 0.18, 0, 0, solid, cap);
+    add(bud, 0xf43971, 0, 0.32, 0, 0.58, 0.21, 0.58, 0, 0, solid, cap);
+    add(bud, 0xffcca8, 0, 0.265, 0, 0.59, 0.064, 0.59, 0, 0, bright, cap);
+    for (let i = 0; i < 7; i++)
+      add(
+        bud,
+        0xfff5c8,
+        0.37 * Math.cos(i * 0.898),
+        0.47,
+        0.37 * Math.sin(i * 0.898),
+        0.065,
+        0.034,
+        0.065,
+        0,
+        0,
+        bright,
+        cap,
+      );
+    const grove = new T.InstancedMesh(bud, solid, 26);
+    const stems = Array.from({ length: grove.count }, (_, i) => {
+      const x = 4.6 * Math.sin(i * 17.22),
+        z = 4.2 * Math.cos(i * 4.8);
+      grove.setColorAt(i, new T.Color(i % 3 ? place.grass : place.leaf));
+      return { x, z, y: ground(x, z) };
+    });
+    grove.frustumCulled = false;
+    details.add(grove);
     // Animated reflective pool and a vertical stream leaving the far lip.
     const waterfall = new T.Mesh(new T.PlaneGeometry(id === 3 ? 2.6 : 1.15, 10), wet);
     waterfall.position.set(0.1, -4.77, -6.18);
@@ -351,7 +394,7 @@ export function scenery(scene, high, halo, env) {
       inst.receiveShadow = high && m === solid;
       parent.add(inst);
     }
-    islands.push({ root, details, land, lights, blooms, pool, blockers });
+    islands.push({ root, details, land, lights, blooms, pool, blockers, cap, grove, stems });
   }
   return {
     islands,
@@ -364,6 +407,28 @@ export function scenery(scene, high, halo, env) {
         // Keep the line between the camera and the body clear. Only scenery
         // in this narrow cone retracts, collision coordinates stay unchanged.
         if (near) {
+          const since = w.clock - (w.cooldown ?? -60) + 18;
+          const press =
+            id === w.memory.at ? Math.exp(-Math.max(0, since) * 0.24) * Math.cos(since * 0.75) : 0;
+          o.cap.scale.set(1 + 0.14 * press, 1 - 0.43 * press, 1 + 0.14 * press);
+          o.grove.visible = quality > 0.57;
+          if (o.grove.visible) {
+            o.stems.forEach(({ x, y, z }, i) => {
+              const dx = o.root.position.x + x - actor.x,
+                dz = o.root.position.z + z - actor.z;
+              const brush = Math.max(0, 1 - Math.hypot(dx, dz) / 1.0);
+              dummy.position.set(x, y + 0.18, z);
+              dummy.rotation.set(
+                0.2 * Math.sin(t + i) + brush * Math.sign(dz),
+                i,
+                0.17 * Math.cos(t * 2 + i) + (w.wind || 0) * 0.56 - brush * Math.sign(dx),
+              );
+              dummy.scale.set(0.08, 0.31 + 0.095 * Math.sin(i), 0.05);
+              dummy.updateMatrix();
+              o.grove.setMatrixAt(i, dummy.matrix);
+            });
+            o.grove.instanceMatrix.needsUpdate = true;
+          }
           const dx = cam.x - actor.x,
             dz = cam.z - actor.z,
             dist = Math.hypot(dx, dz) || 1;

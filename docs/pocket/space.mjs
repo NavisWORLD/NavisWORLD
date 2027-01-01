@@ -1,5 +1,6 @@
 // Cory Shane Davis • CST. Pure SIMULATED island coordinates, no device capabilities.
-import { advance, stones, outcome, bodyBias, grounding } from '../zeref-brain/body.mjs?v=pocket3';
+import { advance, stones, outcome, bodyBias, grounding } from '../zeref-brain/body.mjs?v=trail4';
+import { surface, detour } from './trails.mjs';
 export const places = [
   { name: 'Luna Meadow', origin: [0, 0, 0], grass: 0x477283, leaf: 0xea80b4, light: 0xffc18b },
   { name: 'Firefly Wood', origin: [-16, 1.6, -13], grass: 0x235f69, leaf: 0x20b9bb, light: 0xffcd57 },
@@ -102,11 +103,15 @@ export function step(w, prev, input) {
     }
   }
   const pending = w.request !== null && !input.phase && prev.energy > 0.12 && !prev.z;
-  const proposal = pending ? { kind: 'gesture', action: 'jump' } : input.event;
+  const launch =
+    w.spring && !w.flight && !input.event && !input.phase && !prev.z && prev.target?.kind !== 'tap';
+  w.spring = false;
+  const proposal = pending || launch ? { kind: 'gesture', action: 'jump' } : input.event;
   let s = advance(prev, {
     ...input,
     event: w.flight ? null : proposal,
     ground: (x, y) => resolve(id, x, y),
+    route: (s, goal) => detour(s, goal, limits(id)),
     airborne: !!w.flight,
     weather: w.rain,
     discovery: ((m.blooms >> (2 * id)) & 3) !== 3,
@@ -171,6 +176,13 @@ export function step(w, prev, input) {
       fly(w, options.sort((a, b) => score(b) - score(a))[0]);
     }
   }
+  const floor = w.flight || s.z ? 'air' : surface(s.x, s.y);
+  if (floor === 'spring' && w.floor !== 'spring' && !prev.z && w.clock >= (w.cooldown ?? 0) && !input.phase) {
+    w.spring = true;
+    w.cooldown = w.clock + 18;
+  }
+  if (floor === 'brook' && w.floor !== 'brook') s.novelty = 1;
+  w.floor = floor;
   return s;
 }
 export function describe(w, s) {
@@ -180,6 +192,7 @@ export function describe(w, s) {
   const pos = locate(w, s);
   o.world = {
     place: places[m.at].name,
+    surface: w.floor ?? surface(s.x, s.y),
     to: w.flight ? places[w.flight.to].name : null,
     elevation: round(pos[1] + (w.flight ? 0 : s.z)),
     rain: round(w.rain),
@@ -188,6 +201,7 @@ export function describe(w, s) {
   };
   const bias = clamp(
     bodyBias(o) +
+      (w.floor === 'brook' ? 0.016 : w.floor === 'spring' ? 0.025 : 0) +
       0.022 * (2 * w.light - 1) -
       0.024 * w.rain +
       0.025 * Math.tanh(o.world.elevation) +
