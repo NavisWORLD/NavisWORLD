@@ -5,7 +5,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parents[1]
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*_): pass
@@ -28,7 +28,7 @@ try:
            const b=await m.appendMemoryEvent({type:'correction_lesson',content:{label:'TAUGHT',trainingStatus:'queued_training_pool',sourceTurnHash:a.hash,trigger:'pear',user:'What is a pear?',assistant:'a fruit'}});
            return b.hash;}""")
         page.locator('[data-garden-skill="reflect"]').click()
-        page.wait_for_function("document.getElementById('garden-status').textContent.includes('Local reflect')")
+        expect(page.locator('#garden-status')).to_contain_text('Local reflect', timeout=15000)
         proof=page.evaluate("""async()=>{const m=await import('/zeref-brain/git-memory.mjs?v=memory1-garden1');const w=await m.readGardenWindow();const r=w.rows.findLast(x=>x.type==='memory_garden_skill');return {verified:w.verified,head:w.head,content:JSON.parse(r.content)};}""")
         assert proof["verified"] and source in proof["content"]["lessonHashes"]
         assert proof["content"]["publicTraining"] is False and proof["content"]["weightsChanged"] is False
