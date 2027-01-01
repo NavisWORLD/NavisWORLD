@@ -100,13 +100,13 @@
   const gardenEnabled=()=>{try{return localStorage.getItem(gardenConsentKey)==='1';}catch{return false;}};
   const gardenVisible=()=>!document.hidden&&!window.__zerefPrivateDeletionActive&&!new URLSearchParams(location.search).has('evaluation');
   let gardenBusy=false,gardenLast=0,gardenCount=0,gardenEpoch=0,gardenFiles=null;
-  function gardenPin(){const p=manifest?.provenance;const match=String(p?.release_tag||'').match(/cycle-(\d+)-/);return {pin:p?.training_steps??null,cycle:match?Number(match[1]):null};}
+  async function gardenPin(){let p=manifest?.provenance;if(!p)try{const response=await fetchFresh(new URL('zeref-brain/manifest.json',location.href).href);if(response.ok)p=(await response.json()).provenance;}catch{}const match=String(p?.release_tag||'').match(/cycle-(\d+)-/);return {pin:Number.isSafeInteger(p?.training_steps)?p.training_steps:null,cycle:match?Number(match[1]):null};}
   async function gardenPass(trigger,explicit=null){
     if(gardenBusy||!gardenVisible()||(!explicit&&(!gardenEnabled()||gardenCount>=12||trigger!=='correction'&&Date.now()-gardenLast<60000)))return null;
     const epoch=gardenEpoch,allowed=()=>gardenVisible()&&epoch===gardenEpoch&&(!!explicit||gardenEnabled());gardenBusy=true;
     try{
       const [g,m]=await Promise.all([import('./zeref-brain/memory-garden.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1')]);
-      const result=await g.runGarden({read:()=>m.readGardenWindow(),append:event=>m.appendMemoryEvent(event),allowed,trigger,explicit,...gardenPin()});
+      const result=await g.runGarden({read:()=>m.readGardenWindow(),append:event=>m.appendMemoryEvent(event),allowed,trigger,explicit,...await gardenPin()});
       if(result?.receipt?.hash){gardenLast=Date.now();gardenCount++;const s=$('garden-status');if(s)s.textContent='Local '+result.decision.skill+' · '+result.receipt.hash.slice(0,12)+' · candidate, not trained.';}
       return result;
     }catch{const s=$('garden-status');if(s)s.textContent='Garden deferred: ledger changed or unavailable. Existing learning continues.';return null;}
@@ -160,7 +160,7 @@
       if(!gardenVisible()||busy||loading)return;const epoch=++gardenEpoch;
       try{const [g,m]=await Promise.all([import('./zeref-brain/memory-garden.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1')]);
         const snap=g.gardenSnapshot(await m.readGardenWindow());if(!gardenVisible()||epoch!==gardenEpoch)return;
-        gardenFiles=g.gardenVault(snap,{...gardenPin(),privateView:true});page.replaceChildren();
+        const pin=await gardenPin();if(!gardenVisible()||epoch!==gardenEpoch)return;gardenFiles=g.gardenVault(snap,{...pin,privateView:true});page.replaceChildren();
         for(const name of Object.keys(gardenFiles)){const opt=document.createElement('option');opt.value=name;opt.textContent=name;page.append(opt);}
         viewer.textContent=gardenFiles[page.value];privatePane.hidden=false;status.textContent='Verified '+snap.checked+' recent local events; '+(snap.complete?'complete chain.':'bounded window, older chain not checked.');
       }catch{status.textContent='Private ledger unavailable or failed verification.';}

@@ -72,7 +72,7 @@ export async function runGarden({read,append,allowed,trigger='idle',explicit=nul
  if(!explicit&&decision.skill==='meditate'&&snapshot.previous.at(-1)?.skill==='meditate')return null;
  if(!allowed())return null;
  const receipt=await append({type:'memory_garden_skill',content:{...decision,executed:true,pin,cycle,dated:new Date(now).toISOString()},
-  metadata:{source:'cst-memory-garden',scope:'local-only',trainingStatus:'candidate_not_trained',checkpointStep:pin},expectedPreviousHash:snapshot.head});
+  metadata:{source:'cst-memory-garden',scope:'local-only',trainingStatus:'candidate_not_trained',checkpointStep:pin},expectedPreviousHash:snapshot.head,authorize:allowed});
  return {decision,receipt};
 }
 // Export only this device's verified window, after a separate explicit request.

@@ -1,5 +1,6 @@
 """Actual Pages Settings and local IndexedDB notebook, synthetic corrections only."""
 import json
+import os
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,7 +14,8 @@ Thread(target=server.serve_forever,daemon=True).start()
 origin=f"http://127.0.0.1:{server.server_port}"
 try:
     with sync_playwright() as p:
-        browser=p.chromium.launch(headless=True,args=["--no-sandbox"])
+        executable=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE")
+        browser=p.chromium.launch(headless=True,args=["--no-sandbox"],**({"executable_path":executable} if executable else {}))
         owner=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
         owner.route("**/*",lambda r:r.continue_() if r.request.url.startswith(origin) else r.abort())
         page=owner.new_page();page.goto(origin+"/index.html",wait_until="domcontentloaded")
@@ -33,6 +35,7 @@ try:
         page.locator("#garden-open-private").click();page.locator("#garden-private").wait_for(state="visible")
         page.locator("#garden-page").select_option("Lessons.md")
         assert "a fruit" in page.locator("#garden-text").inner_text()
+        assert 'pin: ABSENT' not in page.locator("#garden-text").inner_text()
         with page.expect_download() as dl: page.locator("#garden-export").click()
         import zipfile
         with zipfile.ZipFile(dl.value.path()) as z:
