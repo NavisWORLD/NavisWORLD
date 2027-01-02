@@ -2,9 +2,8 @@ import * as T from '../robot/vendor/three.module.min.js';
 import { walkway } from './bridge-mesh.mjs?v=star6-river7';
 import { sky, haloMap, seed, texture } from './sky.mjs?v=star6';
 import { scenery } from './islands.mjs?v=trail4-span5-star6-river7';
-import { moonwraith } from './rig.mjs?v=trail4-span5-star6-river7';
+
 import { locate, places, clamp, xyz } from './space.mjs?v=trail4-span5-star6-river7';
-import { enrichFur } from '../moonwraith/fur.mjs';
 
 async function backend(high, allowGPU) {
   if (allowGPU && navigator.gpu) {
@@ -43,9 +42,12 @@ function dispose(scene, renderer) {
   renderer.dispose();
   renderer.forceContextLoss?.();
 }
-export async function build(container, signal, lost, allowGPU = true, manual = false) {
+export async function build(container, signal, lost, allowGPU = true, manual = false, portrait = false) {
   const high =
-    innerWidth >= 850 && (navigator.deviceMemory || 8) >= 6 && !matchMedia('(pointer:coarse)').matches;
+    !portrait &&
+    innerWidth >= 850 &&
+    (navigator.deviceMemory || 8) >= 6 &&
+    !matchMedia('(pointer:coarse)').matches;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(48, 1, 0.09, 112);
   const renderer = await backend(high, allowGPU);
@@ -63,7 +65,11 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
   }
   try {
     signal.throwIfAborted();
-    const rig = await moonwraith(signal, high, gpu);
+    // On phones the animated original atlas uses this same 3D anchor. No GLB, skin
+    // textures or morph targets have to share memory with native generation.
+    const rig = portrait
+      ? { root: new T.Group(), update() {} }
+      : await (await import('./rig.mjs?v=portrait8')).moonwraith(signal, high, gpu);
     scene.add(rig.root);
     signal.throwIfAborted();
     canvas.setAttribute('aria-hidden', 'true');
@@ -96,7 +102,13 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
     });
     env.mapping = T.EquirectangularReflectionMapping;
     const land = scenery(scene, high, halo, env);
-    const fur = high && !gpu ? enrichFur(T, rig.model, { seedHex: 'f7fac5ce', quality: 'med' }) : null;
+    const fur =
+      high && !gpu
+        ? (await import('../moonwraith/fur.mjs')).enrichFur(T, rig.model, {
+            seedHex: 'f7fac5ce',
+            quality: 'med',
+          })
+        : null;
     const ambient = new T.HemisphereLight(0xffedff, 0xaa7dd9, 1.58);
     const key = new T.DirectionalLight(0xffe6be, 2.1),
       rim = new T.DirectionalLight(0xb589ff, 2.9);
@@ -262,7 +274,20 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
         Math.min(
           devicePixelRatio || 1,
           high ? 1.6 : 1.35,
-          Math.sqrt((manual ? (high ? 920000 : 440000) : high ? 1750000 : 490000) / (width * h)),
+          Math.sqrt(
+            (portrait
+              ? window.__zerefModelResident
+                ? 265000
+                : 430000
+              : manual
+                ? high
+                  ? 920000
+                  : 440000
+                : high
+                  ? 1750000
+                  : 490000) /
+              (width * h),
+          ),
         ) * quality;
       const a = Math.round(width * ratio),
         b = Math.round(h * ratio);
@@ -301,7 +326,7 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
           ring.scale.setScalar(ring.userData.splash ? 0.12 + 0.51 * a : 0.085);
           ring.visible = a < 1;
         }
-      rig.update(s, p, w, dt);
+      rig.update(s, p, w, dt, pan);
       fur?.update(time, null, { dt });
       shadow.position.fromArray(pos);
       shadow.position.y += 0.025;
@@ -314,9 +339,9 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
       const aim = orbit * Math.PI + (route?.active ? route.yaw - Math.PI / 2 : 0);
       pan += Math.atan2(Math.sin(aim - pan), Math.cos(aim - pan)) * blend;
       zoom += (magnify - zoom) * blend;
-      const portrait = width / h < 0.82;
+      const narrow = width / h < 0.82;
       const dist =
-        (portrait ? 5.92 : 4.68) / zoom + (w.flight ? Math.sin((Math.PI * w.flight.step) / 26) * 2 : 0);
+        (narrow ? 5.92 : 4.68) / zoom + (w.flight ? Math.sin((Math.PI * w.flight.step) / 26) * 2 : 0);
       camera.position.set(
         center.x + dist * Math.sin(pan),
         center.y + dist * (0.151 + 0.012 * Math.sin(time * 0.48)),
@@ -370,13 +395,13 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
       if (first) {
         first = false;
         container.prepend(canvas);
-        container.dataset.rig = 'moonwraith';
+        container.dataset.rig = portrait ? 'portrait' : 'moonwraith';
         container.dataset.renderer = 'perspective';
         container.dataset.backend = gpu ? 'WebGPU' : 'WebGL2';
       }
       return picker;
     }
-    return { draw, release };
+    return { draw, release, portrait, pixels: () => canvas.width * canvas.height };
   } catch (e) {
     release();
     throw e;
