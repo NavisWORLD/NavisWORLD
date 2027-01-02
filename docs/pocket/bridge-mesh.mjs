@@ -1,6 +1,6 @@
 // Reuse one bounded pair of batches across all routes. Release with the existing scene.
 import * as T from '../robot/vendor/three.module.min.js';
-import { deck } from './space.mjs?v=trail4-span5';
+import { deck } from './space.mjs?v=trail4-span5-star6';
 export function walkway(scene) {
   const solid = new T.InstancedMesh(
     new T.BoxGeometry(),

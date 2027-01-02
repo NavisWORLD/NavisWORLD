@@ -12,8 +12,8 @@ import {
   restore,
   limits,
   places,
-} from '../docs/pocket/space.mjs?v=trail4-span5';
-import { initial } from '../docs/zeref-brain/body.mjs?v=trail4-span5';
+} from '../docs/pocket/space.mjs?v=trail4-span5-star6';
+import { initial } from '../docs/zeref-brain/body.mjs?v=trail4-span5-star6';
 import { createOnyxxRuntime } from '../docs/onyxx-physics-runtime.mjs';
 import { walkway } from '../docs/pocket/bridge-mesh.mjs';
 import { Scene } from '../docs/robot/vendor/three.module.min.js';

@@ -19,3 +19,24 @@
 @keyframes za-breath{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(var(--za-breath-scale,1))}}
 @media (prefers-reduced-motion:reduce){.za-shell .za-sprite{animation:none!important;background-position:85.7142857% 0!important;}}
 .reduced-motion .za-shell .za-sprite{animation:none!important;background-position:85.7142857% 0!important;}
+/* Mouth registration on the original 128 x 139 front pose. No transcript or external assets. */
+@media (prefers-reduced-motion:no-preference){
+  html:not(.reduced-motion) body :is(#moon-actor,.chat-top) .za-sprite[data-voicing] {
+    animation:none!important;background-position:0% 0%!important;
+  }
+  .za-sprite[data-voicing]::before,.za-sprite[data-voicing]::after{
+    content:"";position:absolute;pointer-events:none;
+    left:47.45%;top:52.8%;border-radius:48%;transform:translate(-50%,-50%);
+  }
+  .za-sprite[data-voicing]::before{
+    width:12.3%;height:7.6%;background:radial-gradient(ellipse,#30223d 47%,#30223df5 59%,transparent 76%);
+  }
+  .za-sprite[data-voicing]::after{
+    width:10.2%;height:8.2%;border-radius:32% 32% 57% 57% / 25% 25% 80% 80%;
+    background:radial-gradient(ellipse 45% 45% at 50% 87%,#ffacc7 12%,#c86891 70%,transparent 80%),
+      radial-gradient(ellipse 10% 24% at 21% 6%,#fff2e4 57%,transparent 82%),
+      radial-gradient(ellipse 10% 24% at 79% 6%,#fff2e4 57%,transparent 82%),
+      linear-gradient(#120e23 12%,#662544);
+    transform:translate(-50%,-50%) scale(var(--round),calc(.12 + .94 * var(--jaw)));
+  }
+}

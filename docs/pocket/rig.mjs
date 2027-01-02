@@ -1,7 +1,7 @@
 // Pose only the shipped skinned Moonwraith. The simulation owns intent and root translation.
 import * as T from '../robot/vendor/three.module.min.js';
 import { GLTFLoader } from '../robot/vendor/GLTFLoader.js';
-import { clamp, height, size, deck } from './space.mjs?v=trail4-span5';
+import { clamp, height, size, deck } from './space.mjs?v=trail4-span5-star6';
 
 export async function moonwraith(signal, high, gpu) {
   const url = new URL('../moonwraith/zeref.glb', import.meta.url);
@@ -169,7 +169,8 @@ export async function moonwraith(signal, high, gpu) {
         0.08 * Math.sin(time * 3 - i * 0.5),
       );
     blink = mix(blink, a === 'blink' || a === 'rest' ? 1 : 0, dt * 21);
-    mouth = mix(mouth, a === 'speak' ? 0.4 + 0.34 * Math.sin(time * 19) : 0, dt * 15);
+    const voice = globalThis.__zerefSpeechPose?.();
+    mouth = voice?.active ? mix(mouth, voice.open, dt * 33) : 0;
     for (const m of morphs)
       for (const [key, value] of [
         ['blink', blink],

@@ -3219,7 +3219,58 @@
       }
       return callLoadPromise;
     }
+    // Starfall V6. Device synthesis gates the local mouth. A boundary re-anchors
+    // the estimated letter timing. No microphone access or speech data in storage.
+    let voicing=null, jawFrame=0, aperture=0, jawSprite=null;
+    window.__zerefSpeechPose=()=>({active:!!voicing&&!voicing.paused,open:aperture});
+    function releaseJaw(){
+      if(jawFrame)cancelAnimationFrame(jawFrame);
+      jawFrame=0;aperture=0;
+      if(jawSprite){
+        jawSprite.removeAttribute('data-voicing');
+        jawSprite.style.removeProperty('--jaw');
+        jawSprite.style.removeProperty('--round');
+        jawSprite=null;
+      }
+    }
+    function quietJaw(){voicing=null;releaseJaw();}
+    function moveJaw(now){
+      jawFrame=0;
+      const v=voicing;
+      if(!v||v.paused||document.hidden||window.__zerefPrivateDeletionActive||
+          document.documentElement.classList.contains('reduced-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches){
+        releaseJaw();return;
+      }
+      if(now-v.last>=38){
+        v.last=now;
+        const position=v.index+Math.max(0,now-v.at)*v.rate*.012;
+        const i=Math.floor(position), f=position-i;
+        const a=v.shapes[i]??0, b=v.shapes[i+1]??0;
+        const blend=Math.max(0,(f-.45)/.55);
+        aperture=Math.min(1,(Math.abs(a)*(1-blend)+Math.abs(b)*blend));
+        const sprite=document.querySelector(callOpen?'#moon-actor .za-sprite':'.chat-top .za-sprite');
+        if(sprite!==jawSprite){const level=aperture;releaseJaw();jawSprite=sprite;aperture=level;}
+        if(sprite){
+          sprite.dataset.voicing=v.boundary?'boundary':'estimated';
+          sprite.style.setProperty('--jaw',aperture.toFixed(2));
+          sprite.style.setProperty('--round',a<0?'.70':'1');
+        }
+      }
+      jawFrame=requestAnimationFrame(moveJaw);
+    }
+    function startJaw(u,phrase){
+      quietJaw();
+      const shapes=String(u.text||phrase||"").slice(0,1000).toLowerCase().split('').map(c=>
+        /[bmp\s.,;:!?]/.test(c)?0:/[ouw]/.test(c)?-.78:/[aeiy]/.test(c)?1:.34);
+      voicing={shapes,rate:u.rate,index:0,at:performance.now(),last:-100,boundary:false};
+      moveJaw(voicing.at);
+    }
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden)releaseJaw();
+      else if(voicing&&!jawFrame)moveJaw(performance.now());
+    });
     function stopSpeakingNow() {
+      quietJaw();
       speechEpoch++;if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
       if(speechWatchdog){clearTimeout(speechWatchdog);speechWatchdog=null;}
       speakingNow = false;
@@ -3286,9 +3337,17 @@
           u.rate = Math.max(0.7, Math.min(1.35, (seg.rate || voice.rate) * (voice.rate / 0.98)));
           u.pitch = Math.max(0.6, Math.min(1.7, (seg.pitch || voice.pitch) * (voice.pitch / 1.05)));
           if (chosen) u.voice = chosen;
-          u.onstart = function () { if (epoch===speechEpoch&&callOpen) setCallState('Speaking, device voice (borrowed mouth). Zeref wrote these words.', 'speaking'); };
-          const fail=()=>{if(epoch!==speechEpoch)return;stopSpeakingNow();if(callOpen){callUi?.dispatch('error');setCallState('Device speech could not play. Her caption is intact; use Speak last reply in Call settings.','');}};
-          u.onend = function () { if(epoch!==speechEpoch)return;clearTimeout(speechWatchdog);speechWatchdog=null;speakTimer=setTimeout(nextSegment,seg.pauseAfterMs||0); };
+          let finished=false;
+          const current=()=>!finished&&epoch===speechEpoch&&speakingNow;
+          u.onboundary=e=>{
+            if(!current()||!voicing||!Number.isInteger(e.charIndex)||e.charIndex<0||e.charIndex>=voicing.shapes.length)return;
+            voicing.index=e.charIndex;voicing.at=performance.now();voicing.boundary=true;
+          };
+          u.onpause=()=>{if(current()&&voicing){voicing.paused=performance.now();releaseJaw();}};
+          u.onresume=()=>{if(current()&&voicing?.paused){voicing.at+=performance.now()-voicing.paused;voicing.paused=0;moveJaw(performance.now());}};
+          u.onstart = function () { if(!current())return;startJaw(u,seg.phrase); if (callOpen) setCallState('Speaking, device voice (borrowed mouth). Zeref wrote these words.', 'speaking'); };
+          const fail=()=>{if(!current())return;finished=true;stopSpeakingNow();if(callOpen){callUi?.dispatch('error');setCallState('Device speech could not play. Her caption is intact; use Speak last reply in Call settings.','');}};
+          u.onend = function () { if(!current())return;finished=true;quietJaw();clearTimeout(speechWatchdog);speechWatchdog=null;speakTimer=setTimeout(nextSegment,seg.pauseAfterMs||0); };
           u.onerror = fail;
           speechWatchdog=setTimeout(fail,Math.max(12000,seg.phrase.length*200));
           speechSynthesis.speak(u);
@@ -3474,7 +3533,7 @@
       callOpen = true; callEpoch++;ensureCallTeacher();clearCallTeacher();screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
-        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3-clue1-trail4-span5').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
+        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3-clue1-trail4-span5-star6').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>voicing&&!voicing.paused?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
       }).catch(()=>{if(callOpen)setCallState('Movement unavailable. Call controls still work.','');});
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
