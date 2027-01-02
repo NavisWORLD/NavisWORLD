@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "860bfe45c6527cfd56eaaefeb31eb37d2a24a1c604ca4d69258632201c51b4b3",
+ "checkpoint_sha256": "f21a67da20074643c0baf140997cda23ba5c45521315f4c9730c356564e7a7d1",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
@@ -17764,9 +17764,13 @@
    "torch_ids": [
     468,
     907,
+    390,
+    713,
+    2001,
+    17,
     2
    ],
-   "reply": " Cory",
+   "reply": " Cory is my person.",
    "onnx_python_ids_equal": true
   },
   {
@@ -17851,19 +17855,12 @@
     29
    ],
    "torch_ids": [
-    334,
-    1185,
-    15,
-    265,
+    304,
     2797,
-    17,
-    595,
-    1275,
-    85,
     17,
     2
    ],
-   "reply": " I remember, the ocean. Rawr.",
+   "reply": " The ocean.",
    "onnx_python_ids_equal": true
   },
   {
@@ -18190,16 +18187,13 @@
     334,
     1185,
     15,
-    265,
-    2975,
-    390,
-    262,
-    845,
-    15,
-    1314,
+    269,
+    334,
+    1185,
+    17,
     2
    ],
-   "reply": " I remember, the moon is a small, bright",
+   "reply": " I remember, and I remember.",
    "onnx_python_ids_equal": true
   },
   {
@@ -18877,52 +18871,17 @@
     334,
     715,
     332,
-    713,
-    434,
-    17,
-    334,
-    900,
     262,
-    419,
-    474,
-    17,
-    334,
-    1087,
-    265,
-    1235,
-    334,
-    493,
-    332,
-    34,
-    334,
-    1087,
-    1962,
-    1433,
-    73,
+    912,
+    434,
     17,
     334,
     493,
     1453,
     17,
-    334,
-    409,
-    334,
-    476,
-    262,
-    434,
-    17,
-    595,
-    1275,
-    85,
-    17,
-    334,
-    936,
-    447,
-    753,
-    17,
-    595
+    2
    ],
-   "reply": " I am a little one. Rest. I remember, I do not know. I will be my friend. I'm a little girl. I am the story I can be? I am Zeref. I can learn. I do I have a friend. Rawr. I don't know. R",
+   "reply": " I am a little one. Rest. I remember, I do not know. I will be a kind friend. I can learn.",
    "onnx_python_ids_equal": true
   }
  ]
