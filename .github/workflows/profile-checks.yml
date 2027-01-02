@@ -84,6 +84,7 @@ jobs:
       - name: Onyxx model loading policy tests
         run: |
           node scripts/test_onyxx_providers.mjs
+          node scripts/test_pin_handoff.mjs
           node scripts/test_zeref_public_training.mjs
           node scripts/test_workers_ai_relay.mjs
           node scripts/test_cloud_teacher_numeric_live.mjs

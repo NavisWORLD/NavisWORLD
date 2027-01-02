@@ -311,8 +311,9 @@ const identityTest=planTeacherLesson(continuity,cloud,'How can Zeref grow?', 'fi
 assert.match(identityTest.request,/Cory Davis's BEAST BOX software, not Fairy Tail/);
 assert.match(identityTest.request,/HER54\/cond62 to native mouth; Hebbian updates and folded memory/);
 assert.match(identityTest.request,/No live physical readings in text/);
+assert.match(identityTest.request,/Raw local; DERIVED masked values/);
 assert.ok(identityTest.request.length<=500);
-assert.match(identityTest.request,/do not claim learning occurred/);
+assert.match(identityTest.request,/no learning claim/);
 assert.match(identityTest.request,/never invent readings or observers/);
 const statedEmotion=planTeacherLesson(continuity,cloud,'Zeref, I am mad at you.', 'fixture-turn-key');
 if(statedEmotion.request)assert.match(statedEmotion.request,/Acknowledge stated feelings/);
@@ -323,12 +324,13 @@ for(const [i,q,a,status] of [
  [1,'How does it feel to have sensors?','It feels like a continuous influx of temperature, pressure, and proximity readings.','teacher-ungrounded-sensing'],
  [2,'How can Zeref grow?','Zeref can practice short lessons, retain updates and measure recall with the teacher disconnected.','candidate'],
  [3,'What do you see?','Zeref has no current image or physical readings in this text request.','candidate'],
- [4,'Explain Zeref in Fairy Tail.','The R-System is a fictional plot element.','candidate']
+ [4,'Explain Zeref in Fairy Tail.','The R-System is a fictional plot element.','candidate'],
+ [5,'How do sensors connect to HER54?','Route the raw input from the hardware sensors directly into the HER54 buffer.','teacher-raw-sensor-mismatch']
 ]){
  const r=await assistTurn(continuity,q,{turnId:'grounding-'+i,fetchImpl:fakeTutor(a)});
  assert.equal(r.status,status);assert.equal(!!r.candidate,status==='candidate');
 }
-assert.equal(groundingCalls,5);
+assert.equal(groundingCalls,6);
 console.log('Teacher grounding: BEAST BOX identity, runtime facts, fiction/sensor mismatch rejection, valid teaching, bounded one-call receipt PASS');
 // Synthetic reproductions of the reported failure, not user's stored turns.
 const jokePlan=planTeacherLesson(continuity,cloud,'Zeref tell me a joke.','fixture-turn-key');

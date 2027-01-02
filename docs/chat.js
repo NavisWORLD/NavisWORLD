@@ -350,7 +350,7 @@
   // Opt-in provider help runs on the same real Talk/Call path, not
   // from a background tick. The native mouth stays the visible speaker.
   let cloudTeacherModule=null;
-  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor4-clue1-intent1';
+  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor4-clue1-intent1-pinwire1';
   const cloudTurnConfigured=()=>{try{return !!localStorage.getItem('zeref.turnTeacher.v1');}catch{return false;}};
   async function cloudTeacherConfig() {
     if(!cloudTurnConfigured())return null;
@@ -511,8 +511,9 @@
     const age = Date.parse(lastDiaryChip?.at || '');
     const diary = !Number.isFinite(age) || age > Date.now() ? 'diary unavailable'
       : (Date.now() - age > 5400000 ? 'diary STALE' : 'diary fresh');
-    const pin = Number.isInteger(liveStep) ? 'pin ' + liveStep.toLocaleString('en-US')
-      : Number.isInteger(manifest?.provenance?.training_steps) ? 'browser ' + manifest.provenance.training_steps.toLocaleString('en-US') : 'pin unavailable';
+    const served = manifest?.provenance?.training_steps;
+    const pin = Number.isInteger(liveStep) ? (Number.isInteger(served)&&served!==liveStep ? (brain?'mouth ':'browser ')+served.toLocaleString('en-US')+' · approved '+liveStep.toLocaleString('en-US') : 'pin ' + liveStep.toLocaleString('en-US'))
+      : Number.isInteger(served) ? 'browser ' + served.toLocaleString('en-US') : 'pin unavailable';
     setChip('chat-status', 'Growing · ' + pin + ' · ' + diary);
     const away = $('daily-growth-away');
     if (away) {
@@ -1361,7 +1362,7 @@
       bLine.textContent = p.phase === 'downloading' ? 'Downloading her brain in chunks: ' + mb(p.loaded) + ' of ' + mb(p.total) + '. The page stays usable; do not close this tab.' : 'Waking her brain: ' + p.phase + '...';
     }, { skipDiceTable: LIGHT_TALK && !dice, signal: brainLoadAbort.signal, isolatedWorker:true, hfSplit:split })).then(async (b) => {
       if(brainLoadAbort.signal.aborted||document.hidden){await b.release();throw new Error('Model stopped and released')}
-      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true; if(!split)mouthCached = b.from === 'cache' || b.cached === true; wakeCompleted = true; saveUI(uiWakeKey, '1'); rememberVisit(); setResident(true, 'brain');window.__zerefRecordModelProfile?.('resident','brain',{seconds:b.seconds,runtimeIsolation:b.runtimeIsolation});armBrainIdle();
+      brain = b; manifest = target; pendingCandidate = null; paintChatStatus(); bBar.hidden = true; if(!split)mouthCached = b.from === 'cache' || b.cached === true; wakeCompleted = true; saveUI(uiWakeKey, '1'); rememberVisit(); setResident(true, 'brain');window.__zerefRecordModelProfile?.('resident','brain',{seconds:b.seconds,runtimeIsolation:b.runtimeIsolation});armBrainIdle();
       if(b.route==='hf-split'){bGo.textContent='Switch native';bGo.hidden=false;}
       bLine.textContent = (b.route==='hf-split'?'HF causal loop loaded in the pinned native mouth · step ':'Pinned mouth loaded in this browser · step ') + manifest.provenance.training_steps.toLocaleString('en-US') +
         ', checked (sha256 ' + b.sha256.slice(0, 12) + '), ' + (b.from === 'cache' ? 'opened from the copy saved on this device' : 'downloaded this time') +
@@ -1657,20 +1658,31 @@
   const PIN_POLL_MS = 60 * 1000;
   let pinRefreshBusy = false;
   async function refreshApprovedPin() {
-    if (pinRefreshBusy || busy || !brain || !manifest) return;
+    if (pinRefreshBusy || peakBusy() || document.hidden || guestMouth() || !manifest) return;
     pinRefreshBusy = true;
     try {
-      const candidate = await (await fetchFresh(new URL('zeref-brain/manifest.json', location.href).href)).json();
-      const currentSha = manifest.onnx.sha256;
-      if (candidate.onnx.sha256 === currentSha) return;
-      const oldStep = manifest.provenance.training_steps;
-      const nextStep = candidate.provenance.training_steps;
-      if (!Number.isInteger(nextStep) || nextStep <= oldStep) {
-        throw new Error('new manifest is not a forward checkpoint pin');
-      }
+      const prior = manifest;
+      const [candidate,pin] = await Promise.all([
+        fetchFresh(new URL('zeref-brain/manifest.json', location.href).href).then(r=>{if(!r.ok)throw Error('manifest unavailable');return r.json();}),
+        fetchFresh(PIN_URL).then(r=>{if(!r.ok)throw Error('approved pin unavailable');return r.json();})
+      ]);
+      // Never race a new model load or an active turn. This is metadata
+      // only; it does not allocate a graph, unload the mouth or reload.
+      if(peakBusy()||document.hidden||manifest!==prior||guestMouth())return;
+      if(Number.isInteger(pin.training_steps))liveStep=pin.training_steps;
+      paintChatStatus();
+      const currentSha = prior.onnx.sha256;
+      if (candidate.onnx?.sha256 === currentSha) return;
+      const oldStep = prior.provenance.training_steps;
+      const nextStep = candidate.provenance?.training_steps;
+      // An approved pin can advance before browser export/placement.
+      // Keep her current mouth and report the distinction until exact.
+      if (!Number.isInteger(nextStep) || nextStep <= oldStep ||
+          nextStep!==pin.training_steps || candidate.provenance.checkpoint_sha256!==pin.checkpoint_sha256 ||
+          !/^[a-f0-9]{64}$/.test(candidate.onnx?.sha256||'')) return;
       pendingCandidate = candidate;void refreshHFSplit(candidate);
-      bLine.textContent = 'A newer approved checkpoint is available (step ' + nextStep + '). Tap the button to switch; Zeref keeps running step ' + oldStep + ' until then.';
-      bGo.textContent = 'Switch';
+      bLine.textContent = 'A newer approved checkpoint is available (step ' + nextStep + '). Tap the button to switch; this device still has step ' + oldStep + ' until then.';
+      bGo.textContent = brain?'Switch':'Wake new pin';
       bGo.hidden = false;
     } catch (err) {
       // Keep the old, working brain. Never label a failed candidate as live.
@@ -1678,9 +1690,13 @@
         (err && err.message ? err.message : 'verification failed');
     } finally {
       pinRefreshBusy = false;
+      paintMouthChip();
     }
   }
-  setInterval(() => { if (!document.hidden && !peakBusy()) {void refreshHFSplit(pendingCandidate||manifest);if(!modelResident())refreshApprovedPin();} }, LIGHT_TALK ? 5 * 60 * 1000 : PIN_POLL_MS);
+  // The earlier !modelResident() guard made this poll impossible on a
+  // phone because refresh itself required a resident brain. Small metadata
+  // reads are safe while idle; the Wake/Switch tap remains the only loader.
+  setInterval(() => { if (!document.hidden && !peakBusy()) {void refreshHFSplit(pendingCandidate||manifest);void refreshApprovedPin();} }, PIN_POLL_MS);
 
   // Long text (a story, a teaching page) is more than one message can carry. It is never cut and
   // never sent in pieces from here: it goes in through her feed, where the engine reads it in small
@@ -1928,7 +1944,7 @@
           }
         } catch { contextInfo.sources.push('Dictionary unavailable or unverified. No dictionary excerpt attached.'); }
       }
-      const pendingTeacherUsed = visionTurn||liveCameraRequested||cloudTeacher?.context||['needs-public-topic','teacher-needs-context','teacher-process-narration'].includes(cloudTeacher?.status) ? null : pendingTeacherContext;
+      const pendingTeacherUsed = visionTurn||liveCameraRequested||cloudTeacher?.context||['needs-public-topic','teacher-needs-context','teacher-process-narration','teacher-raw-sensor-mismatch'].includes(cloudTeacher?.status) ? null : pendingTeacherContext;
       if(['needs-public-topic','teacher-needs-context'].includes(cloudTeacher?.status)){
         contextInfo.text=['DERIVED local dialogue guidance: A follow-up may refer to previous conversation. Use the local topic if clear; if not, ask a short clarifying question. No current cloud lesson was used.',contextInfo.text].filter(Boolean).join('\n\n');
       }
@@ -2116,7 +2132,7 @@
         if(!vision){note('The local camera estimate expired or was revoked before inference. Scan again; no object answer was generated.');return;}
       }
       if(turnOptions.cloudVision){
-        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1-intent1');
+        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1-intent1-pinwire1');
         if(!cv.freshVisionTeacher(turnOptions.cloudVision)||!cv.activeVisionCamera()||(turnOptions.liveVision&&!window.__zerefLiveVisionState?.().active)){
           if(!turnOptions.liveVision){note('The selected cloud camera estimate expired or was revoked. No object answer was generated.');return;}
           turnOptions={...turnOptions,cloudVision:null};
@@ -2129,7 +2145,7 @@
       // scene, even a non-visual question, without an extra cloud call. Explicit
       // visual requests get a bounded native scratch selection when grounding is missed.
       try{
-        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1-intent1');
+        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1-intent1-pinwire1');
         const vh=await import('./zeref-bio/vision-harness.mjs?v=1');
         const coach=await import('./zeref-brain/teacher-coaching.mjs?v=4');
         const v=turnOptions.cloudVision||window.__zerefLiveVisionCurrent?.().estimate;
@@ -2475,7 +2491,7 @@
       const serving = r.servingReceipt || null;
       if(cloudTeacher){
         const kept=!!cloudTeacher.context&&!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion');
-        lastCloudTurnHint=kept?'Teacher context kept':cloudTeacher.persisted?'Teacher saved, not kept':cloudTeacher.status==='private-or-over-limit'?'Teacher skipped (local turn)':cloudTeacher.status==='deadline'?'Teacher timed out':cloudTeacher.status==='needs-public-topic'?'Teacher needs public topic':cloudTeacher.status==='teacher-role-mismatch'?'Teacher role mismatch (not learned)':cloudTeacher.status==='teacher-process-narration'?'Teacher narration rejected (not learned)':'Teacher not used';
+        lastCloudTurnHint=kept?'Teacher context kept':cloudTeacher.persisted?'Teacher saved, not kept':cloudTeacher.status==='private-or-over-limit'?'Teacher skipped (local turn)':cloudTeacher.status==='deadline'?'Teacher timed out':cloudTeacher.status==='needs-public-topic'?'Teacher needs public topic':cloudTeacher.status==='teacher-role-mismatch'?'Teacher role mismatch (not learned)':cloudTeacher.status==='teacher-process-narration'?'Teacher narration rejected (not learned)':cloudTeacher.status==='teacher-raw-sensor-mismatch'?'Teacher raw sensor advice rejected (not learned)':'Teacher not used';
         paintMouthChip();
         receiptLines.push('Cloud teacher · '+(cloudTeacher.model||'configured provider')+' · TEACHER_NOT_BEAST_VOICE · '+cloudTeacher.status+' · request scope '+(cloudTeacher.contextMode||'none')+' · '+(kept?'teacher candidate reached native prompt':'no current cloud candidate confirmed in native prompt')+' · '+(cloudTeacher.persisted?'local candidate saved '+cloudTeacher.memoryHash:'no confirmed candidate save')+' · candidate_not_trained; Zeref generated the visible reply herself.');
         if(cloudTeacher.virtualGeometry)receiptLines.push('SIMULATED virtual geometry supplied to teacher for this Call turn: '+cloudTeacher.virtualGeometry.action+' · '+cloudTeacher.virtualGeometry.position+' '+cloudTeacher.virtualGeometry.depth+' · contact '+cloudTeacher.virtualGeometry.contact+'. No real sensor data or public training submission.');
@@ -2659,7 +2675,7 @@
   window.addEventListener('zeref-cloud-vision-ask',async e=>{
     if(window.__zerefPrivateDeletionActive||busy||loading||releasing||deviceStopPending||window.__zerefPeakBusy||document.hidden)return;
     try{
-      const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1-intent1');
+      const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1-intent1-pinwire1');
       const selected=e.detail;
       if(!cv.freshVisionTeacher(selected)||!cv.activeVisionCamera()||busy||loading||releasing)return;
       if(!brain){const opened=await load(true);if(!opened||!brain){note('Her own mouth could not load. No teacher answer was substituted.');return;}}
@@ -3533,7 +3549,7 @@
       callOpen = true; callEpoch++;ensureCallTeacher();clearCallTeacher();screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
-        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3-clue1-trail4-span5-star6-intent1').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>voicing&&!voicing.paused?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
+        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3-clue1-trail4-span5-star6-intent1-pinwire1').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>voicing&&!voicing.paused?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
       }).catch(()=>{if(callOpen)setCallState('Movement unavailable. Call controls still work.','');});
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
