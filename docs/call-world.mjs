@@ -92,12 +92,14 @@ function mount() {
     <button type="button" id="island-name" aria-label="Open destinations" hidden>Luna Meadow</button><span id="body-status">Moonlit clearing</span>
     </header>
     <div class="moon-captions">
+    <div class="moon-transcript">
     <slot name="call-speaker"></slot>
     <slot name="call-user-line"></slot>
     <slot name="call-line"></slot>
     <slot name="call-teacher"></slot>
     <slot name="call-state"></slot>
     <slot name="call-wave"></slot>
+    </div>
     <slot name="call-quick-controls"></slot>
     <slot name="call-composer"></slot>
     </div>
@@ -163,7 +165,7 @@ function mount() {
   `;
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = 'call-world.css?v=portrait8';
+  style.href = 'call-world.css?v=portrait8-autotalk1';
   document.head.append(style);
   for (const slot of template.content.querySelectorAll('slot')) {
     const node = slot.name === 'avatar' ? (img.closest('.za-shell') ?? img) : $(slot.name);
@@ -242,7 +244,7 @@ export async function openWorld(phase) {
     try {
       const mod = await import('./zeref-brain/cloud-teacher-virtual.mjs?v=1');
       const t =
-        await import('./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor4-clue1-intent1-pinwire1');
+        await import('./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor4-clue1-intent1-pinwire1-activity1');
       if (lifetime.signal.aborted || epoch !== geometryEpoch || !geometryToggle.checked) return;
       geometryModule = mod;
       if (!mod.enableVirtualTeacher(t.configuredTurnTeacher(localStorage))) {

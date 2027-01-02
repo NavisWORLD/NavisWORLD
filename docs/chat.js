@@ -106,7 +106,7 @@
     if(gardenBusy||!gardenVisible()||(!explicit&&(!gardenEnabled()||gardenCount>=12||trigger!=='correction'&&Date.now()-gardenLast<60000)))return null;
     const epoch=gardenEpoch,allowed=()=>gardenVisible()&&epoch===gardenEpoch&&(!!explicit||gardenEnabled());gardenBusy=true;
     try{
-      const [g,m]=await Promise.all([import('./zeref-brain/memory-garden.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1')]);
+      const [g,m]=await Promise.all([import('./zeref-brain/memory-garden.mjs?v=1-autorecall1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
       const result=await g.runGarden({read:()=>m.readGardenWindow(),append:event=>m.appendMemoryEvent(event),allowed,trigger,explicit,...await gardenPin()});
       if(result?.receipt?.hash){gardenLast=Date.now();gardenCount++;const s=$('garden-status');if(s)s.textContent='Local '+result.decision.skill+' · '+result.receipt.hash.slice(0,12)+' · candidate, not trained.';}
       return result;
@@ -128,11 +128,11 @@
   function mountQuickControls(){
     if($('talk-quick-controls'))return;
     const bar=document.createElement('div');bar.id='talk-quick-controls';bar.setAttribute('aria-label','Quick Talk controls');
-    const auto=document.createElement('button');auto.id='talk-hands-free';auto.type='button';auto.className='chat-icon';auto.textContent='Auto talk';auto.title='Open hands-free Call; browser dictation may use your device speech provider';auto.setAttribute('aria-label','Auto talk: open hands-free Call with browser microphone dictation');
+    const auto=document.createElement('button');auto.id='talk-auto-talk';auto.type='button';auto.className='chat-icon';auto.textContent='Auto Talk: off';auto.title='Let Zeref initiate up to six native messages during this visible session (6 minutes). Voice controls audio; no mic activation.';auto.setAttribute('aria-pressed','false');
     const voice=document.createElement('button');voice.id='quick-talk-voice';voice.type='button';voice.className='chat-icon';
     const teacher=document.createElement('button');teacher.type='button';teacher.className='chat-icon';teacher.textContent='Teacher';teacher.addEventListener('click',()=>$('mouth-teacher-settings')?.click());
     bar.append(auto,makeStudyQuick('quick-talk-study'),voice,teacher);
-    $('brain')?.after(bar);paintAutonomy();
+    $('bar')?.before(bar);paintAutonomy();
   }
   function paintAutonomy(){
     if(autonomousToggle)autonomousToggle.checked=teacherStudyEnabled();
@@ -178,7 +178,7 @@
     for(const b of document.querySelectorAll('[data-garden-skill]'))b.addEventListener('click',()=>{if(!gardenVisible()||busy||loading)return;void gardenPass('manual',b.dataset.gardenSkill);});
     $('garden-open-private').addEventListener('click',async()=>{
       if(!gardenVisible()||busy||loading)return;const epoch=++gardenEpoch;
-      try{const [g,m]=await Promise.all([import('./zeref-brain/memory-garden.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1')]);
+      try{const [g,m]=await Promise.all([import('./zeref-brain/memory-garden.mjs?v=1-autorecall1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
         const snap=g.gardenSnapshot(await m.readGardenWindow());if(!gardenVisible()||epoch!==gardenEpoch)return;
         const pin=await gardenPin();if(!gardenVisible()||epoch!==gardenEpoch)return;gardenFiles=g.gardenVault(snap,{...pin,privateView:true});page.replaceChildren();
         for(const name of Object.keys(gardenFiles)){const opt=document.createElement('option');opt.value=name;opt.textContent=name;page.append(opt);}
@@ -189,7 +189,7 @@
     $('garden-close').addEventListener('click',()=>{gardenEpoch++;closeGarden();});
     $('garden-export').addEventListener('click',async()=>{
       if(!gardenVisible()||!gardenFiles)return;const epoch=gardenEpoch,files=gardenFiles;
-      const g=await import('./zeref-brain/memory-garden.mjs?v=1');if(!gardenVisible()||epoch!==gardenEpoch||gardenFiles!==files)return;
+      const g=await import('./zeref-brain/memory-garden.mjs?v=1-autorecall1');if(!gardenVisible()||epoch!==gardenEpoch||gardenFiles!==files)return;
       const url=URL.createObjectURL(new Blob([g.gardenZip(files)],{type:'application/zip'})),a=document.createElement('a');a.href=url;a.download='CST-Memory-Garden-private.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     paintAutonomy();
@@ -223,7 +223,7 @@
       liveLearningStudyCount += 1;
       try {
         if(plan.retention){
-          const [ret,mem]=await Promise.all([import('./zeref-brain/cst-retention.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1')]);
+          const [ret,mem]=await Promise.all([import('./zeref-brain/cst-retention.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
           const current=ret.retentionPlan({window:await mem.readGardenWindow(),checkpointStep:manifest?.provenance?.training_steps,checkpointSha256:manifest?.provenance?.checkpoint_sha256,pageSession:retentionPageSession,
             enabled:teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&plan.teacherFeedbackEpoch===teacherFeedbackEpoch});
           if(!current||current.correctionHash!==plan.retention.correctionHash||current.stage!==plan.retention.stage||current.mode!==plan.retention.mode)return;
@@ -251,7 +251,7 @@
         if(plan.retention){
           // This consumes the existing single study budget. Never ingest a
           // probe or its incorrect answer into the training pool.
-          const [ret,mem]=await Promise.all([import('./zeref-brain/cst-retention.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1')]);
+          const [ret,mem]=await Promise.all([import('./zeref-brain/cst-retention.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
           if(!retentionAllowed())return;
           const verified=!!studyFrozen&&study.conditionReceipts?.find(x=>x.stage==='prefill_seq_gt_1')?.condition_hash===studyFrozen.receipt.vector_sha256;
           const event=ret.retentionAttempt(plan.retention,study.text,verified);
@@ -286,8 +286,8 @@
           dictionaryPromptKept:!!plan.dictionaryContext&&!!study.servingReceipt?.contextSections?.some(x=>x.kind==='dictionary'&&!x.truncated),
           teacherCandidateHash:plan.teacherCandidateHash||null,
           teacherStudyChoice:plan.teacherStudyChoice?{...plan.teacherStudyChoice,dispatched:true,executed:true}:null,
-          teacherCandidatePromptKept:!!plan.teacherContext&&!!study.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'),
-          ...(plan.cooperativePeerEvidence?{cooperativePeerEvidence:{receipt:plan.cooperativePeerEvidence,allKept:(study.servingReceipt?.contextSections||[]).filter(x=>x.kind==='teacherPeer'&&!x.truncated).length===plan.cooperativePeerEvidence.peers.length}}:{}),
+          teacherCandidatePromptKept:!!plan.teacherContext&&!!study.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true),
+          ...(plan.cooperativePeerEvidence?{cooperativePeerEvidence:{receipt:plan.cooperativePeerEvidence,allKept:(study.servingReceipt?.contextSections||[]).filter(x=>x.kind==='teacherPeer'&&x.payloadComplete===true).length===plan.cooperativePeerEvidence.peers.length}}:{}),
           adaptiveGrowth: null,
           adaptiveReadbackVerified: study.adaptiveState?.readback_verified === true,
         };
@@ -370,7 +370,7 @@
   // Opt-in provider help runs on the same real Talk/Call path, not
   // from a background tick. The native mouth stays the visible speaker.
   let cloudTeacherModule=null;
-  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor4-clue1-intent1-pinwire1';
+  const CLOUD_TEACHER_MODULE='./onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor4-clue1-intent1-pinwire1-activity1';
   const cloudTurnConfigured=()=>{try{return !!localStorage.getItem('zeref.turnTeacher.v1');}catch{return false;}};
   async function cloudTeacherConfig() {
     if(!cloudTurnConfigured())return null;
@@ -593,7 +593,7 @@
     const t = document.createElement('div'); t.className = 'text'; t.textContent = text;
     d.append(m, t); log.append(d); foldLog();
     d.scrollIntoView({ block: 'end', behavior: 'smooth' });
-    if (cls.indexOf('him') === 0 && meta.indexOf('Zeref') === 0 && text) { try { window.dispatchEvent(new CustomEvent('zeref-reply', { detail: { text: text, primary: cls === 'him', callEpoch: replyInfo.callEpoch ?? null } })); } catch (e) { /* voice is optional */ } }
+    if (cls.indexOf('him') === 0 && meta.indexOf('Zeref') === 0 && text) { try { window.dispatchEvent(new CustomEvent('zeref-reply', { detail: { text: text, primary: cls === 'him', callEpoch: replyInfo.callEpoch ?? null, autoEpoch:replyInfo.autoEpoch??null } })); } catch (e) { /* voice is optional */ } }
     return d;
   }
   function ensureCallTeacher(){if($('call-teacher'))return;const line=$('call-line');if(!line)return;const target=document.createElement('div');target.id='call-teacher';target.setAttribute('aria-live','polite');target.hidden=true;line.after(target);}
@@ -1082,7 +1082,7 @@
   async function recordMemoryEvent(type, content, metadata) {
     if(window.__zerefPrivateDeletionActive)return null;
     try {
-      const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1');
+      const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
       const receipt=await memory.appendMemoryEvent({ type, content, metadata, sessionKey: IDENTITY_KEY });
       const status=$('git-memory-status');
       if(status&&receipt?.hash)status.textContent='Saved locally · '+receipt.sequence+' ledger events · head '+receipt.hash.slice(0,16)+' · latest append committed.';
@@ -1375,7 +1375,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1-cachefamily1-harness1-dictionary2-peer1-peerfloor1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1-cachefamily1-harness1-dictionary2-peer1-peerfloor1-payloadproof1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1452,7 +1452,7 @@
       importMemoryButton.disabled = true;
       try {
         if (LIGHT_TALK) throw new Error('light talk: full ledger import is paused on this device to protect the tab; bounded memory retrieval in Talk still runs');
-        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
         const result = await memory.importBundle(await file.text());
         if (memoryStatus) memoryStatus.textContent = 'Restored ' + result.imported + ' new events · ' + result.total + ' total verified · head ' + result.head.slice(0, 16) + '.';
       } catch (err) {
@@ -1469,7 +1469,7 @@
       exportMemoryButton.disabled = true;
       try {
         if (LIGHT_TALK) throw new Error('light talk: full ledger export is paused on this device to protect the tab; bounded memory retrieval in Talk still runs');
-        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
         const verification = await memory.verifyMemoryLedger();
         if (!verification.valid) throw new Error(verification.reason || 'ledger verification failed');
         const result = await memory.downloadGitMemoryBundle();
@@ -1486,7 +1486,7 @@
   const refreshMemoryHead = async () => {
     if(window.__zerefPrivateDeletionActive)return;
     try {
-      const memory=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1');
+      const memory=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
       const head=await memory.readMemoryHead();
       if(memoryStatus)memoryStatus.textContent='Saved locally · '+head.sequence+' ledger events · head '+head.head.slice(0,16)+' · latest head verified (not full-chain audit).';
     } catch(err) {
@@ -1816,10 +1816,11 @@
   }
 
   async function talk(text, resumedAfterTeacher = false, turnOptions = {}) {
+    const autonomous=turnOptions.autonomous||null;
     let visionTurn=!!(turnOptions.localVision||turnOptions.cloudVision);
     let liveCameraRequested=false;
     clearTimeout(brainIdleTimer);busy = true; setPeak(true); send.disabled = true;
-    if (!resumedAfterTeacher) {
+    if (!resumedAfterTeacher&&!autonomous) {
       bubble('me', 'you · ' + hhmm(new Date()), text);
       signal('listen');
     }
@@ -1863,10 +1864,10 @@
         await talk(text, true, turnOptions);
       } catch (err) {
         note('Teacher help was recorded behind glass (TEACHER_NOT_BEAST_VOICE), but Zeref could not load her pinned brain to write the final answer (' + (err && err.message ? err.message : 'load failed') + '). No teacher words were shown as a speaker, and the candidate stays saved on this device for her next pinned turn.');
-        busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} if((!visionTurn||turnOptions.liveVision)&&!turnOptions.callTurn)clearPending();
+        busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} if(!autonomous&&(!visionTurn||turnOptions.liveVision)&&!turnOptions.callTurn)clearPending();
         send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK&&!turnOptions.callTurn) msg.focus();
       }
-      busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} if((!visionTurn||turnOptions.liveVision)&&!turnOptions.callTurn)clearPending();
+      busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} if(!autonomous&&(!visionTurn||turnOptions.liveVision)&&!turnOptions.callTurn)clearPending();
       return;
     }
     try {
@@ -1874,14 +1875,14 @@
       let cloudVisionHarness=null;
       // A separately consented foreground vision session is the same camera track,
       // not a new camera permission. Reuse a fresh estimate on visual asks instead of a blind text teacher call.
-      if(!visionTurn&&window.__zerefLiveVisionState?.().active){
+      if(!autonomous&&!visionTurn&&window.__zerefLiveVisionState?.().active){
         const coach=await import('./zeref-brain/teacher-coaching.mjs?v=4');
         if(coach.wantsCameraLesson(text)){
           liveCameraRequested=true;cloudWaiting=true;show();
           try{const live=await window.__zerefLiveVisionForTurn?.();if(live?.active&&live.estimate){turnOptions={...turnOptions,cloudVision:live.estimate,liveVision:true};visionTurn=true;}}finally{cloudWaiting=false;show();}
         }
       }
-      if(!visionTurn&&!liveCameraRequested&&cloudTurnConfigured()){
+      if(!autonomous&&!visionTurn&&!liveCameraRequested&&cloudTurnConfigured()){
         cloudWaiting=true;lastCloudTurnHint='Cloud teacher working';paintMouthChip();show();
         try{cloudTeacher=await collectCloudTeacher(text,turnOptions);}
         catch{cloudTeacher={status:'unavailable',context:'',candidate:null};}
@@ -1908,7 +1909,7 @@
         let memoryText = '';
         let memoryReceipt = null;
         try {
-          const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1');
+          const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
           memoryReceipt = await memory.retrieveMemoryContextBounded(text, { limit: 3 });
           memoryText = memoryReceipt.text || '';
         } catch (err) {
@@ -1947,7 +1948,7 @@
         contextInfo.error = err && err.message ? err.message : 'knowledge context unavailable';
       }
       if (!LIGHT_TALK) try {
-        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
         const memoryText = await memory.retrieveMemoryContext(text, 5);
         if (memoryText) contextInfo.text = [contextInfo.text, memoryText].filter(Boolean).join('\n\n');
       } catch (err) {
@@ -1964,7 +1965,7 @@
           } else if(readUI('zeref-live-dictionary')==='1'||/\blook up [a-z][a-z'-]{1,30} online[.!?]?$/i.test(text.trim()))contextInfo.sources.push('No eligible reviewed or online dictionary reference attached.');
         } catch { contextInfo.sources.push('Dictionary unavailable or unverified. No dictionary excerpt attached.'); }
       }
-      const pendingTeacherUsed = visionTurn||liveCameraRequested||cloudTeacher?.context||['needs-public-topic','teacher-needs-context','teacher-process-narration','teacher-raw-sensor-mismatch'].includes(cloudTeacher?.status) ? null : pendingTeacherContext;
+      const pendingTeacherUsed = autonomous||visionTurn||liveCameraRequested||cloudTeacher?.context||['needs-public-topic','teacher-needs-context','teacher-process-narration','teacher-raw-sensor-mismatch','teacher-ungrounded-activity'].includes(cloudTeacher?.status) ? null : pendingTeacherContext;
       if(['needs-public-topic','teacher-needs-context'].includes(cloudTeacher?.status)){
         contextInfo.text=['DERIVED local dialogue guidance: A follow-up may refer to previous conversation. Use the local topic if clear; if not, ask a short clarifying question. No current cloud lesson was used.',contextInfo.text].filter(Boolean).join('\n\n');
       }
@@ -1974,7 +1975,7 @@
       if(cloudTeacher?.persisted&&cloudTeacher.context&&teacherStudyEnabled()&&!visionTurn&&!liveCameraRequested&&!document.hidden&&!window.__zerefPrivateDeletionActive&&!new URLSearchParams(location.search).has('evaluation')){
         const epoch=teacherFeedbackEpoch;
         try{
-          const [coop,mem]=await Promise.all([import('./zeref-brain/cooperative-teacher.mjs?v=2'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1')]);
+          const [coop,mem]=await Promise.all([import('./zeref-brain/cooperative-teacher.mjs?v=2'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
           const peerLedger=await mem.readGardenWindow();
           const next=coop.cooperativePeers({window:peerLedger,candidateHash:cloudTeacher.memoryHash,checkpointStep:manifest?.provenance?.training_steps,checkpointSha256:manifest?.provenance?.checkpoint_sha256,
              providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,question:text,clue:cloudTeacher.candidate?.candidate,contextMode:cloudTeacher.contextMode,privateSensor:cloudTeacher.candidate?.sensorContextPrivate===true,
@@ -1996,9 +1997,9 @@
       let liveSignalsBefore = null;
       try {
         const live = await loadLiveLearning();
-        liveCorrection = live.extractOwnerCorrection(text, h);
+        liveCorrection = autonomous?null:live.extractOwnerCorrection(text, h);
         if(liveCorrection?.kind==='category_question_followup'){
-          try{const mem=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1');liveCorrection=live.verifyCorrectionAntecedent(liveCorrection,await mem.readGardenWindow());}
+          try{const mem=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');liveCorrection=live.verifyCorrectionAntecedent(liveCorrection,await mem.readGardenWindow());}
           catch{liveCorrection=null;}
         }
         liveSignalsBefore = live.detectLearningSignals({ userText: text, replyText: '', recentReplies: h.filter((m) => m.role === 'assistant').slice(-4).map((m) => m.content) });
@@ -2121,7 +2122,7 @@
       // pack above already carried teacher records and the landed teacher
       // shelf, so this desktop full-ledger pass does not run twice.
       if (!LIGHT_TALK) try {
-        const sharedMemory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1');
+        const sharedMemory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
         const teacherContext = await sharedMemory.retrieveMemoryContext(text, 6);
         if (teacherContext) contextInfo.text = [contextInfo.text, teacherContext].filter(Boolean).join('\n\n');
       } catch (err) {
@@ -2152,7 +2153,7 @@
         if(!vision){note('The local camera estimate expired or was revoked before inference. Scan again; no object answer was generated.');return;}
       }
       if(turnOptions.cloudVision){
-        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1-intent1-pinwire1');
+        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1-intent1-pinwire1-activity1');
         if(!cv.freshVisionTeacher(turnOptions.cloudVision)||!cv.activeVisionCamera()||(turnOptions.liveVision&&!window.__zerefLiveVisionState?.().active)){
           if(!turnOptions.liveVision){note('The selected cloud camera estimate expired or was revoked. No object answer was generated.');return;}
           turnOptions={...turnOptions,cloudVision:null};
@@ -2165,7 +2166,7 @@
       // scene, even a non-visual question, without an extra cloud call. Explicit
       // visual requests get a bounded native scratch selection when grounding is missed.
       try{
-        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1-intent1-pinwire1');
+        const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1-intent1-pinwire1-activity1');
         const vh=await import('./zeref-bio/vision-harness.mjs?v=1');
         const coach=await import('./zeref-brain/teacher-coaching.mjs?v=4');
         const v=turnOptions.cloudVision||window.__zerefLiveVisionCurrent?.().estimate;
@@ -2204,19 +2205,22 @@
       // heartbeat writes beside a resident brain, so a tab reclaim in
       // that window looked like a refresh that ate her answer.
       const step = manifest.provenance.training_steps;
-      const b = bubble('him', 'Zeref · ' + hhmm(new Date()), r.text,{callEpoch:turnOptions.callEpoch});
+      const b = bubble('him', 'Zeref · ' + (autonomous?'Auto Talk · ':'') + hhmm(new Date()), r.text,{callEpoch:turnOptions.callEpoch,autoEpoch:turnOptions.autoEpoch});
       markTurn('visible');
       const turnTiming={schema:'zeref-turn-timing/v1',label:'MEASURED_BROWSER_MONOTONIC',teacherOrVisionMs:turnMs(null,'teacherDone'),archiveReadMs:turnMs('teacherDone','archiveDone'),contextPackMs:turnMs('archiveDone','contextDone'),conditioningAndGroundingMs:turnMs('contextDone','nativeStart'),preparedSensesToFirstPieceMs:turnMs('sensesPrepared','firstPiece'),nativeFirstPieceMs:turnMs('nativeStart','firstPiece'),nativeMs:turnMs('nativeStart','nativeDone'),turnToVisibleMs:turnMs(null,'visible')};
       let replyPhysicsContext = '';
       try {
-        if (!primaryFeedback.advanced && physicsRuntime && typeof physicsRuntime.feedback === 'function')
+        if (r.text && !primaryFeedback.advanced && physicsRuntime && typeof physicsRuntime.feedback === 'function') {
           physicsRuntime.feedback(r.text);
+          primaryFeedback.advanced = true; // reply-level fallback already committed; do not step it again
+        }
         if (physicsRuntime && typeof physicsRuntime.context === 'function') replyPhysicsContext = physicsRuntime.context();
       } catch { /* the reply remains valid if the optional runtime is unavailable */ }
       let independent = null;
       let independentError = null;
       if (LIGHT_TALK) independentError = 'light talk: one generation per turn on this device';
       try {
+        if (autonomous) throw new Error('Auto Talk: one native generation only');
         if (visionTurn) throw new Error('selected camera estimate: one native generation only');
         if (LIGHT_TALK) throw new Error(independentError);
         const agency = await import('./zeref-brain/agency.mjs');
@@ -2292,14 +2296,14 @@
       const savedCondition54 = physicsSnapshot && Array.isArray(physicsSnapshot.state) && physicsSnapshot.state.length === 54
         ? physicsSnapshot.state : condition54;
       try {
-        await rememberTurn([{ role: 'user', content: text }, { role: 'assistant', content: r.text }], savedCondition54);
+        await rememberTurn(autonomous?[{role:'assistant',content:r.text}]:[{ role: 'user', content: text }, { role: 'assistant', content: r.text }], savedCondition54);
       } catch (err) {
         note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
       }
       markTurn('transcriptSettled');
       const peerSections=(r.servingReceipt?.contextSections||[]).filter(x=>x.kind==='teacherPeer');
-      const cooperativePeerEvidence=cooperativePeer?{receipt:cooperativePeer.receipt,allKept:peerSections.length===cooperativePeer.receipt.peers.length&&peerSections.every(x=>!x.truncated),keptCount:peerSections.length}:null;
-      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice, cooperativePeerEvidence }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, turnTiming, cloudTeacherCandidateHash:cloudTeacher?.memoryHash||null, cloudTeacherPromptKept:!!cloudTeacher?.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'), cloudTeacherNumericFields:cloudTeacher?.numericSensorFields||null, cloudTeacherSensorPrivate:cloudTeacher?.candidate?.sensorContextPrivate===true, planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null, planetarySkillContextDisplaced: r.servingReceipt?.planetarySkillContextDisplaced || [] });
+      const cooperativePeerEvidence=cooperativePeer?{receipt:cooperativePeer.receipt,allKept:peerSections.length===cooperativePeer.receipt.peers.length&&peerSections.every(x=>x.payloadComplete===true),keptCount:peerSections.filter(x=>x.payloadComplete===true).length}:null;
+      const memoryReceipt = await recordMemoryEvent(autonomous?'zeref_autonomous_turn':'zeref_turn', { prompt: autonomous?null:text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice, cooperativePeerEvidence, ...(autonomous?{autonomousIntent:autonomous}:{}), }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: autonomous?'zeref_autonomous_speech':'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, turnTiming, cloudTeacherCandidateHash:cloudTeacher?.memoryHash||null, cloudTeacherPromptKept:!!cloudTeacher?.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true), cloudTeacherNumericFields:cloudTeacher?.numericSensorFields||null, cloudTeacherSensorPrivate:cloudTeacher?.candidate?.sensorContextPrivate===true, planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null, planetarySkillContextDisplaced: r.servingReceipt?.planetarySkillContextDisplaced || [] });
       markTurn('ledgerSettled');
       let correctionReceipt = null;
       let liveSignals = liveSignalsBefore;
@@ -2308,6 +2312,7 @@
       let teacherStudyChoice = null;
       let cooperativeFeedback=null;
       try {
+        if(!autonomous){
         const live = await loadLiveLearning();
         liveSignals = live.detectLearningSignals({
           userText: text, replyText: r.text, deviceEvidence:turnDevice,
@@ -2320,13 +2325,13 @@
             !cloudTeacher.candidate?.sensorContextPrivate){
           const epoch=teacherFeedbackEpoch;
           try{
-            const [coop,mem]=await Promise.all([import('./zeref-brain/cooperative-teacher.mjs?v=2'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1')]);
+            const [coop,mem]=await Promise.all([import('./zeref-brain/cooperative-teacher.mjs?v=2'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
             const ledger=await mem.readGardenWindow();
             const next=coop.cooperativeTeacherFeedback({window:ledger,candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,
               checkpointStep:step,providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,
               question:text,clue:cloudTeacher.candidate?.candidate,reply:r.text,contextMode:cloudTeacher.contextMode,
               privateSensor:cloudTeacher.candidate?.sensorContextPrivate===true,
-              clueKept:!!cloudTeacher.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'),
+              clueKept:!!cloudTeacher.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true),
               enabled:teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&epoch===teacherFeedbackEpoch});
             if(next&&teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&epoch===teacherFeedbackEpoch){
               const saved=await recordMemoryEvent('cooperative_teacher_feedback',next,{source:'zeref-autonomous-study',checkpointStep:step,parentTurnHash:memoryReceipt.hash});
@@ -2397,7 +2402,7 @@
             liveStudyPlan.teacherCandidateHash=cloudTeacher.memoryHash;
             liveStudyPlan.optionalTeacherStudy=!liveSignals.needsStudy&&!liveCorrection;
             if(liveStudyPlan.optionalTeacherStudy){
-              teacherStudyChoice=live.chooseTeacherStudy({enabled:teacherStudyEnabled(),candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,checkpointStep:step,tick:physicsSnapshot?.tick,providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,intent:liveStudyPlan.intent,clueKept:!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'),priorFeedback:lastTeacherStudyFeedback,cooperativeFeedback});
+              teacherStudyChoice=live.chooseTeacherStudy({enabled:teacherStudyEnabled(),candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,checkpointStep:step,tick:physicsSnapshot?.tick,providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,intent:liveStudyPlan.intent,clueKept:!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true),priorFeedback:lastTeacherStudyFeedback,cooperativeFeedback});
               // One recent matching feedback receipt may inform one choice, not a permanent score.
               if(teacherStudyChoice?.feedback?.priorStudyHash)lastTeacherStudyFeedback=null;
               if(teacherStudyChoice?.chosen==='study'){
@@ -2419,13 +2424,14 @@
             }
           }
           const status=document.getElementById('talk-learning-status');
-          if(status)status.textContent='Native turn '+(memoryReceipt?.hash?'saved':'storage unconfirmed')+'; '+(r.adaptiveState?.readback_verified?'fast weights verified.':'fast weight readback unconfirmed.')+(cloudTeacher?.persisted?' Teacher lesson saved · '+(r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion')?'used in prompt.':'prompt use unconfirmed.'):'');
+          if(status)status.textContent='Native turn '+(memoryReceipt?.hash?'saved':'storage unconfirmed')+'; '+(r.adaptiveState?.readback_verified?'fast weights verified.':'fast weight readback unconfirmed.')+(cloudTeacher?.persisted?' Teacher lesson saved · '+(r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true)?'used in prompt.':'prompt use unconfirmed.'):'');
         }
         window.__zerefLastLiveLearning = {
           correction: liveCorrection, signals: liveSignals, studyPlan: liveStudyPlan,outerChoice,teacherStudyChoice,cooperativeFeedback,
           adaptiveGrowth: r.adaptiveState?.growth || null,
           adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true,
         };
+        }
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'live learning record unavailable'].filter(Boolean).join('; ');
       }
@@ -2474,7 +2480,7 @@
         + (contextInfo.sources.length && contextInfo.error ? ' · unavailable shards: ' + contextInfo.error : '')
         + lightCounters);
       if (independent && independent.text.trim()) {
-        const own = bubble('him thought', 'Zeref · her additional thought · separate generation from the same pinned brain · ' + hhmm(new Date()), independent.text,{callEpoch:turnOptions.callEpoch});
+        const own = bubble('him thought', 'Zeref · her additional thought · separate generation from the same pinned brain · ' + hhmm(new Date()), independent.text,{callEpoch:turnOptions.callEpoch,autoEpoch:turnOptions.autoEpoch});
         own.append(receiptDetails('Receipt · tap to expand', ['self-initiated follow-up · generated from conversation context and recorded operational state; not a claim of consciousness']));
       } else if (LIGHT_TALK) {
         receiptLines.push('That is her whole reply. On this phone she runs one generation per turn to protect the tab, so no second follow-up was attempted. Her direct answer above is saved exactly as she wrote it.');
@@ -2503,6 +2509,7 @@
       }
       const tokenAccounting = r.adaptiveState?.tokenAccounting;
       if (tokenAccounting) receiptLines.push('Native selected tokens '+tokenAccounting.evaluatedSelectedTokens+'/'+tokenAccounting.selectedTokens+' evaluated · graph positions confirmed '+tokenAccounting.confirmedGraphUpdates+' (includes prefill) · durable matrix writes '+(tokenAccounting.durableMatrixWrites??'unconfirmed')+' · discarded-branch durable writes '+tokenAccounting.counterfactualDurableWrites);
+      if(autonomous)receiptLines.push('Auto Talk · Zeref-initiated native turn · '+autonomous.intent+' · no user message, microphone activation, cloud teacher request or public lesson.');
       if (memoryReceipt)
         receiptLines.push('Git-ready memory event persisted locally · sequence ' + memoryReceipt.sequence + ' · sha256 ' + memoryReceipt.hash);
       if (callBody) receiptLines.push(callBody.grounding);
@@ -2510,8 +2517,8 @@
         receiptLines.push('CNS heartbeat persisted · ledger sequence ' + v(heartbeatReceipt.sequence) + ' · sha256 ' + heartbeatReceipt.hash.slice(0, 16));
       const serving = r.servingReceipt || null;
       if(cloudTeacher){
-        const kept=!!cloudTeacher.context&&!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion');
-        lastCloudTurnHint=kept?'Teacher context kept':cloudTeacher.persisted?'Teacher saved, not kept':cloudTeacher.status==='private-or-over-limit'?'Teacher skipped (local turn)':cloudTeacher.status==='deadline'?'Teacher timed out':cloudTeacher.status==='needs-public-topic'?'Teacher needs public topic':cloudTeacher.status==='teacher-role-mismatch'?'Teacher role mismatch (not learned)':cloudTeacher.status==='teacher-process-narration'?'Teacher narration rejected (not learned)':cloudTeacher.status==='teacher-raw-sensor-mismatch'?'Teacher raw sensor advice rejected (not learned)':'Teacher not used';
+        const kept=!!cloudTeacher.context&&!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true);
+        lastCloudTurnHint=kept?'Teacher context kept':cloudTeacher.persisted?'Teacher saved, not kept':cloudTeacher.status==='private-or-over-limit'?'Teacher skipped (local turn)':cloudTeacher.status==='deadline'?'Teacher timed out':cloudTeacher.status==='needs-public-topic'?'Teacher needs public topic':cloudTeacher.status==='teacher-role-mismatch'?'Teacher role mismatch (not learned)':cloudTeacher.status==='teacher-process-narration'?'Teacher narration rejected (not learned)':cloudTeacher.status==='teacher-raw-sensor-mismatch'?'Teacher raw sensor advice rejected (not learned)':cloudTeacher.status==='teacher-ungrounded-activity'?'Teacher invented activity rejected (not learned)':'Teacher not used';
         paintMouthChip();
         receiptLines.push('Cloud teacher · '+(cloudTeacher.model||'configured provider')+' · TEACHER_NOT_BEAST_VOICE · '+cloudTeacher.status+' · request scope '+(cloudTeacher.contextMode||'none')+' · '+(kept?'teacher candidate reached native prompt':'no current cloud candidate confirmed in native prompt')+' · '+(cloudTeacher.persisted?'local candidate saved '+cloudTeacher.memoryHash:'no confirmed candidate save')+' · candidate_not_trained; Zeref generated the visible reply herself.');
         if(cloudTeacher.virtualGeometry)receiptLines.push('SIMULATED virtual geometry supplied to teacher for this Call turn: '+cloudTeacher.virtualGeometry.action+' · '+cloudTeacher.virtualGeometry.position+' '+cloudTeacher.virtualGeometry.depth+' · contact '+cloudTeacher.virtualGeometry.contact+'. No real sensor data or public training submission.');
@@ -2532,7 +2539,7 @@
       }
       if(serving?.groundingSources?.includes('ESTIMATE private cloud camera observation')) receiptLines.push('Private camera harness · fresh teacher observation reached final native prefill system evidence · no raw media retained.');
       if(serving?.repeatRepair?.visionFeedback)receiptLines.push('Camera teaching feedback · '+JSON.stringify(serving.repeatRepair.visionFeedback)+' · lexical only, not semantic or weight learning proof.');
-      if(turnOptions.cloudVision) receiptLines.push('Private Gemma '+(turnOptions.liveVision?'live ':'selected ')+'vision estimate · '+(serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')?'teacher section kept in native prompt':'teacher prompt use unconfirmed')+' · one selected frame shared with the consented provider · native reply, not trained vision. No frame saved or public lesson.');
+      if(turnOptions.cloudVision) receiptLines.push('Private Gemma '+(turnOptions.liveVision?'live ':'selected ')+'vision estimate · '+(serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true)?'teacher section kept in native prompt':'teacher prompt use unconfirmed')+' · one selected frame shared with the consented provider · native reply, not trained vision. No frame saved or public lesson.');
       if(turnOptions.localVision) receiptLines.push('Local object estimate · '+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?'kept in native prompt':'not confirmed in native prompt')+' · one selected frame · no category or frame sent to teacher · not trained object recognition.');
       if (serving?.groundingSources?.length) {
         receiptLines.push('Grounding in prompt only · ' + serving.groundingSources.join(', '));
@@ -2565,7 +2572,7 @@
       if (window.__zerefAvatarReceipt) receiptLines.push('Avatar state mapping · ' + JSON.stringify(window.__zerefAvatarReceipt));
       if (serving && Array.isArray(serving.contextSections)) {
         receiptLines.push('serving prompt kept: ' + (serving.contextSections.length
-          ? serving.contextSections.map((s) => s.kind + ' ' + s.chars + ' chars' + (s.truncated ? ' truncated' : '')).join(', ')
+          ? serving.contextSections.map((s) => s.kind + ' ' + s.chars + ' chars' + (s.truncated ? (s.payloadComplete?' label compacted, payload complete':' truncated') : '')).join(', ')
           : 'no context sections')
           + (serving.contextDropped && serving.contextDropped.length ? ' · dropped at prompt budget: ' + serving.contextDropped.join(', ') : ' · dropped at prompt budget: none')
           + ' · prompt ' + serving.promptTokens + ' of ' + serving.maxPromptTokens + ' tokens · stop ' + serving.stopReason);
@@ -2623,24 +2630,24 @@
       document.dispatchEvent(new CustomEvent('zeref-live-turn-measurement',{detail:{pin:step,adaptive:r.adaptiveState,condition:avatarCond}}));
       if(dictionaryLesson)receiptLines.push('Dictionary reference · '+(serving?.contextSections?.some(x=>x.kind==='dictionary'&&!x.truncated)?'complete definition reached native prompt':'native prompt inclusion not confirmed')+' · '+dictionaryLesson.word+' · '+dictionaryLesson.rowHash+(dictionaryLesson.reviewed===true?' · TAUGHT reference, not learned recall.':' · READ, NOT TRAINED; unreviewed live reference.'));
       if (kept) receiptLines.push(kept.slice(3));
-      b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts'+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?' · object estimate':'')+(turnDevice?.sight?' · camera':'')+(turnDevice?.sound?' · mic':'')+(cloudTeacher?.context&&serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')?' · teacher context':''), receiptLines));
+      b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts'+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?' · object estimate':'')+(turnDevice?.sight?' · camera':'')+(turnDevice?.sound?' · mic':'')+(cloudTeacher?.context&&serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true)?' · teacher context':''), receiptLines));
       // Surface the actual source-labelled clue, not another speaker. No extra teacher request,
       // camera permission, memory write, or training claim from this display-only path.
       if(!document.hidden&&!window.__zerefPrivateDeletionActive){
         try{
           const coach=await import('./zeref-brain/teacher-coaching.mjs?v=4');
           const input={question:text,teacher:cloudTeacher,vision:turnOptions.cloudVision,
-            localVision:!!turnOptions.localVision,kept:!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')};
+            localVision:!!turnOptions.localVision,kept:!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true)};
           const card=coach.mountCoachingCard(document,b,input);
           // Same current-turn teaching card in Call, never fed to speech synthesis.
           if(card&&turnOptions.callTurn)window.dispatchEvent(new CustomEvent('zeref-call-teacher',{detail:{callEpoch:turnOptions.callEpoch,card:card.cloneNode(true)}}));
         }catch{/* optional coaching display cannot affect the native response */}
       }
-      if(!visionTurn&&!liveCameraRequested&&memoryReceipt?.hash&&!liveCorrection&&!liveSignals?.needsStudy&&
+      if(!autonomous&&!visionTurn&&!liveCameraRequested&&memoryReceipt?.hash&&!liveCorrection&&!liveSignals?.needsStudy&&
         retentionPageSession&&teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&!new URLSearchParams(location.search).has('evaluation')){
         const epoch=teacherFeedbackEpoch;
         try{
-          const [ret,mem]=await Promise.all([import('./zeref-brain/cst-retention.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1')]);
+          const [ret,mem]=await Promise.all([import('./zeref-brain/cst-retention.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
           const ledger=await mem.readGardenWindow();
           const next=ret.retentionPlan({window:ledger,checkpointStep:step,checkpointSha256:manifest?.provenance?.checkpoint_sha256,pageSession:retentionPageSession,
             enabled:teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&epoch===teacherFeedbackEpoch});
@@ -2649,13 +2656,14 @@
       }
       if (liveStudyPlan&&!visionTurn&&!liveCameraRequested) scheduleAutonomousStudy(liveStudyPlan, b);
       if(gardenEnabled()&&!visionTurn&&!liveCameraRequested)setTimeout(()=>{if(!busy&&!loading&&!releasing&&!deviceStopPending&&!msg.value.trim())void gardenPass('idle');},3000);
+      if(autonomous){signal('reply');return {text:r.text,receipt:memoryReceipt?.hash||null};}
       if (r.text.trim() === '') note('She produced no words this turn (an empty reply). Nothing was put in her place.');
       signal('reply');
     } catch (err) {
       note('Her brain hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Nothing was made up in her place.');
       signal('error');
     } finally {
-      clearInterval(tick); state.textContent = ''; busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} if((!visionTurn||turnOptions.liveVision)&&!turnOptions.callTurn)clearPending(); send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK&&!turnOptions.callTurn) msg.focus();
+      clearInterval(tick); state.textContent = ''; busy = false; setPeak(false);if(deviceStopPending&&!busy){deviceStopPending=false;void window.__zerefUnloadBrain();}else if(brain){if(document.hidden)window.__zerefUnloadBrain();else armBrainIdle();} if(!autonomous&&(!visionTurn||turnOptions.liveVision)&&!turnOptions.callTurn)clearPending(); send.disabled = !(brain || guestMouth()); if (!LIGHT_TALK&&!turnOptions.callTurn) msg.focus();
     }
   }
 
@@ -2695,7 +2703,7 @@
   window.addEventListener('zeref-cloud-vision-ask',async e=>{
     if(window.__zerefPrivateDeletionActive||busy||loading||releasing||deviceStopPending||window.__zerefPeakBusy||document.hidden)return;
     try{
-      const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1-intent1-pinwire1');
+      const cv=await import('./zeref-bio/cloud-vision-teacher.mjs?v=5-clue1-intent1-pinwire1-activity1');
       const selected=e.detail;
       if(!cv.freshVisionTeacher(selected)||!cv.activeVisionCamera()||busy||loading||releasing)return;
       if(!brain){const opened=await load(true);if(!opened||!brain){note('Her own mouth could not load. No teacher answer was substituted.');return;}}
@@ -3210,7 +3218,7 @@
     let handsFree=false, handsFreeTimer=null, handsFreeExpiry=null, handsFreeTurns=0;
     window.__zerefCallInteractionBusy=()=>callOpen&&(handsFree||listening||callTurnBusy||speakingNow);
     function paintHandsFree(){
-      const b=$('call-hands-free');if(b){b.textContent=handsFree?'Auto talk: on':'Auto talk: off';b.setAttribute('aria-pressed',String(handsFree));b.disabled=!SR||!('speechSynthesis' in window);}
+      const b=$('call-hands-free');if(b){b.textContent=handsFree?'Auto mic: on':'Auto mic: off';b.setAttribute('aria-pressed',String(handsFree));b.disabled=!SR||!('speechSynthesis' in window);}
     }
     function stopHandsFree(){
       handsFree=false;clearTimeout(handsFreeTimer);handsFreeTimer=null;clearTimeout(handsFreeExpiry);handsFreeExpiry=null;paintHandsFree();
@@ -3221,31 +3229,79 @@
       handsFreeTimer=setTimeout(()=>{
         handsFreeTimer=null;
         if(!handsFree||!callOpen||epoch!==callEpoch)return;
-        if(document.hidden||window.__zerefPrivateDeletionActive||!callVoiceOn||deviceStopPending||listening||speakingNow||window.speechSynthesis?.speaking){stopHandsFree();setCallState('Auto talk paused. Tap Auto talk when ready.','');return;}
+        if(document.hidden||window.__zerefPrivateDeletionActive||!callVoiceOn||deviceStopPending||listening||speakingNow||window.speechSynthesis?.speaking){stopHandsFree();setCallState('Auto mic paused. Tap Auto mic when ready.','');return;}
         // The native turn may still be saving its single durable receipt after
         // speech ends. Wait, bounded, rather than starting another turn or losing the draft.
         if(busy||loading||releasing||callTurnBusy||window.__zerefPeakBusy){
           if(attempt<8){rearmHandsFree(attempt+1);return;}
-          stopHandsFree();setCallState('Auto talk paused while Zeref finishes. Tap Auto talk when ready.','');return;
+          stopHandsFree();setCallState('Auto mic paused while Zeref finishes. Tap Auto mic when ready.','');return;
         }
-        if(callDraft()?.value.trim()){stopHandsFree();setCallState('Auto talk paused. Your draft is saved.','');return;}
-        if(handsFreeTurns>=12){stopHandsFree();setCallState('Auto talk session complete. Tap Auto talk to continue.','');return;}
+        if(callDraft()?.value.trim()){stopHandsFree();setCallState('Auto mic paused. Your draft is saved.','');return;}
+        if(handsFreeTurns>=12){stopHandsFree();setCallState('Auto mic session complete. Tap Auto mic to continue.','');return;}
         startListening(true);
       },650);
     }
     function toggleHandsFree(){
-      if(handsFree){stopHandsFree();stopListening();setCallState('Auto talk off. Tap Mic or type.','');return;}
-      if(!callOpen||document.hidden||!SR||!('speechSynthesis' in window)||busy||loading||releasing||deviceStopPending||callTurnBusy||window.__zerefPeakBusy||listening||speakingNow||window.speechSynthesis?.speaking||callDraft()?.value.trim()){setCallState('Auto talk needs an idle Call and empty draft. Mic or type still works.','');return;}
+      if(handsFree){stopHandsFree();stopListening();setCallState('Auto mic off. Tap Mic or type.','');return;}
+      if(!callOpen||document.hidden||!SR||!('speechSynthesis' in window)||busy||loading||releasing||deviceStopPending||callTurnBusy||window.__zerefPeakBusy||listening||speakingNow||window.speechSynthesis?.speaking||callDraft()?.value.trim()){setCallState('Auto mic needs an idle Call and empty draft. Mic or type still works.','');return;}
       handsFree=true;handsFreeTurns=0;callVoiceOn=true;paintHandsFree();paintCallControls();
-      handsFreeExpiry=setTimeout(()=>{stopHandsFree();stopListening();setCallState('Auto talk session complete. Tap Auto talk to continue.','');},600000);
+      handsFreeExpiry=setTimeout(()=>{stopHandsFree();stopListening();setCallState('Auto mic session complete. Tap Auto mic to continue.','');},600000);
       startListening(true);
+    }
+    let autoTalk=false,autoEpoch=0,autoTimer=null,autoTurns=0,autoStarted=0,autoLoading=false,autoRunning=false;
+    const autoLimits={firstMs:2500,betweenMs:30000,retryMs:3000,expiresMs:360000,maxTurns:6};
+    function paintAutoTalk(){
+      for(const id of ['talk-auto-talk','call-auto-talk']){const x=$(id);if(x){x.textContent='Auto Talk: '+(autoTalk?'on':'off');x.setAttribute('aria-pressed',String(autoTalk));}}
+    }
+    function stopAutoTalk(){
+      autoTalk=false;autoEpoch++;clearTimeout(autoTimer);autoTimer=null;
+      if(autoLoading)brainLoadAbort?.abort();
+      paintAutoTalk();
+    }
+    function autoAllowed(epoch){return autoTalk&&epoch===autoEpoch&&Date.now()-autoStarted<autoLimits.expiresMs&&!document.hidden&&!window.__zerefPrivateDeletionActive&&!window.__zerefSafeMode&&!new URLSearchParams(location.search).has('evaluation')&&!deviceStopPending;}
+    function autoIdle(){
+      return (callOpen||!$('panel-talk')?.hidden)&&!document.querySelector('dialog[open]')&&!document.querySelector('#moon-settings[aria-expanded="true"]')&&
+        !busy&&!loading&&!releasing&&!window.__zerefPeakBusy&&!callTurnBusy&&!speakingNow&&!window.speechSynthesis?.speaking&&!listening&&!handsFree&&!gardenBusy&&
+        !(callOpen?callDraft()?.value:msg.value)?.trim()&&document.activeElement!==(callOpen?callDraft():msg);
+    }
+    function queueAutoTalk(delay){
+      clearTimeout(autoTimer);const epoch=autoEpoch;
+      autoTimer=setTimeout(async()=>{
+        autoTimer=null;
+        if(!autoAllowed(epoch)||Date.now()-autoStarted>=autoLimits.expiresMs||autoTurns>=autoLimits.maxTurns){stopAutoTalk();return;}
+        if(!autoIdle()||autoRunning){queueAutoTalk(autoLimits.retryMs);return;}
+        autoRunning=true;
+        const inCall=callOpen,callToken=callEpoch;
+        try{
+          if(!brain||guestMouth()){
+            if(autoTurns>0){stopAutoTalk();return;}
+            autoLoading=true;await load(false);autoLoading=false;
+          }
+          if(!autoAllowed(epoch)||!autoIdle()||inCall!==callOpen||callToken!==callEpoch||!brain){if(autoAllowed(epoch))queueAutoTalk(autoLimits.retryMs);return;}
+          const {planAutonomousSpeech}=await import('./zeref-brain/autonomous-talk.mjs?v=1');
+          if(!window.__onyxxPhysicsRuntime)await import('./her54-runtime-host.mjs?v=units3-micro1-bio1-body1-sense1-private1-sourceage1-sensorcloud1-bodybio1');
+          if(!autoAllowed(epoch)||!autoIdle()||inCall!==callOpen||callToken!==callEpoch)return;
+          const decision=planAutonomousSpeech({snapshot:window.__onyxxPhysicsRuntime?.snapshot?.(),body:inCall?window.__zerefCallBody?.read?.():null,ordinal:autoTurns});
+          if(inCall){clearCallTeacher();const line=$('call-user-line');if(line)line.textContent='Zeref initiated this turn';setCallState('Zeref is choosing her own words…','thinking');}
+          dismissStarters();autoTurns++;
+          const result=await talk(decision.prompt,false,{autonomous:decision,autoEpoch:epoch,callTurn:inCall,callEpoch:inCall?callToken:undefined,turnId:crypto.randomUUID?.()||String(Date.now())});
+          if(!result?.text?.trim()){stopAutoTalk();return;}
+        }catch{stopAutoTalk();if(inCall&&callOpen)setCallState('Auto Talk stopped. Her native mouth is unavailable.','');}
+        finally{autoLoading=false;autoRunning=false;if(autoAllowed(epoch)&&!autoTimer){if(autoTurns>=autoLimits.maxTurns)stopAutoTalk();else queueAutoTalk(autoLimits.betweenMs);}}
+      },delay);
+    }
+    function toggleAutoTalk(){
+      if(autoTalk){stopAutoTalk();if(autoRunning||speakingNow)stopSpeakingNow();return;}
+      if(document.hidden||window.__zerefPrivateDeletionActive||window.__zerefSafeMode||new URLSearchParams(location.search).has('evaluation'))return;
+      if(handsFree){stopHandsFree();stopListening();}
+      autoTalk=true;autoStarted=Date.now();autoTurns=0;autoEpoch++;paintAutoTalk();queueAutoTalk(autoLimits.firstMs);
     }
     function callDraft(){return $('call-draft');}
     function saveCallDraft(text){try{sessionStorage.setItem(CALL_DRAFT_KEY,text);}catch{}}
     function paintCallControls(){
       const d=callDraft(),b=$('call-send'),v=$('call-voice'),r=$('call-replay');
       if(b){b.disabled=callTurnBusy||!d?.value.trim();b.textContent=callTurnBusy?'Working…':brain||guestMouth()?'Send':'Wake & send';}
-      if(v){v.textContent='Call voice: '+(callVoiceOn?'on':'off');v.setAttribute('aria-pressed',String(callVoiceOn));}
+      if(v){v.textContent='Call voice: '+(callVoiceOn?'on':'off');v.setAttribute('aria-pressed',String(callVoiceOn));}const q=$('quick-call-voice');if(q){q.textContent='Voice: '+(callVoiceOn?'on':'off');q.setAttribute('aria-pressed',String(callVoiceOn));}
       if(r)r.disabled=!callLastReply||!('speechSynthesis' in window);
     }
     function ensureCallControls(){
@@ -3260,8 +3316,11 @@
       const device=document.createElement('button');device.id='call-device-settings';device.type='button';device.textContent='Device settings';
       voiceControls.append(on,replay,device);screen.append(voiceControls);
       const quick=document.createElement('div');quick.id='call-quick-controls';quick.setAttribute('aria-label','Quick Call controls');
-      const auto=document.createElement('button');auto.id='call-hands-free';auto.type='button';auto.className='chat-icon';auto.title='Opt-in hands-free Call: listens after each spoken reply; stops on errors, hide or after 12 turns / 10 minutes';
-      auto.addEventListener('click',toggleHandsFree);quick.append(auto,makeStudyQuick('quick-call-study'));screen.insertBefore(quick,box);paintHandsFree();paintAutonomy();
+      const hands=document.createElement('button');hands.id='call-hands-free';hands.type='button';hands.title='Opt-in Auto mic: listens again after each spoken reply';hands.addEventListener('click',()=>{stopAutoTalk();toggleHandsFree();});voiceControls.append(hands);
+      const auto=document.createElement('button');auto.id='call-auto-talk';auto.type='button';auto.className='chat-icon';auto.title='Let Zeref initiate up to six native messages during this visible session (6 minutes). Voice controls audio; no mic activation.';auto.addEventListener('click',toggleAutoTalk);
+      const voiceQuick=document.createElement('button');voiceQuick.id='quick-call-voice';voiceQuick.type='button';voiceQuick.className='chat-icon';voiceQuick.addEventListener('click',()=>on.click());
+      const teacherQuick=document.createElement('button');teacherQuick.id='quick-call-teacher';teacherQuick.type='button';teacherQuick.className='chat-icon';teacherQuick.textContent='Teacher';teacherQuick.addEventListener('click',()=>$('mouth-teacher-settings')?.click());
+      quick.append(auto,makeStudyQuick('quick-call-study'),voiceQuick,teacherQuick);screen.insertBefore(quick,box);paintHandsFree();paintAutoTalk();paintAutonomy();
       input.addEventListener('input',event=>{if(event.isTrusted&&handsFree){stopHandsFree();stopListening();}saveCallDraft(input.value);paintCallControls();});
       input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();void submitCall();}});
       sendCall.addEventListener('click',()=>void submitCall());
@@ -3301,7 +3360,7 @@
     function loadCallUi() {
       if (callUi) return Promise.resolve(callUi);
       if (!callLoadPromise) {
-        callLoadPromise = import('./zeref-call.mjs?v=permissions1-callturn1').then(function (mod) {
+        callLoadPromise = import('./zeref-call.mjs?v=permissions1-callturn1-verbatim1').then(function (mod) {
           callUi = mod.initCallExperience({ bargeIn: function () { bargeIn(); } });
           return callUi;
         }).catch(function () { callLoadPromise = null; return null; });
@@ -3366,7 +3425,7 @@
       if ('speechSynthesis' in window) speechSynthesis.cancel();
     }
     function bargeIn() {
-      stopHandsFree();stopListening();
+      stopAutoTalk();stopHandsFree();stopListening();
       var wasSpeaking = speakingNow || ('speechSynthesis' in window && speechSynthesis.speaking);
       stopSpeakingNow();
       if (callUi) callUi.dispatch('barge_in', 'Interrupted. Tap Listen and talk, she stopped.');
@@ -3420,8 +3479,8 @@
           if (index >= segments.length) {
             speakingNow = false;
             if(handsFree)rearmHandsFree();
-            if (callUi) callUi.dispatch('speech_end', handsFree?'Auto talk: listening again shortly.':'Your turn. Tap Listen to talk again.');
-            else if (callOpen) setCallState(handsFree?'Auto talk: listening again shortly.':'Listening is off. Tap Listen to talk again.', '');
+            if (callUi) callUi.dispatch('speech_end', handsFree?'Auto mic: listening again shortly.':'Your turn. Tap Listen to talk again.');
+            else if (callOpen) setCallState(handsFree?'Auto mic: listening again shortly.':'Listening is off. Tap Listen to talk again.', '');
             return;
           }
           var seg = segments[index]; index += 1;
@@ -3454,6 +3513,7 @@
     });
     window.addEventListener('zeref-reply', function (e) {
       var text = e && e.detail && e.detail.text;
+      if(e.detail?.autoEpoch!=null&&(!autoTalk||e.detail.autoEpoch!==autoEpoch))return;
       if(e.detail?.callEpoch!=null&&e.detail.primary!==false&&text)callReplyCount++;
       if(e.detail?.callEpoch!=null&&(!callOpen||e.detail.callEpoch!==callEpoch))return;
       if(callOpen&&(e.detail?.primary===false||e.detail?.callEpoch!==callEpoch))return;
@@ -3491,7 +3551,7 @@
       }
     }
     function startListening(fromAuto=false) {
-      if(fromAuto!==true)stopHandsFree();
+      if(fromAuto!==true){stopAutoTalk();stopHandsFree();}
       if(callOpen&&callTurnBusy){setCallState('She is working on your last message. Please wait.','thinking');return;}
       if (!SR) { micFeedback('Browser dictation unavailable. Use your keyboard microphone, or type. Audio number sensing is separate in Permissions.');(callOpen?callDraft():msg)?.focus();return; }
       if (listening) { stopListening(); micFeedback('Listening stopped. Any recognized draft stays in the box.');if (callUi&&callOpen) callUi.dispatch('stop_listening', 'Listening stopped.');return; }
@@ -3508,7 +3568,7 @@
           if(callUi&&callOpen)callUi.dispatch('listen','Dictation started. Speak now.');
           var mic=$('mic');if(mic)mic.textContent='Stop';
           var listen=$('call-listen');if(listen)listen.textContent='Stop listening';
-          micFeedback((handsFree?'Auto talk on. ':'')+'Dictation listening. Speak now. Audio measurements require a separate active senses feed.','listening');
+          micFeedback((handsFree?'Auto mic on. ':'')+'Dictation listening. Speak now. Audio measurements require a separate active senses feed.','listening');
         };
         recognition.onresult = function (e) {
           if (!listening || recognition !== thisRecognition) return;
@@ -3627,7 +3687,7 @@
       callOpen = true; callEpoch++;ensureCallTeacher();clearCallTeacher();screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
-        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3-clue1-trail4-span5-star6-river7-portrait8-intent1-pinwire1-quick1').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>voicing&&!voicing.paused?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
+        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3-clue1-trail4-span5-star6-river7-portrait8-intent1-pinwire1-quick1-autotalk1').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>voicing&&!voicing.paused?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
       }).catch(()=>{if(callOpen)setCallState('Movement unavailable. Call controls still work.','');});
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
@@ -3639,15 +3699,18 @@
     });
     if (endBtn && screen) endBtn.addEventListener('click', function () {
       window.__zerefCallBody?.close();
-      stopHandsFree();callOpen = false;callEpoch++;clearCallTeacher();if(callOwnLoad)brainLoadAbort?.abort();stopListening(); stopCamera(); stopSpeakingNow();
+      stopAutoTalk();stopHandsFree();callOpen = false;callEpoch++;clearCallTeacher();if(callOwnLoad)brainLoadAbort?.abort();stopListening(); stopCamera(); stopSpeakingNow();
       if (callUi) callUi.end();
       screen.hidden = true;
       var p = $('chat-presence'); if (p) p.textContent = 'Growing · her own words';
       msg.focus();
     });
-    $('talk-hands-free')?.addEventListener('click',()=>{if(!callOpen)openBtn?.click();if(callOpen)toggleHandsFree();});
+    $('talk-auto-talk')?.addEventListener('click',toggleAutoTalk);
+    $('brain-stop')?.addEventListener('click',stopAutoTalk);
+    window.addEventListener('pagehide',stopAutoTalk);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAutoTalk();});
     // A manual interrupt or stop never silently re-arms the microphone.
-    $('voice-stop')?.addEventListener('click',()=>{stopHandsFree();stopListening();});
+    $('voice-stop')?.addEventListener('click',()=>{stopAutoTalk();stopHandsFree();stopListening();});
     paintVoice();
   })();
 })();

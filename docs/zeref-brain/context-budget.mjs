@@ -122,6 +122,9 @@ function minPayload(unit) {
 function minimumGrant(unit) {
   if (unit.kind === 'dictionary') return unit.text.length;
   if (!unit.payload) return Math.min(unit.text.length, MIN_KEPT_CHARS);
+  // For short live clues reserve the entire compact labelled answer, not
+  // just a generic payload minimum. Long candidates remain budgeted.
+  if (['teacherSuggestion','teacherPeer'].includes(unit.kind)&&unit.payload.content.length<=160) return Math.min(unit.text.length,unit.payload.label.length+unit.payload.content.length);
   return Math.min(unit.text.length, unit.payload.label.length + minPayload(unit));
 }
 function allocatedUnit(unit) {
@@ -229,7 +232,11 @@ export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
     const minimum = minimumGrant(unit);
     const allocatedText = allocatedUnit(unit);
     if (allocatedText.length >= minimum || (unit.payload && allocatedText.length > unit.payload.label.length)) {
-      kept.push({ ...unit, allocatedText, chars: allocatedText.length, truncated: allocatedText.length < unit.text.length });
+      const payloadComplete=allocatedText===unit.text||!!unit.payload&&(
+        allocatedText===unit.payload.label+unit.payload.content||
+        !!unit.payload.originalPrefix&&allocatedText===unit.payload.originalPrefix+unit.payload.originalContent);
+      // Header/provenance compaction is distinct from cutting answer text.
+      kept.push({ ...unit, allocatedText, chars: allocatedText.length, truncated: allocatedText.length < unit.text.length, payloadComplete });
     } else {
       dropped.push(unit);
     }

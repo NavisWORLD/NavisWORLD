@@ -281,16 +281,31 @@ export function memoryQueryPlan(query) {
   return { intent, direct, expansion, terms: [...direct, ...expansion] };
 }
 
+// Restore the old creation -> ledger -> recall return path without treating
+// model-generated words as a user's statement or an approved teaching fact.
+export function autonomousRecollection(query,data) {
+  if(data?.prompt!==null||data?.autonomousIntent?.schema!=='zeref-autonomous-speech/v1'||typeof data.response!=='string'||!data.response.trim())return false;
+  // Explicit recollection of prior speech only; no generic identity fallback.
+  if(!/\b(?:remember|recall|earlier|previously|what did you say|you said)\b/i.test(String(query||'')))return false;
+  const utterance=memoryTerms(data.response.slice(0,1200));
+  const terms=memoryTerms(query).filter(x=>!['remember','recall','earlier','previously','what','did','you','say','said','zeref','about','your','the','that','this'].includes(x));
+  return terms.length?terms.some(x=>utterance.includes(x)):true;
+}
+export function autonomousMemoryLine(sequence,data,max=360){
+  return 'Zeref autonomous experience #'+sequence+' (prior native speech; no user prompt; not taught or verified fact): '+String(data.response||'').slice(0,max);
+}
+
 export async function retrieveMemoryContext(query, limit = 5) {
   const terms = Array.from(new Set(memoryTerms(query)));
   if (!terms.length) return '';
   const rows = await readMemoryEvents();
-  const candidates = rows.filter((row) => ['zeref_turn','guest_teacher_turn','guest_model_load','zeref_heartbeat','correction_lesson','self_study_event','live_learning_event'].includes(row.type));
+  const candidates = rows.filter((row) => ['zeref_turn','zeref_autonomous_turn','guest_teacher_turn','guest_model_load','zeref_heartbeat','correction_lesson','self_study_event','live_learning_event'].includes(row.type));
   const scored = candidates.map((row) => {
     let data = {};
     try { data = JSON.parse(row.content); } catch { data = { response: row.content }; }
     const searchable = memoryTerms([data.prompt, data.response, data.trigger, data.assistant, data.ownerText, data.topic, data.candidate, data.additionalThought, data.modelId, data.modelName, data.dtype, data.device, data.outcome, data.kind, data.tick, data.model && data.model.name, data.model && data.model.conditioning, data.body && data.body.status, row.metadata && row.metadata.model].join(' '));
-    const overlap = terms.reduce((count, term) => count + (searchable.includes(term) ? 1 : 0), 0);
+    let overlap = terms.reduce((count, term) => count + (searchable.includes(term) ? 1 : 0), 0);
+    if (row.type === 'zeref_autonomous_turn') { if(!autonomousRecollection(query,data))return {row,data,score:0}; overlap=Math.max(1,overlap); }
     return { row, data, score: overlap * 10 + row.sequence / Math.max(1, rows.length) };
   }).filter((item) => item.score > 1).sort((a, b) => b.score - a.score || b.row.sequence - a.row.sequence).slice(0, Math.max(1, Math.min(10, limit)));
   if (!scored.length) return '';
@@ -325,6 +340,7 @@ export async function retrieveMemoryContext(query, limit = 5) {
         + ': topic "' + String(data.topic || '').slice(0, 180)
         + '"; candidate "' + String(data.candidate || data.response || '').slice(0, 360) + '".';
     }
+    if (row.type === 'zeref_autonomous_turn') return autonomousMemoryLine(row.sequence,data,900);
     const state = data.physicsRuntime || {};
     return 'Zeref experience #' + row.sequence + ' (recorded prior turn): prompt "' + prompt + '"; Zeref answer "' + response + '"; HER54 tick ' + String(state.tick ?? 'unavailable') + ', observed ' + String(state.observed ?? 'unavailable') + '/54.';
   }).join('\\n');
@@ -354,17 +370,19 @@ export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan =
     const keptRows = [];
     let fallbackRow = null;
     const scanned = await walkRecentEvents(db, scanCap, (row) => {
-      if (!row || !['zeref_turn','guest_teacher_turn','correction_lesson','self_study_event','live_learning_event'].includes(row.type)) return;
+      if (!row || !['zeref_turn','zeref_autonomous_turn','guest_teacher_turn','correction_lesson','self_study_event','live_learning_event'].includes(row.type)) return;
       let data = {};
       try { data = JSON.parse(row.content); } catch { data = { response: row.content }; }
+      if (row.type === 'zeref_autonomous_turn' && !autonomousRecollection(query,data)) return;
       // Score only bounded prompt and response fields. Whole-body
       // lowercasing copied physics snapshots on every phone turn.
       const haystack = [data.prompt, data.response, data.trigger, data.assistant, data.ownerText, data.topic, data.candidate, data.modelName, data.modelId]
         .map((value) => String(value || '').slice(0, 1200)).join(' ').toLowerCase();
       let overlap = 0;
       for (const term of terms) if (haystack.includes(term)) overlap += 1;
+      if(row.type==='zeref_autonomous_turn')overlap=Math.max(1,overlap);
       const score = overlap * 10 + (row.type === 'correction_lesson' ? 25 : row.type === 'self_study_event' ? 8 : 0) + (Number.isInteger(row.sequence) ? row.sequence / 100000 : 0);
-      if (plan.intent !== 'general' && !fallbackRow) fallbackRow = row;
+      if (plan.intent !== 'general' && row.type !== 'zeref_autonomous_turn' && !fallbackRow) fallbackRow = row;
       if (overlap > 0) {
         keptRows.push({ row, score });
         keptRows.sort((a, b) => b.score - a.score || b.row.sequence - a.row.sequence);
@@ -401,6 +419,7 @@ export async function retrieveMemoryContextBounded(query, { limit = 3, maxScan =
           + ': topic "' + String(data.topic || '').slice(0, 180)
           + '"; candidate "' + String(data.candidate || data.response || '').slice(0, 360) + '".' + relevance;
       }
+      if (row.type === 'zeref_autonomous_turn') return autonomousMemoryLine(row.sequence,data,360);
       return 'Zeref experience #' + row.sequence + ' (recorded prior turn): prompt "' + prompt
         + '"; Zeref answer "' + response + '".' + relevance;
     });

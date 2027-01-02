@@ -34,6 +34,12 @@ for (const seg of a.segments) {
   assert.ok(seg.pauseAfterMs >= 60 && seg.pauseAfterMs <= 650, 'pause bounded');
   assert.equal(seg.contour.length, 4);
 }
+// Original native words must survive prosody splitting, including the separator.
+for(const text of ['! Leading punctuation. Rawr? Another phrase.', 'A long string of ordinary words '.repeat(8)+'end.', 'x'.repeat(89)+'🌙 next.', 'a. '.repeat(85), '  Hello! How are you?  ']){
+  const p=deriveProsody({text});
+  assert.equal(p.segments.map(x=>x.phrase).join(''),text.slice(0,340),'verbatim prosody');
+  assert.ok(p.segments.length<=MAX_SEGMENTS);
+}
 // Absent state is labelled, never dressed as a measurement.
 const bare = deriveProsody({ text: 'Hello.', seed: 's', state: null });
 assert.equal(bare.statePresent.her54, false);
@@ -114,7 +120,7 @@ assert.match(callUi, /TEACHER_NOT_BEAST_VOICE/);
 assert.match(callUi, /borrowed mouth/);
 
 // Lazy load: engine and call UI load only from the Call tap path.
-assert.match(chat, /import\('\.\/zeref-call\.mjs\?v=permissions1-callturn1'\)/);
+assert.match(chat, /import\('\.\/zeref-call\.mjs\?v=permissions1-callturn1-verbatim1'\)/);
 assert.doesNotMatch(index, /zeref-call\.mjs/);
 assert.doesNotMatch(index, /zeref-call\.css/);
 assert.match(callUi, /zeref-call\.css\?v=call1/);
@@ -159,7 +165,7 @@ function micHarness({supported=true,draft='',ready=true}={}){
   class SpeechFixture {constructor(){instance=this;}start(){}abort(){this.aborted=true;}}
   const ctx={micStatus:{textContent:''},state:{textContent:''},callOpen:false,callUi:null,busy:false,loading:false,releasing:false,deviceStopPending:false,
     msg:{value:draft,dispatchEvent(){},focus(){}},window:{},brain:ready?{}:null,guestMouth:()=>false,speakingNow:false,bargeIn(){},setCallState(){},
-    SR:supported?SpeechFixture:null,recognition:null,listening:false,micStartTimer:null,Event:class {},handsFree:false,stopHandsFree(){},
+    SR:supported?SpeechFixture:null,recognition:null,listening:false,micStartTimer:null,Event:class {},handsFree:false,stopHandsFree(){},stopAutoTalk(){},
     $:id=>n[id],setTimeout:fn=>(timer=fn,1),clearTimeout(){timer=null;},submitMessage(){sent++;}};
   runInNewContext(micSource+'\nstartListening();',ctx);
   return {ctx,n,instance:()=>instance,sent:()=>sent,timeout:()=>timer?.()};
@@ -177,7 +183,7 @@ console.log('Talk/Call dictation lifecycle: 7 fixture paths passed, no real micr
 
 // The real hands-free controller is exercised with a deterministic clock.
 // No microphone, cloud request, graph allocation or native inference in this fixture.
-const autoSource=chat.slice(chat.indexOf('    let handsFree=false,'),chat.indexOf('    function callDraft()'));
+const autoSource=chat.slice(chat.indexOf('    let handsFree=false,'),chat.indexOf('    let autoTalk=false,'));
 function autoHarness(){
   let n=0,stops=0,id=0;const timers=new Map(),button={textContent:'',setAttribute(k,v){this[k]=v}};
   const ctx={window:{speechSynthesis:{speaking:false}},document:{hidden:false},callOpen:true,callVoiceOn:true,callEpoch:1,
@@ -197,3 +203,19 @@ const expiry=autoHarness();expiry.auto.toggleHandsFree();expiry.run(600000);asse
 const finishing=autoHarness();finishing.auto.toggleHandsFree();finishing.ctx.busy=true;finishing.auto.rearmHandsFree();finishing.run(650);assert.equal(finishing.starts(),1);finishing.ctx.busy=false;finishing.run(650);assert.equal(finishing.starts(),2);
 const busyAuto=autoHarness();busyAuto.ctx.busy=true;busyAuto.auto.toggleHandsFree();assert.equal(busyAuto.starts(),0);
 console.log('Hands-free Call state: opt-in, rearm, stop, hidden, cap, expiry, busy passed; no microphone or native inference.');
+
+// Foreground Auto Talk selects a bounded intent from real runtime state, never words.
+const {planAutonomousSpeech}=await import('../docs/zeref-brain/autonomous-talk.mjs');
+const emptyAuto=planAutonomousSpeech();
+assert.equal(emptyAuto.her54Present,false);
+assert.match(emptyAuto.prompt,/not a message from the user/);
+const worldAuto=planAutonomousSpeech({snapshot:{state:Array(54).fill(.5),tick:7},body:{outcome:{action:'investigate'}}});
+assert.equal(worldAuto.virtualAction,'investigate');
+assert.equal(worldAuto.her54Present,true);
+assert.match(worldAuto.prompt,/SIMULATED/);
+assert.notEqual(planAutonomousSpeech({ordinal:1}).intent,emptyAuto.intent);
+assert.equal(planAutonomousSpeech({body:{outcome:{action:'unverified'}},snapshot:{state:[NaN]}}).virtualAction,null);
+assert.match(chat,/autoTalk:true|autonomous:decision/);
+assert.match(chat,/autonomous\?\[\{role:'assistant'/);
+assert.match(chat,/!autonomous&&!visionTurn&&!liveCameraRequested&&cloudTurnConfigured/);
+console.log('Auto Talk native intent/assistant-only provenance PASS');

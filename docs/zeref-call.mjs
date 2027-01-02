@@ -12,7 +12,7 @@ import {
   CallMachine, SummaryRing, VOICE_PROFILES, createVoiceProfile,
   deriveProsody, getProfile, isFresh, mimicProfile, senseSlots,
   summarizeFrame, summarizeWindow,
-} from './zeref-call-engine.mjs?v=call1-turn1';
+} from './zeref-call-engine.mjs?v=call1-turn1-verbatim1';
 
 const PROFILE_KEY = 'zeref-call-profile-v1';
 const $ = (id) => document.getElementById(id);

@@ -375,11 +375,16 @@ function teacherNarratesInsteadOfTeaching(question,answer){
  return /^(?:Zeref|He|She)\s+(?:observes|considers|acknowledges|processes|notes|ponders)\b/i.test(a)&&
    (/\b(?:the (?:query|request|prompt|input)|specific parameters|his current state|her current state|a logic gate flickers|he waits|she waits|cognitive response|next lesson:)\b/i.test(a));
 }
+function currentActivityQuestion(value){
+ const q=String(value||'').trim().replace(/\bzeref\b/gi,'').replace(/[,.!?]/g,'').trim();
+ return /^(?:hey\s+)?(?:watcha|whatcha|what(?:\s+are\s+you|'re\s+you|\s+you))\s+(?:doing|up to)(?:\s+(?:now|right now|today))?$/i.test(q);
+}
 function teacherGroundingMismatch(question,answer,{numeric=false}={}){
  const q=String(question||''),a=String(answer||'').trim();
  // Explicit fiction questions may be taught as fiction; default identity is
  // this application. These checks are narrow corrective screens, not proof
  // of semantic understanding and not a new native promotion gate.
+ if(currentActivityQuestion(q)&&/\b(?:reviewing|auditing|inspecting|debugging|checking|monitoring|analyzing|testing)\b.{0,100}\b(?:parameters?|code|software|systems?|logs?|configuration|engine|runtime)\b/i.test(a))return 'teacher-ungrounded-activity';
  const fictionAsked=/\b(?:fairy tail|ankhseram|anime|manga|r-system)\b/i.test(q);
  if((runtimeTeacherQuestion(q)||/\bzeref\b/i.test(q))&&!fictionAsked&&/\b(?:r-system|ankhseram|black wizard|ancient magic|forbidden knowledge|curse that follows him)\b/i.test(a))return 'teacher-identity-mismatch';
  if(runtimeTeacherQuestion(q)&&!numeric&&/\b(?:route|send|feed|map) (?:the )?raw (?:input|images?|video|audio|media|sensor (?:data|readings))[^.!?]{0,100}\b(?:directly into|straight into)\b[^.!?]{0,45}\b(?:HER54|cond62)\b/i.test(a))return 'teacher-raw-sensor-mismatch';
@@ -434,9 +439,10 @@ export function planTeacherLesson(storage,settings,userText,key='',now=Date.now(
   }
   const suffix='\nCurrent public question: '+question;
   const systemQuestion=runtimeTeacherQuestion(question)&&!question.startsWith('SIMULATED virtual world only, not physical senses.');
-  const grounded=(systemQuestion?teacherPrefix+runtimeTeacherClue:teacherPrefix)+suffix;
+  const activityClue=currentActivityQuestion(question)?' Only known current activity is receiving/responding to this message. Do not invent code review, monitoring or other activity.':'';
+  const grounded=(systemQuestion?teacherPrefix+runtimeTeacherClue:teacherPrefix)+activityClue+suffix;
   if(publicLessonEligible(grounded,key))return {mode:'current-public-tutor',request:grounded,consentId:opt?.consentId};
-  const short=compactTeacherPrefix+(systemQuestion?runtimeTeacherClue:'')+suffix;
+  const short=compactTeacherPrefix+(systemQuestion?runtimeTeacherClue:'')+activityClue+suffix;
   if(publicLessonEligible(short,key))return {mode:'current-public-only',request:short,consentId:opt?.consentId};
   // Do not strip the grounding to squeeze a long private or public question
   // through the 500-character relay limit; native speech still proceeds.

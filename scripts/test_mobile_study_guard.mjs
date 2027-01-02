@@ -82,7 +82,7 @@ const legacy=startBoot(store(),{navigation:{type:1},timing:{navigationStart:100,
 assert.equal(legacy.reloadCount,1);
 assert.equal(legacy.navigationTiming.loadCompleteMs,80);
 
-function harness({draft='',fail=false,teacher=false}={}){
+function harness({draft='',fail=false,teacher=false,payloadComplete=true}={}){
   let callback,finish,reject,peak=0,releases=0,arms=0,calls=0;
   const ctx={
     document:{hidden:false,getElementById:()=>null},busy:false,studyBusy:false,loading:null,releasing:null,deviceStopPending:false,
@@ -103,7 +103,7 @@ function harness({draft='',fail=false,teacher=false}={}){
   ctx.fixturePlan=plan;
   vm.runInNewContext(studySource+'\nscheduleAutonomousStudy(fixturePlan,null);',ctx);
   const run=()=>callback();
-  return {ctx,run,finish:()=>fail?reject(Error('fixture error')):finish({text:'candidate',conditionReceipts:[{stage:'prefill_seq_gt_1',condition_hash:'fixture'}],servingReceipt:{contextSections:[{kind:'teacherSuggestion'}]}}),counts:()=>({calls,releases,arms,peak})};
+  return {ctx,run,finish:()=>fail?reject(Error('fixture error')):finish({text:'candidate',conditionReceipts:[{stage:'prefill_seq_gt_1',condition_hash:'fixture'}],servingReceipt:{contextSections:[{kind:'teacherSuggestion',payloadComplete}]}}),counts:()=>({calls,releases,arms,peak})};
 }
 const h=harness(),run=h.run();
 assert.equal(h.ctx.busy,true,'Talk must not run on the occupied session');
@@ -130,6 +130,9 @@ await new Promise(r=>setImmediate(r));guided.finish();await guidedRun;
 assert.equal(guided.ctx.lastTeacherStudyFeedback.studyHash,'d'.repeat(64));
 assert.equal(guided.ctx.lastTeacherStudyFeedback.screenAccepted,true);
 assert.equal(guided.ctx.lastTeacherStudyFeedback.teacherContext,undefined);
+const partial=harness({teacher:true,payloadComplete:false}),partialRun=partial.run();
+await new Promise(r=>setImmediate(r));partial.finish();await partialRun;
+assert.equal(partial.ctx.lastTeacherStudyFeedback,null,'partial candidate is not counted as learned feedback');
 const cancelled=harness({teacher:true});cancelled.ctx.teacherFeedbackEpoch=2;await cancelled.run();
 assert.equal(cancelled.counts().calls,0,'revoked teacher epoch cannot dispatch a pending study');
 const revoked=harness({teacher:true}),revokedRun=revoked.run();
@@ -160,7 +163,7 @@ function retentionHarness(mode='probe'){
   // VM fixture injects deterministic module boundaries; the scheduler body
   // and all branch logic below are the actual browser source.
   const source=studySource.replaceAll("import('./zeref-brain/cst-retention.mjs?v=1')","Promise.resolve(fixtureRetention)")
-    .replaceAll("import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1')","Promise.resolve(fixtureMem)");
+    .replaceAll("import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')","Promise.resolve(fixtureMem)");
   vm.runInNewContext(source+'\nscheduleAutonomousStudy(fixturePlan,null);',ctx);
   return {ctx,run:h.run,finish:()=>hook(),written,opts:()=>opts};
 }
