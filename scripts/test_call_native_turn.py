@@ -132,6 +132,8 @@ try:
   assert 'Zeref-initiated native turn' in first_auto_receipt and 'durable matrix writes 1' in first_auto_receipt
   assert page.locator('#log .msg.me').count()==auto_user_count and page.evaluate('callTestStarted')==prior_started
   page.click('#talk-auto-talk');assert page.locator('#talk-auto-talk').get_attribute('aria-pressed')=='false'
+  own=page.evaluate("""async()=>{const M=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');const rows=await M.readMemoryEvents(),entry=rows.findLast(r=>r.type==='zeref_autonomous_turn');const c=JSON.parse(entry.content);const result=await M.retrieveMemoryContextBounded('What did you say earlier?',{limit:5});return {prompt:c.prompt,response:c.response,recalled:result.text.includes('Zeref autonomous experience #'+entry.sequence+' (prior native speech; no user prompt; not taught or verified fact)')};}""")
+  assert own['prompt'] is None and own['response']==first_auto.locator('.text').text_content() and own['recalled'],own
   # In Call, the same control generates captions and the identical borrowed speech if Voice is on.
   page.click('#call-open');wait('!!window.__zerefCallBody?.read()',30)
   assert page.locator('#call-auto-talk').get_attribute('aria-pressed')=='false'
@@ -148,7 +150,7 @@ try:
   page.click('#call-auto-talk');assert page.locator('#talk-auto-talk').get_attribute('aria-pressed')=='false'
   page.click('#call-end')
   assert page.evaluate('performance.timeOrigin')==origin
-  print('AUTO_TALK_NATIVE_PROOF',json.dumps({'talk':True,'call':True,'micStartsAdded':0,'cloudPostsAdded':0,'fakeUserBubbles':0,'durableWritesEach':1,'stoppedInBothViews':True,'physicalIPhone':False}),flush=True)
+  print('AUTO_TALK_NATIVE_PROOF',json.dumps({'talk':True,'call':True,'micStartsAdded':0,'cloudPostsAdded':0,'fakeUserBubbles':0,'ownSpeechRecall':True,'durableWritesEach':1,'stoppedInBothViews':True,'physicalIPhone':False}),flush=True)
   print('CALL_NATIVE_PROOF',json.dumps({'environment':'Chromium iPhone-sized; simulated recognition/synthesis callbacks and fake microphone; actual native graph','talkReply':talk.locator('.text').text_content(),'talkDurableWrites':1,'nativeReply':reply,'spokenSegments':spoken,'micGrounding':True,'durableWrite':1,'handsFreeRearmedOnce':True,'handsFreeStop':True,'quickStudyAndVoice':True,'secondTurnTyped':True,'talkDraftPreserved':True,'refreshes':0,'physicalIPhone':False}),flush=True)
   browser.close()
 finally:server.shutdown()

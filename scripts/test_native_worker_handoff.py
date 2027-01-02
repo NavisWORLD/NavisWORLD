@@ -193,7 +193,7 @@ try:
   # Fixture-only prior public teacher from a different selected endpoint.
   # Actual native Talk below reads the verified local chain and gets both
   # clues, while the intercepted remote request sees only the current user question.
-  page.evaluate("""async()=>{const M=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1'), C=await import('./zeref-brain/cooperative-teacher.mjs?v=2');
+  page.evaluate("""async()=>{const M=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1'), C=await import('./zeref-brain/cooperative-teacher.mjs?v=2');
     const p=(await(await fetch('./zeref-brain/manifest.json')).json()).provenance;
     const question='What is a tree?',clue='Trees grow roots.',reply='A plant.';
     const providerId='fixture-other-provider',model='fixture-other-model';
@@ -228,7 +228,7 @@ try:
   # The candidate and native turn link exist in the verified local hash chain.
   cloud_memory=page.evaluate("""async()=>{const M=await import('./zeref-brain/git-memory.mjs');const rows=await M.readMemoryEvents();const teacher=rows.findLast(x=>x.metadata?.source==='cloud_turn_teacher');const turn=rows.findLast(x=>x.type==='zeref_turn');return {verified:(await M.verifyMemoryLedger(rows)).valid,teacher:teacher?.hash,linked:turn?.metadata?.cloudTeacherCandidateHash===teacher?.hash,kept:turn?.metadata?.cloudTeacherPromptKept===true};}""")
   assert cloud_memory["verified"] and cloud_memory["teacher"] and cloud_memory["linked"] and cloud_memory["kept"],cloud_memory
-  peer_proof=page.evaluate("""async()=>{const M=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1');const rows=await M.readMemoryEvents(),turn=rows.findLast(x=>x.type==='zeref_turn'),feedback=rows.findLast(x=>x.type==='cooperative_teacher_feedback');return {turn:JSON.parse(turn.content).cooperativePeerEvidence,feedback:JSON.parse(feedback.content).peerEvidence};}""")
+  peer_proof=page.evaluate("""async()=>{const M=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');const rows=await M.readMemoryEvents(),turn=rows.findLast(x=>x.type==='zeref_turn'),feedback=rows.findLast(x=>x.type==='cooperative_teacher_feedback');return {turn:JSON.parse(turn.content).cooperativePeerEvidence,feedback:JSON.parse(feedback.content).peerEvidence};}""")
   assert peer_proof["turn"]["receipt"]["endpointCount"]==2 and peer_proof["turn"]["keptCount"]==1,peer_proof
   assert peer_proof["feedback"]["receipt"]==peer_proof["turn"]["receipt"],peer_proof
   assert len(teacher_posts)==1 and "Trees grow roots." not in str(teacher_posts),teacher_posts
