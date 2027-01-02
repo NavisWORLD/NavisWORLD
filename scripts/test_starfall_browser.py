@@ -37,8 +37,8 @@ def run():
         if '--shots' in sys.argv:
             page.wait_for_timeout(900)
             page.screenshot(path='descent.png')
-        page.wait_for_selector('#starfall:enabled,#star-wisp:not([hidden])',timeout=14000)
-        if page.locator('#starfall:enabled').count():
+        page.wait_for_selector('#starfall:enabled:visible,#star-wisp:visible',timeout=14000)
+        if page.locator('#starfall:enabled:visible').count():
             page.evaluate("document.querySelector('#starfall').click()")
         page.wait_for_selector('#star-wisp',timeout=22000)
         page.wait_for_selector('#star-bloom')
