@@ -203,8 +203,10 @@ export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
   // prompt as bank 0. A truncated real section beats a starved section.
   // When many teacher/fold rows compete, reserve one content-bearing
   // row of each relevant kind before granting additional duplicate rows.
+  // The first explicitly selected local peer gets a real payload grant
+  // before optional reference rows, not only after every other kind.
   // A low budget may still drop a section; never invent a source.
-  for (const kind of ['correction', 'teacherSuggestion', 'dictionary', 'bank', 'memory', 'teacher', 'folded', 'knowledge', 'physics', 'skill', 'feed', 'other']) {
+  for (const kind of ['correction', 'teacherSuggestion', 'teacherPeer', 'dictionary', 'bank', 'memory', 'teacher', 'folded', 'knowledge', 'physics', 'skill', 'feed', 'other']) {
     const first = ordered.find((unit) => unit.kind === kind);
     if (first) grantUpTo(first, minimumGrant(first));
   }

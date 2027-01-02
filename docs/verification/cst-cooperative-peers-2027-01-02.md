@@ -29,3 +29,5 @@ characters, both untruncated. Durable writes 0, provider requests 0,
 semanticAccuracy null. This is context execution, not proof of learned
 native knowledge. Reproduce using the pinned release files:
 `node scripts/test_cooperative_native_graph_actual.mjs`.
+
+Actual phone-sized integration first detected a dropped peer despite valid source linkage. The first selected cooperative peer now receives its minimum payload grant immediately after the current teacher and correction, before optional reference rows. A crowded 400-character fixture verifies both current and peer clues remain present; the native browser check is still mandatory.

@@ -69,6 +69,20 @@ for(const override of [{enabled:false},{privateSensor:true},{question:'What is a
 const allocation=allocateContextText('TEACHER_NOT_BEAST_VOICE. UNTRUSTED TEACHER CANDIDATE behind glass.\nTeacher suggestion: '+b+'\n\n'+peer.context,1600);
 assert.equal(allocation.kept.filter(x=>x.kind==='teacherPeer'&&!x.truncated).length,1);
 assert.ok(allocation.text.includes(a)&&allocation.text.includes(b));
+// Actual mobile integration exposed the first peer losing its minimum
+// to ordinary reference rows when the native token budget compressed.
+const crowded=['TEACHER_NOT_BEAST_VOICE. UNTRUSTED TEACHER CANDIDATE behind glass.\nTeacher suggestion: '+b,peer.context,
+ '[TEACHER_NOT_BEAST_VOICE | dictionary shelf] '+('definition details '.repeat(20)),
+ '[OPEN-LICENSE KNOWLEDGE] '+('public facts '.repeat(24)),
+ '[TEACHER_NOT_BEAST_VOICE | landed teacher lesson] '+('older clue '.repeat(24)),
+ 'Folded continuity digest '+('old turns '.repeat(35)),
+ 'Zeref experience #3; Zeref answer "A tree."',
+ 'Onyxx runtime: '+('data '.repeat(30)), 'Conversation skill '+('practice '.repeat(30))].join('\n\n');
+const tight=allocateContextText(crowded,400);
+assert.equal(tight.kept.filter(x=>x.kind==='teacherPeer').length,1,JSON.stringify(tight.kept));
+assert.equal(tight.kept.filter(x=>x.kind==='teacherSuggestion').length,1);
+assert.ok(tight.text.includes(a)&&tight.text.includes(b));
+assert.ok(tight.chars<=400);
 const sorted=v=>v===null||typeof v!=='object'?v:Array.isArray(v)?v.map(sorted):Object.fromEntries(Object.keys(v).sort().map(k=>[k,sorted(v[k])]));
 let currentNative=nativeRow(current,'A moth.',{cooperativePeerEvidence:{receipt:sorted(peer.receipt),allKept:true,keptCount:1}});
 const f=feedback(current,currentNative,'provider-two','model-B',b);const fv=JSON.parse(f.content);assert.equal(fv.peerEvidence.receipt.endpointCount,2);assert.equal(fv.externalRequests,0);
