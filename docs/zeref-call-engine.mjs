@@ -159,18 +159,27 @@ export function mimicProfile(summary, { consent, name } = {}) {
 }
 
 function segmentsOf(text) {
-  const spoken = String(text || '').slice(0, SPOKEN_CAP);
-  const raw = spoken.match(/[^.!?…]+[.!?…]*\s*/g) || (spoken ? [spoken] : []);
-  const out = [];
-  for (const piece of raw) {
-    let rest = piece;
-    while (rest.length > 90 && out.length < MAX_SEGMENTS) {
-      const cut = rest.lastIndexOf(' ', 90);
-      out.push(rest.slice(0, cut > 30 ? cut : 90));
-      rest = rest.slice(cut > 30 ? cut + 1 : 90);
-    }
-    if (rest.trim() && out.length < MAX_SEGMENTS) out.push(rest);
-    if (out.length >= MAX_SEGMENTS) break;
+  // Keep every character within the existing spoken cap. The previous
+  // regexp dropped leading punctuation and a split at a space dropped
+  // the separator; concatenated utterances could differ from the caption.
+  let rest=String(text||'').slice(0,SPOKEN_CAP);
+  if(!rest.trim())return [];
+  const out=[];
+  while(rest.length&&out.length<MAX_SEGMENTS){
+    if(out.length===MAX_SEGMENTS-1){out.push(rest);break;}
+    const prefix=rest.slice(0,90);
+    const punctuation=prefix.search(/[.!?…]/);
+    let cut;
+    if(punctuation>=0){
+      cut=punctuation+1;
+      while(cut<prefix.length&&/[.!?…\s]/.test(prefix[cut]))cut++;
+    }else if(rest.length>90){
+      const space=prefix.lastIndexOf(' ');
+      cut=space>30?space+1:90; // retain the boundary space
+    }else cut=rest.length;
+    // Never split a Unicode surrogate pair between device utterances.
+    if(cut<rest.length&&/[\uD800-\uDBFF]/.test(rest[cut-1])&&/[\uDC00-\uDFFF]/.test(rest[cut]))cut--;
+    out.push(rest.slice(0,cut));rest=rest.slice(cut);
   }
   return out;
 }

@@ -3360,7 +3360,7 @@
     function loadCallUi() {
       if (callUi) return Promise.resolve(callUi);
       if (!callLoadPromise) {
-        callLoadPromise = import('./zeref-call.mjs?v=permissions1-callturn1').then(function (mod) {
+        callLoadPromise = import('./zeref-call.mjs?v=permissions1-callturn1-verbatim1').then(function (mod) {
           callUi = mod.initCallExperience({ bargeIn: function () { bargeIn(); } });
           return callUi;
         }).catch(function () { callLoadPromise = null; return null; });
