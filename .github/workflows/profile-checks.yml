@@ -196,6 +196,8 @@ jobs:
         run: python scripts/test_call_native_turn.py
       - name: Actual pinned numeric device source controls
         run: node scripts/probe_live_device_sources_actual.mjs
+      - name: Actual pinned original carried memory shadow contrast
+        run: node scripts/probe_lived_carry_native_actual.mjs
       - name: Actual pinned context survival and verbatim copy controls
         run: node scripts/test_context_copy_actual.mjs
       - name: Actual pinned cooperative teacher peer context
