@@ -161,6 +161,9 @@ try:
   cold=page.context.new_page();cold.route(url+'/lived-readback-fixture',lambda r:r.fulfill(content_type='text/html',body='<html><title>Local readback fixture</title></html>'));cold.goto(url+'/lived-readback-fixture')
   cold_state=cold.evaluate("""async()=>{const m=await import('/zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');return await m.latestLocalLivedExchange()}""")
   assert cold_state['hash']==lived['hash'] and cold_state['lived']['snapshot']['step']==lived['step']
+  shadow=cold.evaluate("""async()=>{const m=await import('/zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1'),s=await import('/zeref-brain/lived-carry-shadow.mjs');const prior=await m.latestLocalLivedExchange(),before=JSON.stringify(prior);const answer=await s.livedCarryShadow({snapshot:prior.lived.snapshot,text:'What do you remember?',messageBias:.125});const reread=await m.latestLocalLivedExchange();return {answer,unchanged:before===JSON.stringify(reread),hash:prior.hash};}""")
+  assert shadow['unchanged'] and shadow['hash']==lived['hash'] and shadow['answer']['fromStep']==lived['step'] and not shadow['answer']['productionRouted'] and not shadow['answer']['committed'],shadow
+  print('LIVED_CARRY_BROWSER_SHADOW',json.dumps(shadow),flush=True)
   cold.close()
   print('LIVED_EXCHANGE_BROWSER_PROOF',json.dumps({**lived,'reopenedDocument':True,'productionRouted':False,'physicalIPhone':False}),flush=True)
   print('AUTO_TALK_NATIVE_PROOF',json.dumps({'talk':True,'call':True,'micStartsAdded':0,'cloudPostsAdded':0,'fakeUserBubbles':0,'ownSpeechRecall':True,'durableWritesEach':1,'stoppedInBothViews':True,'physicalIPhone':False}),flush=True)

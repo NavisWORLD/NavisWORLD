@@ -1,0 +1,157 @@
+{
+  "run_id": 53328374674,
+  "job_id": 165152937588,
+  "head_sha": "17f84703f4bd8a7c69671a80ee478680515abb38",
+  "native": {
+    "schema": "zeref-lived-carry-native-shadow/v1",
+    "pin": 62704,
+    "onnx": "b1247b7ef1a4db6fdc7022a682416f473411d76228d6b89314786168b5550e30",
+    "promptIds": [
+      1,
+      500,
+      278,
+      29,
+      1847,
+      409,
+      366,
+      1185,
+      34,
+      202,
+      915,
+      554,
+      593,
+      29
+    ],
+    "rows": [
+      {
+        "step": 0,
+        "shadow": {
+          "schema": "zeref-lived-carry-shadow/v1",
+          "label": "DERIVED",
+          "fromStep": 0,
+          "projection": "unamplified signed mean of retained-minus-ablated dyn12 next-state",
+          "deltaL2": 0,
+          "projected": 0,
+          "baseBias": 0.125,
+          "candidateBias": 0.125,
+          "appliedBias": 0,
+          "productionRouted": false,
+          "pinnedWeightsChanged": false,
+          "committed": false
+        },
+        "changedSlots": [],
+        "baseHash": "0e968eac392b3936382a7eba6d78e598d8ce676261eefcbcf76bc612ef34ca8f",
+        "candidateHash": "0e968eac392b3936382a7eba6d78e598d8ce676261eefcbcf76bc612ef34ca8f",
+        "maxLogitShift": 0,
+        "totalVariation": 0,
+        "baseToken": 334,
+        "candidateToken": 334,
+        "basePiece": " I",
+        "candidatePiece": " I"
+      },
+      {
+        "step": 8,
+        "shadow": {
+          "schema": "zeref-lived-carry-shadow/v1",
+          "label": "DERIVED",
+          "fromStep": 8,
+          "projection": "unamplified signed mean of retained-minus-ablated dyn12 next-state",
+          "deltaL2": 2.365972408318239e-8,
+          "projected": 5.849308952708225e-9,
+          "baseBias": 0.125,
+          "candidateBias": 0.12500000584930895,
+          "appliedBias": 5.849308953864707e-9,
+          "productionRouted": false,
+          "pinnedWeightsChanged": false,
+          "committed": false
+        },
+        "changedSlots": [],
+        "baseHash": "0e968eac392b3936382a7eba6d78e598d8ce676261eefcbcf76bc612ef34ca8f",
+        "candidateHash": "0e968eac392b3936382a7eba6d78e598d8ce676261eefcbcf76bc612ef34ca8f",
+        "maxLogitShift": 0,
+        "totalVariation": 0,
+        "baseToken": 334,
+        "candidateToken": 334,
+        "basePiece": " I",
+        "candidatePiece": " I"
+      },
+      {
+        "step": 64,
+        "shadow": {
+          "schema": "zeref-lived-carry-shadow/v1",
+          "label": "DERIVED",
+          "fromStep": 64,
+          "projection": "unamplified signed mean of retained-minus-ablated dyn12 next-state",
+          "deltaL2": 1.580853584902261e-7,
+          "projected": -3.996135318048359e-8,
+          "baseBias": 0.125,
+          "candidateBias": 0.12499996003864682,
+          "appliedBias": -3.9961353184847503e-8,
+          "productionRouted": false,
+          "pinnedWeightsChanged": false,
+          "committed": false
+        },
+        "changedSlots": [
+          11
+        ],
+        "baseHash": "0e968eac392b3936382a7eba6d78e598d8ce676261eefcbcf76bc612ef34ca8f",
+        "candidateHash": "965e098d149a31ea6809bfdbc82a6bdc7e44971ddcefeb6dfd747b3299f5ca3d",
+        "maxLogitShift": 0.000009059906005859375,
+        "totalVariation": 5.272376355815305e-7,
+        "baseToken": 334,
+        "candidateToken": 334,
+        "basePiece": " I",
+        "candidatePiece": " I"
+      },
+      {
+        "step": 512,
+        "shadow": {
+          "schema": "zeref-lived-carry-shadow/v1",
+          "label": "DERIVED",
+          "fromStep": 512,
+          "projection": "unamplified signed mean of retained-minus-ablated dyn12 next-state",
+          "deltaL2": 2.070066084171131e-8,
+          "projected": 4.654815307490705e-9,
+          "baseBias": 0.125,
+          "candidateBias": 0.1250000046548153,
+          "appliedBias": 4.654815310978222e-9,
+          "productionRouted": false,
+          "pinnedWeightsChanged": false,
+          "committed": false
+        },
+        "changedSlots": [],
+        "baseHash": "0e968eac392b3936382a7eba6d78e598d8ce676261eefcbcf76bc612ef34ca8f",
+        "candidateHash": "0e968eac392b3936382a7eba6d78e598d8ce676261eefcbcf76bc612ef34ca8f",
+        "maxLogitShift": 0,
+        "totalVariation": 0,
+        "baseToken": 334,
+        "candidateToken": 334,
+        "basePiece": " I",
+        "candidatePiece": " I"
+      }
+    ],
+    "syntheticExchange": true,
+    "teacher": false,
+    "durableWrites": 0,
+    "productionRouted": false,
+    "caveat": "Native numerical contrast only; no independent recall or semantic improvement claim."
+  },
+  "browser": {
+    "answer": {
+      "schema": "zeref-lived-carry-shadow/v1",
+      "label": "DERIVED",
+      "fromStep": 8,
+      "projection": "unamplified signed mean of retained-minus-ablated dyn12 next-state",
+      "deltaL2": 2.1365691222992135e-8,
+      "projected": 5.22546080045799e-9,
+      "baseBias": 0.125,
+      "candidateBias": 0.12500000522546081,
+      "appliedBias": 5.225460814051175e-9,
+      "productionRouted": false,
+      "pinnedWeightsChanged": false,
+      "committed": false
+    },
+    "unchanged": true,
+    "hash": "351250aa6f84b228ece6d45d172ae5368337447047d35214ec5d096272920b55"
+  }
+}
