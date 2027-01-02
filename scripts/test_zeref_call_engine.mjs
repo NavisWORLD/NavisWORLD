@@ -159,7 +159,7 @@ function micHarness({supported=true,draft='',ready=true}={}){
   class SpeechFixture {constructor(){instance=this;}start(){}abort(){this.aborted=true;}}
   const ctx={micStatus:{textContent:''},state:{textContent:''},callOpen:false,callUi:null,busy:false,loading:false,releasing:false,deviceStopPending:false,
     msg:{value:draft,dispatchEvent(){},focus(){}},window:{},brain:ready?{}:null,guestMouth:()=>false,speakingNow:false,bargeIn(){},setCallState(){},
-    SR:supported?SpeechFixture:null,recognition:null,listening:false,micStartTimer:null,Event:class {},
+    SR:supported?SpeechFixture:null,recognition:null,listening:false,micStartTimer:null,Event:class {},handsFree:false,stopHandsFree(){},
     $:id=>n[id],setTimeout:fn=>(timer=fn,1),clearTimeout(){timer=null;},submitMessage(){sent++;}};
   runInNewContext(micSource+'\nstartListening();',ctx);
   return {ctx,n,instance:()=>instance,sent:()=>sent,timeout:()=>timer?.()};
@@ -174,3 +174,26 @@ const stalled=micHarness();stalled.timeout();assert.match(stalled.ctx.state.text
 const missing=micHarness({supported:false});assert.match(missing.ctx.state.textContent,/keyboard microphone/);assert.equal(missing.sent(),0);
 const typing=micHarness({draft:'Existing draft'});typing.instance().onstart();typing.instance().onresult({results:[Object.assign([{transcript:'more words'}],{isFinal:true})]});assert.equal(typing.ctx.msg.value,'Existing draft more words');assert.equal(typing.sent(),0);
 console.log('Talk/Call dictation lifecycle: 7 fixture paths passed, no real microphone claims.');
+
+// The real hands-free controller is exercised with a deterministic clock.
+// No microphone, cloud request, graph allocation or native inference in this fixture.
+const autoSource=chat.slice(chat.indexOf('    let handsFree=false,'),chat.indexOf('    function callDraft()'));
+function autoHarness(){
+  let n=0,stops=0,id=0;const timers=new Map(),button={textContent:'',setAttribute(k,v){this[k]=v}};
+  const ctx={window:{speechSynthesis:{speaking:false}},document:{hidden:false},callOpen:true,callVoiceOn:true,callEpoch:1,
+    busy:false,loading:false,releasing:false,deviceStopPending:false,callTurnBusy:false,listening:false,speakingNow:false,SR:class{},
+    callDraft:()=>({value:''}),$:()=>button,paintCallControls(){},setCallState(){},startListening(flag){assert.equal(flag,true);n++;},stopListening(){stops++;},
+    setTimeout(fn,ms){const k=++id;timers.set(k,{fn,ms});return k},clearTimeout(k){timers.delete(k)}};
+  runInNewContext(autoSource+'\nwindow.autoTest={toggleHandsFree,rearmHandsFree,stopHandsFree,get active(){return handsFree},set count(v){handsFreeTurns=v}};',ctx);
+  const run=ms=>{for(const [k,v] of [...timers])if(v.ms===ms){timers.delete(k);v.fn()}};
+  return {ctx,button,auto:ctx.window.autoTest,run,starts:()=>n,stops:()=>stops};
+}
+const hands=autoHarness();assert.equal(hands.starts(),0);hands.auto.toggleHandsFree();assert(hands.auto.active);assert.equal(hands.starts(),1);
+hands.auto.rearmHandsFree();hands.run(650);assert.equal(hands.starts(),2);hands.auto.toggleHandsFree();assert(!hands.auto.active);
+hands.auto.rearmHandsFree();hands.run(650);assert.equal(hands.starts(),2);
+const hidden=autoHarness();hidden.auto.toggleHandsFree();hidden.auto.rearmHandsFree();hidden.ctx.document.hidden=true;hidden.run(650);assert(!hidden.auto.active);assert.equal(hidden.starts(),1);
+const cap=autoHarness();cap.auto.toggleHandsFree();cap.auto.count=12;cap.auto.rearmHandsFree();cap.run(650);assert(!cap.auto.active);assert.equal(cap.starts(),1);
+const expiry=autoHarness();expiry.auto.toggleHandsFree();expiry.run(600000);assert(!expiry.auto.active);assert.equal(expiry.stops(),1);
+const finishing=autoHarness();finishing.auto.toggleHandsFree();finishing.ctx.busy=true;finishing.auto.rearmHandsFree();finishing.run(650);assert.equal(finishing.starts(),1);finishing.ctx.busy=false;finishing.run(650);assert.equal(finishing.starts(),2);
+const busyAuto=autoHarness();busyAuto.ctx.busy=true;busyAuto.auto.toggleHandsFree();assert.equal(busyAuto.starts(),0);
+console.log('Hands-free Call state: opt-in, rearm, stop, hidden, cap, expiry, busy passed; no microphone or native inference.');

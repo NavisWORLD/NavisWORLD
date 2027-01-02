@@ -98,6 +98,7 @@ function mount() {
     <slot name="call-teacher"></slot>
     <slot name="call-state"></slot>
     <slot name="call-wave"></slot>
+    <slot name="call-quick-controls"></slot>
     <slot name="call-composer"></slot>
     </div>
     <slot name="call-preview"></slot>

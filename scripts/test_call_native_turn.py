@@ -34,7 +34,7 @@ try:
   page.add_init_script("""
     window.callTestSpoken=[];window.callTestStarted=0;window.callTestPrompt='What is a tree?';
     class FakeRecognition{
-      start(){window.callTestStarted++;setTimeout(()=>{this.onstart?.();setTimeout(()=>{const item=[{transcript:window.callTestPrompt}];item.isFinal=true;this.onresult?.({results:[item]});},10)},10);}
+      start(){window.callTestStarted++;const attempt=window.callTestStarted;setTimeout(()=>{this.onstart?.();if(attempt===1)setTimeout(()=>{const item=[{transcript:window.callTestPrompt}];item.isFinal=true;this.onresult?.({results:[item]});},10)},10);}
       abort(){} stop(){}
     }
     Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:FakeRecognition});
@@ -49,6 +49,12 @@ try:
     if page.evaluate(expr):return
     page.wait_for_timeout(100)
    raise AssertionError((expr,page.locator('#call-state').text_content(),page.locator('#brain-line').text_content()))
+  assert page.locator('#quick-talk-study').get_attribute('aria-pressed')=='false'
+  page.click('#quick-talk-study');assert page.locator('#quick-talk-study').get_attribute('aria-pressed')=='true'
+  page.click('#quick-talk-study');assert page.locator('#quick-talk-study').get_attribute('aria-pressed')=='false'
+  page.click('#quick-talk-voice');assert page.locator('#quick-talk-voice').get_attribute('aria-pressed')=='true'
+  page.click('#quick-talk-voice');assert page.locator('#quick-talk-voice').get_attribute('aria-pressed')=='false'
+  assert page.evaluate('callTestStarted')==0
   page.fill('#msg','Keep this separate Talk draft')
   page.click('#settings-open');page.click('#device-compute-toggle')
   page.locator('#advanced-providers > summary').click()
@@ -67,9 +73,16 @@ try:
   origin=page.evaluate('performance.timeOrigin')
   page.click('#moon-settings');page.check('#body-teach');page.click('#call-mic-numbers')
   wait('!!window.__zerefCall.freshAudioSummary()',20);page.click('#moon-settings')
-  # User explicitly taps Mic; final callback wakes the actual mouth, then sends.
-  page.click('#call-listen')
-  wait("document.getElementById('call-line').textContent.trim().length>0 && document.getElementById('call-state').textContent.includes('Your turn') && document.getElementById('call-draft').value===''")
+  # Explicit hands-free opt-in: actual native reply completes before second listening pass.
+  assert page.locator('#quick-call-study').get_attribute('aria-pressed')=='false'
+  assert page.locator('#call-hands-free').get_attribute('aria-pressed')=='false'
+  page.click('#call-hands-free')
+  wait("document.getElementById('call-line').textContent.trim().length>0 && callTestStarted===2 && document.getElementById('call-draft').value===''" )
+  assert page.locator('#call-hands-free').get_attribute('aria-pressed')=='true'
+  page.click('#call-hands-free')
+  assert page.locator('#call-hands-free').get_attribute('aria-pressed')=='false'
+  page.wait_for_timeout(850)
+  assert page.evaluate('callTestStarted')==2
   reply=page.locator('#call-line').text_content()
   spoken=page.evaluate('callTestSpoken.slice()')
   assert norm(''.join(spoken))==norm(reply),(spoken,reply)
@@ -81,7 +94,7 @@ try:
   assert 'Teacher answer' in page.locator('#call-teacher summary').text_content()
   assert len(teacher_posts)==1 and teacher_text not in ''.join(spoken),teacher_posts
   assert page.input_value('#msg')=='Keep this separate Talk draft'
-  assert page.evaluate('callTestStarted')==1
+  assert page.evaluate('callTestStarted')==2
   assert page.evaluate('window.__zerefDeviceRuntimeStatus().route')=='native'
   assert page.locator('#log .msg.him').count()>=1
   receipt=page.locator('#log .msg.him').first.locator('details.receipt-details:not(.zeref-teacher-coaching)').text_content()
@@ -106,6 +119,6 @@ try:
   talkReceipt=talk.locator('details.receipt-details:not(.zeref-teacher-coaching)').text_content()
   assert 'turnToVisibleMs ' in talkReceipt and 'contextPackMs ' in talkReceipt and 'durable matrix writes 1' in talkReceipt and page.evaluate('window.__zerefDeviceRuntimeStatus().route')=='native'
   assert page.evaluate('performance.timeOrigin')==origin
-  print('CALL_NATIVE_PROOF',json.dumps({'environment':'Chromium iPhone-sized; simulated recognition/synthesis callbacks and fake microphone; actual native graph','talkReply':talk.locator('.text').text_content(),'talkDurableWrites':1,'nativeReply':reply,'spokenSegments':spoken,'micGrounding':True,'durableWrite':1,'secondTurnTyped':True,'talkDraftPreserved':True,'refreshes':0,'physicalIPhone':False}),flush=True)
+  print('CALL_NATIVE_PROOF',json.dumps({'environment':'Chromium iPhone-sized; simulated recognition/synthesis callbacks and fake microphone; actual native graph','talkReply':talk.locator('.text').text_content(),'talkDurableWrites':1,'nativeReply':reply,'spokenSegments':spoken,'micGrounding':True,'durableWrite':1,'handsFreeRearmedOnce':True,'handsFreeStop':True,'quickStudyAndVoice':True,'secondTurnTyped':True,'talkDraftPreserved':True,'refreshes':0,'physicalIPhone':False}),flush=True)
   browser.close()
 finally:server.shutdown()

@@ -114,8 +114,31 @@
     finally{gardenBusy=false;}
   }
   let autonomousToggle=null,autonomousStatus=null,studyNotesToggle=null;
+  // One state, two surfaces: quick controls never start an inference or cloud call.
+  function setTeacherStudy(enabled){
+    try{localStorage.setItem(autonomyKey,enabled?'1':'0');}catch{}
+    clearTeacherStudyFeedback();
+    paintAutonomy();
+  }
+  function makeStudyQuick(id){
+    const b=document.createElement('button');b.type='button';b.id=id;b.className='chat-icon';
+    b.addEventListener('click',()=>setTeacherStudy(!teacherStudyEnabled()));
+    return b;
+  }
+  function mountQuickControls(){
+    if($('talk-quick-controls'))return;
+    const bar=document.createElement('div');bar.id='talk-quick-controls';bar.setAttribute('aria-label','Quick Talk controls');
+    const auto=document.createElement('button');auto.id='talk-hands-free';auto.type='button';auto.className='chat-icon';auto.textContent='Auto talk';auto.title='Open hands-free Call; browser dictation may use your device speech provider';auto.setAttribute('aria-label','Auto talk: open hands-free Call with browser microphone dictation');
+    const voice=document.createElement('button');voice.id='quick-talk-voice';voice.type='button';voice.className='chat-icon';
+    const teacher=document.createElement('button');teacher.type='button';teacher.className='chat-icon';teacher.textContent='Teacher';teacher.addEventListener('click',()=>$('mouth-teacher-settings')?.click());
+    bar.append(auto,makeStudyQuick('quick-talk-study'),voice,teacher);
+    $('brain')?.after(bar);paintAutonomy();
+  }
   function paintAutonomy(){
     if(autonomousToggle)autonomousToggle.checked=teacherStudyEnabled();
+    for(const id of ['quick-talk-study','quick-call-study']){
+      const b=$(id);if(b){const enabled=teacherStudyEnabled();b.setAttribute('aria-pressed',String(enabled));b.textContent='Study: '+(enabled?'on':'off');b.title='Bounded local study between turns; no shared weight training';}
+    }
     if(studyNotesToggle){studyNotesToggle.checked=studyNotesEnabled();studyNotesToggle.disabled=!teacherStudyEnabled();}
     if(autonomousStatus)autonomousStatus.textContent=teacherStudyEnabled()?'On · saved teacher lessons can inform bounded native study.':'Off · normal Talk learning and corrections continue.';
   }
@@ -141,11 +164,7 @@
       </div>
 `);
     autonomousToggle=$('autonomous-teacher-study');autonomousStatus=$('autonomous-teacher-status');
-    autonomousToggle.addEventListener('change',()=>{
-      try{localStorage.setItem(autonomyKey,autonomousToggle.checked?'1':'0');}catch{}
-      clearTeacherStudyFeedback();
-      paintAutonomy();
-    });
+    autonomousToggle.addEventListener('change',()=>setTeacherStudy(autonomousToggle.checked));
     studyNotesToggle=$('autonomous-study-notes');
     studyNotesToggle.addEventListener('change',()=>{
       try{localStorage.setItem(studyNotesKey,studyNotesToggle.checked?'1':'0');}catch{}
@@ -175,6 +194,7 @@
     });
     paintAutonomy();
   }
+  mountQuickControls();
   $('settings-open')?.addEventListener('click',mountAutonomy);
   $('tab-settings')?.addEventListener('click',mountAutonomy);
 
@@ -188,7 +208,7 @@
     if (now - lastLiveLearningStudyAt < 20000) return;
     clearTimeout(liveLearningStudyTimer);
     liveLearningStudyTimer = setTimeout(async () => {
-      if (window.__zerefPrivateDeletionActive || document.hidden || busy || loading || releasing || deviceStopPending || window.__zerefPeakBusy || !brain || msg.value.trim() || (plan.optionalTeacherStudy && (!teacherStudyEnabled() || plan.teacherFeedbackEpoch!==teacherFeedbackEpoch))) return;
+      if (window.__zerefPrivateDeletionActive || document.hidden || busy || loading || releasing || deviceStopPending || window.__zerefPeakBusy || window.__zerefCallInteractionBusy?.() || !brain || msg.value.trim() || (plan.optionalTeacherStudy && (!teacherStudyEnabled() || plan.teacherFeedbackEpoch!==teacherFeedbackEpoch))) return;
       if(plan.retention&&gardenBusy)return;
       // The same resident session writes one Hebbian state. Claim its turn
       // before the first await so Talk, helper loads, pressure and idle
@@ -374,7 +394,7 @@
   }
   let lastCloudTurnHint='';
   window.addEventListener('zeref-cloud-teacher-changed',()=>{clearTeacherStudyFeedback();lastCloudTurnHint='';void paintCloudTeacher();});
-  window.addEventListener('storage',e=>{if(e.key===autonomyKey)clearTeacherStudyFeedback();if(e.key==='zeref.turnTeacher.v1'||e.key==='zeref.providers.v1'||e.key==='zeref.providerKeys.v1'||e.key==='zeref.turnTeacherSensors.v1'){clearTeacherStudyFeedback();void paintCloudTeacher();}});
+  window.addEventListener('storage',e=>{if(e.key===autonomyKey){clearTeacherStudyFeedback();paintAutonomy();}if(e.key==='zeref.turnTeacher.v1'||e.key==='zeref.providers.v1'||e.key==='zeref.providerKeys.v1'||e.key==='zeref.turnTeacherSensors.v1'){clearTeacherStudyFeedback();void paintCloudTeacher();}});
   // Last selected native mouth remains unchanged; no model loads here.
   if(cloudTurnConfigured())void paintCloudTeacher();
   async function collectCloudTeacher(text,turnOptions) {
@@ -3187,6 +3207,39 @@
     var callUi = null, callLoadPromise = null, speakTimer = null, speakingNow = false;
     let speechEpoch=0, speechWatchdog=null, callVoiceOn=true, callLastReply='', callReplyCount=0, callTurnBusy=false, callEpoch=0, callOwnLoad=false;
     const CALL_DRAFT_KEY='zeref-call-draft-v1';
+    let handsFree=false, handsFreeTimer=null, handsFreeExpiry=null, handsFreeTurns=0;
+    window.__zerefCallInteractionBusy=()=>callOpen&&(handsFree||listening||callTurnBusy||speakingNow);
+    function paintHandsFree(){
+      const b=$('call-hands-free');if(b){b.textContent=handsFree?'Auto talk: on':'Auto talk: off';b.setAttribute('aria-pressed',String(handsFree));b.disabled=!SR||!('speechSynthesis' in window);}
+    }
+    function stopHandsFree(){
+      handsFree=false;clearTimeout(handsFreeTimer);handsFreeTimer=null;clearTimeout(handsFreeExpiry);handsFreeExpiry=null;paintHandsFree();
+    }
+    function rearmHandsFree(attempt=0){
+      if(!handsFree||!callOpen)return;
+      clearTimeout(handsFreeTimer);const epoch=callEpoch;
+      handsFreeTimer=setTimeout(()=>{
+        handsFreeTimer=null;
+        if(!handsFree||!callOpen||epoch!==callEpoch)return;
+        if(document.hidden||window.__zerefPrivateDeletionActive||!callVoiceOn||deviceStopPending||listening||speakingNow||window.speechSynthesis?.speaking){stopHandsFree();setCallState('Auto talk paused. Tap Auto talk when ready.','');return;}
+        // The native turn may still be saving its single durable receipt after
+        // speech ends. Wait, bounded, rather than starting another turn or losing the draft.
+        if(busy||loading||releasing||callTurnBusy||window.__zerefPeakBusy){
+          if(attempt<8){rearmHandsFree(attempt+1);return;}
+          stopHandsFree();setCallState('Auto talk paused while Zeref finishes. Tap Auto talk when ready.','');return;
+        }
+        if(callDraft()?.value.trim()){stopHandsFree();setCallState('Auto talk paused. Your draft is saved.','');return;}
+        if(handsFreeTurns>=12){stopHandsFree();setCallState('Auto talk session complete. Tap Auto talk to continue.','');return;}
+        startListening(true);
+      },650);
+    }
+    function toggleHandsFree(){
+      if(handsFree){stopHandsFree();stopListening();setCallState('Auto talk off. Tap Mic or type.','');return;}
+      if(!callOpen||document.hidden||!SR||!('speechSynthesis' in window)||busy||loading||releasing||deviceStopPending||callTurnBusy||window.__zerefPeakBusy||listening||speakingNow||window.speechSynthesis?.speaking||callDraft()?.value.trim()){setCallState('Auto talk needs an idle Call and empty draft. Mic or type still works.','');return;}
+      handsFree=true;handsFreeTurns=0;callVoiceOn=true;paintHandsFree();paintCallControls();
+      handsFreeExpiry=setTimeout(()=>{stopHandsFree();stopListening();setCallState('Auto talk session complete. Tap Auto talk to continue.','');},600000);
+      startListening(true);
+    }
     function callDraft(){return $('call-draft');}
     function saveCallDraft(text){try{sessionStorage.setItem(CALL_DRAFT_KEY,text);}catch{}}
     function paintCallControls(){
@@ -3206,10 +3259,13 @@
       const replay=document.createElement('button');replay.id='call-replay';replay.type='button';replay.textContent='Speak last reply';
       const device=document.createElement('button');device.id='call-device-settings';device.type='button';device.textContent='Device settings';
       voiceControls.append(on,replay,device);screen.append(voiceControls);
-      input.addEventListener('input',()=>{saveCallDraft(input.value);paintCallControls();});
+      const quick=document.createElement('div');quick.id='call-quick-controls';quick.setAttribute('aria-label','Quick Call controls');
+      const auto=document.createElement('button');auto.id='call-hands-free';auto.type='button';auto.className='chat-icon';auto.title='Opt-in hands-free Call: listens after each spoken reply; stops on errors, hide or after 12 turns / 10 minutes';
+      auto.addEventListener('click',toggleHandsFree);quick.append(auto,makeStudyQuick('quick-call-study'));screen.insertBefore(quick,box);paintHandsFree();paintAutonomy();
+      input.addEventListener('input',event=>{if(event.isTrusted&&handsFree){stopHandsFree();stopListening();}saveCallDraft(input.value);paintCallControls();});
       input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();void submitCall();}});
       sendCall.addEventListener('click',()=>void submitCall());
-      on.addEventListener('click',()=>{callVoiceOn=!callVoiceOn;if(!callVoiceOn){stopSpeakingNow();callUi?.dispatch('stop_speaking','Voice muted. Your turn.');}paintCallControls();});
+      on.addEventListener('click',()=>{callVoiceOn=!callVoiceOn;if(!callVoiceOn){stopHandsFree();stopListening();stopSpeakingNow();callUi?.dispatch('stop_speaking','Voice muted. Your turn.');}paintCallControls();});
       replay.addEventListener('click',()=>{if(callLastReply){callVoiceOn=true;paintCallControls();speak(callLastReply,callUi?.prosodyFor(callLastReply));}});
       device.addEventListener('click',()=>$('settings-open')?.click());
       paintCallControls();
@@ -3238,8 +3294,8 @@
         rememberVisit();dismissStarters();
         await talk(text,false,{callTurn:true,callEpoch:epoch,turnId:crypto.randomUUID?.()||String(Date.now())});
         if(callReplyCount>before){if(d.value.trim()===text){d.value='';saveCallDraft('');}}
-        else if(callOpen&&epoch===callEpoch){callUi?.dispatch('error');setCallState('No native reply arrived. Your message is still here; tap Send to retry.','');}
-      }catch(err){if(callOpen&&epoch===callEpoch){callUi?.dispatch('error');setCallState('Could not answer: '+(err?.message||'native mouth unavailable')+'. Your message is saved here. Check Device settings, then try again.','');}}
+        else if(callOpen&&epoch===callEpoch){stopHandsFree();callUi?.dispatch('error');setCallState('No native reply arrived. Your message is still here; tap Send to retry.','');}
+      }catch(err){if(callOpen&&epoch===callEpoch){stopHandsFree();callUi?.dispatch('error');setCallState('Could not answer: '+(err?.message||'native mouth unavailable')+'. Your message is saved here. Check Device settings, then try again.','');}}
       finally{callOwnLoad=false;callTurnBusy=false;paintCallControls();}
     }
     function loadCallUi() {
@@ -3310,6 +3366,7 @@
       if ('speechSynthesis' in window) speechSynthesis.cancel();
     }
     function bargeIn() {
+      stopHandsFree();stopListening();
       var wasSpeaking = speakingNow || ('speechSynthesis' in window && speechSynthesis.speaking);
       stopSpeakingNow();
       if (callUi) callUi.dispatch('barge_in', 'Interrupted. Tap Listen and talk, she stopped.');
@@ -3325,6 +3382,7 @@
     }
     function paintVoice() {
       if (toggle) { toggle.textContent = 'Speak her replies: ' + (voice.on ? 'on' : 'off'); toggle.setAttribute('aria-pressed', String(voice.on)); }
+      const quick=$('quick-talk-voice');if(quick){quick.disabled=!('speechSynthesis' in window);quick.textContent='Voice: '+(voice.on?'on':'off');quick.setAttribute('aria-pressed',String(voice.on));}
       if (rate) rate.value = String(voice.rate);
       if (pitch) pitch.value = String(voice.pitch);
       if (statusNode) statusNode.textContent = !('speechSynthesis' in window)
@@ -3361,8 +3419,9 @@
           if (!speakingNow||epoch!==speechEpoch) return;
           if (index >= segments.length) {
             speakingNow = false;
-            if (callUi) callUi.dispatch('speech_end', 'Your turn. Tap Listen to talk again.');
-            else if (callOpen) setCallState('Listening is off. Tap Listen to talk again.', '');
+            if(handsFree)rearmHandsFree();
+            if (callUi) callUi.dispatch('speech_end', handsFree?'Auto talk: listening again shortly.':'Your turn. Tap Listen to talk again.');
+            else if (callOpen) setCallState(handsFree?'Auto talk: listening again shortly.':'Listening is off. Tap Listen to talk again.', '');
             return;
           }
           var seg = segments[index]; index += 1;
@@ -3379,14 +3438,14 @@
           u.onpause=()=>{if(current()&&voicing){voicing.paused=performance.now();releaseJaw();}};
           u.onresume=()=>{if(current()&&voicing?.paused){voicing.at+=performance.now()-voicing.paused;voicing.paused=0;moveJaw(performance.now());}};
           u.onstart = function () { if(!current())return;startJaw(u,seg.phrase); if (callOpen) setCallState('Speaking, device voice (borrowed mouth). Zeref wrote these words.', 'speaking'); };
-          const fail=()=>{if(!current())return;finished=true;stopSpeakingNow();if(callOpen){callUi?.dispatch('error');setCallState('Device speech could not play. Her caption is intact; use Speak last reply in Call settings.','');}};
+          const fail=()=>{if(!current())return;finished=true;stopHandsFree();stopSpeakingNow();if(callOpen){callUi?.dispatch('error');setCallState('Device speech could not play. Her caption is intact; use Speak last reply in Call settings.','');}};
           u.onend = function () { if(!current())return;finished=true;quietJaw();clearTimeout(speechWatchdog);speechWatchdog=null;speakTimer=setTimeout(nextSegment,seg.pauseAfterMs||0); };
           u.onerror = fail;
           speechWatchdog=setTimeout(fail,Math.max(12000,seg.phrase.length*200));
           speechSynthesis.speak(u);
         };
         nextSegment();
-      } catch (e) { stopSpeakingNow(); if (callOpen){callUi?.dispatch('error');setCallState('Device speech could not start. Her caption is intact; use Speak last reply in Call settings.','');} if (statusNode) statusNode.textContent = 'Device speech could not start here. Her written reply is still in Talk.'; }
+      } catch (e) { stopHandsFree();stopSpeakingNow(); if (callOpen){callUi?.dispatch('error');setCallState('Device speech could not start. Her caption is intact; use Speak last reply in Call settings.','');} if (statusNode) statusNode.textContent = 'Device speech could not start here. Her written reply is still in Talk.'; }
     }
     window.addEventListener('zeref-call-teacher',function(e){
       if(!callOpen||document.hidden||window.__zerefPrivateDeletionActive||e.detail?.callEpoch!==callEpoch)return;
@@ -3405,6 +3464,7 @@
       if(callOpen&&(!callVoiceOn||!('speechSynthesis' in window))){callUi?.dispatch('reply_text');setCallState(callVoiceOn?'She replied in writing. Device speech is unavailable.':'She replied in writing. Call voice is muted.','');}
       speak(text, params);
     });
+    $('quick-talk-voice')?.addEventListener('click',()=>toggle?.click());
     if (toggle) toggle.addEventListener('click', function () {
       voice.on = !voice.on; save(); paintVoice();
       if (!voice.on) stopSpeakingNow();
@@ -3430,7 +3490,8 @@
         try { previous.onstart=null;previous.onresult = null; previous.onend = null; previous.onerror = null; if (previous.abort) previous.abort(); else previous.stop(); } catch (e) { /* already stopped */ }
       }
     }
-    function startListening() {
+    function startListening(fromAuto=false) {
+      if(fromAuto!==true)stopHandsFree();
       if(callOpen&&callTurnBusy){setCallState('She is working on your last message. Please wait.','thinking');return;}
       if (!SR) { micFeedback('Browser dictation unavailable. Use your keyboard microphone, or type. Audio number sensing is separate in Permissions.');(callOpen?callDraft():msg)?.focus();return; }
       if (listening) { stopListening(); micFeedback('Listening stopped. Any recognized draft stays in the box.');if (callUi&&callOpen) callUi.dispatch('stop_listening', 'Listening stopped.');return; }
@@ -3447,7 +3508,7 @@
           if(callUi&&callOpen)callUi.dispatch('listen','Dictation started. Speak now.');
           var mic=$('mic');if(mic)mic.textContent='Stop';
           var listen=$('call-listen');if(listen)listen.textContent='Stop listening';
-          micFeedback('Dictation listening. Speak now. Audio measurements require a separate active senses feed.','listening');
+          micFeedback((handsFree?'Auto talk on. ':'')+'Dictation listening. Speak now. Audio measurements require a separate active senses feed.','listening');
         };
         recognition.onresult = function (e) {
           if (!listening || recognition !== thisRecognition) return;
@@ -3458,8 +3519,8 @@
           var userLine = $('call-user-line'); if (userLine) userLine.textContent = text;
           if (e.results[e.results.length - 1].isFinal) {
             stopListening();
-            if(!text.trim()){micFeedback('Nothing recognized. Tap Mic to try again.');return;}
-            if(fromCall){if(callOpen)void submitCall();return;}
+            if(!text.trim()){stopHandsFree();micFeedback('Nothing recognized. Tap Mic to try again.');return;}
+            if(fromCall){if(handsFree)handsFreeTurns++;if(callOpen)void submitCall();return;}
             if(draft.trim()||busy||loading||releasing||deviceStopPending||window.__zerefPeakBusy||(!brain&&!guestMouth())){
               micFeedback('Speech recognized. Your draft is saved in the box; send when ready.');return;
             }
@@ -3472,20 +3533,20 @@
         recognition.onerror = function (e) {
           if (recognition !== thisRecognition) return;
           const reason=e?.error||'unavailable';
-          stopListening();
+          stopHandsFree();stopListening();
           const hints={'not-allowed':'Allow microphone and speech recognition in iOS Settings, then tap Mic again.','service-not-allowed':'Your browser speech service was denied. Check iOS speech recognition settings.','audio-capture':'No microphone could be opened. Check device microphone access.','no-speech':'No speech was recognized. Tap Mic and try again.','network':'Speech service could not connect; use keyboard dictation or type.'};
           micFeedback('Mic stopped: '+reason+'. '+(hints[reason]||'Try again or type.')+' Nothing was sent.');
         };
         recognition.onend = function () {
-          if (recognition === thisRecognition && listening){stopListening();micFeedback('Dictation ended without a final message. Your draft is still in the box. Tap Mic to try again.');}
+          if (recognition === thisRecognition && listening){stopHandsFree();stopListening();micFeedback('Dictation ended without a final message. Your draft is still in the box. Tap Mic to try again.');}
         };
         listening = true;
         var mic = $('mic'); if (mic) {mic.setAttribute('aria-pressed','true');mic.textContent='Wait';}
         var listen = $('call-listen'); if (listen) { listen.setAttribute('aria-pressed','true'); listen.textContent='Cancel'; }
         micFeedback('Starting dictation…','');
-        micStartTimer=setTimeout(()=>{if(recognition===thisRecognition&&listening){stopListening();micFeedback('Dictation did not start. Check microphone and speech permissions, or use keyboard dictation.');}},10000);
+        micStartTimer=setTimeout(()=>{if(recognition===thisRecognition&&listening){stopHandsFree();stopListening();micFeedback('Dictation did not start. Check microphone and speech permissions, or use keyboard dictation.');}},10000);
         recognition.start();
-      } catch (e) { stopListening(); micFeedback('Mic could not start. Check microphone and speech permissions or use keyboard dictation.'); }
+      } catch (e) { stopHandsFree();stopListening(); micFeedback('Mic could not start. Check microphone and speech permissions or use keyboard dictation.'); }
     }
     var micBtn = $('mic'); if (micBtn) micBtn.addEventListener('click', startListening);
     var listenBtn = $('call-listen'); if (listenBtn) listenBtn.addEventListener('click', startListening);
@@ -3511,7 +3572,7 @@
     window.__zerefStopCallMedia = kind => {
       if (kind === 'camera' || kind === 'all') stopCamera();
       if (kind === 'microphone' || kind === 'all') {
-        stopListening(); callUi?.stopMicNumbers?.('Turned off in Permissions.');
+        stopHandsFree();stopListening(); callUi?.stopMicNumbers?.('Turned off in Permissions.');
       }
     };
     window.addEventListener('pagehide', () => window.__zerefStopCallMedia('all'));
@@ -3566,7 +3627,7 @@
       callOpen = true; callEpoch++;ensureCallTeacher();clearCallTeacher();screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
-        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3-clue1-trail4-span5-star6-river7-intent1-pinwire1').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>voicing&&!voicing.paused?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
+        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3-clue1-trail4-span5-star6-river7-intent1-pinwire1-quick1').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>voicing&&!voicing.paused?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
       }).catch(()=>{if(callOpen)setCallState('Movement unavailable. Call controls still work.','');});
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
@@ -3578,12 +3639,15 @@
     });
     if (endBtn && screen) endBtn.addEventListener('click', function () {
       window.__zerefCallBody?.close();
-      callOpen = false;callEpoch++;clearCallTeacher();if(callOwnLoad)brainLoadAbort?.abort();stopListening(); stopCamera(); stopSpeakingNow();
+      stopHandsFree();callOpen = false;callEpoch++;clearCallTeacher();if(callOwnLoad)brainLoadAbort?.abort();stopListening(); stopCamera(); stopSpeakingNow();
       if (callUi) callUi.end();
       screen.hidden = true;
       var p = $('chat-presence'); if (p) p.textContent = 'Growing · her own words';
       msg.focus();
     });
+    $('talk-hands-free')?.addEventListener('click',()=>{if(!callOpen)openBtn?.click();if(callOpen)toggleHandsFree();});
+    // A manual interrupt or stop never silently re-arms the microphone.
+    $('voice-stop')?.addEventListener('click',()=>{stopHandsFree();stopListening();});
     paintVoice();
   })();
 })();

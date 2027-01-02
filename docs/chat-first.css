@@ -79,3 +79,10 @@
 @media(max-width:360px){.galaxy-main .chat-top .chat-head{gap:6px;padding-inline:8px}.galaxy-main .chat-top h1{font-size:19px}.galaxy-main .chat-top #chat-status{font-size:11px}.galaxy-main .top-action{flex-basis:40px;width:40px}.galaxy-main #panel-talk .msg{max-width:94%}}
 
 .galaxy-main #habit-permissions{font-size:clamp(9px,2.6vw,11px);white-space:nowrap}
+
+/* Lightweight quick actions share existing state, no eager model or helper. */
+#talk-quick-controls,#call-quick-controls{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;flex:none;padding:4px 0}
+#talk-quick-controls .chat-icon,#call-quick-controls .chat-icon{min-height:44px;padding:6px 10px;font:650 12px/1.2 system-ui;white-space:nowrap}
+#talk-quick-controls [aria-pressed="true"],#call-quick-controls [aria-pressed="true"]{color:#0b302e;background:#a3f1da;border-color:#a3f1da}
+#talk-quick-controls .chat-icon:focus-visible,#call-quick-controls .chat-icon:focus-visible{outline:2px solid #ffd68e;outline-offset:2px}
+#call-quick-controls{position:relative;pointer-events:auto}
