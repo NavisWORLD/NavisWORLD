@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "9b323a4fc450efd8f484c5420ad88e8179a2efe52d5cd1af4ced9204fefe9750",
+ "checkpoint_sha256": "ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
