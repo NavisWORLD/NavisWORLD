@@ -1,6 +1,13 @@
 // Cory Shane Davis • CST. Pure SIMULATED island coordinates, no device capabilities.
+import { drift, senseRiver, channel } from './river.mjs';
 import { observeStars, collect, constellation } from './starfall.mjs';
-import { advance, stones, outcome, bodyBias, grounding } from '../zeref-brain/body.mjs?v=trail4-span5-star6';
+import {
+  advance,
+  stones,
+  outcome,
+  bodyBias,
+  grounding,
+} from '../zeref-brain/body.mjs?v=trail4-span5-star6-river7';
 import { surface, detour } from './trails.mjs';
 export const places = [
   { name: 'Luna Meadow', origin: [0, 0, 0], grass: 0x477283, leaf: 0xea80b4, light: 0xffc18b },
@@ -68,6 +75,7 @@ export function createSpace(saved) {
     flight: null,
     bridge: null,
     clock: 0,
+    river: channel(memory.at),
     skyAge: 0,
     burst: -100,
     rain: 0,
@@ -202,6 +210,10 @@ export function step(w, prev, input) {
       w.dirty = true;
     }
   }
+  if (input.event?.kind === 'river' && !w.flight && !b && !prev.z) {
+    prev = { ...prev, target: null, remaining: 0, request: null };
+  }
+  const shoal = drift(w, prev, input.event);
   const pending = w.request !== null && !input.phase && prev.energy > 0.12 && !prev.z;
   const launch =
     w.spring && !w.flight && !input.event && !input.phase && !prev.z && prev.target?.kind !== 'tap';
@@ -213,7 +225,9 @@ export function step(w, prev, input) {
     routeGoal: b ? (onDeck ? { x: b.returning ? 0 : 1, y: 0.5 } : b.start) : null,
     routeScale: onDeck ? size / b.length : 1,
     onDeck,
-    starlight: stars.ready ? stars.point : null,
+    shoal: stars.ready && !shoal?.guide ? null : shoal,
+    wake: w.river.pressure,
+    starlight: stars.ready && !shoal?.guide ? stars.point : null,
     starRun: stars.stage >= 2,
     crown: stars.stage === 3,
     ground: onDeck ? (x) => ({ x: clamp(x), y: 0.5 }) : (x, y) => resolve(id, x, y),
@@ -329,6 +343,7 @@ export function step(w, prev, input) {
     w.cooldown = w.clock + 18;
   }
   if (floor === 'brook' && w.floor !== 'brook') s.novelty = 1;
+  senseRiver(w, s, prev, floor);
   w.floor = floor;
   return s;
 }
@@ -339,6 +354,12 @@ export function describe(w, s) {
   const pos = locate(w, s);
   o.world = {
     place: places[m.at].name,
+    stream: {
+      speedMps: round(w.river.current * size),
+      pressure: round(w.river.pressure),
+      splash: round(w.river.contact),
+      following: s.goal?.kind === 'shoal',
+    },
     stars: constellation(m).count,
     evolution: constellation(m).name,
     surface: w.floor ?? surface(s.x, s.y),
@@ -361,6 +382,8 @@ export function describe(w, s) {
   };
   const bias = clamp(
     bodyBias(o) +
+      0.019 * w.river.contact +
+      0.008 * w.river.pressure +
       (s.contact === 'starlight' ? 0.05 : 0) +
       (w.floor === 'brook' ? 0.016 : w.floor === 'spring' ? 0.025 : 0) +
       0.022 * (2 * w.light - 1) -
@@ -377,6 +400,7 @@ export function describe(w, s) {
       grounding(o) +
       ' SIMULATED ' +
       o.world.place +
+      (w.river.contact ? ' splashing in the brook' : s.goal?.kind === 'shoal' ? ' tracking river fish' : '') +
       (s.contact === 'starlight' ? ' found a fallen star' : '') +
       (o.world.to ? (w.bridge ? ' via the moonbridge to ' : ' flying to ') + o.world.to : '') +
       '.',

@@ -1,6 +1,6 @@
 // Perspective cut-paper terrain. The DOM and the optional weather canvas share one Call clock.
-import { bridgeView } from './moonbridge.mjs?v=star6';
-import { art } from './landscape.mjs?v=star6';
+import { bridgeView } from './moonbridge.mjs?v=star6-river7';
+import { art } from './landscape.mjs?v=star6-river7';
 import { spring, surface } from './trails.mjs';
 const clip = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export function lens(follow, pan, zoom, base, actor) {
@@ -21,6 +21,9 @@ export function lens(follow, pan, zoom, base, actor) {
     return { x: clip(0.5 + follow + ((u - cx) * (1 - 0.5 * z) - skew * z) / sx), y: clip(0.5 + z) };
   }
   // x = px/300 - .55 and y = py/300 - .30 on a 630 x 570 texture.
+  // Apply the screen-space centre outside the projective transform. WebKit
+  // software compositing can flatten matrix3d to its affine coefficients.
+  // Centered coefficients keep ground scale intact on that path too.
   function matrix(w, h) {
     return (
       'matrix3d(' +
@@ -29,23 +32,23 @@ export function lens(follow, pan, zoom, base, actor) {
         0,
         0,
         0,
-        (w * (skew - 0.5 * cx)) / 300,
-        (h * (sy - 0.5 * base)) / 300,
+        (w * skew) / 300,
+        (h * sy) / 300,
         0,
         -0.5 / 300,
         0,
         0,
         1,
         0,
-        w * (1.4 * cx - sx * (1.05 + follow) - 0.8 * skew),
-        h * (1.4 * base - 0.8 * sy),
+        w * (-sx * (1.05 + follow) - 0.8 * skew),
+        -h * 0.8 * sy,
         0,
         1.4,
       ].join(',') +
       ')'
     );
   }
-  return { project, pick, matrix };
+  return { project, pick, matrix, cx };
 }
 // Phase is measured in complete strides. Never restart it when decisions change.
 export function stride(phase, distance) {
@@ -76,7 +79,9 @@ export function field(scene) {
     cap = node('spring'),
     nest = node('nest'),
     flash = node('flash'),
-    falls = node('falls');
+    falls = node('falls'),
+    rays = node('rays');
+  const petals = Array.from({ length: 7 }, () => node('petal'));
   const tracks = Array.from({ length: 10 }, () => node('track')),
     motes = Array.from({ length: 12 }, () => node('mote'));
   const moths = Array.from({ length: 3 }, () => node('moth'));
@@ -208,8 +213,45 @@ export function field(scene) {
     const back = `translate(${-shift * 17}%,${(base - 0.54) * 93 + glide * 14}%)`;
     trees.style.transform = back;
     falls.style.transform = back;
+    rays.style.opacity = still ? 0 : 0.17 + 0.15 * day + 0.043 * Math.sin(tide * 0.71);
+    rays.style.transform =
+      'translateX(' +
+      (-9 * shift + 6 * Math.sin(tide * 0.38)) +
+      '%) skewX(' +
+      (-24 + 4 * Math.sin(tide * 0.25)) +
+      'deg)';
+    petals.forEach((node, i) => {
+      node.hidden = still || !!deck || (!extra && i >= 4);
+      if (node.hidden) return;
+      const f = (tide * (0.083 + 0.011 * i) + i * 0.618) % 1;
+      const x =
+        (0.5 +
+          0.45 * Math.cos(i * 17) +
+          0.116 * Math.sin(f * 12 + i) -
+          shift * 0.18 +
+          0.18 * (world?.wind ?? 0) * f) *
+        w;
+      const y = (0.18 + 0.58 * f) * h;
+      node.style.transform =
+        'translate(' +
+        x +
+        'px,' +
+        y +
+        'px) rotate(' +
+        (i * 26 + tide * 90) +
+        'deg) scale(' +
+        (0.55 + 0.7 * f) +
+        ',' +
+        (0.55 + 0.41 * Math.sin(tide * 4 + i)) +
+        ')';
+      node.style.opacity = 0.84 * Math.sin(Math.PI * f);
+    });
     near.style.transform = `translate(${-shift * 31}%,${(base - 0.54) * 92 + glide * 49}%)`;
-    if (!deck) bed.style.transform = cam.matrix(w, h);
+    if (!deck) {
+      bed.style.left = cam.cx * 100 + '%';
+      bed.style.top = base * 100 + '%';
+      bed.style.transform = cam.matrix(w, h);
+    }
     sun.style.opacity = (world?.light ?? 0.4) * 0.55;
     flash.style.opacity = glide ** 5;
     falls.style.backgroundPosition = '0 ' + ((t * 87) % 80) + 'px';
