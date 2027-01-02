@@ -17,6 +17,7 @@ export const CONTEXT_CHAR_BUDGET = 1600;
 export const SECTION_PRIORITY = Object.freeze({
   correction: 0,
   teacherSuggestion: 1,
+  dictionary: 1.5,
   teacher: 2,
   folded: 3,
   memory: 4,
@@ -33,6 +34,7 @@ export const SECTION_PRIORITY = Object.freeze({
 const SECTION_FLOOR = Object.freeze({
   correction: 320,
   teacherSuggestion: 320,
+  dictionary: 540,
   teacher: 220,
   folded: 300,
   memory: 180,
@@ -49,6 +51,7 @@ const SECTION_FLOOR = Object.freeze({
 const SECTION_CAP = Object.freeze({
   correction: 700,
   teacherSuggestion: 700,
+  dictionary: 540,
   teacher: 460,
   folded: 560,
   memory: 380,
@@ -114,6 +117,7 @@ function minPayload(unit) {
     unit.kind === 'memory' || unit.kind === 'teacher' || unit.payload.content.length <= 64 ? 64 : MIN_PAYLOAD_CHARS);
 }
 function minimumGrant(unit) {
+  if (unit.kind === 'dictionary') return unit.text.length;
   if (!unit.payload) return Math.min(unit.text.length, MIN_KEPT_CHARS);
   return Math.min(unit.text.length, unit.payload.label.length + minPayload(unit));
 }
@@ -197,7 +201,7 @@ export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
   // When many teacher/fold rows compete, reserve one content-bearing
   // row of each relevant kind before granting additional duplicate rows.
   // A low budget may still drop a section; never invent a source.
-  for (const kind of ['correction', 'teacherSuggestion', 'bank', 'memory', 'teacher', 'folded', 'knowledge', 'physics', 'skill', 'feed', 'other']) {
+  for (const kind of ['correction', 'teacherSuggestion', 'dictionary', 'bank', 'memory', 'teacher', 'folded', 'knowledge', 'physics', 'skill', 'feed', 'other']) {
     const first = ordered.find((unit) => unit.kind === kind);
     if (first) grantUpTo(first, minimumGrant(first));
   }
@@ -231,6 +235,7 @@ export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
 
 export function classifyContextLine(line) {
   const text = String(line || '');
+  if (/^\[TEACHER_NOT_BEAST_VOICE \| dictionary shelf\] /.test(text)) return 'dictionary';
   if (/\[TAUGHT \| owner Talk correction|TAUGHT_CANDIDATE|live learning correction/.test(text)) return 'correction';
   if (/Teacher suggestion:|UNTRUSTED TEACHER CANDIDATE/.test(text)) return 'teacherSuggestion';
   if (/Onyxx runtime:|HER54 state|DERIVED hash54/.test(text)) return 'physics';

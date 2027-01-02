@@ -1,4 +1,4 @@
-import { allocateContextText } from './context-budget.mjs?v=payload1';
+import { allocateContextText } from './context-budget.mjs?v=payload1-dictionary2';
 import { focusTalkQuery,isDefinitionQuery } from './talk-intent.mjs?v=focus1';
 // Approved, provenance-labelled context for Zeref's local browser brain.
 // The neural checkpoint still advances only through the reviewed pin-promotion path.

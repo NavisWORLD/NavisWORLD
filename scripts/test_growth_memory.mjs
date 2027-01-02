@@ -53,12 +53,63 @@ async function fetcher(url) {
   calls.push(url.pathname.split('/').at(-1));
   return new Response(readFileSync(url));
 }
-const fact = await exactLesson('What does caterpillar mean?',{fetcher});
-assert.deepEqual(calls,['index.json','c.json']);
-assert.equal(fact.definition,'The larva of a butterfly or moth.');
-assert.match(fact.example,/caterpillar/);
+const fact = await exactLesson('What does adapt mean?',{fetcher});
+assert.deepEqual(calls,['index.json','a.json','a-000.json']);
+assert.equal(fact.definition,'To make suitable; to make to correspond; to fit or suit.');
+assert.match(fact.example,/adapt/);
 assert.match(fact.context,/TEACHER_NOT_BEAST_VOICE/);
-assert.equal((await exactLesson('Use caterpillar in a sentence.',{fetcher})).rowHash,fact.rowHash);
-assert.equal(await exactLesson('Define caterpillar',{evaluation:true,fetcher:()=>assert.fail()}),null);
+assert.equal((await exactLesson('Use adapt in a sentence.',{fetcher})).rowHash,fact.rowHash);
+assert.equal(await exactLesson('Define adapt',{evaluation:true,fetcher:()=>assert.fail()}),null);
 assert.equal(await exactLesson('Define friend',{fetcher}),null);
-await assert.rejects(exactLesson('Define caterpillar',{fetcher:async()=>new Response('{}')}),/SHA mismatch/);
+// A newly sealed probe must not be reintroduced by a stale dictionary.
+assert.equal(await exactLesson('Define caterpillar',{fetcher}),null);
+await assert.rejects(exactLesson('Define adapt',{fetcher:async()=>new Response('{}')}),/SHA mismatch/);
+const splitCalls=[];
+const splitFetch=async url=>{splitCalls.push(url.pathname.split('/').at(-1));return new Response(readFileSync(url));};
+assert.equal((await exactLesson('Define anode',{fetcher:splitFetch})).word,'anode');
+assert.deepEqual(splitCalls,['index.json','a.json','a-002.json']);
+await assert.rejects(exactLesson('Define adapt',{fetcher:async u=>u.pathname.endsWith('a-000.json')?new Response('{}'):fetcher(u)}),/SHA mismatch/);
+const index = JSON.parse(readFileSync(new URL('../docs/zeref-brain/lexicon/index.json',import.meta.url)));
+const loadShard=async(file,meta)=>{
+  const bytes=readFileSync(new URL('../docs/zeref-brain/lexicon/'+file,import.meta.url));
+  assert.equal(bytes.length,meta.bytes);
+  assert.ok(bytes.length<=65536);
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  assert.equal(hash,meta.sha256);
+  return JSON.parse(bytes);
+};
+let count=0;const words=new Set();
+for(const [letter,meta] of Object.entries(index.letters)){
+  let data=await loadShard(letter+'.json',meta);
+  const parts=meta.split?data.parts:[{file:letter+'.json',...meta}];
+  let letterCount=0,last='';
+  for(const part of parts){
+    const entries=meta.split?await loadShard(part.file,part):data;
+    const keys=Object.keys(entries);
+    if(meta.split){
+      assert.equal(keys[0],part.first);assert.equal(keys.at(-1),part.last);
+      assert.ok(part.first>last);last=part.last;
+    }
+    assert.equal(keys.length,part.rows);
+    for(const word of keys){assert.equal(word[0],letter);assert.ok(!words.has(word));words.add(word);}
+    letterCount+=keys.length;
+  }
+  assert.equal(letterCount,meta.rows);count+=letterCount;
+}
+assert.equal(count,index.rows);
+console.log('DICTIONARY_SHARD_PASS',JSON.stringify({rows:count,excluded:index.excluded,splitLetters:Object.entries(index.letters).filter(([,v])=>v.split).length,maxRequests:3,evaluationFetches:0}));
+
+const {allocateContextText}=await import('../docs/zeref-brain/context-budget.mjs');
+const {planAutonomousStudy}=await import('../docs/zeref-brain/live-learning.mjs');
+const dictionaryStudy=planAutonomousStudy({dictionaryWord:fact.word});
+assert.match(dictionaryStudy.prompt,/Dictionary word to use correctly: adapt/);
+const teacher='TEACHER_NOT_BEAST_VOICE. UNTRUSTED TEACHER CANDIDATE behind glass.\nTeacher suggestion: Adapt means adjust to a new use.';
+const both=allocateContextText([teacher,fact.context].join('\n\n'),1600);
+assert.equal(both.kept.find(x=>x.kind==='dictionary').allocatedText,fact.context);
+assert.ok(both.kept.some(x=>x.kind==='teacherSuggestion'));
+const tight=allocateContextText(fact.context,20);
+assert.equal(tight.kept.length,0);
+const chatCode=readFileSync(new URL('../docs/chat.js',import.meta.url),'utf8');
+assert.match(chatCode,/dictionaryWord: dictionaryLesson\?\.word/);
+assert.match(chatCode,/plan\.dictionaryContext\|\|'',plan\.teacherContext/);
+assert.match(chatCode,/dictionaryPromptKept:!!plan\.dictionaryContext/);
