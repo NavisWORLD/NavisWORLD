@@ -1955,7 +1955,7 @@
       }
       if (/\b(?:define |what does |meaning of |use |what is (?:a|an) |look up )/i.test(text)) {
         try {
-          const { exactLesson } = await import('./zeref-brain/talk-dictionary.mjs?v=dictionary2-25328b9f8a4690d2-whole1-1c7a76dd368b3cc8');
+          const { exactLesson } = await import('./zeref-brain/talk-dictionary.mjs?v=dictionary2-d6b25f40b719ede9-whole1-1c7a76dd368b3cc8');
           const lesson = await exactLesson(text, { evaluation:new URLSearchParams(location.search).has('evaluation'), onlineLookup:readUI('zeref-live-dictionary')==='1' });
           if (lesson) {
             dictionaryLesson = lesson;
