@@ -1,7 +1,7 @@
 {
   "scope": "actual dedicated native worker in hosted Chromium viewport 390x844; not physical Safari",
   "workerRevision": "56c274a454994f37aaabaf70cecb517b284650d6",
-  "checkpoint": "860bfe45c6527cfd56eaaefeb31eb37d2a24a1c604ca4d69258632201c51b4b3",
+  "checkpoint": "ceba4735766d5fdca48dbb7101e44b0c66d5b8f6138886ee2484bffbc7250640",
   "results": [
     {
       "seed": 73633,
@@ -63,7 +63,7 @@
       ],
       "positions": 23,
       "selectedTokensEvaluated": 4,
-      "fastHash": "9b0edce8267cacc6cf52ade3f01aff6ca2ce1d45a983545375f976c8af558a69",
+      "fastHash": "a0624e8655ec35eb0fb2396d92fd09245c3395d3ddf69a8391eecc83e961bb27",
       "durableWrites": 0
     },
     {
@@ -130,7 +130,7 @@
       ],
       "positions": 25,
       "selectedTokensEvaluated": 4,
-      "fastHash": "a878e06b332011fad394fd50a0aded7e1a7b22845b4b26d9521183340d0173dd",
+      "fastHash": "3b645a98ca09d26d96aee5feb5a83bc911c458d011ff4e683df439b7e9a66e79",
       "durableWrites": 0
     }
   ],
@@ -169,7 +169,7 @@
       "hebbianWrites": 23,
       "her54Written": false
     },
-    "fastHash": "fe9d4f387365def2bf5492ac0b9631aae9c30085c2f9bc543e812209800b537f",
+    "fastHash": "e2c478525953060147379ca8cde6876c34bd7a4af3996966f76a726923693ae9",
     "scratchEqual": true,
     "initialUnchanged": true,
     "durableWrites": 0
@@ -234,7 +234,7 @@
     ],
     "positions": 23,
     "selectedTokensEvaluated": 4,
-    "fastHash": "9b0edce8267cacc6cf52ade3f01aff6ca2ce1d45a983545375f976c8af558a69",
+    "fastHash": "a0624e8655ec35eb0fb2396d92fd09245c3395d3ddf69a8391eecc83e961bb27",
     "durableWrites": 0
   },
   "guestIsolation": true,
