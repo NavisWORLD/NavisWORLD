@@ -1890,7 +1890,7 @@
       }
       if (/\b(?:define |what does |meaning of |use |what is (?:a|an) )/i.test(text)) {
         try {
-          const { exactLesson } = await import('./zeref-brain/talk-dictionary.mjs?v=focus1');
+          const { exactLesson } = await import('./zeref-brain/talk-dictionary.mjs?v=dictionary2-d3a8120dcbf21c73');
           const lesson = await exactLesson(text, { evaluation:new URLSearchParams(location.search).has('evaluation') });
           if (lesson) {
             contextInfo.text = [lesson.context, contextInfo.text].filter(Boolean).join('\n\n');
