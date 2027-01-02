@@ -18,3 +18,14 @@ one committed Hebbian update are unchanged. Scratch study remains
 candidate_not_trained and does not add a durable matrix write.
 Fixtures use synthetic model endpoints and teach the same public
 question. No paid service or external cloud call is made by fixtures.
+
+## Exact C136 native graph fixture
+Pinned checkpoint 860bfe45c6527cfd56eaaefeb31eb37d2a24a1c604ca4d69258632201c51b4b3,
+step 61744. Release chunks and tokenizer SHA256 checked; ONNX aggregate
+verified. Two synthetic public teacher clues, no external inference.
+Actual native scratch reply: ` A tree.`
+Serving sections: teacherSuggestion 124 characters, teacherPeer 86
+characters, both untruncated. Durable writes 0, provider requests 0,
+semanticAccuracy null. This is context execution, not proof of learned
+native knowledge. Reproduce using the pinned release files:
+`node scripts/test_cooperative_native_graph_actual.mjs`.
