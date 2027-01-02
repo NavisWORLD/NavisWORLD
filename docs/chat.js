@@ -128,7 +128,7 @@
         <label class="small"><input type="checkbox" id="autonomous-teacher-study"> Let Zeref study with her connected teacher between turns</label>
         <label class="small"><input type="checkbox" id="autonomous-study-notes"> Show Zeref’s own saved study notes in Talk</label>
         <p class="small" id="autonomous-teacher-status" role="status">Off. Normal Talk learning and corrections continue.</p>
-        <p class="small">Optional bounded native study reuses a saved teacher lesson while this app is visible and idle. Confirmed clue delivery, local ten-turn cooperative feedback and saved study screening help choose study or rest. Word overlap is a practice hint, not correctness or weight learning. No extra cloud requests, no second model, no claim of trained base weights. CST retention uses the same study budget for local correction rehearsal and answer-free exact-word checks after spacing and page reload.</p>
+        <p class="small">Optional bounded native study reuses a saved teacher lesson while this app is visible and idle. Confirmed clue delivery, local ten-turn cooperative feedback and saved study screening help choose study or rest. When this same public question was taught by another selected model, its verified local clue may also reach the native prompt. Word overlap is a practice hint, not correctness or weight learning. No extra cloud requests, no second model, no claim of trained base weights. CST retention uses the same study budget for local correction rehearsal and answer-free exact-word checks after spacing and page reload.</p>
         <details id="memory-garden"><summary>CST Memory Garden</summary>
           <p class="small">Public notebook: verified public diary and no private device records. <a href="https://github.com/NavisWORLD/The-beast-box-/tree/zeref-diary/zeref/memory-garden" target="_blank" rel="noopener noreferrer">Browse public Markdown vault</a></p>
           <label class="small"><input type="checkbox" id="garden-opt-in"> Let Zeref reflect, ruminate and meditate on this device's saved teaching records.</label>
@@ -179,7 +179,7 @@
   $('tab-settings')?.addEventListener('click',mountAutonomy);
 
   async function loadLiveLearning() {
-    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1-category2-notes1-feedback1-cooperative1-retention1');
+    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1-category2-notes1-feedback1-cooperative1-retention1-peer1');
     return liveLearningModule;
   }
   function scheduleAutonomousStudy(plan, receiptBubble) {
@@ -267,6 +267,7 @@
           teacherCandidateHash:plan.teacherCandidateHash||null,
           teacherStudyChoice:plan.teacherStudyChoice?{...plan.teacherStudyChoice,dispatched:true,executed:true}:null,
           teacherCandidatePromptKept:!!plan.teacherContext&&!!study.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'),
+          ...(plan.cooperativePeerEvidence?{cooperativePeerEvidence:{receipt:plan.cooperativePeerEvidence,allKept:(study.servingReceipt?.contextSections||[]).filter(x=>x.kind==='teacherPeer'&&!x.truncated).length===plan.cooperativePeerEvidence.peers.length}}:{}),
           adaptiveGrowth: null,
           adaptiveReadbackVerified: study.adaptiveState?.readback_verified === true,
         };
@@ -1353,7 +1354,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1-cachefamily1-harness1-dictionary2');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1-cachefamily1-harness1-dictionary2-peer1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1931,8 +1932,22 @@
       if(['needs-public-topic','teacher-needs-context'].includes(cloudTeacher?.status)){
         contextInfo.text=['DERIVED local dialogue guidance: A follow-up may refer to previous conversation. Use the local topic if clear; if not, ask a short clarifying question. No current cloud lesson was used.',contextInfo.text].filter(Boolean).join('\n\n');
       }
+      // The current cloud call has already finished. Prior peer clues are
+      // read from this device only and never sent to any remote provider.
+      let cooperativePeer=null;
+      if(cloudTeacher?.persisted&&cloudTeacher.context&&teacherStudyEnabled()&&!visionTurn&&!liveCameraRequested&&!document.hidden&&!window.__zerefPrivateDeletionActive&&!new URLSearchParams(location.search).has('evaluation')){
+        const epoch=teacherFeedbackEpoch;
+        try{
+          const [coop,mem]=await Promise.all([import('./zeref-brain/cooperative-teacher.mjs?v=2'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1')]);
+          const peerLedger=await mem.readGardenWindow();
+          const next=coop.cooperativePeers({window:peerLedger,candidateHash:cloudTeacher.memoryHash,checkpointStep:manifest?.provenance?.training_steps,checkpointSha256:manifest?.provenance?.checkpoint_sha256,
+             providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,question:text,clue:cloudTeacher.candidate?.candidate,contextMode:cloudTeacher.contextMode,privateSensor:cloudTeacher.candidate?.sensorContextPrivate===true,
+             enabled:teacherStudyEnabled()&&!document.hidden&&!globalThis.__zerefPrivateDeletionActive&&epoch===teacherFeedbackEpoch});
+          if(next&&teacherStudyEnabled()&&!document.hidden&&!globalThis.__zerefPrivateDeletionActive&&epoch===teacherFeedbackEpoch)cooperativePeer=next;
+        }catch{/* No peer is not a fabricated candidate. */}
+      }
       if(cloudTeacher?.context){
-        contextInfo.text=[cloudTeacher.context,contextInfo.text].filter(Boolean).join('\n\n');
+        contextInfo.text=[cloudTeacher.context,cooperativePeer?.context,contextInfo.text].filter(Boolean).join('\n\n');
         contextInfo.sources.push('TEACHER_NOT_BEAST_VOICE · current cloud teacher candidate behind glass');
       }
       if (pendingTeacherUsed) {
@@ -2246,7 +2261,9 @@
         note('Zeref replied, but the Token Infinity archive append was not confirmed: ' + (err && err.message ? err.message : 'storage unavailable'));
       }
       markTurn('transcriptSettled');
-      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, turnTiming, cloudTeacherCandidateHash:cloudTeacher?.memoryHash||null, cloudTeacherPromptKept:!!cloudTeacher?.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'), cloudTeacherNumericFields:cloudTeacher?.numericSensorFields||null, cloudTeacherSensorPrivate:cloudTeacher?.candidate?.sensorContextPrivate===true, planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null, planetarySkillContextDisplaced: r.servingReceipt?.planetarySkillContextDisplaced || [] });
+      const peerSections=(r.servingReceipt?.contextSections||[]).filter(x=>x.kind==='teacherPeer');
+      const cooperativePeerEvidence=cooperativePeer?{receipt:cooperativePeer.receipt,allKept:peerSections.length===cooperativePeer.receipt.peers.length&&peerSections.every(x=>!x.truncated),keptCount:peerSections.length}:null;
+      const memoryReceipt = await recordMemoryEvent('zeref_turn', { prompt: text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice, cooperativePeerEvidence }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: 'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, turnTiming, cloudTeacherCandidateHash:cloudTeacher?.memoryHash||null, cloudTeacherPromptKept:!!cloudTeacher?.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'), cloudTeacherNumericFields:cloudTeacher?.numericSensorFields||null, cloudTeacherSensorPrivate:cloudTeacher?.candidate?.sensorContextPrivate===true, planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null, planetarySkillContextDisplaced: r.servingReceipt?.planetarySkillContextDisplaced || [] });
       markTurn('ledgerSettled');
       let correctionReceipt = null;
       let liveSignals = liveSignalsBefore;
@@ -2267,7 +2284,7 @@
             !cloudTeacher.candidate?.sensorContextPrivate){
           const epoch=teacherFeedbackEpoch;
           try{
-            const [coop,mem]=await Promise.all([import('./zeref-brain/cooperative-teacher.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1')]);
+            const [coop,mem]=await Promise.all([import('./zeref-brain/cooperative-teacher.mjs?v=2'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1')]);
             const ledger=await mem.readGardenWindow();
             const next=coop.cooperativeTeacherFeedback({window:ledger,candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,
               checkpointStep:step,providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,
@@ -2352,6 +2369,10 @@
                 liveStudyPlan.teacherProviderId=cloudTeacher.candidate?.providerId;
                 liveStudyPlan.teacherModel=cloudTeacher.candidate?.model;
                 liveStudyPlan.teacherFeedbackEpoch=teacherFeedbackEpoch;
+                if(cooperativeFeedback?.peerEvidence&&cooperativePeer&&teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive){
+                  liveStudyPlan.teacherContext=[cloudTeacher.context,cooperativePeer.context].join('\n\n');
+                  liveStudyPlan.cooperativePeerEvidence=cooperativePeer.receipt;
+                }
                 liveStudyPlan.topic='teacher-supported topic practice';
               }else{
                 // A discretionary study may rest; corrections and other
@@ -2398,6 +2419,7 @@
       receiptLines.push('Browser turn timing (ms, monotonic; not sensor acquisition age): '+Object.entries({...turnTiming,visibleToTranscriptSettledMs:turnMs('visible','transcriptSettled'),transcriptToLedgerSettledMs:turnMs('transcriptSettled','ledgerSettled')}).filter(([k])=>k!=='schema'&&k!=='label').map(([k,v])=>k+' '+(v===null?'unavailable':v)).join(' · '));
       receiptLines.push(useDice ? 'receipt: ' + r.receipt.label + ' · ' + r.receipt.shots_by_class.total_in_table.toLocaleString('en-US') + ' archive shots (' + r.receipt.shots_by_class.measured_ibm_hardware.toLocaleString('en-US') + ' IBM hardware + ' + r.receipt.shots_by_class.legacy_unlabelled.toLocaleString('en-US') + ' legacy unlabelled, ' + r.receipt.shots_by_class.other + ' other) · record seed ' + r.receipt.record_seed_sha256.slice(0, 12) + ' · turn seed ' + r.receipt.turn_seed.slice(0, 16) + ' · roll ' + r.receipt.roll + ' · prompt ' + r.receipt.prompt_ids_sha256.slice(0, 12) + ' · T ' + r.receipt.temperature + ' top-k ' + r.receipt.top_k + ' · replayable, not live quantum'
         : 'receipt: greedy (argmax), no dice');
+      if(cooperativePeerEvidence)receiptLines.push('Cooperative teacher peers: '+cooperativePeerEvidence.receipt.peers.length+' selected · '+cooperativePeerEvidence.keptCount+' kept · '+(cooperativePeerEvidence.allKept?'all complete':'partial/absent')+' · local only, TEACHER_NOT_BEAST_VOICE, not trained.');
       const lightCounters = contextInfo.counters
         ? ' · light pack ' + contextInfo.counters.contextChars.toLocaleString('en-US') + ' chars before final prompt allocation'
           + ' · bank ' + contextInfo.counters.bankKept + ' kept of ' + contextInfo.counters.bankEntries.toLocaleString('en-US') + ' entries (' + contextInfo.counters.packBytes.toLocaleString('en-US') + ' bytes)'

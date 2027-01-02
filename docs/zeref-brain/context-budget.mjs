@@ -19,6 +19,7 @@ export const SECTION_PRIORITY = Object.freeze({
   teacherSuggestion: 1,
   dictionary: 1.5,
   teacher: 2,
+  teacherPeer: 2.5,
   folded: 3,
   memory: 4,
   bank: 5,
@@ -36,6 +37,7 @@ const SECTION_FLOOR = Object.freeze({
   teacherSuggestion: 320,
   dictionary: 540,
   teacher: 220,
+  teacherPeer: 120,
   folded: 300,
   memory: 180,
   physics: 120,
@@ -53,6 +55,7 @@ const SECTION_CAP = Object.freeze({
   teacherSuggestion: 700,
   dictionary: 540,
   teacher: 460,
+  teacherPeer: 300,
   folded: 560,
   memory: 380,
   physics: 220,
@@ -80,12 +83,12 @@ function payloadForm(unit) {
     };
   }
   const bracket = /^\[([^\]]+)\]\s+([\s\S]+)$/.exec(text);
-  if (bracket && ['bank', 'knowledge', 'feed', 'teacher', 'memory', 'correction'].includes(unit.kind)) {
+  if (bracket && ['bank', 'knowledge', 'feed', 'teacher', 'teacherPeer', 'memory', 'correction'].includes(unit.kind)) {
     const [_, header, rest] = bracket;
     let label;
     if (header.includes('TEACHER_NOT_BEAST_VOICE')) {
       label = '[TEACHER_NOT_BEAST_VOICE'
-        + (header.includes('landed teacher lesson') ? ' | landed teacher lesson' : '') + '] ';
+        + (header.includes('landed teacher lesson') ? ' | landed teacher lesson' : header.includes('local cooperative peer') ? ' | local cooperative peer' : '') + '] ';
     } else if (header.includes('OPEN-LICENSE KNOWLEDGE')) {
       label = '[OPEN-LICENSE KNOWLEDGE] ';
     } else if (header.includes('APPROVED READING FEED')) {
@@ -114,7 +117,7 @@ function payloadForm(unit) {
 }
 function minPayload(unit) {
   return Math.min(unit.payload.content.length,
-    unit.kind === 'memory' || unit.kind === 'teacher' || unit.payload.content.length <= 64 ? 64 : MIN_PAYLOAD_CHARS);
+    unit.kind === 'memory' || unit.kind === 'teacher' || unit.kind === 'teacherPeer' || unit.payload.content.length <= 64 ? 64 : MIN_PAYLOAD_CHARS);
 }
 function minimumGrant(unit) {
   if (unit.kind === 'dictionary') return unit.text.length;
@@ -236,6 +239,7 @@ export function allocateSections(units, budget = CONTEXT_CHAR_BUDGET) {
 export function classifyContextLine(line) {
   const text = String(line || '');
   if (/^\[TEACHER_NOT_BEAST_VOICE \| dictionary shelf\] /.test(text)) return 'dictionary';
+  if (/^\[TEACHER_NOT_BEAST_VOICE \| local cooperative peer\] /.test(text)) return 'teacherPeer';
   if (/\[TAUGHT \| owner Talk correction|TAUGHT_CANDIDATE|live learning correction/.test(text)) return 'correction';
   if (/Teacher suggestion:|UNTRUSTED TEACHER CANDIDATE/.test(text)) return 'teacherSuggestion';
   if (/Onyxx runtime:|HER54 state|DERIVED hash54/.test(text)) return 'physics';
