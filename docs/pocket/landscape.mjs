@@ -101,31 +101,143 @@ export function art(id) {
         `<rect x="34" width="28" height="310" fill="url(#fall)"/><rect x="66" width="7" height="240" fill="url(#fall)"/>`,
     );
   }
-  let horizon =
-    `<rect width="1000" height="1000" fill="url(#night)"/>` +
-    many(150, () => oval(rnd(1000), rnd(648), 0.5 + rnd(2), 1 + rnd(2), '#fff9')) +
-    group(
-      704,
-      327,
-      id === 4 ? 1.36 : 1,
-      oval(0, 0, 181, 181, 'url(#halo)') +
-        oval(0, 0, 99, 99, 'url(#planet)') +
-        path('M-95 -28Q0 0 98 -18L98 -13Q46 13 -97 -19Z', '#fff4') +
+  // Nightglass. Distant mountains stay put while orbital bodies, clouds, aurora
+  // curtains and the star field drift independently using the visible Call clock.
+  const celestial =
+    defs +
+    gradient('zenith', ['#030920', '#101847', air, sky, '#ffd4a9']) +
+    gradient('bloom', [sky + 'bd', leaf + '44', leaf + '00'], true) +
+    gradient('veil', ['#6156ff00', '#57bff637', '#55ffd0ac', '#bffff1ce']) +
+    gradient('violet', ['#7e5cff00', '#a76aff30', leaf + '88', '#ffe6f3cc']) +
+    gradient('strata', ['#fff3c7', '#ffb28a', leaf, shade, '#180f43']) +
+    '<radialGradient id="shadow" cx=".25" cy=".16" r=".82"><stop stop-color="#faf0c0" stop-opacity=".27"/><stop offset=".55" stop-color="#190c49" stop-opacity=".06"/><stop offset="1" stop-color="#0a0938" stop-opacity=".9"/></radialGradient><clipPath id="disc"><circle r="95"/></clipPath>';
+  const distant = uri(
+    '0 0 1000 1000',
+    celestial,
+    '<rect width="1000" height="1000" fill="url(#zenith)"/>' +
+      many(68, (i) => {
+        const x = rnd(1160) - 80,
+          y = 518 - 0.42 * x + 60 * Math.sin(x * 0.01) + rnd(155);
+        return oval(x, y, 50 + rnd(210), 20 + rnd(94), 'url(#bloom)');
+      }) +
+      many(4, (j) =>
         path(
-          'M-77 -62C-339 -26 -21 52 188 -9Q248 -38 80 -62Q313 -43 181 2C-83 77 -345 -44 -77 -62',
-          '#fff1c4dd',
-          'transform="rotate(-19)"',
+          'M-100 1000' +
+            many(
+              27,
+              (i) => 'L' + (i * 46 - 35) + ' ' + round(519 + 65 * j + rnd(137) - Math.abs(11 - i) * 11),
+            ) +
+            'L1200 1000Z',
+          [air + '61', shade + '70', bark + '8f', bark + 'b0'][j],
         ),
-    ) +
-    many(3, (j) =>
-      path(
-        'M-100 1000' +
-          many(20, (i) => 'L' + (i * 65 - 55) + ' ' + round(515 + 75 * j + rnd(130) - Math.abs(8 - i) * 12)) +
-          'L1200 1000Z',
-        [air + '71', shade + '79', bark + '81'][j],
       ),
-    );
-  const distant = uri('0 0 1000 1000', defs, horizon);
+  );
+  const dust = uri(
+    '0 0 1200 650',
+    celestial,
+    many(452, (i) => {
+      const x = rnd(1200),
+        y = rnd(620),
+        r = 0.8 + Math.pow(rnd(1), 5) * 2.6;
+      return i % 27
+        ? oval(x, y, r, r, i % 3 ? '#fffb' : '#b5eaffbb')
+        : group(
+            x,
+            y,
+            0.4 + rnd(0.8),
+            light(0, 0, 24) + path('M0 -16L3 -3 12 0 3 3 0 16 -3 3 -12 0 -3 -3Z', '#fffce0'),
+          );
+    }),
+  );
+  const curtain = uri(
+    '0 0 1600 570',
+    celestial,
+    many(2, (j) => {
+      const high = (x) =>
+        round(
+          254 +
+            j * 123 +
+            54 * Math.sin(x * 0.009 + j) +
+            48 * Math.sin(x * 0.016 + j * 0.7) +
+            36 * Math.cos(x * 0.004),
+        );
+      return (
+        many(320, (i) => {
+          const x = i * 5,
+            y = high(x);
+          return path(
+            'M' + x + ' ' + y + 'L' + (x + 5) + ' ' + high(x + 5) + 'l48 -' + round(112 + rnd(110)) + 'h-6Z',
+            j ? 'url(#veil)' : 'url(#violet)',
+            'opacity="' + (0.24 + rnd(0.6)).toFixed(2) + '"',
+          );
+        }) +
+        path(
+          'M0 ' + high(0) + many(160, (i) => 'L' + (i * 10 + 10) + ' ' + high(i * 10 + 10)),
+          'none',
+          'stroke="' + (j ? '#98ffe8' : '#ffd6fc') + '" stroke-width="2" opacity=".45"',
+        )
+      );
+    }),
+  );
+  const orbit = uri(
+    '-229 -201 458 402',
+    celestial,
+    oval(0, 0, 205, 199, 'url(#bloom)') +
+      '<g transform="rotate(-22)">' +
+      many(
+        6,
+        (i) =>
+          '<ellipse rx="' +
+          (141 + i * 11) +
+          '" ry="' +
+          (25 + i * 3) +
+          '" stroke-width="' +
+          (i === 3 ? 7 : 2) +
+          '" stroke="#ffdfb95c" fill="none"/>',
+      ) +
+      '<g clip-path="url(#disc)"><circle r="95" fill="url(#strata)"/>' +
+      many(70, (i) =>
+        path(
+          'M-108 ' + round(rnd(202) - 101) + 'q67 16 114 7t102 0v' + round(rnd(6)) + 'q-85 -13 -134 0Z',
+          i % 3 ? '#ffeeb924' : '#79296331',
+        ),
+      ) +
+      '<circle r="95" fill="url(#shadow)"/></g><circle r="95" stroke="#ffecbb9f" stroke-width="2" fill="none"/>' +
+      many(6, (i) =>
+        path(
+          'M-' +
+            (141 + i * 11) +
+            ' 0a' +
+            (141 + i * 11) +
+            ' ' +
+            (25 + i * 3) +
+            ' 0 0 0 ' +
+            (282 + i * 22) +
+            ' 0',
+          'none',
+          'stroke="' + (i === 3 ? '#ffdfb9bc' : '#fff0d59c') + '" stroke-width="' + (i === 3 ? 6 : 1.6) + '"',
+        ),
+      ) +
+      light(-158, 19, 17) +
+      '</g>',
+  );
+  const clouds = uri(
+    '0 0 1340 410',
+    celestial,
+    many(12, (i) => {
+      const x = rnd(1350),
+        y = rnd(143) + 170;
+      return group(
+        x,
+        y,
+        0.6 + rnd(0.65),
+        many(15, (j) => {
+          const h = 18 + rnd(69) * Math.sin((Math.PI * j) / 15);
+          return oval(j * 18 - 128, -h * 0.34, 48, h * 0.72, 'url(#bloom)');
+        }) + oval(0, 9, 241, 38, 'url(#bloom)'),
+      );
+    }),
+  );
   let grove = many(36, (i) => pine(i * 32 - 45, 804, 55 + rnd(190), bark + '77'));
   if (id === 2)
     grove +=
@@ -228,5 +340,17 @@ export function art(id) {
             )),
     );
   });
-  return { distant, trees, ground, near: uri('0 -100 1000 400', defs, border), leaf, gold, moss };
+  return {
+    distant,
+    dust,
+    curtain,
+    orbit,
+    clouds,
+    trees,
+    ground,
+    near: uri('0 -100 1000 400', defs, border),
+    leaf,
+    gold,
+    moss,
+  };
 }

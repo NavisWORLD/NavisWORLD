@@ -1,7 +1,7 @@
 import { brook, spring } from './trails.mjs';
 import * as T from '../robot/vendor/three.module.min.js';
-import { places, height, limits } from './space.mjs?v=trail4-span5';
-import { texture, seed } from './sky.mjs';
+import { places, height, limits } from './space.mjs?v=trail4-span5-star6';
+import { texture, seed } from './sky.mjs?v=star6';
 
 const tau = 2 * Math.PI;
 export function scenery(scene, high, halo, env) {

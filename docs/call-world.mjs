@@ -8,7 +8,7 @@ import {
   measured,
   outcome,
   stones,
-} from './zeref-brain/body.mjs?v=trail4-span5';
+} from './zeref-brain/body.mjs?v=trail4-span5-star6';
 import {
   cross,
   reverse,
@@ -18,11 +18,12 @@ import {
   fly,
   step,
   describe,
-} from './pocket/space.mjs?v=trail4-span5';
-import { recall, consolidate } from './pocket/visits.mjs?v=trail4-span5';
+} from './pocket/space.mjs?v=trail4-span5-star6';
+import { recall, consolidate } from './pocket/visits.mjs?v=trail4-span5-star6';
 import { spritePose } from './zeref-avatar.mjs?v=3';
 
-import { field, stride } from './pocket/field.mjs?v=span5';
+import { field, stride } from './pocket/field.mjs?v=span5-star6';
+import { starlight } from './pocket/starlight.mjs';
 import { spring } from './pocket/trails.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -77,6 +78,12 @@ function mount() {
     <div class="moon-scene" id="moon-scene" tabindex="0" role="group" aria-label="Zeref’s virtual clearing. Tap to look, drag the star, or press Enter to call her back. Press B for the moonbridge.">
       <i class="moon-rock" aria-hidden="true"></i><i class="moon-rock" aria-hidden="true"></i>
       <div id="moon-actor"><slot name="avatar"></slot></div>
+      <button type="button" id="starfall" class="star-fx" aria-label="Investigate fallen star" hidden>✦</button>
+      <i class="star-fx" aria-hidden="true" id="star-bloom" hidden>✿</i>
+      <i class="star-fx" aria-hidden="true" id="star-wisp" hidden></i>
+      <i class="star-fx" aria-hidden="true" id="star-crown" hidden>⋆✧✦✧⋆</i>
+      <i class="star-fx" aria-hidden="true" id="star-run" hidden>∙⋆✧</i>
+      <i class="star-fx" aria-hidden="true" id="star-burst" hidden></i>
       <i id="moon-toy" aria-hidden="true">✦</i>
     </div>
     <header class="moon-head">
@@ -106,6 +113,7 @@ function mount() {
        <div>Fly to an island</div>
        <div id="destinations"></div>
        <p id="trail"></p>
+       <p id="star-log" aria-live="polite"></p><button type="button" id="star-guide" disabled>Watch the sky…</button>
        <button type="button" id="drop-star">Place a star</button>
        <button type="button" id="follow">Follow Zeref</button>
       </fieldset>
@@ -141,7 +149,7 @@ function mount() {
   `;
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = 'call-world.css?v=trail4-span5';
+  style.href = 'call-world.css?v=trail4-span5-star6';
   document.head.append(style);
   for (const slot of template.content.querySelectorAll('slot')) {
     const node = slot.name === 'avatar' ? (img.closest('.za-shell') ?? img) : $(slot.name);
@@ -175,6 +183,13 @@ export async function openWorld(phase) {
   const lifetime = new AbortController(),
     on = (node, type, fn) => node.addEventListener(type, fn, { signal: lifetime.signal });
   const low = (navigator.deviceMemory || 8) <= 2 || window.__zerefSafeMode;
+  const light = starlight(scene, actor, on, () => {
+    if (universe) {
+      placing = false;
+      event = { kind: 'star' };
+      toggle(false);
+    }
+  });
   const rocks = scene.querySelectorAll('.moon-rock');
   // A separate Call-only opt-in for the selected teacher. Only the
   // projected SIMULATED body packet can leave the device, not real senses.
@@ -349,7 +364,7 @@ export async function openWorld(phase) {
     if (canEnhance()) {
       try {
         const [{ build }, state] = await Promise.all([
-          import('./pocket/view.mjs?v=trail4-span5'),
+          import('./pocket/view.mjs?v=trail4-span5-star6'),
           worldReady,
         ]);
         if (!live() || !state) return;
@@ -474,6 +489,7 @@ export async function openWorld(phase) {
     }
   };
   function pause() {
+    light.clear();
     if (privateVisit && universe) consolidate(universe);
     shed();
     cancelAnimationFrame(frame);
@@ -561,6 +577,7 @@ export async function openWorld(phase) {
           : places[m.at].name;
     if (badge.textContent !== name) badge.textContent = name;
     if (drawer.hidden) return;
+    light.journal(w);
     walkBridge.disabled = !!w.flight || w.request !== null;
     const title = b
       ? b.active
@@ -769,7 +786,11 @@ export async function openWorld(phase) {
     const label = universe?.bridge?.active
       ? s.action + ' · moonbridge ' + Math.round(100 * s.x) + '%'
       : (universe?.flight ? 'flying' : s.action) + ' · virtual world';
-    if (status.textContent !== label) status.textContent = label;
+    const note =
+      universe && universe.clock - universe.burst < 30
+        ? '✦ ' + packet.outcome.world.stars + '/5 stars · ' + packet.outcome.world.evolution
+        : label;
+    if (status.textContent !== note) status.textContent = note;
     if (!drawer.hidden && (s.tick % 5 === 1 || s.feedback)) {
       $('body-receipt').textContent = [
         'SIMULATED · ' + o.action + ' · floor ' + o.x + ', ' + o.y + ' · contact ' + (o.contact || 'none'),
@@ -807,6 +828,7 @@ export async function openWorld(phase) {
     const lerp = (k) => (changed ? s[k] : prev[k] + (s[k] - prev[k]) * alpha);
     const y = lerp('y'),
       pos = { x: lerp('x'), y };
+    if (!universe) light.clear();
     if (!allowed()) {
       if (renderer || enhanced) shed();
     } else if (enhanced) {
@@ -826,6 +848,7 @@ export async function openWorld(phase) {
             trails.release();
             trails = null;
           }
+          light.draw(universe, cam, pos, s, alpha, still, 1, placing);
           const [u, v, d] = cam.project(toyPoint);
           toy.style.top = (d > 0 ? Math.max(0.2, Math.min(0.77, v)) : 0.68) * 100 + '%';
           toy.style.left = Math.max(7, Math.min(93, u * 100)) + '%';
@@ -865,6 +888,7 @@ export async function openWorld(phase) {
           extra ? +$('valley-zoom').value : 1,
           still,
           extra,
+          alpha,
         );
         scene.dataset.renderer = extra ? 'perspective' : '2d';
       } catch (err) {
@@ -899,6 +923,7 @@ export async function openWorld(phase) {
           Math.max(0.58, (7.4 / cam.project(pos)[2]) * (allowed() ? +$('valley-zoom').value : 1)),
         )
       : 0.68 + 0.36 * y;
+    light.draw(universe, cam, pos, s, alpha, still, depth, placing);
     place(actor, pos, cam);
     actor.style.transform = 'translate(-50%,-100%) scale(' + depth + ')';
     if (universe?.flight && !still)

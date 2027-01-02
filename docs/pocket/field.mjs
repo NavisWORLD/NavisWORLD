@@ -1,6 +1,6 @@
 // Perspective cut-paper terrain. The DOM and the optional weather canvas share one Call clock.
-import { bridgeView } from './moonbridge.mjs';
-import { art } from './landscape.mjs';
+import { bridgeView } from './moonbridge.mjs?v=star6';
+import { art } from './landscape.mjs?v=star6';
 import { spring, surface } from './trails.mjs';
 const clip = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export function lens(follow, pan, zoom, base, actor) {
@@ -65,6 +65,12 @@ export function field(scene) {
     trees = node('trees', 'img'),
     bed = node('bed', 'img'),
     near = node('near', 'img');
+  const dust = node('dust'),
+    curtain = node('aurora'),
+    orb = node('planet'),
+    clouds = node('clouds'),
+    moon = node('satellite'),
+    meteor = node('meteor');
   const crossing = bridgeView(node);
   const sun = node('light'),
     cap = node('spring'),
@@ -108,7 +114,7 @@ export function field(scene) {
     delete scene.dataset.footfalls;
     delete scene.dataset.surface;
   }
-  function draw(now, p, s, world, pan, zoom, still, extra) {
+  function draw(now, p, s, world, pan, zoom, still, extra, alpha = 1) {
     const w = scene.clientWidth,
       h = scene.clientHeight;
     if (!w || !h) return null;
@@ -118,6 +124,13 @@ export function field(scene) {
       const data = art(id);
       region = id;
       sky.src = data.distant;
+      for (const [n, url] of [
+        [dust, data.dust],
+        [curtain, data.curtain],
+        [orb, data.orbit],
+        [clouds, data.clouds],
+      ])
+        n.style.backgroundImage = 'url("' + url + '")';
       trees.src = data.trees;
       bed.src = data.ground;
       near.src = data.near;
@@ -150,6 +163,48 @@ export function field(scene) {
       };
     const shift = follow + 0.19 * pan;
     sky.style.transform = `translate(${-shift * 6}%,${(base - 0.54) * 22}%)`;
+    const day = world?.light ?? 0.4;
+    const tide = still ? 0 : ((world?.clock ?? 0) - 1 + alpha) * 0.1;
+    const drift = still ? 0 : Math.sin(tide * 0.14);
+    const arc = still ? 0 : Math.sin(tide * 0.115);
+    const x = 0.73 + arc * 0.117 - shift * 0.1,
+      y = 0.207 + 0.04 * Math.sin(tide * 0.19);
+    orb.style.transform =
+      'translate(' +
+      w * x +
+      'px,' +
+      h * y +
+      'px) translate(-50%,-50%) rotate(' +
+      drift * 9 +
+      'deg) scale(' +
+      (id === 4 ? 1.28 : 1) +
+      ')';
+    moon.style.transform =
+      'translate(' +
+      (w * x + Math.min(90, w * 0.22) * Math.cos(tide * 0.44)) +
+      'px,' +
+      (h * y - 35 * Math.sin(tide * 0.44)) +
+      'px) scale(' +
+      (0.82 + 0.24 * Math.sin(tide * 0.44)) +
+      ')';
+    moon.style.opacity = 0.5 + 0.45 * Math.sin(tide * 0.44);
+    dust.style.transform = 'translate(' + (drift * 7 - shift * 4) + '%,' + 3 * arc + '%)';
+    dust.style.opacity = 0.86 - 0.33 * day;
+    curtain.style.transform =
+      'translate(' +
+      (-13 * drift - shift * 5) +
+      '%,' +
+      6 * Math.cos(tide * 0.48) +
+      '%) skewY(' +
+      Math.sin(tide * 0.58) * 4 +
+      'deg)';
+    curtain.style.opacity = 0.83 - 0.45 * day + 0.1 * Math.sin(tide);
+    clouds.style.transform = 'translate(' + (Math.sin(tide * 0.21) * 12 - shift * 6) + '%,0)';
+    const dash = (tide + 3.8) % 9;
+    meteor.style.opacity = still || dash > 1.55 ? 0 : Math.sin((dash * Math.PI) / 1.55);
+    if (dash <= 1.55)
+      meteor.style.transform =
+        'translate(' + (0.92 - dash * 0.57) * w + 'px,' + (0.057 + dash * 0.132) * h + 'px) rotate(-21deg)';
     const back = `translate(${-shift * 17}%,${(base - 0.54) * 93 + glide * 14}%)`;
     trees.style.transform = back;
     falls.style.transform = back;

@@ -1,5 +1,6 @@
 // Cory Shane Davis • CST. Pure SIMULATED island coordinates, no device capabilities.
-import { advance, stones, outcome, bodyBias, grounding } from '../zeref-brain/body.mjs?v=trail4-span5';
+import { observeStars, collect, constellation } from './starfall.mjs';
+import { advance, stones, outcome, bodyBias, grounding } from '../zeref-brain/body.mjs?v=trail4-span5-star6';
 import { surface, detour } from './trails.mjs';
 export const places = [
   { name: 'Luna Meadow', origin: [0, 0, 0], grass: 0x477283, leaf: 0xea80b4, light: 0xffc18b },
@@ -49,6 +50,10 @@ export function restore(value) {
     at,
     visited: mask(value?.visited, 31) | (1 << at),
     blooms: mask(value?.blooms, 1023),
+    stars:
+      Number.isInteger(value?.stars) && value.stars >= 0 && value.stars <= 31
+        ? value.stars & (mask(value?.visited, 31) | (1 << at))
+        : 0,
     toy: Array.from({ length: 5 }, (_, i) => {
       const p = value?.toy?.[i];
       return [p?.x, p?.y].every(Number.isFinite) ? { x: clamp(p.x), y: clamp(p.y) } : { x: 0.76, y: 0.58 };
@@ -63,6 +68,8 @@ export function createSpace(saved) {
     flight: null,
     bridge: null,
     clock: 0,
+    skyAge: 0,
+    burst: -100,
     rain: 0,
     light: 0.48,
     nextTrip: 300,
@@ -161,6 +168,10 @@ export function step(w, prev, input) {
   const m = w.memory,
     id = m.at;
   w.clock++;
+  if (!w.flight && !w.bridge) w.skyAge = Math.min(58, w.skyAge + 1);
+  const stars = observeStars(w);
+  if (input.event?.kind === 'star')
+    input = { ...input, event: stars.ready ? { kind: 'star', ...stars.point } : null };
   // Bounded daylight and shower fronts run on the visible clock. Real HER54 coordinates
   // only modulate their simulated phase and wind. No weather is labelled measured.
   const n = (k) => (Number.isFinite(input.n?.[k]) ? clamp(input.n[k], -1, 1) : 0);
@@ -202,6 +213,9 @@ export function step(w, prev, input) {
     routeGoal: b ? (onDeck ? { x: b.returning ? 0 : 1, y: 0.5 } : b.start) : null,
     routeScale: onDeck ? size / b.length : 1,
     onDeck,
+    starlight: stars.ready ? stars.point : null,
+    starRun: stars.stage >= 2,
+    crown: stars.stage === 3,
     ground: onDeck ? (x) => ({ x: clamp(x), y: 0.5 }) : (x, y) => resolve(id, x, y),
     route: onDeck ? null : (s, goal) => detour(s, goal, limits(id)),
     airborne: !!w.flight,
@@ -271,6 +285,7 @@ export function step(w, prev, input) {
       w.nextTrip = w.clock + 300;
     }
   } else {
+    collect(w, s, stars);
     for (const [j, p] of stones.entries()) {
       const bit = 1 << (2 * id + j);
       if (!(m.blooms & bit) && Math.hypot(s.x - p.x, s.y - p.y) < 0.112 && !s.z) {
@@ -297,6 +312,10 @@ export function step(w, prev, input) {
       else fly(w, to);
     }
   }
+  if (id !== m.at) {
+    w.skyAge = 0;
+    w.burst = -100;
+  }
   const floor = w.flight || s.z ? 'air' : w.bridge?.active ? 'bridge' : surface(s.x, s.y);
   if (
     !w.bridge &&
@@ -320,6 +339,8 @@ export function describe(w, s) {
   const pos = locate(w, s);
   o.world = {
     place: places[m.at].name,
+    stars: constellation(m).count,
+    evolution: constellation(m).name,
     surface: w.floor ?? surface(s.x, s.y),
     to: w.flight
       ? places[w.flight.to].name
@@ -340,6 +361,7 @@ export function describe(w, s) {
   };
   const bias = clamp(
     bodyBias(o) +
+      (s.contact === 'starlight' ? 0.05 : 0) +
       (w.floor === 'brook' ? 0.016 : w.floor === 'spring' ? 0.025 : 0) +
       0.022 * (2 * w.light - 1) -
       0.024 * w.rain +
@@ -355,6 +377,7 @@ export function describe(w, s) {
       grounding(o) +
       ' SIMULATED ' +
       o.world.place +
+      (s.contact === 'starlight' ? ' found a fallen star' : '') +
       (o.world.to ? (w.bridge ? ' via the moonbridge to ' : ' flying to ') + o.world.to : '') +
       '.',
   };
