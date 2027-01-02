@@ -9,7 +9,7 @@ assert.ok(chat.includes('receipt-details'), 'receipt details class');
 assert.ok(!/receiptDetails[\s\S]{0,400}\.open\s*=\s*true/.test(chat), 'receipts collapsed by default');
 assert.ok(chat.includes('MAX_LOG_NODES = 40'), 'log bounded at 40 nodes');
 assert.ok(chat.includes('folded-turns'), 'old turns fold into a marker');
-assert.ok(chat.includes("bubble('him', 'Zeref · ' + hhmm(new Date()), r.text,{callEpoch:turnOptions.callEpoch})"), 'short prominent meta retains verbatim text');
+assert.ok(chat.includes("bubble('him', 'Zeref · ' + (autonomous?'Auto Talk · ':'') + hhmm(new Date()), r.text,{callEpoch:turnOptions.callEpoch,autoEpoch:turnOptions.autoEpoch})"), 'short prominent meta retains verbatim text and labels only autonomous turns');
 assert.ok(chat.includes("receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts'"), 'step and receipts one short line');
 assert.ok(chat.includes("receiptLines.push(kept.slice(3))"), 'long bank/memory/teacher summary preserved in receipt body');
 assert.ok(chat.includes('TEACHER_NOT_BEAST_VOICE'), 'teacher label exact');
