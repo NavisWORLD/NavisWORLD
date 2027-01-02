@@ -8,7 +8,7 @@ import {
   measured,
   outcome,
   stones,
-} from './zeref-brain/body.mjs?v=trail4-span5-star6';
+} from './zeref-brain/body.mjs?v=trail4-span5-star6-river7';
 import {
   cross,
   reverse,
@@ -18,11 +18,12 @@ import {
   fly,
   step,
   describe,
-} from './pocket/space.mjs?v=trail4-span5-star6';
-import { recall, consolidate } from './pocket/visits.mjs?v=trail4-span5-star6';
+} from './pocket/space.mjs?v=trail4-span5-star6-river7';
+import { recall, consolidate } from './pocket/visits.mjs?v=trail4-span5-star6-river7';
 import { spritePose } from './zeref-avatar.mjs?v=3';
 
-import { field, stride } from './pocket/field.mjs?v=span5-star6';
+import { field, stride } from './pocket/field.mjs?v=span5-star6-river7';
+import { ripples } from './pocket/ripples.mjs';
 import { starlight } from './pocket/starlight.mjs';
 import { spring } from './pocket/trails.mjs';
 
@@ -113,6 +114,7 @@ function mount() {
        <div>Fly to an island</div>
        <div id="destinations"></div>
        <p id="trail"></p>
+       <button type="button" id="river-guide">Follow the river fish</button>
        <p id="star-log" aria-live="polite"></p><button type="button" id="star-guide" disabled>Watch the sky…</button>
        <button type="button" id="drop-star">Place a star</button>
        <button type="button" id="follow">Follow Zeref</button>
@@ -149,7 +151,7 @@ function mount() {
   `;
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = 'call-world.css?v=trail4-span5-star6';
+  style.href = 'call-world.css?v=trail4-span5-star6-river7';
   document.head.append(style);
   for (const slot of template.content.querySelectorAll('slot')) {
     const node = slot.name === 'avatar' ? (img.closest('.za-shell') ?? img) : $(slot.name);
@@ -183,6 +185,7 @@ export async function openWorld(phase) {
   const lifetime = new AbortController(),
     on = (node, type, fn) => node.addEventListener(type, fn, { signal: lifetime.signal });
   const low = (navigator.deviceMemory || 8) <= 2 || window.__zerefSafeMode;
+  const water = ripples(scene);
   const light = starlight(scene, actor, on, () => {
     if (universe) {
       placing = false;
@@ -266,6 +269,10 @@ export async function openWorld(phase) {
     failed = false,
     visible = true,
     slowFrames = 0;
+  let settle = 0,
+    lean = 0,
+    previousLift = 0,
+    lastPoseAt = 0;
   let toyPoint = { x: 0.96, y: 0.56 };
   try {
     flat = localStorage.getItem('zeref-world-flat-v2') === '1';
@@ -364,7 +371,7 @@ export async function openWorld(phase) {
     if (canEnhance()) {
       try {
         const [{ build }, state] = await Promise.all([
-          import('./pocket/view.mjs?v=trail4-span5-star6'),
+          import('./pocket/view.mjs?v=trail4-span5-star6-river7'),
           worldReady,
         ]);
         if (!live() || !state) return;
@@ -489,6 +496,7 @@ export async function openWorld(phase) {
     }
   };
   function pause() {
+    water.hide();
     light.clear();
     if (privateVisit && universe) consolidate(universe);
     shed();
@@ -507,6 +515,7 @@ export async function openWorld(phase) {
     save();
   }
   function close() {
+    water.release();
     stopGeometryTeacher();
     geometryLabel.remove();
     geometryStatus.remove();
@@ -533,6 +542,12 @@ export async function openWorld(phase) {
     });
     links.append(b);
   }
+  on($('river-guide'), 'click', () => {
+    if (!universe || universe.flight || universe.bridge) return;
+    event = { kind: 'river' };
+    toggle(false);
+    scene.focus({ preventScroll: true });
+  });
   const walkBridge = $('moon-cross');
   function travelByFoot() {
     if (!universe || universe.flight) return;
@@ -578,6 +593,7 @@ export async function openWorld(phase) {
     if (badge.textContent !== name) badge.textContent = name;
     if (drawer.hidden) return;
     light.journal(w);
+    $('river-guide').disabled = !!w.flight || !!w.bridge || w.request !== null;
     walkBridge.disabled = !!w.flight || w.request !== null;
     const title = b
       ? b.active
@@ -785,7 +801,12 @@ export async function openWorld(phase) {
     if (s.updates - stored >= 6 && s.updates !== prev.updates) save();
     const label = universe?.bridge?.active
       ? s.action + ' · moonbridge ' + Math.round(100 * s.x) + '%'
-      : (universe?.flight ? 'flying' : s.action) + ' · virtual world';
+      : (universe?.flight ? 'flying' : s.action) +
+        (universe?.river?.contact
+          ? ' · splash'
+          : s.goal?.kind === 'shoal'
+            ? ' · river fish'
+            : ' · virtual world');
     const note =
       universe && universe.clock - universe.burst < 30
         ? '✦ ' + packet.outcome.world.stars + '/5 stars · ' + packet.outcome.world.evolution
@@ -828,7 +849,10 @@ export async function openWorld(phase) {
     const lerp = (k) => (changed ? s[k] : prev[k] + (s[k] - prev[k]) * alpha);
     const y = lerp('y'),
       pos = { x: lerp('x'), y };
-    if (!universe) light.clear();
+    if (!universe) {
+      light.clear();
+      water.hide();
+    }
     if (!allowed()) {
       if (renderer || enhanced) shed();
     } else if (enhanced) {
@@ -849,6 +873,7 @@ export async function openWorld(phase) {
             trails = null;
           }
           light.draw(universe, cam, pos, s, alpha, still, 1, placing);
+          water.draw(universe, cam, alpha, still, slowFrames > 6);
           const [u, v, d] = cam.project(toyPoint);
           toy.style.top = (d > 0 ? Math.max(0.2, Math.min(0.77, v)) : 0.68) * 100 + '%';
           toy.style.left = Math.max(7, Math.min(93, u * 100)) + '%';
@@ -924,6 +949,7 @@ export async function openWorld(phase) {
         )
       : 0.68 + 0.36 * y;
     light.draw(universe, cam, pos, s, alpha, still, depth, placing);
+    water.draw(universe, cam, alpha, still, low || window.__zerefPeakBusy || slowFrames > 6);
     place(actor, pos, cam);
     actor.style.transform = 'translate(-50%,-100%) scale(' + depth + ')';
     if (universe?.flight && !still)
@@ -947,16 +973,38 @@ export async function openWorld(phase) {
     actor.style.setProperty('--row', row * 10 + '%');
     actor.style.setProperty('--col', (col * 100) / 7 + '%');
     const stepBeat = row === 1 || row === 2 ? Math.sin(2 * Math.PI * gait) : 0;
-    const breath = 0.017 * Math.sin(time * 0.0028) + 0.021 * Math.abs(stepBeat);
-    const lift = lerp('z');
+    // Continuous inertia over atlas poses. Impulses come from actual contact and landing.
+    const lift = lerp('z'),
+      dt = Math.min(0.12, (time - lastPoseAt) * 0.001);
+    lastPoseAt = time;
+    if (!still && previousLift > 0 && !lift) settle = 1;
+    previousLift = lift;
+    settle = still ? 0 : settle * Math.exp(-dt * 8);
+    const flow = universe?.river;
+    const kick = flow?.wet ? flow.pressure : 0;
+    const watch = s.goal?.kind === 'shoal';
+    const speed = Math.hypot(s.vx, s.vy);
+    lean +=
+      ((watch ? Math.sin(s.tick * 0.29) * 4 : 0) + s.vx * 5 + kick * 4 * (facing === 1 ? 1 : -1) - lean) *
+      (1 - Math.exp(-dt * 9));
+    const breath =
+      0.016 * Math.sin(time * 0.0028) +
+      0.024 * Math.abs(stepBeat) -
+      0.1 * settle -
+      0.047 * kick +
+      0.022 * lift;
+    const bound = (1.5 + 2.9 * speed) * Math.abs(stepBeat);
+
     actor.style.setProperty('--weight', String(1 - 0.77 * lift));
     sprite.style.transform = still
       ? 'none'
       : 'translateY(' +
-        (-27 * lift - 1.15 * Math.abs(stepBeat)) +
+        (-33 * lift - bound) +
         '%) rotate(' +
-        2.8 * stepBeat +
-        'deg) scaleY(' +
+        (lean + 3.2 * stepBeat) +
+        'deg) scale(' +
+        (1 + 0.075 * settle + 0.031 * kick) +
+        ',' +
         (1 + breath) +
         ')';
     if (s.elapsed === 1) sprite.title = 'SIMULATED · ' + s.action;

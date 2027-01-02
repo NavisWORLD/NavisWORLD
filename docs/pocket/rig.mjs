@@ -1,7 +1,7 @@
 // Pose only the shipped skinned Moonwraith. The simulation owns intent and root translation.
 import * as T from '../robot/vendor/three.module.min.js';
 import { GLTFLoader } from '../robot/vendor/GLTFLoader.js';
-import { clamp, height, size, deck } from './space.mjs?v=trail4-span5-star6';
+import { clamp, height, size, deck } from './space.mjs?v=trail4-span5-star6-river7';
 
 export async function moonwraith(signal, high, gpu) {
   const url = new URL('../moonwraith/zeref.glb', import.meta.url);
@@ -97,7 +97,10 @@ export async function moonwraith(signal, high, gpu) {
     root.rotation.y = yaw;
     const breath = Math.sin(time * (a === 'breathe' ? 3.6 : 2.4)),
       step = Math.sin(stride) * walk;
-    const nod = rest * 0.28 + (a === 'investigate' ? 0.18 : 0);
+    const wet = w.river?.wet ? w.river.pressure : 0;
+    const tracking = s.goal?.kind === 'shoal';
+    const scan = tracking ? 0.12 * Math.sin(time * 2.9) : 0;
+    const nod = wet * 0.17 + (tracking ? 0.19 : 0) + rest * 0.28 + (a === 'investigate' ? 0.18 : 0);
     const gaze = Math.PI - (s.gaze * Math.PI) / 8 - yaw;
     look = mix(
       look,
@@ -106,8 +109,8 @@ export async function moonwraith(signal, high, gpu) {
         : -0.12 * dif,
       dt * 8,
     );
-    pose('head', nod + 0.038 * breath - 0.08 * air, look, 0.04 * step + 0.085 * wave);
-    pose('spine', 0.09 * walk + 0.19 * air, 0, -0.07 * step);
+    pose('head', nod + 0.038 * breath - 0.08 * air, look + scan, 0.04 * step + 0.085 * wave);
+    pose('spine', 0.09 * walk + 0.19 * air + wet * 0.08, 0, -0.07 * step);
     bones.chest.o.scale.setScalar(1 + 0.025 * breath);
     bones.spine.o.position.y = bones.spine.p.y + 0.035 * walk * Math.abs(Math.cos(stride)) - 0.105 * rest;
     bones.spine.o.scale.y = 1 - 0.2 * rest;
@@ -117,14 +120,14 @@ export async function moonwraith(signal, high, gpu) {
       ['R', 1],
     ]) {
       const ear = 0.06 * Math.sin(time * 3 + d) + 0.2 * Math.pow(Math.max(0, Math.sin(time * 2.7 + d)), 16);
-      pose('ear0' + side, ear - 0.2 * rest, 0, d * (0.19 * rest - ear * 0.43));
+      pose('ear0' + side, ear - 0.2 * rest + wet * 0.4 + scan * d, 0, d * (0.19 * rest - ear * 0.43));
       pose('ear1' + side, ear * 0.7, 0, 0);
-      pose('wing0' + side, 0.06 * beat, d * 0.19 * air, d * (0.52 * beat + 0.29 * air));
+      pose('wing0' + side, 0.06 * beat, d * 0.19 * air, d * (0.52 * beat + 0.29 * air + wet * 0.54));
       pose('wing1' + side, 0, 0, d * (0.23 * beat + 0.2 * air));
       pose('wing2' + side, 0, 0, d * 0.15 * beat);
       pose(
         'paw' + side,
-        -d * step * 0.48 - 0.55 * air + (d === 1 ? wave * 1.12 : 0),
+        -d * step * 0.48 - 0.55 * air + wet * 0.36 * Math.sin(time * 13 + d) + (d === 1 ? wave * 1.12 : 0),
         0,
         d * (0.21 * air + 0.5 * wave * Math.sin(time * 10)),
       );
@@ -155,7 +158,12 @@ export async function moonwraith(signal, high, gpu) {
       leg.o.quaternion.copy(q.setFromUnitVectors(down, legDir.normalize())).multiply(leg.q);
     }
     // Damped tail inertia, integrated with bounded substeps.
-    const target = 0.31 * Math.sin(time * 2.7) + 0.18 * step + 0.26 * clamp(dif, -1, 1) + 0.11 * w.wind;
+    const target =
+      0.31 * Math.sin(time * 2.7) +
+      0.18 * step +
+      0.26 * clamp(dif, -1, 1) +
+      0.11 * w.wind +
+      0.25 * wet * Math.sin(time * 10);
     for (let left = dt; left > 0; left -= 1 / 90) {
       const h = Math.min(left, 1 / 90);
       omega += h * (42 * (target - tail) - 8 * omega);

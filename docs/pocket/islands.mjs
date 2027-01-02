@@ -1,6 +1,6 @@
 import { brook, spring } from './trails.mjs';
 import * as T from '../robot/vendor/three.module.min.js';
-import { places, height, limits } from './space.mjs?v=trail4-span5-star6';
+import { places, height, limits } from './space.mjs?v=trail4-span5-star6-river7';
 import { texture, seed } from './sky.mjs?v=star6';
 
 const tau = 2 * Math.PI;
@@ -36,6 +36,32 @@ export function scenery(scene, high, halo, env) {
     opacity: 0.78,
     side: T.DoubleSide,
   });
+  // A separate, tileable longitudinal current on the ribbon, independent of the vertical falls.
+  const silk = texture(512, 64, (g, w, h) => {
+    const gradient = g.createLinearGradient(0, 0, 0, h);
+    ['#dbffff', '#36c6cd', '#106496', '#117ba6', '#52d7de', '#ecffff'].forEach((c, i) =>
+      gradient.addColorStop(i / 5, c),
+    );
+    g.fillStyle = gradient;
+    g.fillRect(0, 0, w, h);
+    const random = seed(761);
+    for (let i = 0; i < 100; i++) {
+      g.strokeStyle = i % 3 ? '#d4ffff59' : '#10337966';
+      const x = random() * w,
+        y = random() * h,
+        length = 12 + random() * 56;
+      for (const dx of [0, -w]) {
+        g.beginPath();
+        g.moveTo(x + dx, y);
+        g.quadraticCurveTo(x + dx + length * 0.6, y - 3, x + dx + length, y);
+        g.stroke();
+      }
+    }
+  });
+  silk.wrapS = T.RepeatWrapping;
+  silk.repeat.x = 4;
+  const current = wet.clone();
+  current.map = silk;
   for (const [id, place] of places.entries()) {
     const root = new T.Group();
     root.position.set(...place.origin);
@@ -332,7 +358,7 @@ export function scenery(scene, high, halo, env) {
       verts.setXYZ(i, x, ground(x, z) + 0.038, z);
     }
     ribbon.computeVertexNormals();
-    details.add(new T.Mesh(ribbon, wet));
+    details.add(new T.Mesh(ribbon, current));
     const cap = new T.Group();
     const sx = (spring.x - 0.5) * 8,
       sz = (spring.y - 0.5) * 8;
@@ -394,12 +420,13 @@ export function scenery(scene, high, halo, env) {
       inst.receiveShadow = high && m === solid;
       parent.add(inst);
     }
-    islands.push({ root, details, land, lights, blooms, pool, blockers, cap, grove, stems });
+    islands.push({ root, details, ribbon, land, lights, blooms, pool, blockers, cap, grove, stems });
   }
   return {
     islands,
     update(w, t, quality, cam, actor) {
       stream.offset.y = t * 0.62;
+      silk.offset.x = (-w.river.flow * 4 * 8) / 9.7;
       for (const [id, o] of islands.entries()) {
         const near = id === w.memory.at || id === w.flight?.to || id === w.bridge?.to;
         o.root.visible = near || quality > 0.58;
@@ -407,6 +434,14 @@ export function scenery(scene, high, halo, env) {
         // Keep the line between the camera and the body clear. Only scenery
         // in this narrow cone retracts, collision coordinates stay unchanged.
         if (near) {
+          const v = o.ribbon.attributes.position;
+          for (let i = 0; i < v.count; i++) {
+            const x = v.getX(i),
+              z = v.getZ(i);
+            const wave = 0.012 * Math.sin(x * 7 - t * 4 + z) + 0.008 * Math.cos(z * 14 - t * 3);
+            v.setY(i, height(id, x, z) + 0.052 + wave);
+          }
+          v.needsUpdate = true;
           const since = w.clock - (w.cooldown ?? -60) + 18;
           const press =
             id === w.memory.at ? Math.exp(-Math.max(0, since) * 0.24) * Math.cos(since * 0.75) : 0;

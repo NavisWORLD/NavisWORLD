@@ -1,6 +1,6 @@
 // The lightweight camera looks across the same longitudinal coordinate as the 3D deck.
 // All art is local. Cache just the active crossing and move its planes as a unit.
-import { deck } from './space.mjs?v=trail4-span5-star6';
+import { deck } from './space.mjs?v=trail4-span5-star6-river7';
 const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
 const uri = (width, height, body) =>
   'url("data:image/svg+xml,' +

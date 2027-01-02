@@ -130,6 +130,17 @@ export function choose(s, input = {}) {
     think: phase === 'think' ? 6 : null,
     speak: phase === 'speak' ? 6 : null,
   };
+  // A shoal is an ephemeral affordance. Speech, travel, energy masks and direct targets take priority.
+  const fish = free && !phase && !input.routeGoal && !input.airborne && !tired ? input.shoal : null;
+  if (fish) {
+    if (fish.near) affordance.play = 1.65 + (fish.guide ? 0.65 : 0);
+    else affordance.investigate += fish.guide ? 2.15 : 0.94;
+    if (fish.leaping) affordance.look += 0.77;
+  }
+  if (free && !phase && !input.routeGoal && !tired && input.wake > 0.22) {
+    affordance.jump += 0.9 * input.wake;
+    affordance.turn += 0.41 * input.wake;
+  }
   // Route requests compete with fatigue, HER54, interaction and learned action preferences.
   if (input.routeGoal) {
     affordance.walk += 1.55;
@@ -172,12 +183,14 @@ export function choose(s, input = {}) {
   const action = names.filter((a) => eligible[a]).sort((a, b) => scores[b] - scores[a])[0];
   const goal =
     action === 'approach' || action === 'play'
-      ? t
-      : action === 'investigate'
-        ? (input.starlight ?? stones[s.decisions % 2])
-        : action === 'retreat'
-          ? { x: 1 - s.x, y: 1 - s.y }
-          : frontier(s);
+      ? (t ?? fish)
+      : fish && action === 'look'
+        ? fish
+        : action === 'investigate'
+          ? (input.starlight ?? fish ?? stones[s.decisions % 2])
+          : action === 'retreat'
+            ? { x: 1 - s.x, y: 1 - s.y }
+            : frontier(s);
   return { action, goal: input.routeGoal && actions[action][2] ? input.routeGoal : goal, eligible, scores };
 }
 function reinforce(s, a, reward) {
@@ -251,6 +264,12 @@ export function advance(prev, input = {}) {
   if (input.senses?.active && !input.teach) s.privateAction = true;
   s.elapsed++;
   s.remaining--;
+  if (s.goal?.kind === 'shoal' && input.shoal && s.action === 'investigate' && !s.target)
+    s.goal = {
+      ...input.shoal,
+      x: 0.74 * s.goal.x + 0.26 * input.shoal.x,
+      y: 0.74 * s.goal.y + 0.26 * input.shoal.y,
+    };
   const goal = input.route?.(s, s.goal) ?? s.goal,
     range = dist(goal, s),
     dx = goal.x - s.x,

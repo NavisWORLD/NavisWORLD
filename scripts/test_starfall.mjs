@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { createSpace, restore, step, describe } from '../docs/pocket/space.mjs?v=trail4-span5-star6';
-import { initial } from '../docs/zeref-brain/body.mjs?v=trail4-span5-star6';
+import { createSpace, restore, step, describe } from '../docs/pocket/space.mjs?v=trail4-span5-star6-river7';
+import { initial } from '../docs/zeref-brain/body.mjs?v=trail4-span5-star6-river7';
 import { sites, observeStars, collect, constellation } from '../docs/pocket/starfall.mjs';
 assert.equal(restore({ at: 0, visited: 1 }).stars, 0);
 assert.equal(restore({ visited: 1, stars: 31 }).stars, 1);

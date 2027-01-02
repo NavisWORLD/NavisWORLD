@@ -285,9 +285,30 @@ export function art(id) {
     many(380, (i) =>
       oval(rnd(1850) - 450, rnd(1440) - 185, 3 + rnd(23), 1 + rnd(12), i % 2 ? '#9ef9de35' : '#08102944'),
     ) +
-    ['#16294b', '#82e4e2', '#397d9b', '#59bcda']
+    ['#142c47', '#a4f2ec', '#26b1bc', '#126386']
       .map((c, i) => path(river, 'none', `stroke="${c}" stroke-width="${[151, 125, 110, 77][i]}"`))
       .join('') +
+    many(9, (i) => {
+      const offset = 9 * (i - 4);
+      return path(
+        'M' +
+          many(131, (j) => {
+            const x = j * 16 - 540;
+            return x + ',' + round(1000 * brook(x * 0.001) + offset + 3 * Math.sin(j * 0.6 + i)) + ' ';
+          }),
+        'none',
+        'stroke="' + (i % 2 ? '#60c5e659' : '#448fc77a') + '" stroke-width="6"',
+      );
+    }) +
+    many(66, (i) => {
+      const x = ((i * 541) % 1720) - 360,
+        y = 1000 * brook(x * 0.001) + (i % 2 ? -1 : 1) * (68 + 9 * Math.sin(i));
+      return (
+        oval(x, y + 4, 12, 7, '#183253') +
+        oval(x, y, 11, 6, i % 2 ? '#488399' : '#4d7086') +
+        oval(x - 2, y - 2, 6, 2, '#acfff4a6')
+      );
+    }) +
     many(90, () => {
       const x = rnd(1800) - 400;
       return oval(x, 1000 * brook(x / 1000) + rnd(89) - 45, rnd(16) + 2, 2, '#d9ffff99');
@@ -338,6 +359,23 @@ export function art(id) {
                 path('M-52 -71Q-20 -151 52 -71Q26 -50 -52 -71', 'url(#canopy)') +
                 light(0, -62, 43),
             )),
+    );
+  });
+  // Bells at the edge of the frame keep the walking lane open.
+  border += many(22, (i) => {
+    const x = (i * 239) % 1050,
+      y = 120 + 34 * Math.sin(i) - Math.abs(500 - x) * 0.12;
+    const petal = i % 2 ? '#8dffff' : '#ffcea1';
+    return group(
+      x,
+      y,
+      0.55 + 0.33 * Math.sin(2 * i),
+      path('M0 97Q24 42 0 0', 'none', 'stroke="#598992" stroke-width="6"') +
+        light(0, 0, 68) +
+        many(5, (j) =>
+          path('M0 0Q-19 -15 0 -35Q19 -15 0 0', petal, 'transform="rotate(' + j * 72 + ')" opacity=".77"'),
+        ) +
+        oval(0, 0, 10, 10, '#fffde7'),
     );
   });
   return {
