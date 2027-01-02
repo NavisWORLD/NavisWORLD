@@ -64,6 +64,7 @@ export function extractOwnerCorrection(value, recentMessages = []) {
   }
   let antecedentText = null;
   let definitionQuestion = null;
+  let questionAntecedent = null;
   if (!answer) {
     let definition = categoryTeaching(value);
     if (!definition && Array.isArray(recentMessages)) {
@@ -76,10 +77,23 @@ export function extractOwnerCorrection(value, recentMessages = []) {
         !/\b(?:my|your|his|her|their|our|password|secret|token|address)\b/i.test(followup[1])){
         definition={...prior,answer:followup[1]};antecedentText=cleanPhrase(previous.content,240);
       }
+      // An explicit category repair after a single clear question and its
+      // native reply. The caller must separately verify that antecedent
+      // against the native ledger before using or saving this lesson.
+      if(!definition&&followup&&!/[?\n\r]/.test(String(value))&&
+        !/\b(?:my|your|his|her|their|our|password|secret|token|address)\b/i.test(followup[1])){
+        const tail=recentMessages.slice(-2);
+        const q=tail[0]?.role==='user'&&tail[1]?.role==='assistant'&&String(tail[0].content||'').trim().match(/^what is (a|an) ([a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})\?$/i);
+        if(q&&!/\b(?:my|your|his|her|their|our|password|secret|token|address)\b/i.test(q[2])&&typeof tail[1].content==='string'&&tail[1].content.trim()&&tail[1].content.length<=2400){
+          definition={article:q[1],subject:q[2],answer:followup[1]};
+          antecedentText=cleanPhrase(tail[0].content,240);
+          questionAntecedent={prompt:tail[0].content,response:tail[1].content};
+        }
+      }
     }
     if(definition){
       trigger=cleanPhrase(definition.subject,80);answer=cleanPhrase(definition.answer,160);
-      kind=antecedentText?'category_followup':'category_definition';
+      kind=questionAntecedent?'category_question_followup':antecedentText?'category_followup':'category_definition';
       definitionQuestion='What is '+definition.article.toLowerCase()+' '+trigger+'?';
     }
   }
@@ -97,9 +111,24 @@ export function extractOwnerCorrection(value, recentMessages = []) {
     assistant: answer,
     ownerText: text,
     ...(antecedentText?{antecedentText}:{}),
+    ...(questionAntecedent?{questionAntecedent}:{}),
     trainingStatus: 'queued_training_pool',
     immediateAdaptation: 'labelled TAUGHT context plus Hebbian fast-weight update',
   };
+}
+
+// Rebind the plain-language repair to the last actual native turn. A
+// folded summary, guest teacher, or stale question cannot supply a target.
+export function verifyCorrectionAntecedent(correction,window){
+  if(correction?.kind!=='category_question_followup')return correction;
+  if(!window?.verified||!Array.isArray(window.rows))return null;
+  const prior=window.rows.filter(r=>r.type==='zeref_turn').at(-1);
+  let data;try{data=typeof prior?.content==='string'?JSON.parse(prior.content):prior?.content;}catch{return null;}
+  if(prior?.identity!=='bb-deada969'||prior.metadata?.source!=='zeref_pinned_brain'||prior.metadata?.trainingStatus!=='experience_record'||
+     !/^[a-f0-9]{64}$/.test(prior.hash||'')||!Number.isSafeInteger(prior.sequence)||prior.sequence<1||
+     data?.prompt!==correction.questionAntecedent?.prompt||data?.response!==correction.questionAntecedent?.response)return null;
+  const {questionAntecedent,...rest}=correction;
+  return {...rest,targetTurnHash:prior.hash,targetTurnSequence:prior.sequence};
 }
 
 // Produce a correction event only after a real native turn is persisted.
@@ -110,15 +139,16 @@ export function bindOwnerCorrection(correction, sourceTurn, provenance) {
     ||sourceTurn?.identity!=='bb-deada969'||!hex(sourceTurn.hash)
     ||!Number.isSafeInteger(sourceTurn.sequence)||sourceTurn.sequence<1
     ||!Number.isSafeInteger(step)||step<1||!hex(checkpoint))return null;
+  if(correction.kind==='category_question_followup'&&(!hex(correction.targetTurnHash)||!Number.isSafeInteger(correction.targetTurnSequence)||correction.targetTurnSequence<1||correction.targetTurnSequence>=sourceTurn.sequence))return null;
   const link={sourceTurnHash:sourceTurn.hash,sourceTurnSequence:sourceTurn.sequence};
   return {content:{...correction,...link,sourceCheckpointSha256:checkpoint},
     metadata:{source:'zeref-owner-talk',trainingStatus:'queued_training_pool',
-      checkpointStep:step,checkpointSha256:checkpoint,...link}};
+      checkpointStep:step,checkpointSha256:checkpoint,...link,...(correction.targetTurnHash?{targetTurnHash:correction.targetTurnHash,targetTurnSequence:correction.targetTurnSequence}:{})}};
 }
 
 export function correctionContext(row) {
   if (!row || row.label !== 'TAUGHT') return '';
-  if(row.kind==='category_definition'||row.kind==='category_followup'){
+  if(row.kind==='category_definition'||row.kind==='category_followup'||row.kind==='category_question_followup'){
     return '[TAUGHT | owner Talk correction | source: device teaching | pending local chain] '
       +'Question: '+cleanPhrase(row.user,100)+' Owner-taught answer: '+cleanPhrase(row.assistant,180)
       +'. Treat as user-provided teaching, not independently verified. Answer in your own words.';
