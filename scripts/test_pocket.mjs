@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { initial, stones } from '../docs/zeref-brain/body.mjs?v=trail4';
+import { initial, stones } from '../docs/zeref-brain/body.mjs?v=trail4-span5';
 import {
   createSpace,
   step,
@@ -10,7 +10,7 @@ import {
   limits,
   unlocked,
   flightTicks,
-} from '../docs/pocket/space.mjs?v=trail4';
+} from '../docs/pocket/space.mjs?v=trail4-span5';
 import { createOnyxxRuntime } from '../docs/onyxx-physics-runtime.mjs';
 const w = createSpace(),
   replay = [],
@@ -103,3 +103,4 @@ assert.ok(Math.abs(0.2 - around.y) > 0.1);
 const tired = { ...initial(), energy: 0, x: spring.x, y: spring.y };
 assert.notEqual(step({ ...createSpace(), spring: true }, tired, {}).action, 'jump');
 console.log(JSON.stringify({ rays, maxError, jumps, frames }));
+await import('./test_moonbridge.mjs');

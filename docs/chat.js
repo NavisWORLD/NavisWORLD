@@ -213,7 +213,7 @@
         const study = await brain.talk([], plan.prompt, {
           adaptiveCommit:false, condition, conditionSparkSignal:signals.evaluation, conditionStepSignal:signals.stepEvaluation,
           turnEvidence:{device:runtime.turnSenses?.()||null,spark:signals.evaluation,derived:true},
-          contextText: ['[TAUGHT_CANDIDATE | autonomous study | candidate_not_trained] Study topic: ' + plan.topic,plan.teacherContext||''].filter(Boolean).join('\n\n'),
+          contextText: ['[TAUGHT_CANDIDATE | autonomous study | candidate_not_trained] Study topic: ' + plan.topic,plan.dictionaryContext||'',plan.teacherContext||''].filter(Boolean).join('\n\n'),
           maxNewTokens: plan.maxNewTokens || 40,
           yieldBetweenSteps: LIGHT_TALK,
         });
@@ -237,6 +237,8 @@
           conditionMask:studyFrozen?.presentMask||null,
           conditionCoreVerified:!!studyFrozen&&study.conditionReceipts?.find(x=>x.stage==='prefill_seq_gt_1')?.condition_hash===studyFrozen.receipt.vector_sha256,
           committed:false, sourceTurnHash:plan.sourceTurnHash||null,
+          dictionaryEvidence:plan.dictionaryEvidence||null,
+          dictionaryPromptKept:!!plan.dictionaryContext&&!!study.servingReceipt?.contextSections?.some(x=>x.kind==='dictionary'&&!x.truncated),
           teacherCandidateHash:plan.teacherCandidateHash||null,
           teacherStudyChoice:plan.teacherStudyChoice?{...plan.teacherStudyChoice,dispatched:true,executed:true}:null,
           teacherCandidatePromptKept:!!plan.teacherContext&&!!study.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'),
@@ -262,7 +264,7 @@
         if (receiptBubble) {
           const line = savedStudy?.hash ? live.liveLearningReceipt({ study: event }) : 'Autonomous study candidate save unconfirmed; not trained.';
           const details = receiptBubble.querySelector('.receipt-details .receipt');
-          if (details) details.textContent += '\n' + line;
+          if (details) details.textContent += '\n' + line + (event.dictionaryEvidence?' · dictionary '+event.dictionaryEvidence.word+' '+(event.dictionaryPromptKept?'whole reference kept':'reference not confirmed')+' · candidate_not_trained':'');
           else receiptBubble.append(receiptDetails('Study receipt', [line]));
         }
       } catch (err) {
@@ -1326,7 +1328,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1-cachefamily1-harness1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1-cachefamily1-harness1-dictionary2');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -1831,6 +1833,7 @@
       const roll = archive.turnCount; // stable across prompt-page reads and reloads
       const qm = useDice ? await import('./zeref-brain/qrec.mjs') : null;
       let contextInfo = { text: '', sources: [], error: null, counters: null };
+      let dictionaryLesson = null;
       if (LIGHT_TALK) {
         // Bounded phone context pack. The governor used to pause every
         // context source on iOS, so her pinned turn ran starved: no bank,
@@ -1850,7 +1853,7 @@
           contextInfo.error = 'persistent memory retrieval unavailable (' + (err && err.message ? err.message : 'unknown error') + ')';
         }
         try {
-          const light = await import('./zeref-brain/light-context.mjs?v=fold1-repair1-senses2-focus1');
+          const light = await import('./zeref-brain/light-context.mjs?v=fold1-repair1-senses2-focus1-dictionary2');
           const pack = await light.buildLightContextPack(text, { memoryText, memoryReceipt });
           contextInfo.text = pack.text;
           contextInfo.sources = pack.sources;
@@ -1861,7 +1864,7 @@
           if (memoryText) contextInfo.text = memoryText;
         }
       } else try {
-        knowledgeModule = knowledgeModule || await import('./zeref-brain/context.mjs?v=focus1');
+        knowledgeModule = knowledgeModule || await import('./zeref-brain/context.mjs?v=focus1-dictionary2');
         const [bankResult, feedResult] = await Promise.allSettled([
           knowledgeModule.loadKnowledgeBank(),
           knowledgeModule.loadApprovedFeed(),
@@ -1890,9 +1893,10 @@
       }
       if (/\b(?:define |what does |meaning of |use |what is (?:a|an) )/i.test(text)) {
         try {
-          const { exactLesson } = await import('./zeref-brain/talk-dictionary.mjs?v=dictionary2-d3a8120dcbf21c73');
+          const { exactLesson } = await import('./zeref-brain/talk-dictionary.mjs?v=dictionary2-33f98b371a6fbed2');
           const lesson = await exactLesson(text, { evaluation:new URLSearchParams(location.search).has('evaluation') });
           if (lesson) {
+            dictionaryLesson = lesson;
             contextInfo.text = [lesson.context, contextInfo.text].filter(Boolean).join('\n\n');
             contextInfo.sources.push(lesson.receipt);
           }
@@ -2269,10 +2273,17 @@
             signals: liveSignals,
             correction: liveCorrection,
             memoryTopic: text,
+            dictionaryWord: dictionaryLesson?.word || '',
             her54Tick: physicsSnapshot && Number.isInteger(physicsSnapshot.tick) ? physicsSnapshot.tick : null,
             cond62Present: frozenPrefill62?.presentMask.filter(Boolean).length ?? null,
           });
           liveStudyPlan.sourceTurnHash=memoryReceipt?.hash||null;
+          if(dictionaryLesson&&memoryReceipt?.hash){
+            liveStudyPlan.dictionaryContext=dictionaryLesson.context;
+            liveStudyPlan.dictionaryEvidence={word:dictionaryLesson.word,rowHash:dictionaryLesson.rowHash,
+              source:dictionaryLesson.source,license:dictionaryLesson.license,label:'TAUGHT',
+              trainingStatus:'reference_not_trained'};
+          }
           // Reuse the same turn's reviewed-for-safety candidate as local
           // study context only. No cloud calls during idle or study; this
           // counterfactual run still never commits adaptive weights.
@@ -2501,6 +2512,7 @@
         if(observation.facts.length)receiptLines.push('Prefill device observation (not Zeref speech): '+observation.facts.join(' '));
       }
       document.dispatchEvent(new CustomEvent('zeref-live-turn-measurement',{detail:{pin:step,adaptive:r.adaptiveState,condition:avatarCond}}));
+      if(dictionaryLesson)receiptLines.push('Dictionary reference · '+(serving?.contextSections?.some(x=>x.kind==='dictionary'&&!x.truncated)?'complete definition reached native prompt':'native prompt inclusion not confirmed')+' · '+dictionaryLesson.word+' · '+dictionaryLesson.rowHash+' · TAUGHT reference, not learned recall.');
       if (kept) receiptLines.push(kept.slice(3));
       b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts'+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?' · object estimate':'')+(turnDevice?.sight?' · camera':'')+(turnDevice?.sound?' · mic':'')+(cloudTeacher?.context&&serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')?' · teacher context':''), receiptLines));
       // Surface the actual source-labelled clue, not another speaker. No extra teacher request,
@@ -3378,7 +3390,7 @@
       callOpen = true; callEpoch++;ensureCallTeacher();clearCallTeacher();screen.hidden = false;ensureCallControls();callVoiceOn=true;paintCallControls();
       const epoch=callEpoch;
       loadCallUi().then(ui=>{if(!callOpen||epoch!==callEpoch)return;if(ui){ui.unlockAudio();ui.dispatch('open');}
-        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3-clue1-trail4').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
+        return import('./call-world.mjs?v=2-valley-permsvoice1-focus1-geom1-coach2-tutor4-bodybio1-pocket3-clue1-trail4-span5').then(({openWorld})=>{if(callOpen&&epoch===callEpoch)openWorld(()=>speakingNow?'speak':listening?'listen':busy||callTurnBusy?'think':null);});
       }).catch(()=>{if(callOpen)setCallState('Movement unavailable. Call controls still work.','');});
       try {
         var AC = window.AudioContext || window.webkitAudioContext;

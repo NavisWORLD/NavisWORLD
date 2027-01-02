@@ -1,7 +1,7 @@
 // Pose only the shipped skinned Moonwraith. The simulation owns intent and root translation.
 import * as T from '../robot/vendor/three.module.min.js';
 import { GLTFLoader } from '../robot/vendor/GLTFLoader.js';
-import { clamp, height, size } from './space.mjs?v=trail4';
+import { clamp, height, size, deck } from './space.mjs?v=trail4-span5';
 
 export async function moonwraith(signal, high, gpu) {
   const url = new URL('../moonwraith/zeref.glb', import.meta.url);
@@ -70,20 +70,25 @@ export async function moonwraith(signal, high, gpu) {
     time += dt;
     const a = s.action,
       flying = !!w.flight;
-    const speed = Math.hypot(s.vx, s.vy);
+    const route = w.bridge?.active ? w.bridge : null,
+      metric = route ? route.length / size : 1;
+    const speed = Math.hypot(s.vx, s.vy) * metric;
     walk = mix(walk, flying ? 0 : clamp(speed * 2.9), dt * 12);
     rest = mix(rest, +(a === 'rest' || a === 'sit'), dt * 6);
     wave = mix(wave, +(a === 'wave' || a === 'play'), dt * 10);
     air = mix(air, flying ? 1 : clamp(p.z * 2), dt * 9);
-    if (foot && !flying && !p.z && foot.id === w.memory.at)
-      stride = (stride + (Math.hypot(p.x - foot.x, p.y - foot.y) * 2 * Math.PI) / 0.212) % (2 * Math.PI);
-    foot = { x: p.x, y: p.y, id: w.memory.at };
+    if (foot && !flying && !p.z && foot.id === w.memory.at && foot.route === route)
+      stride =
+        (stride + (Math.hypot(p.x - foot.x, p.y - foot.y) * metric * 2 * Math.PI) / 0.212) % (2 * Math.PI);
+    foot = { x: p.x, y: p.y, route, id: w.memory.at };
     const goal = ['wave', 'speak', 'listen', 'rest', 'sit'].includes(a)
       ? 0.1
       : flying
         ? Math.atan2(w.flight.delta[0], w.flight.delta[2])
         : speed > 0.05
-          ? Math.atan2(s.vx, s.vy)
+          ? route
+            ? route.yaw + (s.vx < 0 ? Math.PI : 0)
+            : Math.atan2(s.vx, s.vy)
           : a === 'turn' || a === 'look'
             ? Math.PI - (s.gaze * Math.PI) / 8
             : 0.15;
@@ -129,12 +134,16 @@ export async function moonwraith(signal, high, gpu) {
         z = -0.04 + d * step * 0.115;
       const X = (p.x - 0.5) * size,
         Z = (p.y - 0.5) * size;
-      const rise =
-        height(
-          w.memory.at,
-          X + x * Math.cos(yaw) + z * Math.sin(yaw),
-          Z + z * Math.cos(yaw) - x * Math.sin(yaw),
-        ) - height(w.memory.at, X, Z);
+      const rise = route
+        ? deck(
+            route,
+            p.x + (z * Math.cos(yaw - route.yaw) - x * Math.sin(yaw - route.yaw)) / route.length,
+          )[1] - deck(route, p.x)[1]
+        : height(
+            w.memory.at,
+            X + x * Math.cos(yaw) + z * Math.sin(yaw),
+            Z + z * Math.cos(yaw) - x * Math.sin(yaw),
+          ) - height(w.memory.at, X, Z);
       const reach = clamp(
         0.258 - rise - 0.085 * Math.max(0, d * Math.cos(stride)) * walk - 0.07 * rest - 0.04 * air,
         0.13,

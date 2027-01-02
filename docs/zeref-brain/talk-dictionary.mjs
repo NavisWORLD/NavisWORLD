@@ -1,7 +1,7 @@
 // The offline builder denies heldout prompts before any shard is published.
 // Only explicit requests can read one letter. Evaluation never uses retrieval.
 import {focusTalkQuery} from './talk-intent.mjs?v=focus1';
-const INDEX = 'd3a8120dcbf21c73b60c6744f6eca491554744ccde07dbe3d0943ccd690ffcdd';
+const INDEX = '33f98b371a6fbed205036b4ebb0fcbf2e1f10ee55fdae2269cf9ce81e74c90ff';
 const ROOT = new URL('./lexicon/', import.meta.url);
 
 export function requestedWord(text) {
@@ -59,7 +59,7 @@ export async function exactLesson(query, {evaluation = false, fetcher = fetch} =
     const [definition,pos,example,credit,url,rowHash] = data[word];
     const text = word + ' means ' + definition + (example ? ' Example: ' + example : '');
     return {word, definition, pos, example, rowHash, source:url, license:index.license,
-      context:'Teacher memory helping with the answer (TEACHER_NOT_BEAST_VOICE, not her words, answer in her own voice): [dictionary-shelf] ' + text,
+      context:'[TEACHER_NOT_BEAST_VOICE | dictionary shelf] ' + text,
       receipt:'TAUGHT · TEACHER_NOT_BEAST_VOICE · ' + word + ' (' + (pos || 'part of speech unrecorded') + ') · ' + definition
         + (example ? ' · Example (' + credit + '): ' + example : ' · No screened example')
         + ' · ' + url + ' · Wiktionary contributors · ' + index.license + ' · ' + index.license_url

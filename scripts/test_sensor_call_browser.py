@@ -80,5 +80,7 @@ if __name__=='__main__':
         exercise()
         from test_living_trails import run as exercise_trails
         exercise_trails()
+        from test_moonbridge_browser import run as exercise_bridge
+        exercise_bridge()
     finally:
         pocket_server.shutdown()

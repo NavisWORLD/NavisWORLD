@@ -24,7 +24,7 @@
 // presented as her voice: it rides in labelled TEACHER_NOT_BEAST_VOICE and
 // her pinned brain writes the only visible reply, verbatim.
 
-import { allocateSections } from './context-budget.mjs?v=payload1';
+import { allocateSections } from './context-budget.mjs?v=payload1-dictionary2';
 import { classifyTalkIntent, focusTalkQuery,isDefinitionQuery } from './talk-intent.mjs?v=senses2-focus1';
 
 export const LIGHT_CONTEXT_BUDGET = Object.freeze({

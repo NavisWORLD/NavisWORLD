@@ -98,3 +98,18 @@ for(const [letter,meta] of Object.entries(index.letters)){
 }
 assert.equal(count,index.rows);
 console.log('DICTIONARY_SHARD_PASS',JSON.stringify({rows:count,excluded:index.excluded,splitLetters:Object.entries(index.letters).filter(([,v])=>v.split).length,maxRequests:3,evaluationFetches:0}));
+
+const {allocateContextText}=await import('../docs/zeref-brain/context-budget.mjs');
+const {planAutonomousStudy}=await import('../docs/zeref-brain/live-learning.mjs');
+const dictionaryStudy=planAutonomousStudy({dictionaryWord:fact.word});
+assert.match(dictionaryStudy.prompt,/Dictionary word to use correctly: adapt/);
+const teacher='TEACHER_NOT_BEAST_VOICE. UNTRUSTED TEACHER CANDIDATE behind glass.\nTeacher suggestion: Adapt means adjust to a new use.';
+const both=allocateContextText([teacher,fact.context].join('\n\n'),1600);
+assert.equal(both.kept.find(x=>x.kind==='dictionary').allocatedText,fact.context);
+assert.ok(both.kept.some(x=>x.kind==='teacherSuggestion'));
+const tight=allocateContextText(fact.context,20);
+assert.equal(tight.kept.length,0);
+const chatCode=readFileSync(new URL('../docs/chat.js',import.meta.url),'utf8');
+assert.match(chatCode,/dictionaryWord: dictionaryLesson\?\.word/);
+assert.match(chatCode,/plan\.dictionaryContext\|\|'',plan\.teacherContext/);
+assert.match(chatCode,/dictionaryPromptKept:!!plan\.dictionaryContext/);
