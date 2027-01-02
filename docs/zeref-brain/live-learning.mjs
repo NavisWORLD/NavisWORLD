@@ -1,3 +1,4 @@
+import { cooperativePressure } from './cooperative-teacher.mjs?v=1';
 import { chooseOuterAction } from './outer-choice.mjs';
 import { talkWords, classifyTalkIntent, recentExactReplyMeasure, unsolicitedIdentity, unsolicitedFear } from './talk-intent.mjs?v=senses2-focus1';
 // Live learning while talking.
@@ -276,7 +277,7 @@ export function bindTeacherStudyFeedback({event,savedHash,checkpointStep,provide
     checkpointStep,providerId,model,intent:event.intent,screenAccepted:event.accepted,at:now};
 }
 export function chooseTeacherStudy({enabled=false,candidateHash,turnHash,checkpointStep,tick,
-  providerId,model,intent,clueKept=null,priorFeedback=null,now=Date.now()}={}){
+  providerId,model,intent,clueKept=null,priorFeedback=null,cooperativeFeedback=null,now=Date.now()}={}){
   if(!enabled||!feedbackHash(candidateHash)||!feedbackHash(turnHash))return null;
   const previous=priorFeedback,valid=previous?.schema==='zeref-teacher-study-feedback/v1'&&previous.label==='DERIVED'&&
     feedbackHash(previous.studyHash)&&feedbackHash(previous.sourceTurnHash)&&feedbackHash(previous.candidateHash)&&
@@ -288,7 +289,9 @@ export function chooseTeacherStudy({enabled=false,candidateHash,turnHash,checkpo
   // Failed local screening motivates more practice, not a claim that the
   // teacher's answer is correct. A displaced clue also merits a retry.
   // Absence of evidence stays null. No corrective study is blocked.
-  const errorProxy=clueKept===false||valid?Math.min(1,(clueKept===false ? .25 : 0)+(valid&&!previous.screenAccepted ? .5 : 0)):null;
+  const previousError=clueKept===false||valid?Math.min(1,(clueKept===false ? .25 : 0)+(valid&&!previous.screenAccepted ? .5 : 0)):null;
+  const cooperativeError=cooperativePressure(cooperativeFeedback,{candidateHash,turnHash,checkpointStep,providerId,model});
+  const errorProxy=previousError===null&&cooperativeError===null?null:Math.max(previousError??0,cooperativeError??0);
   const proposal=chooseOuterAction({mode:'idle',values:{novelty:1,predictionError:errorProxy},
     capabilities:{study:true},seed:turnHash,source:{chainHash:turnHash,checkpointStep,tick}});
   return {schema:'zeref-teacher-study-choice/v1',label:'DERIVED',
@@ -296,6 +299,7 @@ export function chooseTeacherStudy({enabled=false,candidateHash,turnHash,checkpo
     candidateHash,turnHash,chosen:proposal.chosen,top:proposal.top,gate:proposal.gate,
     feedback:{label:'DERIVED',clueKept:typeof clueKept==='boolean'?clueKept:null,priorStudyHash:valid?previous.studyHash:null,
       priorScreenAccepted:valid?previous.screenAccepted:null,deliveryAndScreenErrorProxy:errorProxy,
+      cooperativePracticePressure:cooperativeError,cooperativeReceiptHash:cooperativeError===null?null:cooperativeFeedback.savedHash,
       semanticAccuracy:null,weightsChanged:false,externalRequests:0},
     dispatched:false,executed:false};
 }
