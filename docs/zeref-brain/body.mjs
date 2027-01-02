@@ -130,6 +130,12 @@ export function choose(s, input = {}) {
     think: phase === 'think' ? 6 : null,
     speak: phase === 'speak' ? 6 : null,
   };
+  // Route requests compete with fatigue, HER54, interaction and learned action preferences.
+  if (input.routeGoal) {
+    affordance.walk += 1.55;
+    affordance.run += 1.15 + 0.45 * s.energy;
+    if (tired) affordance.rest += 2;
+  }
   const scores = {},
     eligible = {};
   for (const [i, a] of names.entries()) {
@@ -172,7 +178,7 @@ export function choose(s, input = {}) {
         : action === 'retreat'
           ? { x: 1 - s.x, y: 1 - s.y }
           : frontier(s);
-  return { action, goal, eligible, scores };
+  return { action, goal: input.routeGoal && actions[action][2] ? input.routeGoal : goal, eligible, scores };
 }
 function reinforce(s, a, reward) {
   s.weights[a] = unit(0.9995 * s.weights[a] + 0.15 * reward * Math.min(1, s.eligibility[a]));
@@ -236,7 +242,7 @@ export function advance(prev, input = {}) {
   if (input.senses?.active && !input.teach) s.privateAction = true;
   s.elapsed++;
   s.remaining--;
-  const goal = input.route?.(s,s.goal) ?? s.goal,
+  const goal = input.route?.(s, s.goal) ?? s.goal,
     range = dist(goal, s),
     dx = goal.x - s.x,
     dy = goal.y - s.y;
@@ -250,7 +256,7 @@ export function advance(prev, input = {}) {
   s.attention = s.target ? 1 : Math.max(0, s.attention - 0.04);
   if (speed || a === 'turn') s.angle = Math.atan2(dy, dx);
   // Semi-implicit velocity smoothing with a hard bound on remaining distance.
-  const velocity = (axis) => (speed && range > 0.012 ? (axis * speed) / range : 0);
+  const velocity = (axis) => (speed && range > 0.012 ? (axis * speed * (input.routeScale ?? 1)) / range : 0);
   s.vx = 0.52 * s.vx + 0.48 * velocity(dx);
   s.vy = 0.52 * s.vy + 0.48 * velocity(dy);
   const dt = speed ? Math.min(0.1, range / Math.max(0.001, Math.hypot(s.vx, s.vy))) : 0.1;
@@ -262,8 +268,8 @@ export function advance(prev, input = {}) {
     s.privateAction = true;
   }
   if (proposed?.contact) {
-    s.vx = (x - prev.x) / dt;
-    s.vy = (y - prev.y) / dt;
+    s.vx = dt ? (x - prev.x) / dt : 0;
+    s.vy = dt ? (y - prev.y) / dt : 0;
   }
   s.x = clamp(x);
   s.y = clamp(y);
@@ -282,7 +288,7 @@ export function advance(prev, input = {}) {
           ? proposed.contact
           : s.target && dist(s, s.target) < 0.105
             ? s.target.kind
-            : stones.some((p) => dist(s, p) < 0.095)
+            : !input.onDeck && stones.some((p) => dist(s, p) < 0.095)
               ? 'crystal'
               : null;
   if (a === 'approach' && s.contact === s.target?.kind) s.remaining = 0;

@@ -1,8 +1,9 @@
 import * as T from '../robot/vendor/three.module.min.js';
+import { walkway } from './bridge-mesh.mjs';
 import { sky, haloMap, seed, texture } from './sky.mjs';
-import { scenery } from './islands.mjs?v=trail4';
-import { moonwraith } from './rig.mjs?v=trail4';
-import { locate, places, clamp, xyz } from './space.mjs?v=trail4';
+import { scenery } from './islands.mjs?v=trail4-span5';
+import { moonwraith } from './rig.mjs?v=trail4-span5';
+import { locate, places, clamp, xyz } from './space.mjs?v=trail4-span5';
 import { enrichFur } from '../moonwraith/fur.mjs';
 
 async function backend(high, allowGPU) {
@@ -174,6 +175,7 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
       m.rotation.z = -0.38;
       shafts.add(m);
     }
+    let bridge = null;
     const target = new T.Vector3(),
       center = new T.Vector3(),
       ray = new T.Raycaster(),
@@ -185,11 +187,15 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
       tmp.project(camera);
       return [(1 + tmp.x) / 2, (1 - tmp.y) / 2, 8];
     };
+    let route = null,
+      progress = 0;
     let current = 0,
       toy = null;
     const picker = {
       project,
       pick(u, v) {
+        if (route?.active)
+          return { x: clamp(progress + (u - 0.5) * Math.cos(pan - route.yaw + Math.PI / 2)), y: 0.5 };
         caster(u, v);
         const hit = ray.intersectObject(land.islands[current].land, false)[0];
         if (!hit) return null;
@@ -254,6 +260,10 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
         camera.updateProjectionMatrix();
         container.dataset.pixels = String(a * b);
       }
+      route = w.bridge;
+      progress = p.x;
+      if (route && !bridge) bridge = walkway(scene);
+      bridge?.(route);
       const pos = locate(w, p, alpha);
       const airborne = w.flight ? 0 : p.z;
       rig.root.position.fromArray(pos);
@@ -289,7 +299,8 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
       target.y += 0.75 + 0.23 * airborne;
       const blend = first || s.contact === 'landing' ? 1 : 1 - Math.exp(-dt * (w.flight ? 16 : 7));
       center.lerp(target, blend);
-      pan += (orbit * Math.PI - pan) * blend;
+      const aim = orbit * Math.PI + (route?.active ? route.yaw - Math.PI / 2 : 0);
+      pan += Math.atan2(Math.sin(aim - pan), Math.cos(aim - pan)) * blend;
       zoom += (magnify - zoom) * blend;
       const portrait = width / h < 0.82;
       const dist =
@@ -309,7 +320,7 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
       key.target.position.copy(center);
       key.position.copy(center).add(tmp.set(-3, 6, 4));
       shafts.position.fromArray(places[current].origin);
-      shafts.visible = quality > 0.58 && !w.flight;
+      shafts.visible = quality > 0.58 && !w.flight && !route?.active;
       scene.fog.density = 0.031 + 0.023 * w.rain + 0.014 * (1 - quality);
       const rain = w.rain,
         drops = rain > 0.38;

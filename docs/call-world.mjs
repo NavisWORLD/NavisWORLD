@@ -8,12 +8,21 @@ import {
   measured,
   outcome,
   stones,
-} from './zeref-brain/body.mjs?v=trail4';
-import { places, unlocked, fly, step, describe } from './pocket/space.mjs?v=trail4';
-import { recall, consolidate } from './pocket/visits.mjs?v=trail4';
+} from './zeref-brain/body.mjs?v=trail4-span5';
+import {
+  cross,
+  reverse,
+  nextShore,
+  places,
+  unlocked,
+  fly,
+  step,
+  describe,
+} from './pocket/space.mjs?v=trail4-span5';
+import { recall, consolidate } from './pocket/visits.mjs?v=trail4-span5';
 import { spritePose } from './zeref-avatar.mjs?v=3';
 
-import { field, stride } from './pocket/field.mjs';
+import { field, stride } from './pocket/field.mjs?v=span5';
 import { spring } from './pocket/trails.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -65,7 +74,7 @@ function mount() {
     img = root.querySelector('.call-avatar');
   const template = document.createElement('template');
   template.innerHTML = `
-    <div class="moon-scene" id="moon-scene" tabindex="0" role="group" aria-label="Zeref’s virtual clearing. Tap to look, drag the star, or press Enter to call her back.">
+    <div class="moon-scene" id="moon-scene" tabindex="0" role="group" aria-label="Zeref’s virtual clearing. Tap to look, drag the star, or press Enter to call her back. Press B for the moonbridge.">
       <i class="moon-rock" aria-hidden="true"></i><i class="moon-rock" aria-hidden="true"></i>
       <div id="moon-actor"><slot name="avatar"></slot></div>
       <i id="moon-toy" aria-hidden="true">✦</i>
@@ -92,7 +101,9 @@ function mount() {
     </div>
     <div id="moon-drawer" hidden>
       <h3>Call settings</h3>
-      <fieldset id="routes" hidden><legend>Fly to an island</legend>
+      <fieldset id="routes" hidden><legend>Island paths</legend>
+       <button type="button" id="moon-cross">Walk the moonbridge</button>
+       <div>Fly to an island</div>
        <div id="destinations"></div>
        <p id="trail"></p>
        <button type="button" id="drop-star">Place a star</button>
@@ -130,7 +141,7 @@ function mount() {
   `;
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = 'call-world.css?v=trail4';
+  style.href = 'call-world.css?v=trail4-span5';
   document.head.append(style);
   for (const slot of template.content.querySelectorAll('slot')) {
     const node = slot.name === 'avatar' ? (img.closest('.za-shell') ?? img) : $(slot.name);
@@ -337,7 +348,10 @@ export async function openWorld(phase) {
     const live = () => !token.signal.aborted && !lifetime.signal.aborted && allowed();
     if (canEnhance()) {
       try {
-        const [{ build }, state] = await Promise.all([import('./pocket/view.mjs?v=trail4'), worldReady]);
+        const [{ build }, state] = await Promise.all([
+          import('./pocket/view.mjs?v=trail4-span5'),
+          worldReady,
+        ]);
         if (!live() || !state) return;
         if (canEnhance()) {
           const view = await build(scene, token.signal, recover, gpu, manual);
@@ -485,6 +499,7 @@ export async function openWorld(phase) {
     $('call-screen').classList.remove('composing');
     toggle(false);
     lifetime.abort();
+    scene.classList.remove('on-bridge');
     window.__zerefCallBody = null;
   }
   window.__zerefCallBody = { read: receipt, address, close };
@@ -502,6 +517,17 @@ export async function openWorld(phase) {
     });
     links.append(b);
   }
+  const walkBridge = $('moon-cross');
+  function travelByFoot() {
+    if (!universe || universe.flight) return;
+    if (universe.bridge) reverse(universe);
+    else if (!cross(universe)) return;
+    event = null;
+    placing = false;
+    toggle(false);
+    scene.focus({ preventScroll: true });
+  }
+  on(walkBridge, 'click', travelByFoot);
   on(badge, 'click', () => {
     toggle(true);
     drawer.scrollTop = 0;
@@ -524,15 +550,29 @@ export async function openWorld(phase) {
       scene.classList.toggle('in-flight', !!universe.flight);
     const w = universe,
       m = w.memory;
-    const name = w.flight
-      ? 'Flying to ' + places[w.flight.to].name
-      : placing
-        ? 'Tap the ground'
-        : places[m.at].name;
+    const b = w.bridge;
+    scene.classList.toggle('on-bridge', !!b?.active);
+    const name = b
+      ? (b.returning ? 'Back to ' : 'To ') + places[b.returning ? m.at : b.to].name
+      : w.flight
+        ? 'Flying to ' + places[w.flight.to].name
+        : placing
+          ? 'Tap the ground'
+          : places[m.at].name;
     if (badge.textContent !== name) badge.textContent = name;
     if (drawer.hidden) return;
+    walkBridge.disabled = !!w.flight || w.request !== null;
+    const title = b
+      ? b.active
+        ? b.returning
+          ? 'Continue crossing'
+          : 'Turn back'
+        : 'Cancel crossing'
+      : 'Walk the moonbridge to ' + places[nextShore(m)].name;
+    if (walkBridge.textContent !== title) walkBridge.textContent = title;
+    $('drop-star').disabled = $('valley-rest').disabled = !!b?.active;
     for (const [i, b] of [...links.children].entries()) {
-      b.disabled = i === m.at || !!w.flight || !unlocked(m, i);
+      b.disabled = !!w.bridge || i === m.at || !!w.flight || !unlocked(m, i);
       const text = unlocked(m, i) ? ((m.visited >> i) & 1 ? '✓ ' : '') + places[i].name : 'Hidden path';
       if (b.textContent !== text) b.textContent = text;
     }
@@ -579,6 +619,11 @@ export async function openWorld(phase) {
     z.value = String(+z.value - Math.sign(e.deltaY) * 0.04);
   });
   on(scene, 'keydown', (e) => {
+    if (e.key.toLowerCase() === 'b' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat) {
+      e.preventDefault();
+      travelByFoot();
+      return;
+    }
     const move = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
     if (move) {
       e.preventDefault();
@@ -625,6 +670,26 @@ export async function openWorld(phase) {
       return;
     }
     if (pointer !== null) return;
+    const box = scene.getBoundingClientRect(),
+      u = (e.clientX - box.left) / box.width,
+      v = (e.clientY - box.top) / box.height;
+    if (universe?.bridge?.active) {
+      if (actor.contains(e.target) || cam?.hit?.(u, v)) address();
+      else event = { kind: 'tap', x: cam?.pick(u, v)?.x ?? u, y: 0.5 };
+      return;
+    }
+    if (
+      !placing &&
+      universe &&
+      !universe.bridge &&
+      !universe.flight &&
+      e.target !== toy &&
+      !actor.contains(e.target) &&
+      cam?.onBridge?.(u, v)
+    ) {
+      travelByFoot();
+      return;
+    }
     pointer = e.pointerId;
     scene.setPointerCapture(pointer);
     dragging = e.target === toy;
@@ -701,7 +766,9 @@ export async function openWorld(phase) {
     const o = packet.outcome;
     updated = now;
     if (s.updates - stored >= 6 && s.updates !== prev.updates) save();
-    const label = (universe?.flight ? 'flying' : s.action) + ' · virtual world';
+    const label = universe?.bridge?.active
+      ? s.action + ' · moonbridge ' + Math.round(100 * s.x) + '%'
+      : (universe?.flight ? 'flying' : s.action) + ' · virtual world';
     if (status.textContent !== label) status.textContent = label;
     if (!drawer.hidden && (s.tick % 5 === 1 || s.feedback)) {
       $('body-receipt').textContent = [
@@ -736,7 +803,8 @@ export async function openWorld(phase) {
     }
   }
   function render(alpha, still, time) {
-    const lerp = (k) => prev[k] + (s[k] - prev[k]) * alpha;
+    const changed = s.contact === 'landing' || s.contact === 'bridge';
+    const lerp = (k) => (changed ? s[k] : prev[k] + (s[k] - prev[k]) * alpha);
     const y = lerp('y'),
       pos = { x: lerp('x'), y };
     if (!allowed()) {
@@ -837,10 +905,10 @@ export async function openWorld(phase) {
       actor.style.transform += ' translateY(' + -39 * Math.sin((Math.PI * universe.flight.step) / 26) + '%)';
     const sprite = actor.querySelector('.za-shell');
     if (!sprite) return;
-    if (lastFoot && !universe?.flight && s.contact !== 'landing' && !s.z) {
+    if (lastFoot && !universe?.flight && !changed && !s.z) {
       const dx = pos.x - lastFoot.x,
         dy = pos.y - lastFoot.y;
-      gait = stride(gait, Math.hypot(dx, dy));
+      gait = stride(gait, Math.hypot(dx, dy) * (universe?.bridge?.active ? universe.bridge.length / 8 : 1));
       if (Math.abs(dx) > 0.00035) facing = dx < 0 ? 2 : 1;
     }
     lastFoot = pos;

@@ -835,3 +835,45 @@
     will-change: transform;
   }
 }
+
+/* Moonbridge V5. Independent canyon and deck depths, with the actor above both. */
+#routes #moon-cross {
+  display: block;
+  margin: 4px auto 12px;
+  color: #ffe9b9;
+  border-color: #d59a72a6;
+}
+.trail.canyon,
+.trail.planks {
+  display: none;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+#moon-scene.on-bridge:not([data-rig]) .trail.canyon {
+  display: block;
+  width: 144%;
+  height: 70%;
+  top: 14%;
+  z-index: 2;
+}
+#moon-scene.on-bridge:not([data-rig]) .trail.planks {
+  display: block;
+  z-index: 5;
+}
+#moon-scene.on-bridge
+  :is(
+    .trail.trees,
+    .trail.falls,
+    .trail.bed,
+    .trail.spring,
+    .trail.nest,
+    .trail.track,
+    .trail.tuft,
+    .moon-rock,
+    #moon-toy
+  ) {
+  display: none;
+}
+#moon-scene.on-bridge .trail.near {
+  opacity: 0.51;
+}
