@@ -214,6 +214,7 @@ try:
   coach=current_reply.locator("details.zeref-teacher-coaching")
   expect(coach).to_be_attached(timeout=180000)
   expect(coach.locator("summary")).to_have_text("Teacher answer · used in native prompt")
+  assert "teacherSuggestion" in native_receipt.text_content(),native_receipt.text_content()
   expect(coach.get_by_text(teacher_text,exact=True)).to_be_hidden()
   assert not coach.evaluate('(e)=>e.open')
   coach.locator('summary').click()

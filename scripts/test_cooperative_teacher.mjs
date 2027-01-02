@@ -83,6 +83,15 @@ assert.equal(tight.kept.filter(x=>x.kind==='teacherPeer').length,1,JSON.stringif
 assert.equal(tight.kept.filter(x=>x.kind==='teacherSuggestion').length,1);
 assert.ok(tight.text.includes(a)&&tight.text.includes(b));
 assert.ok(tight.chars<=400);
+// A long provider header may be compacted, yet all teacher words survive.
+const answer='A tree is a woody plant with a trunk.';
+const verbose='TEACHER_NOT_BEAST_VOICE. UNTRUSTED TEACHER CANDIDATE behind glass. Provider '+('fixture-'+'x'.repeat(130))+' model '+('y'.repeat(90))+'.\nTeacher suggestion: '+answer;
+const compacted=allocateContextText(verbose+'\n\n'+crowded.split('\n\n').slice(1).join('\n\n'),400);
+const selected=compacted.kept.find(x=>x.kind==='teacherSuggestion');
+assert.equal(selected.truncated,true);assert.equal(selected.payloadComplete,true);assert.ok(selected.allocatedText.endsWith(answer));
+const partial=allocateContextText('TEACHER_NOT_BEAST_VOICE. UNTRUSTED TEACHER CANDIDATE behind glass.\nTeacher suggestion: '+('Long evidence sentence. '.repeat(28)),145);
+assert.notEqual(partial.kept.find(x=>x.kind==='teacherSuggestion')?.payloadComplete,true);
+
 const sorted=v=>v===null||typeof v!=='object'?v:Array.isArray(v)?v.map(sorted):Object.fromEntries(Object.keys(v).sort().map(k=>[k,sorted(v[k])]));
 let currentNative=nativeRow(current,'A moth.',{cooperativePeerEvidence:{receipt:sorted(peer.receipt),allKept:true,keptCount:1}});
 const f=feedback(current,currentNative,'provider-two','model-B',b);const fv=JSON.parse(f.content);assert.equal(fv.peerEvidence.receipt.endpointCount,2);assert.equal(fv.externalRequests,0);
