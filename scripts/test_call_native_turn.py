@@ -144,8 +144,13 @@ try:
   auto_call=page.locator('#log .msg.him').last
   assert 'Auto Talk' in auto_call.locator('.meta').text_content()
   assert 'durable matrix writes 1' in auto_call.locator('details.receipt-details:not(.zeref-teacher-coaching)').text_content()
-  wait(f'callTestSpoken.length>{auto_spoken_before}')
-  assert norm(''.join(page.evaluate(f'callTestSpoken.slice({auto_spoken_before})')))==norm(auto_call.locator('.text').text_content())
+  # Device utterances are asynchronous and may contain multiple prosody
+  # segments; wait for the actual speech_end transition, not merely the first.
+  wait(f'callTestSpoken.length>{auto_spoken_before} && document.getElementById("call-state").textContent.includes("Your turn.") && !window.speechSynthesis.speaking',30)
+  native_auto=auto_call.locator('.text').text_content()
+  auto_segments=page.evaluate(f'callTestSpoken.slice({auto_spoken_before})')
+  assert norm(''.join(auto_segments))==norm(native_auto),(auto_segments,native_auto)
+  assert page.locator('#call-line').text_content()==native_auto
   assert page.locator('#log .msg.me').count()==auto_user_count and page.evaluate('callTestStarted')==prior_started and len(teacher_posts)==auto_posts
   page.click('#call-auto-talk');assert page.locator('#talk-auto-talk').get_attribute('aria-pressed')=='false'
   page.click('#call-end')

@@ -34,6 +34,12 @@ for (const seg of a.segments) {
   assert.ok(seg.pauseAfterMs >= 60 && seg.pauseAfterMs <= 650, 'pause bounded');
   assert.equal(seg.contour.length, 4);
 }
+// Original native words must survive prosody splitting, including the separator.
+for(const text of ['! Leading punctuation. Rawr? Another phrase.', 'A long string of ordinary words '.repeat(8)+'end.', 'x'.repeat(89)+'🌙 next.', 'a. '.repeat(85), '  Hello! How are you?  ']){
+  const p=deriveProsody({text});
+  assert.equal(p.segments.map(x=>x.phrase).join(''),text.slice(0,340),'verbatim prosody');
+  assert.ok(p.segments.length<=MAX_SEGMENTS);
+}
 // Absent state is labelled, never dressed as a measurement.
 const bare = deriveProsody({ text: 'Hello.', seed: 's', state: null });
 assert.equal(bare.statePresent.her54, false);
@@ -114,7 +120,7 @@ assert.match(callUi, /TEACHER_NOT_BEAST_VOICE/);
 assert.match(callUi, /borrowed mouth/);
 
 // Lazy load: engine and call UI load only from the Call tap path.
-assert.match(chat, /import\('\.\/zeref-call\.mjs\?v=permissions1-callturn1'\)/);
+assert.match(chat, /import\('\.\/zeref-call\.mjs\?v=permissions1-callturn1-verbatim1'\)/);
 assert.doesNotMatch(index, /zeref-call\.mjs/);
 assert.doesNotMatch(index, /zeref-call\.css/);
 assert.match(callUi, /zeref-call\.css\?v=call1/);
