@@ -84,5 +84,7 @@ if __name__=='__main__':
         exercise_bridge()
         from test_starfall_browser import run as exercise_starfall
         exercise_starfall()
+        from test_moonriver_browser import run as exercise_river
+        exercise_river()
     finally:
         pocket_server.shutdown()
