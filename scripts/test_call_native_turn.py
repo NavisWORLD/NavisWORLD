@@ -132,7 +132,7 @@ try:
   assert 'Zeref-initiated native turn' in first_auto_receipt and 'durable matrix writes 1' in first_auto_receipt
   assert page.locator('#log .msg.me').count()==auto_user_count and page.evaluate('callTestStarted')==prior_started
   page.click('#talk-auto-talk');assert page.locator('#talk-auto-talk').get_attribute('aria-pressed')=='false'
-  own=page.evaluate("""async()=>{const M=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');const rows=await M.readMemoryEvents(),entry=rows.findLast(r=>r.type==='zeref_autonomous_turn');const c=JSON.parse(entry.content);const result=await M.retrieveMemoryContextBounded('What did you say earlier?',{limit:5});return {prompt:c.prompt,response:c.response,recalled:result.text.includes('Zeref autonomous experience #'+entry.sequence+' (prior native speech; no user prompt; not taught or verified fact)')};}""")
+  own=page.evaluate("""async()=>{const M=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');const rows=await M.readMemoryEvents(),entry=rows.findLast(r=>r.type==='zeref_autonomous_turn');const c=JSON.parse(entry.content);const result=await M.retrieveMemoryContextBounded('What did you say earlier?',{limit:5});return {prompt:c.prompt,response:c.response,recalled:result.text.includes('Zeref autonomous experience #'+entry.sequence+' (prior native speech; no user prompt; not taught or verified fact)')};}""")
   assert own['prompt'] is None and own['response']==first_auto.locator('.text').text_content() and own['recalled'],own
   # In Call, the same control generates captions and the identical borrowed speech if Voice is on.
   page.click('#call-open');wait('!!window.__zerefCallBody?.read()',30)
@@ -155,6 +155,14 @@ try:
   page.click('#call-auto-talk');assert page.locator('#talk-auto-talk').get_attribute('aria-pressed')=='false'
   page.click('#call-end')
   assert page.evaluate('performance.timeOrigin')==origin
+  lived=page.evaluate("""async()=>{const m=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');const rows=await m.readMemoryEvents(), native=rows.filter(r=>['zeref_turn','zeref_autonomous_turn'].includes(r.type)&&['zeref_pinned_brain','zeref_autonomous_speech'].includes(r.metadata?.source)), carried=native.map(r=>({hash:r.hash,s:JSON.parse(r.content).livedExchange}));const latest=await m.latestLocalLivedExchange();return {count:carried.length,all:carried.every((r,i)=>r.s&&r.s.previous===(carried[i-1]?.hash??null)&&r.s.fromStep===(carried[i-1]?.s.snapshot.step??0)&&!r.s.productionRouted),step:latest?.lived.snapshot.step,expected:carried.reduce((n,r)=>n+(r.s?.roles.length??0),0),applied:carried.flatMap(r=>r.s?.receipts??[]).filter(x=>x.applied).length,index:latest?.hash===carried.at(-1)?.hash,weightsChanged:carried.some(r=>r.s?.pinnedWeightsChanged),hash:latest?.hash};}""")
+  assert lived['count']>=5 and lived['all'] and lived['step']==lived['expected'] and lived['applied']>0 and lived['index'] and not lived['weightsChanged'],lived
+  # A separate same-origin document reads the durable pointer, without loading another native graph.
+  cold=page.context.new_page();cold.route(url+'/lived-readback-fixture',lambda r:r.fulfill(content_type='text/html',body='<html><title>Local readback fixture</title></html>'));cold.goto(url+'/lived-readback-fixture')
+  cold_state=cold.evaluate("""async()=>{const m=await import('/zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');return await m.latestLocalLivedExchange()}""")
+  assert cold_state['hash']==lived['hash'] and cold_state['lived']['snapshot']['step']==lived['step']
+  cold.close()
+  print('LIVED_EXCHANGE_BROWSER_PROOF',json.dumps({**lived,'reopenedDocument':True,'productionRouted':False,'physicalIPhone':False}),flush=True)
   print('AUTO_TALK_NATIVE_PROOF',json.dumps({'talk':True,'call':True,'micStartsAdded':0,'cloudPostsAdded':0,'fakeUserBubbles':0,'ownSpeechRecall':True,'durableWritesEach':1,'stoppedInBothViews':True,'physicalIPhone':False}),flush=True)
   print('CALL_NATIVE_PROOF',json.dumps({'environment':'Chromium iPhone-sized; simulated recognition/synthesis callbacks and fake microphone; actual native graph','talkReply':talk.locator('.text').text_content(),'talkDurableWrites':1,'nativeReply':reply,'spokenSegments':spoken,'micGrounding':True,'durableWrite':1,'handsFreeRearmedOnce':True,'handsFreeStop':True,'quickStudyAndVoice':True,'secondTurnTyped':True,'talkDraftPreserved':True,'refreshes':0,'physicalIPhone':False}),flush=True)
   browser.close()

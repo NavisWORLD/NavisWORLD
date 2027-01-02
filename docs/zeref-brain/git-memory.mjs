@@ -1,3 +1,4 @@
+import { carryExchange,isNativeExchange,validLived,INDEX_KEY } from './lived-exchange.mjs?v=1';
 import { classifyTalkIntent } from './talk-intent.mjs?v=repair1-focus1';
 // Append-only, Git-exportable memory ledger for the canonical Zeref identity.
 // This stores experience records; it does not change HER54 recurrence or model weights.
@@ -70,12 +71,37 @@ function cleanMetadata(metadata) {
   return clean;
 }
 
+// Atomic local pointer to a verified native exchange in the existing ledger.
+// No extra DB or owner state. The ledger head CAS also protects this pointer.
+async function readLivedIndex(db){
+  const tx=db.transaction([META,EVENTS],'readonly'),done=txDone(tx);
+  const row=await new Promise((resolve,reject)=>{
+    const req=tx.objectStore(META).get(INDEX_KEY);
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{
+      if(!req.result){resolve(null);return;}
+      const q=tx.objectStore(EVENTS).get(req.result.hash);
+      q.onsuccess=()=>q.result?resolve(q.result):reject(Error('lived index event missing'));
+      q.onerror=()=>reject(q.error);
+    };
+  });
+  await done;
+  if(!row)return null;
+  const {hash,...event}=row,data=JSON.parse(event.content);
+  if(event.identity!==IDENTITY||await sha256(event)!==hash||!isNativeExchange(event.type,event.metadata,data)||!validLived(data.livedExchange))throw Error('lived index integrity mismatch');
+  return {hash,lived:data.livedExchange};
+}
+export async function latestLocalLivedExchange(){
+  if(globalThis.__zerefPrivateDeletionActive)return null;
+  const db=await openDB();
+  try{return await readLivedIndex(db);}finally{db.close();}
+}
 async function appendOne({ type, content, metadata = {}, sessionKey = IDENTITY, expectedPreviousHash = null, authorize = null }) {
   if (sessionKey !== IDENTITY) throw new Error('memory identity must be the canonical Zeref key');
   if(['memory_garden_skill','cst_retention_attempt'].includes(type)&&(typeof authorize!=='function'||!authorize()))throw Error('local study consent not active');
   if (typeof type !== 'string' || !/^[a-z][a-z0-9_]{1,47}$/.test(type)) throw new Error('invalid memory event type');
-  const body = typeof content === 'string' ? content : stableJson(content);
-  if (!body || new TextEncoder().encode(body).byteLength > 65536) throw new Error('memory event must contain 1 to 65536 bytes');
+  const baseBody=typeof content === 'string' ? content : stableJson(content);
+  if (!baseBody || new TextEncoder().encode(baseBody).byteLength > 65536) throw new Error('memory event must contain 1 to 65536 bytes');
   const db = await openDB();
   try {
     for (let attempt = 0; attempt < 8; attempt++) {
@@ -90,6 +116,25 @@ async function appendOne({ type, content, metadata = {}, sessionKey = IDENTITY, 
       const previousHash = current ? current.hash : GENESIS;
       if(expectedPreviousHash!==null&&previousHash!==expectedPreviousHash)throw Error('memory garden window changed; retry from fresh head');
       const sequence = current ? current.sequence + 1 : 1;
+      let body=baseBody,lived=null;
+      if(type==='zeref_turn'||type==='zeref_autonomous_turn'){
+        let data=null;try{data=JSON.parse(baseBody);}catch{}
+        if(data&&typeof data==='object'&&!Array.isArray(data)){
+        // Do not admit a caller-supplied snapshot. Only the carried state
+        // reconstructed from the verified local index can be committed.
+        delete data.livedExchange;
+        body=stableJson(data);
+        if(isNativeExchange(type,metadata,data)&&!globalThis.__zerefPrivateDeletionActive){
+          try{
+            const prior=await readLivedIndex(db);
+            lived=await carryExchange(prior?.lived.snapshot??null,prior?.hash??null,type,metadata,data);
+            const extended=stableJson({...data,livedExchange:lived});
+            if(new TextEncoder().encode(extended).byteLength<=65536)body=extended;
+            else lived=null; // retain original turn when near the event cap
+          }catch{lived=null;} // bad index cannot alter the original native turn
+        }
+        }
+      }
       const event = {
         schema: 'zeref-memory-event-v1',
         identity: IDENTITY,
@@ -118,12 +163,16 @@ async function appendOne({ type, content, metadata = {}, sessionKey = IDENTITY, 
           if(globalThis.__zerefPrivateDeletionActive){writeTx.abort();return;}
           writeTx.objectStore(META).put({key:'pocket-v3',hash});
         }
+        if(lived){
+          if(globalThis.__zerefPrivateDeletionActive){writeTx.abort();return;}
+          writeTx.objectStore(META).put({key:INDEX_KEY,hash});
+        }
         writeTx.objectStore(EVENTS).add({ ...event, hash });
         writeTx.objectStore(META).put({ key: 'head', hash, sequence });
       };
       try {
         await done;
-        return { hash, sequence, previousHash, identity: IDENTITY };
+        return { hash, sequence, previousHash, identity: IDENTITY, ...(lived?{livedExchange:{step:lived.snapshot.step,applied:lived.receipts.filter(x=>x.applied).length,productionRouted:false}}:{}) };
       } catch (err) {
         if (!conflict) throw err;
       }
@@ -492,6 +541,19 @@ export async function importGitMemoryBundle(text) {
       header.eventCount !== rows.length) throw new Error('memory bundle header or identity is invalid');
   const importedCheck = await verifyMemoryLedger(rows);
   if (!importedCheck.valid || importedCheck.head !== header.head) throw new Error('imported memory bundle failed its hash-chain check');
+  // Validate the additive snapshot lineage before updating the local pointer.
+  // Old bundles without this feature retain their existing import semantics.
+  let lastLived=null;
+  for(const event of rows){
+    if(!['zeref_turn','zeref_autonomous_turn'].includes(event.type))continue;
+    let data;try{data=JSON.parse(event.content);}catch{continue;}
+    const lived=data?.livedExchange;if(!lived)continue;
+    if(!isNativeExchange(event.type,event.metadata,data)||!validLived(lived)||lived.previous!==(lastLived?.hash??null)||lived.fromStep!==(lastLived?.snapshot.step??0))throw Error('imported lived exchange lineage mismatch');
+    const replay=await carryExchange(lastLived?.snapshot??null,lastLived?.hash??null,event.type,event.metadata,data);
+    const near=(a,b)=>Math.abs(a-b)<=1e-12;
+    if(!replay||!replay.snapshot.state12.every((v,i)=>near(v,lived.snapshot.state12[i]))||!replay.snapshot.weights.every((row,i)=>row.every((v,j)=>near(v,lived.snapshot.weights[i][j])))||!replay.roles.every((v,i)=>v===lived.roles[i])||!replay.receipts.every((r,i)=>r.applied===lived.receipts[i].applied&&near(r.intended_delta_norm,lived.receipts[i].intended_delta_norm)&&near(r.applied_delta_norm,lived.receipts[i].applied_delta_norm)))throw Error('imported lived exchange replay mismatch');
+    lastLived={hash:event.hash,snapshot:lived.snapshot};
+  }
   const db = await openDB();
   try {
     const readTx = db.transaction(EVENTS, 'readonly');
@@ -515,6 +577,7 @@ export async function importGitMemoryBundle(text) {
       store.add(event);
       if(event.type==='pocket_visit')tx.objectStore(META).put({key:'pocket-v3',hash:event.hash});
     }
+    if(lastLived)tx.objectStore(META).put({key:INDEX_KEY,hash:lastLived.hash});
     tx.objectStore(META).put({ key: 'head', hash: importedCheck.head, sequence: rows.length });
     await done;
     return { imported: missing.length, total: rows.length, head: importedCheck.head };

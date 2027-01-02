@@ -163,7 +163,7 @@ function retentionHarness(mode='probe'){
   // VM fixture injects deterministic module boundaries; the scheduler body
   // and all branch logic below are the actual browser source.
   const source=studySource.replaceAll("import('./zeref-brain/cst-retention.mjs?v=1')","Promise.resolve(fixtureRetention)")
-    .replaceAll("import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')","Promise.resolve(fixtureMem)");
+    .replaceAll("import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1')","Promise.resolve(fixtureMem)");
   vm.runInNewContext(source+'\nscheduleAutonomousStudy(fixturePlan,null);',ctx);
   return {ctx,run:h.run,finish:()=>hook(),written,opts:()=>opts};
 }

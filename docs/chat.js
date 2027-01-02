@@ -106,7 +106,7 @@
     if(gardenBusy||!gardenVisible()||(!explicit&&(!gardenEnabled()||gardenCount>=12||trigger!=='correction'&&Date.now()-gardenLast<60000)))return null;
     const epoch=gardenEpoch,allowed=()=>gardenVisible()&&epoch===gardenEpoch&&(!!explicit||gardenEnabled());gardenBusy=true;
     try{
-      const [g,m]=await Promise.all([import('./zeref-brain/memory-garden.mjs?v=1-autorecall1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
+      const [g,m]=await Promise.all([import('./zeref-brain/memory-garden.mjs?v=1-autorecall1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1')]);
       const result=await g.runGarden({read:()=>m.readGardenWindow(),append:event=>m.appendMemoryEvent(event),allowed,trigger,explicit,...await gardenPin()});
       if(result?.receipt?.hash){gardenLast=Date.now();gardenCount++;const s=$('garden-status');if(s)s.textContent='Local '+result.decision.skill+' · '+result.receipt.hash.slice(0,12)+' · candidate, not trained.';}
       return result;
@@ -178,7 +178,7 @@
     for(const b of document.querySelectorAll('[data-garden-skill]'))b.addEventListener('click',()=>{if(!gardenVisible()||busy||loading)return;void gardenPass('manual',b.dataset.gardenSkill);});
     $('garden-open-private').addEventListener('click',async()=>{
       if(!gardenVisible()||busy||loading)return;const epoch=++gardenEpoch;
-      try{const [g,m]=await Promise.all([import('./zeref-brain/memory-garden.mjs?v=1-autorecall1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
+      try{const [g,m]=await Promise.all([import('./zeref-brain/memory-garden.mjs?v=1-autorecall1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1')]);
         const snap=g.gardenSnapshot(await m.readGardenWindow());if(!gardenVisible()||epoch!==gardenEpoch)return;
         const pin=await gardenPin();if(!gardenVisible()||epoch!==gardenEpoch)return;gardenFiles=g.gardenVault(snap,{...pin,privateView:true});page.replaceChildren();
         for(const name of Object.keys(gardenFiles)){const opt=document.createElement('option');opt.value=name;opt.textContent=name;page.append(opt);}
@@ -223,7 +223,7 @@
       liveLearningStudyCount += 1;
       try {
         if(plan.retention){
-          const [ret,mem]=await Promise.all([import('./zeref-brain/cst-retention.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
+          const [ret,mem]=await Promise.all([import('./zeref-brain/cst-retention.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1')]);
           const current=ret.retentionPlan({window:await mem.readGardenWindow(),checkpointStep:manifest?.provenance?.training_steps,checkpointSha256:manifest?.provenance?.checkpoint_sha256,pageSession:retentionPageSession,
             enabled:teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&plan.teacherFeedbackEpoch===teacherFeedbackEpoch});
           if(!current||current.correctionHash!==plan.retention.correctionHash||current.stage!==plan.retention.stage||current.mode!==plan.retention.mode)return;
@@ -251,7 +251,7 @@
         if(plan.retention){
           // This consumes the existing single study budget. Never ingest a
           // probe or its incorrect answer into the training pool.
-          const [ret,mem]=await Promise.all([import('./zeref-brain/cst-retention.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
+          const [ret,mem]=await Promise.all([import('./zeref-brain/cst-retention.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1')]);
           if(!retentionAllowed())return;
           const verified=!!studyFrozen&&study.conditionReceipts?.find(x=>x.stage==='prefill_seq_gt_1')?.condition_hash===studyFrozen.receipt.vector_sha256;
           const event=ret.retentionAttempt(plan.retention,study.text,verified);
@@ -1082,7 +1082,7 @@
   async function recordMemoryEvent(type, content, metadata) {
     if(window.__zerefPrivateDeletionActive)return null;
     try {
-      const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
+      const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');
       const receipt=await memory.appendMemoryEvent({ type, content, metadata, sessionKey: IDENTITY_KEY });
       const status=$('git-memory-status');
       if(status&&receipt?.hash)status.textContent='Saved locally · '+receipt.sequence+' ledger events · head '+receipt.hash.slice(0,16)+' · latest append committed.';
@@ -1452,7 +1452,7 @@
       importMemoryButton.disabled = true;
       try {
         if (LIGHT_TALK) throw new Error('light talk: full ledger import is paused on this device to protect the tab; bounded memory retrieval in Talk still runs');
-        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');
         const result = await memory.importBundle(await file.text());
         if (memoryStatus) memoryStatus.textContent = 'Restored ' + result.imported + ' new events · ' + result.total + ' total verified · head ' + result.head.slice(0, 16) + '.';
       } catch (err) {
@@ -1469,7 +1469,7 @@
       exportMemoryButton.disabled = true;
       try {
         if (LIGHT_TALK) throw new Error('light talk: full ledger export is paused on this device to protect the tab; bounded memory retrieval in Talk still runs');
-        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');
         const verification = await memory.verifyMemoryLedger();
         if (!verification.valid) throw new Error(verification.reason || 'ledger verification failed');
         const result = await memory.downloadGitMemoryBundle();
@@ -1486,7 +1486,7 @@
   const refreshMemoryHead = async () => {
     if(window.__zerefPrivateDeletionActive)return;
     try {
-      const memory=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
+      const memory=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');
       const head=await memory.readMemoryHead();
       if(memoryStatus)memoryStatus.textContent='Saved locally · '+head.sequence+' ledger events · head '+head.head.slice(0,16)+' · latest head verified (not full-chain audit).';
     } catch(err) {
@@ -1909,7 +1909,7 @@
         let memoryText = '';
         let memoryReceipt = null;
         try {
-          const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
+          const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');
           memoryReceipt = await memory.retrieveMemoryContextBounded(text, { limit: 3 });
           memoryText = memoryReceipt.text || '';
         } catch (err) {
@@ -1948,7 +1948,7 @@
         contextInfo.error = err && err.message ? err.message : 'knowledge context unavailable';
       }
       if (!LIGHT_TALK) try {
-        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
+        const memory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');
         const memoryText = await memory.retrieveMemoryContext(text, 5);
         if (memoryText) contextInfo.text = [contextInfo.text, memoryText].filter(Boolean).join('\n\n');
       } catch (err) {
@@ -1975,7 +1975,7 @@
       if(cloudTeacher?.persisted&&cloudTeacher.context&&teacherStudyEnabled()&&!visionTurn&&!liveCameraRequested&&!document.hidden&&!window.__zerefPrivateDeletionActive&&!new URLSearchParams(location.search).has('evaluation')){
         const epoch=teacherFeedbackEpoch;
         try{
-          const [coop,mem]=await Promise.all([import('./zeref-brain/cooperative-teacher.mjs?v=2'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
+          const [coop,mem]=await Promise.all([import('./zeref-brain/cooperative-teacher.mjs?v=2'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1')]);
           const peerLedger=await mem.readGardenWindow();
           const next=coop.cooperativePeers({window:peerLedger,candidateHash:cloudTeacher.memoryHash,checkpointStep:manifest?.provenance?.training_steps,checkpointSha256:manifest?.provenance?.checkpoint_sha256,
              providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,question:text,clue:cloudTeacher.candidate?.candidate,contextMode:cloudTeacher.contextMode,privateSensor:cloudTeacher.candidate?.sensorContextPrivate===true,
@@ -1999,7 +1999,7 @@
         const live = await loadLiveLearning();
         liveCorrection = autonomous?null:live.extractOwnerCorrection(text, h);
         if(liveCorrection?.kind==='category_question_followup'){
-          try{const mem=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');liveCorrection=live.verifyCorrectionAntecedent(liveCorrection,await mem.readGardenWindow());}
+          try{const mem=await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');liveCorrection=live.verifyCorrectionAntecedent(liveCorrection,await mem.readGardenWindow());}
           catch{liveCorrection=null;}
         }
         liveSignalsBefore = live.detectLearningSignals({ userText: text, replyText: '', recentReplies: h.filter((m) => m.role === 'assistant').slice(-4).map((m) => m.content) });
@@ -2122,7 +2122,7 @@
       // pack above already carried teacher records and the landed teacher
       // shelf, so this desktop full-ledger pass does not run twice.
       if (!LIGHT_TALK) try {
-        const sharedMemory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1');
+        const sharedMemory = await import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');
         const teacherContext = await sharedMemory.retrieveMemoryContext(text, 6);
         if (teacherContext) contextInfo.text = [contextInfo.text, teacherContext].filter(Boolean).join('\n\n');
       } catch (err) {
@@ -2325,7 +2325,7 @@
             !cloudTeacher.candidate?.sensorContextPrivate){
           const epoch=teacherFeedbackEpoch;
           try{
-            const [coop,mem]=await Promise.all([import('./zeref-brain/cooperative-teacher.mjs?v=2'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
+            const [coop,mem]=await Promise.all([import('./zeref-brain/cooperative-teacher.mjs?v=2'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1')]);
             const ledger=await mem.readGardenWindow();
             const next=coop.cooperativeTeacherFeedback({window:ledger,candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,
               checkpointStep:step,providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,
@@ -2628,6 +2628,7 @@
         if(observation.facts.length)receiptLines.push('Prefill device observation (not Zeref speech): '+observation.facts.join(' '));
       }
       document.dispatchEvent(new CustomEvent('zeref-live-turn-measurement',{detail:{pin:step,adaptive:r.adaptiveState,condition:avatarCond}}));
+      if(memoryReceipt?.livedExchange)receiptLines.push('Local lived 12×12 · DERIVED · carried exchange step '+memoryReceipt.livedExchange.step+' · '+memoryReceipt.livedExchange.applied+' applied co-firing updates in this turn · saved in local ledger · shadow only, not native weights.');
       if(dictionaryLesson)receiptLines.push('Dictionary reference · '+(serving?.contextSections?.some(x=>x.kind==='dictionary'&&!x.truncated)?'complete definition reached native prompt':'native prompt inclusion not confirmed')+' · '+dictionaryLesson.word+' · '+dictionaryLesson.rowHash+(dictionaryLesson.reviewed===true?' · TAUGHT reference, not learned recall.':' · READ, NOT TRAINED; unreviewed live reference.'));
       if (kept) receiptLines.push(kept.slice(3));
       b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts'+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?' · object estimate':'')+(turnDevice?.sight?' · camera':'')+(turnDevice?.sound?' · mic':'')+(cloudTeacher?.context&&serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true)?' · teacher context':''), receiptLines));
@@ -2647,7 +2648,7 @@
         retentionPageSession&&teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&!new URLSearchParams(location.search).has('evaluation')){
         const epoch=teacherFeedbackEpoch;
         try{
-          const [ret,mem]=await Promise.all([import('./zeref-brain/cst-retention.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1')]);
+          const [ret,mem]=await Promise.all([import('./zeref-brain/cst-retention.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1')]);
           const ledger=await mem.readGardenWindow();
           const next=ret.retentionPlan({window:ledger,checkpointStep:step,checkpointSha256:manifest?.provenance?.checkpoint_sha256,pageSession:retentionPageSession,
             enabled:teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&epoch===teacherFeedbackEpoch});

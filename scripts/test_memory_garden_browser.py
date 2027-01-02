@@ -46,6 +46,21 @@ try:
         g=guest.new_page();g.goto(origin+"/index.html",wait_until="domcontentloaded");g.locator("#settings-open").click();g.locator("#memory-garden").wait_for(state="attached");g.locator("#memory-garden summary").click()
         assert g.locator("#garden-private").is_hidden()
         assert g.evaluate("""async(hash)=>{const m=await import('/zeref-brain/git-memory.mjs?v=memory1-garden1');return !(await m.readGardenWindow()).rows.some(r=>r.hash===hash)}""",source)
+        # This separate synthetic ledger test exercises actual IndexedDB,
+        # transactional rollback, source isolation and reload, not native inference.
+        carried=page.evaluate("""async()=>{const m=await import('/zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');const meta={source:'zeref_pinned_brain'},event={type:'zeref_turn',content:{prompt:'Fixture quartz',response:'Fixture mineral'},metadata:meta};const a=await m.appendMemoryEvent(event);const before=await m.latestLocalLivedExchange();await m.appendMemoryEvent({type:'guest_teacher_turn',content:{prompt:'fixture',response:'not native'},metadata:{source:'cloud_turn_teacher'}});let rejected=false;try{await m.appendMemoryEvent({...event,expectedPreviousHash:'0'.repeat(64)})}catch{rejected=true}const unchanged=(await m.latestLocalLivedExchange()).hash===before.hash;const b=await m.appendMemoryEvent({...event,content:{...event.content,livedExchange:{snapshot:{step:999}}}});const after=await m.latestLocalLivedExchange();const bundle=await m.exportGitMemoryBundle();return {a:a.hash,b:b.hash,rejected,unchanged,firstStep:before.lived.snapshot.step,step:after.lived.snapshot.step,linked:after.lived.previous===a.hash,bundle};}""")
+        assert carried['rejected'] and carried['unchanged'] and carried['linked'] and carried['firstStep']==2 and carried['step']==4,carried
+        page.reload(wait_until='domcontentloaded')
+        assert page.evaluate("""async(hash)=>{const m=await import('/zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');return (await m.latestLocalLivedExchange())?.hash===hash}""",carried['b'])
+        assert g.evaluate("""async()=>{const m=await import('/zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');return (await m.latestLocalLivedExchange())===null}""")
+        # Explicit import into a disposable independent context proves the
+        # existing verified bundle path restores the carried index.
+        restored=browser.new_context();restored.route("**/*",lambda r:r.continue_() if r.request.url.startswith(origin) else r.abort())
+        rp=restored.new_page();rp.route(origin+"/lived-import-fixture",lambda r:r.fulfill(content_type="text/html",body="<html><title>Local import fixture</title></html>"));rp.goto(origin+"/lived-import-fixture")
+        imported=rp.evaluate("""async(bundle)=>{const m=await import('/zeref-brain/git-memory.mjs?v=memory1-garden1-retention1-autorecall1-lived1');await m.importGitMemoryBundle(bundle);return await m.latestLocalLivedExchange()}""",carried['bundle'])
+        assert imported['hash']==carried['b'] and imported['lived']['snapshot']['step']==4
+        restored.close()
+        print('LIVED_EXCHANGE_STORAGE_PROOF '+json.dumps({'actualIndexedDB':True,'rollback':True,'guestIsolated':True,'reload':True,'verifiedBundleRestore':True,'productionRouted':False,'nativeInference':False}))
         print("MEMORY_GARDEN_BROWSER "+json.dumps({"actualIndexedDB":True,"privateDefaultClosed":True,"savedLessonHash":source,"zipFiles":7,"guestIsolated":True,"nativeInference":False,"externalRequests":0}))
         browser.close()
 finally: server.shutdown()
