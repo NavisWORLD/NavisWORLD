@@ -105,6 +105,7 @@ jobs:
       - name: Live learning while talking tests
         run: |
           node scripts/test_live_learning.mjs
+          node scripts/test_cooperative_teacher.mjs
           node scripts/test_memory_garden.mjs
           node scripts/test_mobile_study_guard.mjs
           node scripts/test_live_measurements.mjs

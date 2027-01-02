@@ -127,7 +127,7 @@
         <label class="small"><input type="checkbox" id="autonomous-teacher-study"> Let Zeref study with her connected teacher between turns</label>
         <label class="small"><input type="checkbox" id="autonomous-study-notes"> Show Zeref’s own saved study notes in Talk</label>
         <p class="small" id="autonomous-teacher-status" role="status">Off. Normal Talk learning and corrections continue.</p>
-        <p class="small">Optional bounded native study reuses a saved teacher lesson while this app is visible and idle. Confirmed clue delivery and saved study screening help choose study or rest on the next matching turn. No extra cloud requests, no second model, no claim of trained base weights.</p>
+        <p class="small">Optional bounded native study reuses a saved teacher lesson while this app is visible and idle. Confirmed clue delivery, local ten-turn cooperative feedback and saved study screening help choose study or rest. Word overlap is a practice hint, not correctness or weight learning. No extra cloud requests, no second model, no claim of trained base weights.</p>
         <details id="memory-garden"><summary>CST Memory Garden</summary>
           <p class="small">Public notebook: verified public diary and no private device records. <a href="https://github.com/NavisWORLD/The-beast-box-/tree/zeref-diary/zeref/memory-garden" target="_blank" rel="noopener noreferrer">Browse public Markdown vault</a></p>
           <label class="small"><input type="checkbox" id="garden-opt-in"> Let Zeref reflect, ruminate and meditate on this device's saved teaching records.</label>
@@ -178,7 +178,7 @@
   $('tab-settings')?.addEventListener('click',mountAutonomy);
 
   async function loadLiveLearning() {
-    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1-category2-notes1-feedback1');
+    if (!liveLearningModule) liveLearningModule = await import('./zeref-brain/live-learning.mjs?v=livelearn1-exact1-repair1-senses2-link1-study1-focus1-category2-notes1-feedback1-cooperative1');
     return liveLearningModule;
   }
   function scheduleAutonomousStudy(plan, receiptBubble) {
@@ -2224,12 +2224,34 @@
       let liveStudyPlan = null;
       let outerChoice = null,privateBodyChoice=null;
       let teacherStudyChoice = null;
+      let cooperativeFeedback=null;
       try {
         const live = await loadLiveLearning();
         liveSignals = live.detectLearningSignals({
           userText: text, replyText: r.text, deviceEvidence:turnDevice,
           recentReplies: h.filter((m) => m.role === 'assistant').slice(-4).map((m) => m.content),
         });
+        // Restore the original cooperative feedback idea as an opt-in,
+        // local ten-turn verified ledger window; no new provider calls.
+        if(teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&
+            !new URLSearchParams(location.search).has('evaluation')&&cloudTeacher?.persisted&&memoryReceipt?.hash&&
+            !cloudTeacher.candidate?.sensorContextPrivate){
+          const epoch=teacherFeedbackEpoch;
+          try{
+            const [coop,mem]=await Promise.all([import('./zeref-brain/cooperative-teacher.mjs?v=1'),import('./zeref-brain/git-memory.mjs?v=memory1-garden1')]);
+            const ledger=await mem.readGardenWindow();
+            const next=coop.cooperativeTeacherFeedback({window:ledger,candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,
+              checkpointStep:step,providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,
+              question:text,clue:cloudTeacher.candidate?.candidate,reply:r.text,contextMode:cloudTeacher.contextMode,
+              privateSensor:cloudTeacher.candidate?.sensorContextPrivate===true,
+              clueKept:!!cloudTeacher.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'),
+              enabled:teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&epoch===teacherFeedbackEpoch});
+            if(next&&teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&epoch===teacherFeedbackEpoch){
+              const saved=await recordMemoryEvent('cooperative_teacher_feedback',next,{source:'zeref-autonomous-study',checkpointStep:step,parentTurnHash:memoryReceipt.hash});
+              if(saved?.hash&&teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&epoch===teacherFeedbackEpoch)cooperativeFeedback={...next,savedHash:saved.hash};
+            }
+          }catch{/* no verified local window means no cooperative feedback */}
+        }
         if (liveCorrection) {
           const linked=live.bindOwnerCorrection(liveCorrection,memoryReceipt,manifest?.provenance);
           if(linked) correctionReceipt=await recordMemoryEvent('correction_lesson',linked.content,linked.metadata);
@@ -2293,7 +2315,7 @@
             liveStudyPlan.teacherCandidateHash=cloudTeacher.memoryHash;
             liveStudyPlan.optionalTeacherStudy=!liveSignals.needsStudy&&!liveCorrection;
             if(liveStudyPlan.optionalTeacherStudy){
-              teacherStudyChoice=live.chooseTeacherStudy({enabled:teacherStudyEnabled(),candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,checkpointStep:step,tick:physicsSnapshot?.tick,providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,intent:liveStudyPlan.intent,clueKept:!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'),priorFeedback:lastTeacherStudyFeedback});
+              teacherStudyChoice=live.chooseTeacherStudy({enabled:teacherStudyEnabled(),candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,checkpointStep:step,tick:physicsSnapshot?.tick,providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,intent:liveStudyPlan.intent,clueKept:!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'),priorFeedback:lastTeacherStudyFeedback,cooperativeFeedback});
               // One recent matching feedback receipt may inform one choice, not a permanent score.
               if(teacherStudyChoice?.feedback?.priorStudyHash)lastTeacherStudyFeedback=null;
               if(teacherStudyChoice?.chosen==='study'){
@@ -2314,7 +2336,7 @@
           if(status)status.textContent='Native turn '+(memoryReceipt?.hash?'saved':'storage unconfirmed')+'; '+(r.adaptiveState?.readback_verified?'fast weights verified.':'fast weight readback unconfirmed.')+(cloudTeacher?.persisted?' Teacher lesson saved · '+(r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion')?'used in prompt.':'prompt use unconfirmed.'):'');
         }
         window.__zerefLastLiveLearning = {
-          correction: liveCorrection, signals: liveSignals, studyPlan: liveStudyPlan,outerChoice,teacherStudyChoice,
+          correction: liveCorrection, signals: liveSignals, studyPlan: liveStudyPlan,outerChoice,teacherStudyChoice,cooperativeFeedback,
           adaptiveGrowth: r.adaptiveState?.growth || null,
           adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true,
         };
