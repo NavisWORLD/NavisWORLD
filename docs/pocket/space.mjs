@@ -1,5 +1,5 @@
 // Cory Shane Davis • CST. Pure SIMULATED island coordinates, no device capabilities.
-import { advance, stones, outcome, bodyBias, grounding } from '../zeref-brain/body.mjs?v=trail4';
+import { advance, stones, outcome, bodyBias, grounding } from '../zeref-brain/body.mjs?v=trail4-span5';
 import { surface, detour } from './trails.mjs';
 export const places = [
   { name: 'Luna Meadow', origin: [0, 0, 0], grass: 0x477283, leaf: 0xea80b4, light: 0xffc18b },
@@ -61,6 +61,7 @@ export function createSpace(saved) {
   return {
     memory,
     flight: null,
+    bridge: null,
     clock: 0,
     rain: 0,
     light: 0.48,
@@ -70,12 +71,84 @@ export function createSpace(saved) {
   };
 }
 export function fly(w, id) {
-  if (!Number.isInteger(id) || !places[id] || id === w.memory.at || w.flight || !unlocked(w.memory, id))
+  if (
+    !Number.isInteger(id) ||
+    !places[id] ||
+    id === w.memory.at ||
+    w.flight ||
+    w.bridge ||
+    !unlocked(w.memory, id)
+  )
     return false;
   w.request = id;
   return true;
 }
+// Moonbridge V5. Coordinates on the deck are fractional span and centreline.
+// Land coordinates stay local to each island. Only the landing updates memory.
+export function nextShore(m) {
+  const next = (m.at + 1) % places.length;
+  return unlocked(m, next) ? next : 0;
+}
+export function cross(w, to = nextShore(w.memory)) {
+  const from = w.memory.at;
+  if (
+    w.bridge ||
+    w.flight ||
+    w.request !== null ||
+    !Number.isInteger(to) ||
+    !places[to] ||
+    from === to ||
+    !unlocked(w.memory, to)
+  )
+    return false;
+  const a = places[from].origin,
+    b = places[to].origin;
+  const angle = Math.atan2(b[0] - a[0], b[2] - a[2]);
+  function gate(i, sign) {
+    const { x, y } = resolve(i, 0.5 + sign * 0.48 * Math.sin(angle), 0.5 + sign * 0.48 * Math.cos(angle));
+    return { x, y };
+  }
+  const start = gate(from, 1),
+    end = gate(to, -1);
+  const u = xyz(from, start),
+    v = xyz(to, end);
+  const dx = v[0] - u[0],
+    dz = v[2] - u[2];
+  w.bridge = {
+    from,
+    to,
+    start,
+    end,
+    u,
+    v,
+    length: Math.hypot(dx, dz),
+    yaw: Math.atan2(dx, dz),
+    active: false,
+    returning: false,
+    reset: true,
+  };
+  return true;
+}
+export function reverse(w) {
+  const b = w.bridge;
+  if (!b) return;
+  if (!b.active) w.bridge = null;
+  else {
+    b.returning = !b.returning;
+    b.reset = true;
+  }
+}
+export function deck(b, t) {
+  t = clamp(t);
+  const pos = b.u.map((x, i) => x + (b.v[i] - x) * t);
+  // Raised abutments clear the rocky coast. A hanging centre sags over open air.
+  const edge = Math.min(t, 1 - t) * b.length;
+  pos[1] +=
+    0.085 + Math.min(1, edge / 1.6) * 1.22 - Math.sin(Math.PI * t) ** 2 * Math.min(1.65, b.length * 0.063);
+  return pos;
+}
 export function locate(w, p, alpha = 1) {
+  if (w.bridge?.active) return deck(w.bridge, p.x);
   const a = xyz(w.memory.at, p),
     f = w.flight;
   if (!f) return a;
@@ -94,6 +167,22 @@ export function step(w, prev, input) {
   w.light = 0.5 + 0.5 * Math.sin(w.clock * 0.0024 - 0.62 + 0.07 * n(7));
   w.rain += 0.045 * (clamp((Math.sin(w.clock * 0.009 + id * 1.3 + 0.08 * n(5)) - 0.58) * 3) - w.rain);
   w.wind = 0.36 * Math.sin(w.clock * 0.033) + 0.15 * n(8);
+  if (w.bridge && ['home', 'toy', 'bed', 'tap'].includes(input.event?.kind)) {
+    if (!w.bridge.active) w.bridge = null;
+    else {
+      const b = w.bridge;
+      if (input.event.kind === 'home') b.returning = true;
+      else if (input.event.kind === 'tap') b.returning = input.event.x < prev.x;
+      b.reset = true;
+      input = { ...input, event: null };
+    }
+  }
+  const b = w.bridge,
+    onDeck = !!b?.active;
+  if (b?.reset) {
+    prev = { ...prev, target: null, remaining: 0, request: null, vx: 0, vy: 0 };
+    b.reset = false;
+  }
   if (input.event && !w.flight) w.request = null;
   if (input.event?.kind === 'toy' && !w.flight) {
     const { x, y } = resolve(id, input.event.x, input.event.y);
@@ -110,8 +199,11 @@ export function step(w, prev, input) {
   let s = advance(prev, {
     ...input,
     event: w.flight ? null : proposal,
-    ground: (x, y) => resolve(id, x, y),
-    route: (s, goal) => detour(s, goal, limits(id)),
+    routeGoal: b ? (onDeck ? { x: b.returning ? 0 : 1, y: 0.5 } : b.start) : null,
+    routeScale: onDeck ? size / b.length : 1,
+    onDeck,
+    ground: onDeck ? (x) => ({ x: clamp(x), y: 0.5 }) : (x, y) => resolve(id, x, y),
+    route: onDeck ? null : (s, goal) => detour(s, goal, limits(id)),
     airborne: !!w.flight,
     weather: w.rain,
     discovery: ((m.blooms >> (2 * id)) & 3) !== 3,
@@ -125,7 +217,34 @@ export function step(w, prev, input) {
     };
     w.request = null;
   }
-  if (w.flight) {
+  if (b) {
+    const arrived = onDeck
+      ? (b.returning ? s.x : 1 - s.x) * b.length < Math.max(0.11, 0.013 * b.length)
+      : Math.hypot(s.x - b.start.x, s.y - b.start.y) < 0.022;
+    if (arrived && !s.z && !input.phase) {
+      if (onDeck) {
+        m.at = b.returning ? b.from : b.to;
+        m.visited |= 1 << m.at;
+        w.dirty = true;
+        w.nextTrip = w.clock + 300;
+        w.bridge = null;
+      } else {
+        b.active = true;
+        b.reset = true;
+      }
+      Object.assign(s, onDeck ? (b.returning ? b.start : b.end) : { x: 0, y: 0.5 }, {
+        dx: 0,
+        dy: 0,
+        vx: 0,
+        vy: 0,
+        target: null,
+        remaining: 0,
+        visited: Array(30).fill(0),
+        contact: onDeck ? 'landing' : 'bridge',
+        novelty: 1,
+      });
+    }
+  } else if (w.flight) {
     const f = w.flight;
     f.step++;
     s.energy = clamp(s.energy - 0.003);
@@ -173,11 +292,20 @@ export function step(w, prev, input) {
       const options = places.map((_, i) => i).filter((i) => i !== id && unlocked(m, i));
       const score = (i) =>
         ((m.visited >> i) & 1 ? 0 : 1) + 0.35 * n(17 + i) + 0.18 * Math.cos(s.decisions + i);
-      fly(w, options.sort((a, b) => score(b) - score(a))[0]);
+      const to = options.sort((a, b) => score(b) - score(a))[0];
+      if (to === nextShore(m) && s.energy > 0.48 && n(11) > 0.15) cross(w, to);
+      else fly(w, to);
     }
   }
-  const floor = w.flight || s.z ? 'air' : surface(s.x, s.y);
-  if (floor === 'spring' && w.floor !== 'spring' && !prev.z && w.clock >= (w.cooldown ?? 0) && !input.phase) {
+  const floor = w.flight || s.z ? 'air' : w.bridge?.active ? 'bridge' : surface(s.x, s.y);
+  if (
+    !w.bridge &&
+    floor === 'spring' &&
+    w.floor !== 'spring' &&
+    !prev.z &&
+    w.clock >= (w.cooldown ?? 0) &&
+    !input.phase
+  ) {
     w.spring = true;
     w.cooldown = w.clock + 18;
   }
@@ -193,7 +321,18 @@ export function describe(w, s) {
   o.world = {
     place: places[m.at].name,
     surface: w.floor ?? surface(s.x, s.y),
-    to: w.flight ? places[w.flight.to].name : null,
+    to: w.flight
+      ? places[w.flight.to].name
+      : w.bridge
+        ? places[w.bridge.returning ? m.at : w.bridge.to].name
+        : null,
+    ...(w.bridge
+      ? {
+          route: w.bridge.active ? 'bridge' : 'approach',
+          spanMetres: round(w.bridge.length),
+          progress: w.bridge.active ? round(s.x) : 0,
+        }
+      : {}),
     elevation: round(pos[1] + (w.flight ? 0 : s.z)),
     rain: round(w.rain),
     daylight: round(w.light),
@@ -213,6 +352,10 @@ export function describe(w, s) {
     outcome: o,
     bias,
     grounding:
-      grounding(o) + ' SIMULATED ' + o.world.place + (o.world.to ? ' flying to ' + o.world.to : '') + '.',
+      grounding(o) +
+      ' SIMULATED ' +
+      o.world.place +
+      (o.world.to ? (w.bridge ? ' via the moonbridge to ' : ' flying to ') + o.world.to : '') +
+      '.',
   };
 }

@@ -1,4 +1,5 @@
 // Perspective cut-paper terrain. The DOM and the optional weather canvas share one Call clock.
+import { bridgeView } from './moonbridge.mjs';
 import { art } from './landscape.mjs';
 import { spring, surface } from './trails.mjs';
 const clip = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -64,6 +65,7 @@ export function field(scene) {
     trees = node('trees', 'img'),
     bed = node('bed', 'img'),
     near = node('near', 'img');
+  const crossing = bridgeView(node);
   const sun = node('light'),
     cap = node('spring'),
     nest = node('nest'),
@@ -135,14 +137,24 @@ export function field(scene) {
     const center = still ? 0.532 : clip(0.535 - (p.y - 0.5) * 0.12, 0.47, 0.59);
     const max = top / h - 0.023 - (0.255 * scale * (p.y - 0.5)) / (1 - 0.5 * (p.y - 0.5));
     base += (clip(Math.min(center, max), 0.365, 0.59) - base) * blend;
-    const cam = lens(follow, pan, scale, base, p);
+    const deck = crossing(world?.bridge?.active ? world.bridge : null, p, w, h, top, still, scale);
+    const cam = deck || lens(follow, pan, scale, base, p);
+    if (!deck)
+      cam.onBridge = (u, v) => {
+        const r = trees.getBoundingClientRect(),
+          box = scene.getBoundingClientRect();
+        const x = (box.left + u * w - r.left) / r.width,
+          y = (box.top + v * h - r.top) / r.height;
+        const t = (Math.sqrt(498 ** 2 + 524 * (x * 1000 - 207)) - 498) / 262;
+        return t >= 0 && t <= 1 && Math.abs(y - (443 + 454 * t - 400 * t * t) / 900) * r.height < 23;
+      };
     const shift = follow + 0.19 * pan;
     sky.style.transform = `translate(${-shift * 6}%,${(base - 0.54) * 22}%)`;
     const back = `translate(${-shift * 17}%,${(base - 0.54) * 93 + glide * 14}%)`;
     trees.style.transform = back;
     falls.style.transform = back;
     near.style.transform = `translate(${-shift * 31}%,${(base - 0.54) * 92 + glide * 49}%)`;
-    bed.style.transform = cam.matrix(w, h);
+    if (!deck) bed.style.transform = cam.matrix(w, h);
     sun.style.opacity = (world?.light ?? 0.4) * 0.55;
     flash.style.opacity = glide ** 5;
     falls.style.backgroundPosition = '0 ' + ((t * 87) % 80) + 'px';
@@ -160,7 +172,7 @@ export function field(scene) {
         : 1 - 0.26 * Math.exp(-Math.max(0, (world?.clock ?? 0) - (world?.cooldown ?? -99) + 18) * 0.31),
     );
     scene.dataset.surface = world?.floor || 'moss';
-    if (prevTick !== s.tick) {
+    if (!deck && prevTick !== s.tick) {
       prevTick = s.tick;
       if (!flight && !still) {
         travel += Math.hypot(s.dx, s.dy);

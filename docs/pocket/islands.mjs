@@ -1,6 +1,6 @@
 import { brook, spring } from './trails.mjs';
 import * as T from '../robot/vendor/three.module.min.js';
-import { places, height, limits } from './space.mjs?v=trail4';
+import { places, height, limits } from './space.mjs?v=trail4-span5';
 import { texture, seed } from './sky.mjs';
 
 const tau = 2 * Math.PI;
@@ -401,7 +401,7 @@ export function scenery(scene, high, halo, env) {
     update(w, t, quality, cam, actor) {
       stream.offset.y = t * 0.62;
       for (const [id, o] of islands.entries()) {
-        const near = id === w.memory.at || id === w.flight?.to;
+        const near = id === w.memory.at || id === w.flight?.to || id === w.bridge?.to;
         o.root.visible = near || quality > 0.58;
         o.details.visible = near;
         // Keep the line between the camera and the body clear. Only scenery
