@@ -1,6 +1,6 @@
 {
  "schema": "zeref-onnx-parity-reference-v1",
- "checkpoint_sha256": "f21a67da20074643c0baf140997cda23ba5c45521315f4c9730c356564e7a7d1",
+ "checkpoint_sha256": "9b323a4fc450efd8f484c5420ad88e8179a2efe52d5cd1af4ced9204fefe9750",
  "tokenizer": [
   {
    "text": "Hi. What is your name?",
@@ -17855,12 +17855,23 @@
     29
    ],
    "torch_ids": [
-    304,
-    2797,
+    334,
+    1185,
+    15,
+    265,
+    2224,
+    390,
+    262,
+    521,
+    645,
+    17,
+    595,
+    1275,
+    85,
     17,
     2
    ],
-   "reply": " The ocean.",
+   "reply": " I remember, the sea is a fun one. Rawr.",
    "onnx_python_ids_equal": true
   },
   {
@@ -18187,13 +18198,18 @@
     334,
     1185,
     15,
-    269,
-    334,
-    1185,
+    265,
+    2975,
+    390,
+    262,
+    845,
+    15,
+    1314,
+    1401,
     17,
     2
    ],
-   "reply": " I remember, and I remember.",
+   "reply": " I remember, the moon is a small, bright light.",
    "onnx_python_ids_equal": true
   },
   {
@@ -18871,8 +18887,7 @@
     334,
     715,
     332,
-    262,
-    912,
+    713,
     434,
     17,
     334,
@@ -18881,7 +18896,7 @@
     17,
     2
    ],
-   "reply": " I am a little one. Rest. I remember, I do not know. I will be a kind friend. I can learn.",
+   "reply": " I am a little one. Rest. I remember, I do not know. I will be my friend. I can learn.",
    "onnx_python_ids_equal": true
   }
  ]
