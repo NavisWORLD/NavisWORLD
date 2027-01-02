@@ -286,8 +286,8 @@
           dictionaryPromptKept:!!plan.dictionaryContext&&!!study.servingReceipt?.contextSections?.some(x=>x.kind==='dictionary'&&!x.truncated),
           teacherCandidateHash:plan.teacherCandidateHash||null,
           teacherStudyChoice:plan.teacherStudyChoice?{...plan.teacherStudyChoice,dispatched:true,executed:true}:null,
-          teacherCandidatePromptKept:!!plan.teacherContext&&!!study.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&!x.truncated),
-          ...(plan.cooperativePeerEvidence?{cooperativePeerEvidence:{receipt:plan.cooperativePeerEvidence,allKept:(study.servingReceipt?.contextSections||[]).filter(x=>x.kind==='teacherPeer'&&!x.truncated).length===plan.cooperativePeerEvidence.peers.length}}:{}),
+          teacherCandidatePromptKept:!!plan.teacherContext&&!!study.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true),
+          ...(plan.cooperativePeerEvidence?{cooperativePeerEvidence:{receipt:plan.cooperativePeerEvidence,allKept:(study.servingReceipt?.contextSections||[]).filter(x=>x.kind==='teacherPeer'&&x.payloadComplete===true).length===plan.cooperativePeerEvidence.peers.length}}:{}),
           adaptiveGrowth: null,
           adaptiveReadbackVerified: study.adaptiveState?.readback_verified === true,
         };
@@ -1375,7 +1375,7 @@
       if(document.hidden||brainLoadAbort.signal.aborted)throw new Error('Model load stopped; tap Wake again when ready');
       if(window.__zerefAcquireModelLease&&!await window.__zerefAcquireModelLease('brain'))throw new Error('Another tab holds a model; stop it first');
       window.__zerefMarkModelPeak?.('brain',target.provenance.training_steps);
-      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1-cachefamily1-harness1-dictionary2-peer1-peerfloor1');
+      modelLoadStage='runtime import';return import('./zeref-brain/brain.mjs?v=lean2c-heb1-note1-loop46-repair1-senses2-chunks1-turncommit1-skill2-worker1-parts1-focus1-pages1-range2-sourceage1-vision1-hfsplit1-cachefamily1-harness1-dictionary2-peer1-peerfloor1-payloadproof1');
     }).then((m) => m.loadBrain(target, (p) => {
       if(p.phase&&p.phase!==modelLoadStage)window.__zerefRecordModelProfile?.('load_'+p.phase,'brain');
       modelLoadStage=p.phase||modelLoadStage;bBar.value = p.total ? p.loaded / p.total : 0;
@@ -2302,8 +2302,8 @@
       }
       markTurn('transcriptSettled');
       const peerSections=(r.servingReceipt?.contextSections||[]).filter(x=>x.kind==='teacherPeer');
-      const cooperativePeerEvidence=cooperativePeer?{receipt:cooperativePeer.receipt,allKept:peerSections.length===cooperativePeer.receipt.peers.length&&peerSections.every(x=>!x.truncated),keptCount:peerSections.length}:null;
-      const memoryReceipt = await recordMemoryEvent(autonomous?'zeref_autonomous_turn':'zeref_turn', { prompt: autonomous?null:text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice, cooperativePeerEvidence, ...(autonomous?{autonomousIntent:autonomous}:{}), }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: autonomous?'zeref_autonomous_speech':'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, turnTiming, cloudTeacherCandidateHash:cloudTeacher?.memoryHash||null, cloudTeacherPromptKept:!!cloudTeacher?.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&!x.truncated), cloudTeacherNumericFields:cloudTeacher?.numericSensorFields||null, cloudTeacherSensorPrivate:cloudTeacher?.candidate?.sensorContextPrivate===true, planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null, planetarySkillContextDisplaced: r.servingReceipt?.planetarySkillContextDisplaced || [] });
+      const cooperativePeerEvidence=cooperativePeer?{receipt:cooperativePeer.receipt,allKept:peerSections.length===cooperativePeer.receipt.peers.length&&peerSections.every(x=>x.payloadComplete===true),keptCount:peerSections.filter(x=>x.payloadComplete===true).length}:null;
+      const memoryReceipt = await recordMemoryEvent(autonomous?'zeref_autonomous_turn':'zeref_turn', { prompt: autonomous?null:text, response: r.text, physicsRuntime: physicsSnapshot, deviceObservation:turnDevice, cooperativePeerEvidence, ...(autonomous?{autonomousIntent:autonomous}:{}), }, { checkpointStep: step, checkpointSha256:manifest?.provenance?.checkpoint_sha256||null, adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0, source: autonomous?'zeref_autonomous_speech':'zeref_pinned_brain', trainingStatus: 'experience_record', adaptiveGrowth: r.adaptiveState?.growth || null, adaptiveReadbackVerified: r.adaptiveState?.readback_verified === true, turnTiming, cloudTeacherCandidateHash:cloudTeacher?.memoryHash||null, cloudTeacherPromptKept:!!cloudTeacher?.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true), cloudTeacherNumericFields:cloudTeacher?.numericSensorFields||null, cloudTeacherSensorPrivate:cloudTeacher?.candidate?.sensorContextPrivate===true, planetarySkill: planetaryModule?.skillReceipt(planetarySkill,r.servingReceipt?.planetarySkillPresent===true) || null, planetarySkillContextDisplaced: r.servingReceipt?.planetarySkillContextDisplaced || [] });
       markTurn('ledgerSettled');
       let correctionReceipt = null;
       let liveSignals = liveSignalsBefore;
@@ -2331,7 +2331,7 @@
               checkpointStep:step,providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,
               question:text,clue:cloudTeacher.candidate?.candidate,reply:r.text,contextMode:cloudTeacher.contextMode,
               privateSensor:cloudTeacher.candidate?.sensorContextPrivate===true,
-              clueKept:!!cloudTeacher.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&!x.truncated),
+              clueKept:!!cloudTeacher.context&&!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true),
               enabled:teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&epoch===teacherFeedbackEpoch});
             if(next&&teacherStudyEnabled()&&!document.hidden&&!window.__zerefPrivateDeletionActive&&epoch===teacherFeedbackEpoch){
               const saved=await recordMemoryEvent('cooperative_teacher_feedback',next,{source:'zeref-autonomous-study',checkpointStep:step,parentTurnHash:memoryReceipt.hash});
@@ -2402,7 +2402,7 @@
             liveStudyPlan.teacherCandidateHash=cloudTeacher.memoryHash;
             liveStudyPlan.optionalTeacherStudy=!liveSignals.needsStudy&&!liveCorrection;
             if(liveStudyPlan.optionalTeacherStudy){
-              teacherStudyChoice=live.chooseTeacherStudy({enabled:teacherStudyEnabled(),candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,checkpointStep:step,tick:physicsSnapshot?.tick,providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,intent:liveStudyPlan.intent,clueKept:!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&!x.truncated),priorFeedback:lastTeacherStudyFeedback,cooperativeFeedback});
+              teacherStudyChoice=live.chooseTeacherStudy({enabled:teacherStudyEnabled(),candidateHash:cloudTeacher.memoryHash,turnHash:memoryReceipt.hash,checkpointStep:step,tick:physicsSnapshot?.tick,providerId:cloudTeacher.candidate?.providerId,model:cloudTeacher.candidate?.model,intent:liveStudyPlan.intent,clueKept:!!r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true),priorFeedback:lastTeacherStudyFeedback,cooperativeFeedback});
               // One recent matching feedback receipt may inform one choice, not a permanent score.
               if(teacherStudyChoice?.feedback?.priorStudyHash)lastTeacherStudyFeedback=null;
               if(teacherStudyChoice?.chosen==='study'){
@@ -2424,7 +2424,7 @@
             }
           }
           const status=document.getElementById('talk-learning-status');
-          if(status)status.textContent='Native turn '+(memoryReceipt?.hash?'saved':'storage unconfirmed')+'; '+(r.adaptiveState?.readback_verified?'fast weights verified.':'fast weight readback unconfirmed.')+(cloudTeacher?.persisted?' Teacher lesson saved · '+(r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&!x.truncated)?'used in prompt.':'prompt use unconfirmed.'):'');
+          if(status)status.textContent='Native turn '+(memoryReceipt?.hash?'saved':'storage unconfirmed')+'; '+(r.adaptiveState?.readback_verified?'fast weights verified.':'fast weight readback unconfirmed.')+(cloudTeacher?.persisted?' Teacher lesson saved · '+(r.servingReceipt?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true)?'used in prompt.':'prompt use unconfirmed.'):'');
         }
         window.__zerefLastLiveLearning = {
           correction: liveCorrection, signals: liveSignals, studyPlan: liveStudyPlan,outerChoice,teacherStudyChoice,cooperativeFeedback,
@@ -2517,7 +2517,7 @@
         receiptLines.push('CNS heartbeat persisted · ledger sequence ' + v(heartbeatReceipt.sequence) + ' · sha256 ' + heartbeatReceipt.hash.slice(0, 16));
       const serving = r.servingReceipt || null;
       if(cloudTeacher){
-        const kept=!!cloudTeacher.context&&!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&!x.truncated);
+        const kept=!!cloudTeacher.context&&!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true);
         lastCloudTurnHint=kept?'Teacher context kept':cloudTeacher.persisted?'Teacher saved, not kept':cloudTeacher.status==='private-or-over-limit'?'Teacher skipped (local turn)':cloudTeacher.status==='deadline'?'Teacher timed out':cloudTeacher.status==='needs-public-topic'?'Teacher needs public topic':cloudTeacher.status==='teacher-role-mismatch'?'Teacher role mismatch (not learned)':cloudTeacher.status==='teacher-process-narration'?'Teacher narration rejected (not learned)':cloudTeacher.status==='teacher-raw-sensor-mismatch'?'Teacher raw sensor advice rejected (not learned)':cloudTeacher.status==='teacher-ungrounded-activity'?'Teacher invented activity rejected (not learned)':'Teacher not used';
         paintMouthChip();
         receiptLines.push('Cloud teacher · '+(cloudTeacher.model||'configured provider')+' · TEACHER_NOT_BEAST_VOICE · '+cloudTeacher.status+' · request scope '+(cloudTeacher.contextMode||'none')+' · '+(kept?'teacher candidate reached native prompt':'no current cloud candidate confirmed in native prompt')+' · '+(cloudTeacher.persisted?'local candidate saved '+cloudTeacher.memoryHash:'no confirmed candidate save')+' · candidate_not_trained; Zeref generated the visible reply herself.');
@@ -2539,7 +2539,7 @@
       }
       if(serving?.groundingSources?.includes('ESTIMATE private cloud camera observation')) receiptLines.push('Private camera harness · fresh teacher observation reached final native prefill system evidence · no raw media retained.');
       if(serving?.repeatRepair?.visionFeedback)receiptLines.push('Camera teaching feedback · '+JSON.stringify(serving.repeatRepair.visionFeedback)+' · lexical only, not semantic or weight learning proof.');
-      if(turnOptions.cloudVision) receiptLines.push('Private Gemma '+(turnOptions.liveVision?'live ':'selected ')+'vision estimate · '+(serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&!x.truncated)?'teacher section kept in native prompt':'teacher prompt use unconfirmed')+' · one selected frame shared with the consented provider · native reply, not trained vision. No frame saved or public lesson.');
+      if(turnOptions.cloudVision) receiptLines.push('Private Gemma '+(turnOptions.liveVision?'live ':'selected ')+'vision estimate · '+(serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true)?'teacher section kept in native prompt':'teacher prompt use unconfirmed')+' · one selected frame shared with the consented provider · native reply, not trained vision. No frame saved or public lesson.');
       if(turnOptions.localVision) receiptLines.push('Local object estimate · '+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?'kept in native prompt':'not confirmed in native prompt')+' · one selected frame · no category or frame sent to teacher · not trained object recognition.');
       if (serving?.groundingSources?.length) {
         receiptLines.push('Grounding in prompt only · ' + serving.groundingSources.join(', '));
@@ -2572,7 +2572,7 @@
       if (window.__zerefAvatarReceipt) receiptLines.push('Avatar state mapping · ' + JSON.stringify(window.__zerefAvatarReceipt));
       if (serving && Array.isArray(serving.contextSections)) {
         receiptLines.push('serving prompt kept: ' + (serving.contextSections.length
-          ? serving.contextSections.map((s) => s.kind + ' ' + s.chars + ' chars' + (s.truncated ? ' truncated' : '')).join(', ')
+          ? serving.contextSections.map((s) => s.kind + ' ' + s.chars + ' chars' + (s.truncated ? (s.payloadComplete?' label compacted, payload complete':' truncated') : '')).join(', ')
           : 'no context sections')
           + (serving.contextDropped && serving.contextDropped.length ? ' · dropped at prompt budget: ' + serving.contextDropped.join(', ') : ' · dropped at prompt budget: none')
           + ' · prompt ' + serving.promptTokens + ' of ' + serving.maxPromptTokens + ' tokens · stop ' + serving.stopReason);
@@ -2630,14 +2630,14 @@
       document.dispatchEvent(new CustomEvent('zeref-live-turn-measurement',{detail:{pin:step,adaptive:r.adaptiveState,condition:avatarCond}}));
       if(dictionaryLesson)receiptLines.push('Dictionary reference · '+(serving?.contextSections?.some(x=>x.kind==='dictionary'&&!x.truncated)?'complete definition reached native prompt':'native prompt inclusion not confirmed')+' · '+dictionaryLesson.word+' · '+dictionaryLesson.rowHash+(dictionaryLesson.reviewed===true?' · TAUGHT reference, not learned recall.':' · READ, NOT TRAINED; unreviewed live reference.'));
       if (kept) receiptLines.push(kept.slice(3));
-      b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts'+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?' · object estimate':'')+(turnDevice?.sight?' · camera':'')+(turnDevice?.sound?' · mic':'')+(cloudTeacher?.context&&serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&!x.truncated)?' · teacher context':''), receiptLines));
+      b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts'+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?' · object estimate':'')+(turnDevice?.sight?' · camera':'')+(turnDevice?.sound?' · mic':'')+(cloudTeacher?.context&&serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true)?' · teacher context':''), receiptLines));
       // Surface the actual source-labelled clue, not another speaker. No extra teacher request,
       // camera permission, memory write, or training claim from this display-only path.
       if(!document.hidden&&!window.__zerefPrivateDeletionActive){
         try{
           const coach=await import('./zeref-brain/teacher-coaching.mjs?v=4');
           const input={question:text,teacher:cloudTeacher,vision:turnOptions.cloudVision,
-            localVision:!!turnOptions.localVision,kept:!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&!x.truncated)};
+            localVision:!!turnOptions.localVision,kept:!!serving?.contextSections?.some(x=>x.kind==='teacherSuggestion'&&x.payloadComplete===true)};
           const card=coach.mountCoachingCard(document,b,input);
           // Same current-turn teaching card in Call, never fed to speech synthesis.
           if(card&&turnOptions.callTurn)window.dispatchEvent(new CustomEvent('zeref-call-teacher',{detail:{callEpoch:turnOptions.callEpoch,card:card.cloneNode(true)}}));
