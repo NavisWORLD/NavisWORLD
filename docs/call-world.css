@@ -1219,3 +1219,10 @@
   margin: 4px 0;
   color: #d3eade;
 }
+
+/* Replies may scroll; the controls and composer must never scroll away. */
+#call-screen .moon-captions{display:flex;flex-direction:column;overflow:hidden;max-height:min(45%,330px)}
+#call-screen .moon-transcript{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;flex:1 1 auto}
+#call-screen #call-quick-controls,#call-screen #call-composer{flex:0 0 auto}
+#call-screen.composing .moon-captions{max-height:max(105px,calc(90% - 104px - var(--keyboard,0px)))}
+@media(max-height:520px) and (orientation:landscape){#call-screen .moon-captions{max-height:62%}}

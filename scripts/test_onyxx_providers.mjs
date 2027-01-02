@@ -330,7 +330,12 @@ for(const [i,q,a,status] of [
  const r=await assistTurn(continuity,q,{turnId:'grounding-'+i,fetchImpl:fakeTutor(a)});
  assert.equal(r.status,status);assert.equal(!!r.candidate,status==='candidate');
 }
-assert.equal(groundingCalls,6);
+assert.match(planTeacherLesson(continuity,cloud,'Watcha doing zeref','fixture-turn-key').request,/Only known current activity/);
+const invented=await assistTurn(continuity,'Watcha doing zeref',{turnId:'grounding-activity',fetchImpl:fakeTutor("I'm currently reviewing the parameters of Cory Davis's BEAST BOX software to ensure everything is running correctly.")});
+assert.equal(invented.status,'teacher-ungrounded-activity');assert.equal(invented.candidate,null);
+const grounded=await assistTurn(continuity,'Watcha doing zeref',{turnId:'grounding-activity-ok',fetchImpl:fakeTutor("I'm talking with you.")});
+assert.equal(grounded.status,'candidate');assert.equal(grounded.candidate.candidate,"I'm talking with you.");
+assert.equal(groundingCalls,8);
 console.log('Teacher grounding: BEAST BOX identity, runtime facts, fiction/sensor mismatch rejection, valid teaching, bounded one-call receipt PASS');
 // Synthetic reproductions of the reported failure, not user's stored turns.
 const jokePlan=planTeacherLesson(continuity,cloud,'Zeref tell me a joke.','fixture-turn-key');

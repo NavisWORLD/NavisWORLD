@@ -76,10 +76,10 @@ try:
   # Explicit hands-free opt-in: actual native reply completes before second listening pass.
   assert page.locator('#quick-call-study').get_attribute('aria-pressed')=='false'
   assert page.locator('#call-hands-free').get_attribute('aria-pressed')=='false'
-  page.click('#call-hands-free')
+  page.click('#moon-settings');page.click('#call-hands-free');page.click('#moon-settings')
   wait("document.getElementById('call-line').textContent.trim().length>0 && callTestStarted===2 && document.getElementById('call-draft').value===''" )
   assert page.locator('#call-hands-free').get_attribute('aria-pressed')=='true'
-  page.click('#call-hands-free')
+  page.click('#moon-settings');page.click('#call-hands-free');page.click('#moon-settings')
   assert page.locator('#call-hands-free').get_attribute('aria-pressed')=='false'
   page.wait_for_timeout(850)
   assert page.evaluate('callTestStarted')==2
@@ -119,6 +119,36 @@ try:
   talkReceipt=talk.locator('details.receipt-details:not(.zeref-teacher-coaching)').text_content()
   assert 'turnToVisibleMs ' in talkReceipt and 'contextPackMs ' in talkReceipt and 'durable matrix writes 1' in talkReceipt and page.evaluate('window.__zerefDeviceRuntimeStatus().route')=='native'
   assert page.evaluate('performance.timeOrigin')==origin
+  # Auto Talk is native-initiated speech/text, never recognition or a fabricated user message.
+  teacher_status[0]=200
+  page.click('#settings-open');page.locator('#advanced-providers > summary').click() if not page.locator('#advanced-providers').evaluate('(e)=>e.open') else None
+  page.check('#provider-turn-teacher');assert page.locator('#provider-turn-teacher').is_checked();page.click('#settings-close')
+  auto_user_count=page.locator('#log .msg.me').count()
+  auto_posts=len(teacher_posts); prior_started=page.evaluate('callTestStarted')
+  page.click('#talk-auto-talk')
+  wait("Array.from(document.querySelectorAll('#log .msg.him .meta')).at(-1)?.textContent.includes('Auto Talk') && !window.__zerefPeakBusy")
+  first_auto=page.locator('#log .msg.him').last
+  first_auto_receipt=first_auto.locator('details.receipt-details:not(.zeref-teacher-coaching)').text_content()
+  assert 'Zeref-initiated native turn' in first_auto_receipt and 'durable matrix writes 1' in first_auto_receipt
+  assert page.locator('#log .msg.me').count()==auto_user_count and page.evaluate('callTestStarted')==prior_started
+  page.click('#talk-auto-talk');assert page.locator('#talk-auto-talk').get_attribute('aria-pressed')=='false'
+  # In Call, the same control generates captions and the identical borrowed speech if Voice is on.
+  page.click('#call-open');wait('!!window.__zerefCallBody?.read()',30)
+  assert page.locator('#call-auto-talk').get_attribute('aria-pressed')=='false'
+  auto_spoken_before=page.evaluate('callTestSpoken.length')
+  count=page.locator('#log .msg.him').count()
+  page.click('#call-auto-talk')
+  wait(f"document.querySelectorAll('#log .msg.him').length>{count} && !window.__zerefPeakBusy")
+  auto_call=page.locator('#log .msg.him').last
+  assert 'Auto Talk' in auto_call.locator('.meta').text_content()
+  assert 'durable matrix writes 1' in auto_call.locator('details.receipt-details:not(.zeref-teacher-coaching)').text_content()
+  wait(f'callTestSpoken.length>{auto_spoken_before}')
+  assert norm(''.join(page.evaluate(f'callTestSpoken.slice({auto_spoken_before})')))==norm(auto_call.locator('.text').text_content())
+  assert page.locator('#log .msg.me').count()==auto_user_count and page.evaluate('callTestStarted')==prior_started and len(teacher_posts)==auto_posts
+  page.click('#call-auto-talk');assert page.locator('#talk-auto-talk').get_attribute('aria-pressed')=='false'
+  page.click('#call-end')
+  assert page.evaluate('performance.timeOrigin')==origin
+  print('AUTO_TALK_NATIVE_PROOF',json.dumps({'talk':True,'call':True,'micStartsAdded':0,'cloudPostsAdded':0,'fakeUserBubbles':0,'durableWritesEach':1,'stoppedInBothViews':True,'physicalIPhone':False}),flush=True)
   print('CALL_NATIVE_PROOF',json.dumps({'environment':'Chromium iPhone-sized; simulated recognition/synthesis callbacks and fake microphone; actual native graph','talkReply':talk.locator('.text').text_content(),'talkDurableWrites':1,'nativeReply':reply,'spokenSegments':spoken,'micGrounding':True,'durableWrite':1,'handsFreeRearmedOnce':True,'handsFreeStop':True,'quickStudyAndVoice':True,'secondTurnTyped':True,'talkDraftPreserved':True,'refreshes':0,'physicalIPhone':False}),flush=True)
   browser.close()
 finally:server.shutdown()
