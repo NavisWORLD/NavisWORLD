@@ -1,9 +1,9 @@
 import * as T from '../robot/vendor/three.module.min.js';
-import { walkway } from './bridge-mesh.mjs';
-import { sky, haloMap, seed, texture } from './sky.mjs';
-import { scenery } from './islands.mjs?v=trail4-span5';
-import { moonwraith } from './rig.mjs?v=trail4-span5';
-import { locate, places, clamp, xyz } from './space.mjs?v=trail4-span5';
+import { walkway } from './bridge-mesh.mjs?v=star6';
+import { sky, haloMap, seed, texture } from './sky.mjs?v=star6';
+import { scenery } from './islands.mjs?v=trail4-span5-star6';
+import { moonwraith } from './rig.mjs?v=trail4-span5-star6';
+import { locate, places, clamp, xyz } from './space.mjs?v=trail4-span5-star6';
 import { enrichFur } from '../moonwraith/fur.mjs';
 
 async function backend(high, allowGPU) {
@@ -193,6 +193,12 @@ export async function build(container, signal, lost, allowGPU = true, manual = f
       toy = null;
     const picker = {
       project,
+      actorPoint(height) {
+        tmp.copy(rig.root.position);
+        tmp.y += height;
+        tmp.project(camera);
+        return [(1 + tmp.x) / 2, (1 - tmp.y) / 2];
+      },
       pick(u, v) {
         if (route?.active)
           return { x: clamp(progress + (u - 0.5) * Math.cos(pan - route.yaw + Math.PI / 2)), y: 0.5 };

@@ -83,6 +83,35 @@ export function sky(scene, high) {
   );
   dome.renderOrder = -4;
   scene.add(dome);
+  const veil = texture(1024, 128, (g, w, h) => {
+    for (let i = 0; i < w; i++) {
+      const a = (i * Math.PI * 2) / w,
+        y = 74 + 15 * Math.sin(9 * a) + 7 * Math.sin(23 * a);
+      const ribbon = g.createLinearGradient(0, 0, 0, y + 11);
+      ribbon.addColorStop(0, '#6933a000');
+      ribbon.addColorStop(0.48, '#bc58ff51');
+      ribbon.addColorStop(0.78, '#5bffe9b2');
+      ribbon.addColorStop(0.91, '#ffd9ff3a');
+      ribbon.addColorStop(1, '#d548ff00');
+      g.fillStyle = ribbon;
+      g.globalAlpha = (0.35 + 0.65 * rng()) * (0.73 + 0.26 * Math.sin(6 * a));
+      g.fillRect(i, 0, 1, h);
+    }
+  });
+  veil.wrapS = T.RepeatWrapping;
+  const curtain = new T.Mesh(
+    new T.CylinderGeometry(67, 67, 30, 64, 1, true),
+    new T.MeshBasicMaterial({
+      map: veil,
+      transparent: true,
+      side: T.BackSide,
+      depthWrite: false,
+      fog: false,
+      blending: T.AdditiveBlending,
+    }),
+  );
+  curtain.renderOrder = -3;
+  scene.add(curtain);
   const group = new T.Group();
   scene.add(group);
   const map = texture(512, 256, (g, w, h) => {
@@ -134,13 +163,18 @@ export function sky(scene, high) {
   group.add(moonlet);
   return (cam, t, day) => {
     dome.position.copy(cam.position);
-    dome.rotation.y = t * 0.0008;
+    dome.rotation.y = t * 0.009;
+    curtain.position.copy(cam.position);
+    curtain.position.y += 6 + 1.3 * Math.sin(t * 0.24);
+    veil.offset.x = t * 0.006;
+    curtain.material.opacity = 0.64 + 0.18 * Math.cos(t * 0.35);
+    moonlet.position.set(-11 * Math.cos(0.145 * t), 3.7 * Math.sin(t * 0.145), 10 * Math.sin(0.145 * t));
     dome.material.color.setRGB(0.65 + 0.55 * day, 0.74 + 0.8 * day, 1);
     group.position.set(
-      (cam.aspect < 0.82 ? 4.1 : 11) + cam.position.x * 0.86,
-      3.14 + cam.position.y * 0.87,
+      (cam.aspect < 0.82 ? 4.1 : 11) + 3.3 * Math.sin(t * 0.068) + cam.position.x * 0.86,
+      3.14 + 1.4 * Math.cos(t * 0.091) + cam.position.y * 0.87,
       -44 + cam.position.z * 0.86,
     );
-    moon.rotation.y = t * 0.018;
+    moon.rotation.y = t * 0.077;
   };
 }

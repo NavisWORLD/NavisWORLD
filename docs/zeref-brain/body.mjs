@@ -123,7 +123,7 @@ export function choose(s, input = {}) {
     rest: t?.kind === 'bed' && near ? 4 : tired ? 3 : 0.11 + 0.28 * clamp(input.weather ?? 0),
     approach: t && !near ? 2.6 : null,
     retreat: s.contact || s.boundary ? 0.95 : null,
-    investigate: free ? 0.47 + (input.discovery ? 0.16 : 0) : null,
+    investigate: free ? 0.47 + (input.discovery ? 0.16 : 0) + (input.starlight && !tired ? 0.92 : 0) : null,
     play: t?.kind === 'toy' && near ? 3 : null,
     wave: t?.kind === 'home' && near ? 3 : free ? 0.15 : null,
     listen: phase === 'listen' ? 6 : senses.mic > 0.12 ? 1.7 : null,
@@ -174,7 +174,7 @@ export function choose(s, input = {}) {
     action === 'approach' || action === 'play'
       ? t
       : action === 'investigate'
-        ? stones[s.decisions % 2]
+        ? (input.starlight ?? stones[s.decisions % 2])
         : action === 'retreat'
           ? { x: 1 - s.x, y: 1 - s.y }
           : frontier(s);
@@ -201,9 +201,18 @@ export function advance(prev, input = {}) {
     reinforce(s, s.action, s.feedback);
     s.remaining = 0;
   }
-  if (['tap', 'toy', 'home', 'bed'].includes(event?.kind) && [event.x, event.y].every(Number.isFinite)) {
+  if (
+    ['tap', 'toy', 'home', 'bed', 'star'].includes(event?.kind) &&
+    [event.x, event.y].every(Number.isFinite)
+  ) {
     s.target = { kind: event.kind, x: clamp(event.x), y: clamp(event.y), until: s.tick + 55 };
-    if (event.kind !== 'toy' || !['approach', 'play'].includes(s.action)) s.remaining = 0;
+    // A fast drag can leave the play radius before the play animation ends.
+    // Re-evaluate the target immediately instead of clearing a moved toy on play completion.
+    if (
+      event.kind !== 'toy' ||
+      !(s.action === 'approach' || (s.action === 'play' && dist(s, s.target) < 0.115))
+    )
+      s.remaining = 0;
     else s.goal = s.target;
   }
   // A long native generation may outlast the approach window.
@@ -256,7 +265,9 @@ export function advance(prev, input = {}) {
   s.attention = s.target ? 1 : Math.max(0, s.attention - 0.04);
   if (speed || a === 'turn') s.angle = Math.atan2(dy, dx);
   // Semi-implicit velocity smoothing with a hard bound on remaining distance.
-  const velocity = (axis) => (speed && range > 0.012 ? (axis * speed * (input.routeScale ?? 1)) / range : 0);
+  const boost = input.starRun && a === 'run' ? 1.16 : 1;
+  const velocity = (axis) =>
+    speed && range > 0.012 ? (axis * speed * boost * (input.routeScale ?? 1)) / range : 0;
   s.vx = 0.52 * s.vx + 0.48 * velocity(dx);
   s.vy = 0.52 * s.vy + 0.48 * velocity(dy);
   const dt = speed ? Math.min(0.1, range / Math.max(0.001, Math.hypot(s.vx, s.vy))) : 0.1;
@@ -294,7 +305,7 @@ export function advance(prev, input = {}) {
   if (a === 'approach' && s.contact === s.target?.kind) s.remaining = 0;
   s.blocked ||= s.boundary;
   s.touched ||= !!s.contact && !s.boundary;
-  s.energy = clamp(s.energy - cost / duration);
+  s.energy = clamp(s.energy - (cost / duration) * (input.crown && a === 'rest' ? 1.35 : 1));
   const k = cell(s);
   s.novelty = 1 / (1 + s.visited[k]);
   if (!s.visited[k]) s.newCells++;
@@ -318,7 +329,7 @@ export function advance(prev, input = {}) {
     if (
       (a === 'rest' && s.target?.kind === 'bed' && s.touched) ||
       ['play', 'wave'].includes(a) ||
-      (s.target?.kind === 'point' && s.touched)
+      (['point', 'star'].includes(s.target?.kind) && s.touched)
     )
       s.target = null;
   }
