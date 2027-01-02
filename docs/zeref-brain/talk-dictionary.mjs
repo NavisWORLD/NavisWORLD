@@ -1,7 +1,7 @@
 // The offline builder denies heldout prompts before any shard is published.
 // Only explicit requests can read one letter. Evaluation never uses retrieval.
 import {focusTalkQuery} from './talk-intent.mjs?v=focus1';
-const INDEX = '25328b9f8a4690d2aae2ddf8823e4e849f0fc3b58704079a2dd1fd56d2e42edb';
+const INDEX = 'd6b25f40b719ede97ba86d533d4e15922b04629e6dc8df660b82d21728ebe235';
 const ROOT = new URL('./lexicon/', import.meta.url);
 
 export function requestedWord(text) {

@@ -52,8 +52,11 @@ assert.deepEqual(retrieveKnowledge(fixture,q).map(x=>x.id),['cat']);assert.deepE
 assert.deepEqual(retrieveApprovedFeed(literary,q),[]);assert.deepEqual(retrieveLightFeed(literary,q),[]);
 assert.ok(retrieveApprovedFeed(literary,'Raven midnight').length>0);assert.ok(retrieveLightFeed(literary,'Raven midnight').length>0);
 assert.equal(requestedWord(q),'cat');assert.equal(requestedWord('Good morning, what is a bird?'),'bird');assert.equal(requestedWord('What is a bird doing?'),null);
-let hits=0;const localFetch=async u=>{hits++;return new Response(readFileSync(new URL('../docs/zeref-brain/lexicon/'+u.pathname.split('/').at(-1),import.meta.url)));};
+let hits=0;const files=[];const localFetch=async u=>{hits++;const file=u.pathname.split('/').at(-1);files.push(file);return new Response(readFileSync(new URL('../docs/zeref-brain/lexicon/'+file,import.meta.url)));};
 assert.equal(await exactLesson(q,{evaluation:true,fetcher:localFetch}),null);assert.equal(hits,0);
 const cat=await exactLesson(q,{fetcher:localFetch});assert.match(cat.definition,/Felidae/);assert.match(cat.context,/TEACHER_NOT_BEAST_VOICE/);assert.equal(hits,2);
-const bird=await exactLesson('Good morning, what is a bird?',{fetcher:localFetch});assert.match(bird.definition,/Aves/);assert.equal(hits,4);
+const bird=await exactLesson('Good morning, what is a bird?',{fetcher:localFetch});assert.match(bird.definition,/Aves/);
+const birdLetter=JSON.parse(readFileSync(new URL('../docs/zeref-brain/lexicon/b.json',import.meta.url)));
+const birdPart=birdLetter.parts?.find(p=>p.first<='bird'&&p.last>='bird');
+assert.deepEqual(files,['index.json','c.json','index.json','b.json',...(birdLetter.parts?[birdPart.file]:[])]);assert.equal(hits,birdLetter.parts?5:4);
 console.log('Mixed greeting, exact topic retrieval, literary controls, hash-verified dictionary and evaluation isolation PASS');
