@@ -1,5 +1,6 @@
 // Pose only the shipped skinned Moonwraith. The simulation owns intent and root translation.
 import * as T from '../robot/vendor/three.module.min.js';
+import { detailFace, mooncoat } from './mooncoat.mjs';
 import { GLTFLoader } from '../robot/vendor/GLTFLoader.js';
 import { clamp, height, size, deck } from './space.mjs?v=trail4-span5-star6-river7';
 
@@ -39,11 +40,13 @@ export async function moonwraith(signal, high, gpu) {
         m.metalness = 0.03;
       }
       if (/moon|glow|gem|catch|eye/.test(m.name)) m.emissiveIntensity = 1.22;
+      detailFace(o);
       if (o.morphTargetDictionary) morphs.push(o);
     }
   });
   if (!bones.head || !bones.tail4 || !bones.legL || !bones.pawR)
     throw Error('Unexpected Moonwraith skeleton');
+  mooncoat(bones.head.o);
   const rot = new T.Euler(),
     q = new T.Quaternion();
   function pose(key, x, y, z) {
@@ -66,7 +69,7 @@ export async function moonwraith(signal, high, gpu) {
   const legDir = new T.Vector3(),
     down = new T.Vector3(0, -1, 0);
   let foot = null;
-  function update(s, p, w, dt) {
+  function update(s, p, w, dt, cameraYaw = 0) {
     time += dt;
     const a = s.action,
       flying = !!w.flight;
@@ -82,7 +85,7 @@ export async function moonwraith(signal, high, gpu) {
         (stride + (Math.hypot(p.x - foot.x, p.y - foot.y) * metric * 2 * Math.PI) / 0.212) % (2 * Math.PI);
     foot = { x: p.x, y: p.y, route, id: w.memory.at };
     const goal = ['wave', 'speak', 'listen', 'rest', 'sit'].includes(a)
-      ? 0.1
+      ? cameraYaw + 0.06
       : flying
         ? Math.atan2(w.flight.delta[0], w.flight.delta[2])
         : speed > 0.05
@@ -91,7 +94,7 @@ export async function moonwraith(signal, high, gpu) {
             : Math.atan2(s.vx, s.vy)
           : a === 'turn' || a === 'look'
             ? Math.PI - (s.gaze * Math.PI) / 8
-            : 0.15;
+            : cameraYaw + 0.15;
     const dif = Math.atan2(Math.sin(goal - yaw), Math.cos(goal - yaw));
     yaw += dif * (1 - Math.exp(-dt * 5));
     root.rotation.y = yaw;

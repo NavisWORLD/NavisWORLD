@@ -110,6 +110,19 @@ function mount() {
     </div>
     <div id="moon-drawer" hidden>
       <h3>Call settings</h3>
+      <fieldset id="world-quality"><legend>World view</legend>
+        <div>
+          <button type="button" id="full-rig">3D world</button>
+          <button type="button" id="valley-toggle">Use 2D</button>
+        </div>
+        <label>Zeref in 3D
+          <select id="world-actor">
+            <option value="portrait">Animated portrait</option>
+            <option value="rig">Full 3D model</option>
+          </select>
+        </label>
+        <p id="world-reason" role="status"></p>
+      </fieldset>
       <fieldset id="routes" hidden><legend>Island paths</legend>
        <button type="button" id="moon-cross">Walk the moonbridge</button>
        <div>Fly to an island</div>
@@ -122,8 +135,6 @@ function mount() {
       </fieldset>
       <div class="view-controls"><button type="button" data-permissions-open aria-haspopup="dialog">Permissions</button><button type="button" data-zeref-voice-preview aria-live="polite">Preview CST voice (nonverbal)</button></div>
       <div class="view-controls">
-        <button type="button" id="valley-toggle">Switch to 2D</button>
-        <button type="button" id="full-rig" hidden>Enter Pocket Universe</button>
         <button type="button" id="valley-rest">Visit moon bed</button>
         <label>Orbit <input id="valley-pan" type="range" value="0" min="-1" max="1" step=".05"></label>
         <label>Zoom <input id="valley-zoom" type="range" value="1" min=".58" max="1.26" step=".02"></label>
@@ -152,7 +163,7 @@ function mount() {
   `;
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = 'call-world.css?v=trail4-span5-star6-river7';
+  style.href = 'call-world.css?v=portrait8';
   document.head.append(style);
   for (const slot of template.content.querySelectorAll('slot')) {
     const node = slot.name === 'avatar' ? (img.closest('.za-shell') ?? img) : $(slot.name);
@@ -278,6 +289,16 @@ export async function openWorld(phase) {
   try {
     flat = localStorage.getItem('zeref-world-flat-v2') === '1';
   } catch {}
+  // Both Safari tabs and installed Home Screen windows use the same budget.
+  const mobile =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const style = $('world-actor');
+  const preference = 'zeref-world-view-v8';
+  let preferred = '';
+  try {
+    preferred = localStorage.getItem(preference) || '';
+  } catch {}
   const allowed = () =>
     !flat && !low && !failed && !reduced() && !window.__zerefPeakBusy && !document.hidden && visible;
   let universe = null,
@@ -290,7 +311,10 @@ export async function openWorld(phase) {
     routes = $('routes'),
     links = $('destinations');
   let accelerated = null,
-    manual = false;
+    manual = preferred === 'portrait' || preferred === 'rig';
+  style.value = manual ? preferred : mobile ? 'portrait' : 'rig';
+  const compact = () => style.value === 'portrait' || !!window.__zerefModelResident;
+  let pressure = false;
   const privateVisit = !window.__zerefLocalModel?.active;
   const worldReady = recall().then((state) => {
     if (lifetime.signal.aborted || window.__zerefPrivateDeletionActive) return null;
@@ -318,7 +342,7 @@ export async function openWorld(phase) {
     allowed() &&
     !disable3D &&
     (manual || hardware()) &&
-    !window.__zerefModelResident &&
+    (!window.__zerefModelResident || mobile || manual) &&
     !window.__zerefLocalModel?.active;
   function shed() {
     trails?.trim();
@@ -339,48 +363,100 @@ export async function openWorld(phase) {
   }
   function options() {
     const enabled = allowed();
-    $('valley-toggle').disabled = !!(low || failed || reduced());
-    $('valley-toggle').textContent = enabled
-      ? 'Switch to 2D'
-      : flat && !low && !reduced()
-        ? 'Enter 3D'
-        : '2D · adaptive';
+    const reason = window.__zerefSafeMode
+      ? 'Safe mode'
+      : low
+        ? 'Low memory device'
+        : pressure
+          ? 'Memory pressure'
+          : reduced()
+            ? 'Reduced motion'
+            : window.__zerefLocalModel?.active
+              ? 'Guest model active'
+              : '';
+    const active = !!enhanced && !!scene.dataset.backend;
+    const message = flat
+      ? '2D selected on this device.'
+      : reason
+        ? 'Light view · ' + reason + '.'
+        : window.__zerefPeakBusy
+          ? 'Light view during inference. Your view resumes afterwards.'
+          : disable3D
+            ? 'Graphics unavailable. Try 3D again or stay in light view.'
+            : active
+              ? '3D · ' +
+                scene.dataset.backend +
+                (enhanced.portrait ? ' · Animated portrait' : ' · Full model') +
+                (window.__zerefModelResident ? '. Full model available after unloading the brain.' : '')
+              : loading || enhanced
+                ? 'Opening the 3D world…'
+                : 'Light view · Tap 3D world to try it here.';
+    if ($('world-reason').textContent !== message) $('world-reason').textContent = message;
+    $('valley-toggle').disabled = !!reason && flat;
+    const switchLabel = flat ? 'Enter 3D' : 'Use 2D';
+    if ($('valley-toggle').textContent !== switchLabel) $('valley-toggle').textContent = switchLabel;
+    $('full-rig').hidden = active || flat;
+    $('full-rig').disabled = !!reason || !!loading || !!enhanced || !!window.__zerefPeakBusy;
+    const button = $('full-rig');
+    const label = disable3D ? 'Retry 3D' : '3D world';
+    if (button.textContent !== label) button.textContent = label;
+    style.disabled = !!reason;
     $('valley-pan').disabled = $('valley-zoom').disabled = !enabled;
-    $('full-rig').hidden =
-      !enabled || !!enhanced || disable3D || (!window.__zerefModelResident && (manual || hardware()));
-    $('full-rig').disabled = !!window.__zerefModelResident || !!window.__zerefLocalModel?.active;
-    if (!enabled) shed();
   }
-  on($('full-rig'), 'click', () => {
+  function selectView() {
+    if (pressure || low || reduced() || window.__zerefLocalModel?.active) return;
     manual = true;
+    flat = false;
+    disable3D = false;
+    try {
+      localStorage.setItem(preference, style.value);
+      localStorage.setItem('zeref-world-flat-v2', '0');
+    } catch {}
     shed();
     loadView();
+  }
+  on($('full-rig'), 'click', () => {
+    selectView();
     toggle(false);
   });
+  on(style, 'change', selectView);
   function recover() {
-    if (!gpu) disable3D = true;
+    if (!gpu || enhanced?.portrait) disable3D = true;
     gpu = false;
     shed();
     if (!lifetime.signal.aborted) loadView();
   }
   async function loadView() {
-    options();
-    if (renderer && canEnhance()) shed();
-    if (!allowed() || loading || enhanced || renderer) return;
+    if (!allowed()) {
+      shed();
+      options();
+      return;
+    }
+    if ((enhanced && (!canEnhance() || enhanced.portrait !== compact())) || (renderer && canEnhance()))
+      shed();
+    if (loading || enhanced || renderer) {
+      options();
+      return;
+    }
+    if (!canEnhance() && !trailFailed) {
+      options();
+      return;
+    }
     const token = (loading = new AbortController());
+    options();
     const live = () => !token.signal.aborted && !lifetime.signal.aborted && allowed();
     if (canEnhance()) {
       try {
-        const [{ build }, state] = await Promise.all([
-          import('./pocket/view.mjs?v=trail4-span5-star6-river7'),
-          worldReady,
-        ]);
+        const [{ build }, state] = await Promise.all([import('./pocket/view.mjs?v=portrait8'), worldReady]);
         if (!live() || !state) return;
         if (canEnhance()) {
-          const view = await build(scene, token.signal, recover, gpu, manual);
-          if (!live() || !canEnhance()) {
+          const portrait = compact();
+          const view = await build(scene, token.signal, recover, gpu && !portrait, manual, portrait);
+          if (!live() || !canEnhance() || portrait !== compact()) {
             view.release();
             if (!live()) return;
+            loading = null;
+            return loadView();
           } else {
             universe = state;
             enhanced = view;
@@ -398,6 +474,7 @@ export async function openWorld(phase) {
     try {
       if (!trailFailed) {
         loading = null;
+        options();
         return;
       }
       const { valley } = await import('./moon-valley.mjs?v=2');
@@ -414,17 +491,31 @@ export async function openWorld(phase) {
     }
   }
   on(window, 'memorypressure', () => {
+    pressure = true;
     disable3D = true;
     shed();
     loadView();
   });
   on($('valley-toggle'), 'click', () => {
-    flat = !flat;
+    if (flat) return selectView();
+    flat = true;
     try {
-      localStorage.setItem('zeref-world-flat-v2', flat ? '1' : '0');
+      localStorage.setItem('zeref-world-flat-v2', '1');
     } catch {}
     loadView();
   });
+  // Model unload may happen without a corresponding peak event.
+  let resident = !!window.__zerefModelResident,
+    stillMode = reduced();
+  const observer = new MutationObserver(() => {
+    if (resident === !!window.__zerefModelResident && stillMode === reduced()) return;
+    resident = !!window.__zerefModelResident;
+    stillMode = reduced();
+    if (!lifetime.signal.aborted && !$('call-screen').hidden) loadView();
+  });
+  for (const node of [document.body, document.documentElement])
+    observer.observe(node, { attributes: true, attributeFilter: ['class'] });
+  on(lifetime.signal, 'abort', () => observer.disconnect());
   on(document, 'zeref-world-budget', loadView);
   on(matchMedia('(prefers-reduced-motion: reduce)'), 'change', loadView);
   function keyboard() {
@@ -593,6 +684,7 @@ export async function openWorld(phase) {
           : places[m.at].name;
     if (badge.textContent !== name) badge.textContent = name;
     if (drawer.hidden) return;
+    options();
     light.journal(w);
     $('river-guide').disabled = !!w.flight || !!w.bridge || w.request !== null;
     walkBridge.disabled = !!w.flight || w.request !== null;
@@ -871,7 +963,23 @@ export async function openWorld(phase) {
         if (cam) {
           if (trails) {
             trails.release();
+            scene.dataset.pixels = String(enhanced.pixels());
             trails = null;
+          }
+          if (enhanced.portrait) {
+            const [x, y] = cam.actorPoint(0);
+            const height = (y - cam.actorPoint(1.68)[1]) * scene.clientHeight;
+            actor.style.left = x * 100 + '%';
+            actor.style.top = y * 100 + '%';
+            actor.style.zIndex = '64';
+            actor.style.transform =
+              'translate(-50%,-95%) scale(' +
+              Math.min(
+                height / Math.max(1, actor.offsetHeight),
+                (scene.clientWidth * 0.66) / Math.max(1, actor.offsetWidth),
+              ) +
+              ')';
+            animatePortrait(pos, alpha, still, time, true);
           }
           light.draw(universe, cam, pos, s, alpha, still, 1, placing);
           water.draw(universe, cam, alpha, still, slowFrames > 6);
@@ -955,6 +1063,10 @@ export async function openWorld(phase) {
     actor.style.transform = 'translate(-50%,-100%) scale(' + depth + ')';
     if (universe?.flight && !still)
       actor.style.transform += ' translateY(' + -39 * Math.sin((Math.PI * universe.flight.step) / 26) + '%)';
+    animatePortrait(pos, alpha, still, time, false);
+  }
+  function animatePortrait(pos, alpha, still, time, projected) {
+    const changed = s.contact === 'landing' || s.contact === 'bridge';
     const sprite = actor.querySelector('.za-shell');
     if (!sprite) return;
     if (lastFoot && !universe?.flight && !changed && !s.z) {
@@ -975,7 +1087,7 @@ export async function openWorld(phase) {
     actor.style.setProperty('--col', (col * 100) / 7 + '%');
     const stepBeat = row === 1 || row === 2 ? Math.sin(2 * Math.PI * gait) : 0;
     // Continuous inertia over atlas poses. Impulses come from actual contact and landing.
-    const lift = lerp('z'),
+    const lift = changed ? s.z : prev.z + (s.z - prev.z) * alpha,
       dt = Math.min(0.12, (time - lastPoseAt) * 0.001);
     lastPoseAt = time;
     if (!still && previousLift > 0 && !lift) settle = 1;
@@ -1000,7 +1112,7 @@ export async function openWorld(phase) {
     sprite.style.transform = still
       ? 'none'
       : 'translateY(' +
-        (-33 * lift - bound) +
+        ((projected ? 0 : -33 * lift) - bound) +
         '%) rotate(' +
         (lean + 3.2 * stepBeat) +
         'deg) scale(' +
