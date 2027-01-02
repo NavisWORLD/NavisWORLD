@@ -128,9 +128,12 @@ if count != 1:
     raise ValueError("dictionary Talk route binding missing")
 chat.write_text(updated)
 profile = folder.parent.parent / "index.html"
-updated, count = re.subn(r'(chat\.js\?v=[^"\s]+?)(?:-dictionary2(?:-[a-f0-9]{16})?)?"',
-                         lambda m: m[1] + "-dictionary2-" + rev + '"', profile.read_text())
+updated, count = re.subn(r'(chat\.js\?v=[^"\s]*?-dictionary2-)[a-f0-9]{16}',
+                         lambda m: m[1] + rev, profile.read_text())
 if count != 1:
     raise ValueError("dictionary profile cache binding missing")
 profile.write_text(updated)
 print(index["rows"], excluded, used, hash_bytes(buf))
+# Rebuild full directory and its deny digest from the same reviewed source.
+import subprocess
+subprocess.run([sys.executable, str(folder.parent.parent.parent / "scripts" / "build_whole_dictionary_catalog.py"), str(source)], check=True)

@@ -1,11 +1,13 @@
 // The offline builder denies heldout prompts before any shard is published.
 // Only explicit requests can read one letter. Evaluation never uses retrieval.
 import {focusTalkQuery} from './talk-intent.mjs?v=focus1';
-const INDEX = '33f98b371a6fbed205036b4ebb0fcbf2e1f10ee55fdae2269cf9ce81e74c90ff';
+const INDEX = '25328b9f8a4690d2aae2ddf8823e4e849f0fc3b58704079a2dd1fd56d2e42edb';
 const ROOT = new URL('./lexicon/', import.meta.url);
 
 export function requestedWord(text) {
-  const query = focusTalkQuery(text).trim().toLowerCase();
+  const query = focusTalkQuery(text).trim().toLowerCase().replace(/^zeref\b[,:!\s]+/,'');
+  const online=query.match(/^look up ([a-z][a-z'-]{1,30}) online[.?!]?$/);
+  if(online)return online[1];
   return query.match(/^(?:please )?(?:define |meaning of |what does |use |what is (?:a|an) )([a-z][a-z'-]{1,30})(?: mean| correctly in a sentence| in a sentence)?[.?!]?$/)?.[1] || null;
 }
 
@@ -35,7 +37,7 @@ async function verified(name, hash, limit, fetcher, signal) {
   return JSON.parse(new TextDecoder().decode(raw));
 }
 
-export async function exactLesson(query, {evaluation = false, fetcher = fetch} = {}) {
+async function reviewedLesson(query, {evaluation = false, fetcher = fetch} = {}) {
   const word = requestedWord(query);
   if (evaluation || !word) return null;
   const controller = new AbortController();
@@ -58,11 +60,28 @@ export async function exactLesson(query, {evaluation = false, fetcher = fetch} =
     if (!Object.hasOwn(data,word)) return null;
     const [definition,pos,example,credit,url,rowHash] = data[word];
     const text = word + ' means ' + definition + (example ? ' Example: ' + example : '');
-    return {word, definition, pos, example, rowHash, source:url, license:index.license,
+    return {word, definition, pos, example, rowHash, source:url, license:index.license, reviewed:true,
       context:'[TEACHER_NOT_BEAST_VOICE | dictionary shelf] ' + text,
       receipt:'TAUGHT · TEACHER_NOT_BEAST_VOICE · ' + word + ' (' + (pos || 'part of speech unrecorded') + ') · ' + definition
         + (example ? ' · Example (' + credit + '): ' + example : ' · No screened example')
         + ' · ' + url + ' · Wiktionary contributors · ' + index.license + ' · ' + index.license_url
         + ' · SHA-256 ' + rowHash + ' · shard ' + letter.bytes + ' bytes'};
   } finally { clearTimeout(timer); }
+}
+
+
+// Reviewed, hash-pinned shelf always wins. Only an explicit online lookup
+// or a separately enabled public-word setting can use the missing-word path.
+export async function exactLesson(query,{evaluation=false,fetcher=fetch,onlineLookup=false}={}){
+  const word=requestedWord(query);
+  if(evaluation||!word)return null;
+  const local=await reviewedLesson(query,{evaluation,fetcher});
+  if(local)return local;
+  const explicit=/^look up [a-z][a-z'-]{1,30} online[.?!]?$/i.test(focusTalkQuery(query).trim().replace(/^zeref\b[,:!\s]+/i,''));
+  if(!onlineLookup&&!explicit)return null;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4500);
+  try{
+    const {liveDictionaryReference}=await import('./dictionary-live.mjs?v=whole1-1c7a76dd368b3cc8');
+    return await liveDictionaryReference(word,{fetcher,signal:controller.signal});
+  }finally{clearTimeout(timer);}
 }

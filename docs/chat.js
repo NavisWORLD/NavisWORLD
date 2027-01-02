@@ -1933,15 +1933,15 @@
       } catch (err) {
         contextInfo.error = [contextInfo.error, 'persistent memory retrieval unavailable'].filter(Boolean).join('; ');
       }
-      if (/\b(?:define |what does |meaning of |use |what is (?:a|an) )/i.test(text)) {
+      if (/\b(?:define |what does |meaning of |use |what is (?:a|an) |look up )/i.test(text)) {
         try {
-          const { exactLesson } = await import('./zeref-brain/talk-dictionary.mjs?v=dictionary2-33f98b371a6fbed2');
-          const lesson = await exactLesson(text, { evaluation:new URLSearchParams(location.search).has('evaluation') });
+          const { exactLesson } = await import('./zeref-brain/talk-dictionary.mjs?v=dictionary2-25328b9f8a4690d2-whole1-1c7a76dd368b3cc8');
+          const lesson = await exactLesson(text, { evaluation:new URLSearchParams(location.search).has('evaluation'), onlineLookup:readUI('zeref-live-dictionary')==='1' });
           if (lesson) {
             dictionaryLesson = lesson;
             contextInfo.text = [lesson.context, contextInfo.text].filter(Boolean).join('\n\n');
             contextInfo.sources.push(lesson.receipt);
-          }
+          } else if(readUI('zeref-live-dictionary')==='1'||/\blook up [a-z][a-z'-]{1,30} online[.!?]?$/i.test(text.trim()))contextInfo.sources.push('No eligible reviewed or online dictionary reference attached.');
         } catch { contextInfo.sources.push('Dictionary unavailable or unverified. No dictionary excerpt attached.'); }
       }
       const pendingTeacherUsed = visionTurn||liveCameraRequested||cloudTeacher?.context||['needs-public-topic','teacher-needs-context','teacher-process-narration','teacher-raw-sensor-mismatch'].includes(cloudTeacher?.status) ? null : pendingTeacherContext;
@@ -2357,12 +2357,12 @@
             signals: liveSignals,
             correction: liveCorrection,
             memoryTopic: text,
-            dictionaryWord: dictionaryLesson?.word || '',
+            dictionaryWord: dictionaryLesson?.reviewed===true?dictionaryLesson.word:'',
             her54Tick: physicsSnapshot && Number.isInteger(physicsSnapshot.tick) ? physicsSnapshot.tick : null,
             cond62Present: frozenPrefill62?.presentMask.filter(Boolean).length ?? null,
           });
           liveStudyPlan.sourceTurnHash=memoryReceipt?.hash||null;
-          if(dictionaryLesson&&memoryReceipt?.hash){
+          if(dictionaryLesson?.reviewed===true&&memoryReceipt?.hash){
             liveStudyPlan.dictionaryContext=dictionaryLesson.context;
             liveStudyPlan.dictionaryEvidence={word:dictionaryLesson.word,rowHash:dictionaryLesson.rowHash,
               source:dictionaryLesson.source,license:dictionaryLesson.license,label:'TAUGHT',
@@ -2601,7 +2601,7 @@
         if(observation.facts.length)receiptLines.push('Prefill device observation (not Zeref speech): '+observation.facts.join(' '));
       }
       document.dispatchEvent(new CustomEvent('zeref-live-turn-measurement',{detail:{pin:step,adaptive:r.adaptiveState,condition:avatarCond}}));
-      if(dictionaryLesson)receiptLines.push('Dictionary reference · '+(serving?.contextSections?.some(x=>x.kind==='dictionary'&&!x.truncated)?'complete definition reached native prompt':'native prompt inclusion not confirmed')+' · '+dictionaryLesson.word+' · '+dictionaryLesson.rowHash+' · TAUGHT reference, not learned recall.');
+      if(dictionaryLesson)receiptLines.push('Dictionary reference · '+(serving?.contextSections?.some(x=>x.kind==='dictionary'&&!x.truncated)?'complete definition reached native prompt':'native prompt inclusion not confirmed')+' · '+dictionaryLesson.word+' · '+dictionaryLesson.rowHash+(dictionaryLesson.reviewed===true?' · TAUGHT reference, not learned recall.':' · READ, NOT TRAINED; unreviewed live reference.'));
       if (kept) receiptLines.push(kept.slice(3));
       b.append(receiptDetails('step ' + step.toLocaleString('en-US') + ' · receipts'+(serving?.groundingSources?.includes('ESTIMATE local object classifier')?' · object estimate':'')+(turnDevice?.sight?' · camera':'')+(turnDevice?.sound?' · mic':'')+(cloudTeacher?.context&&serving?.contextSections?.some(x=>x.kind==='teacherSuggestion')?' · teacher context':''), receiptLines));
       // Surface the actual source-labelled clue, not another speaker. No extra teacher request,
@@ -2788,6 +2788,22 @@
   send.disabled = true;
   brainSetup();
 
+  // Only a separately enabled public-word setting or the exact "look up
+  // WORD online" request can send a headword to Wiktionary. Never chat/media.
+  function mountLiveDictionarySettings(){
+    if($('live-dictionary-toggle'))return;
+    const parent=$('settings-voice');if(!parent)return;
+    const group=document.createElement('div');group.className='settings-group';
+    const heading=document.createElement('h3');heading.textContent='Dictionary';
+    const note=document.createElement('p');note.className='small';
+    note.textContent='All 38,757 named SCOWL headwords are indexed. Reviewed definitions stay local. With online lookup enabled, an explicit definition request for a missing public word sends only that word to Wiktionary, no chat history or sensors. Or type “look up WORD online” once. Live references are not reviewed lessons or learned recall, and some words have no suitable source.';
+    const button=document.createElement('button');button.type='button';button.className='brain-go';button.id='live-dictionary-toggle';
+    const key='zeref-live-dictionary';
+    const paint=()=>{const on=readUI(key)==='1';button.textContent='Online missing words: '+(on?'on':'off');button.setAttribute('aria-pressed',String(on));};
+    paint();button.addEventListener('click',()=>{saveUI(key,readUI(key)==='1'?'0':'1');paint();});
+    group.append(heading,note,button);parent.after(group);
+  }
+
   // Settings: calm motion. Stored on this device; the page CSS stills the
   // animation at once, and the 3D mount reads the same choice (panel.mjs)
   // the next time her body starts. Off by default.
@@ -2825,6 +2841,7 @@
     var activeRoute = 'tab-talk';
     function activate(id, focusTab) {
       if (id === 'tab-settings' && sheet && settingsPanel) {
+        mountLiveDictionarySettings();
         settingsPanel.hidden = false;
         if (!sheet.open) sheet.showModal();
         return;

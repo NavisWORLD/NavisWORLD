@@ -110,6 +110,7 @@ assert.ok(both.kept.some(x=>x.kind==='teacherSuggestion'));
 const tight=allocateContextText(fact.context,20);
 assert.equal(tight.kept.length,0);
 const chatCode=readFileSync(new URL('../docs/chat.js',import.meta.url),'utf8');
-assert.match(chatCode,/dictionaryWord: dictionaryLesson\?\.word/);
+assert.match(chatCode,/dictionaryWord: dictionaryLesson\?\.reviewed===true\?dictionaryLesson\.word:''/);
+assert.match(chatCode,/if\(dictionaryLesson\?\.reviewed===true&&memoryReceipt\?\.hash\)/);
 assert.match(chatCode,/plan\.dictionaryContext\|\|'',plan\.teacherContext/);
 assert.match(chatCode,/dictionaryPromptKept:!!plan\.dictionaryContext/);
