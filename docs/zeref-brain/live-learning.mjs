@@ -1,4 +1,4 @@
-import { cooperativePressure } from './cooperative-teacher.mjs?v=1';
+import { cooperativePressure } from './cooperative-teacher.mjs?v=2';
 import { chooseOuterAction } from './outer-choice.mjs';
 import { talkWords, classifyTalkIntent, recentExactReplyMeasure, unsolicitedIdentity, unsolicitedFear } from './talk-intent.mjs?v=senses2-focus1';
 // Live learning while talking.

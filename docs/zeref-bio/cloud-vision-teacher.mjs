@@ -1,6 +1,6 @@
 // Explicit one-frame or bounded foreground session BYOK teaching. Never persist media.
 // Camera permission remains with the existing local senses controller.
-import {configuredTurnTeacher,loadProviderKey,validateEndpoint,pauseTurnTeacher} from '../onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor4-clue1';
+import {configuredTurnTeacher,loadProviderKey,validateEndpoint,pauseTurnTeacher} from '../onyxx-providers.mjs?v=talkfix1-teacher1-gateway1-byok5-persistent-auth2-cf1-publicctx1-private1-sensorcloud1-tutor4-clue1-intent1';
 import {createLiveVisionSession,LIVE_INTERVAL_MS,LIVE_MAX_FRAMES} from './live-vision-session.mjs?v=2';
 export const VISION_MODEL='@cf/google/gemma-4-26b-a4b-it';
 export const VISION_SCHEMA='zeref-teacher-one-frame/v1';

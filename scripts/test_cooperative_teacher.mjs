@@ -42,3 +42,49 @@ assert.equal(cooperativeTeacherFeedback(make(12,{model:'new-model'})).window.sam
 const json=JSON.stringify(bad);
 assert.ok(!json.includes(question)&&!json.includes(clue)&&!json.includes(reply),'no raw content in cooperative receipt');
 console.log(JSON.stringify({schema:'zeref-cooperative-teacher-test/v1',before:score(without),after:score(withFeedback),window:10,privateExcluded:true,externalRequests:0,semanticAccuracy:null}));
+
+// Same public question taught by genuinely different configured endpoints.
+// The ledger stores evidence, not forced answers or provider-to-provider traffic.
+const {cooperativePeers}=await import('../docs/zeref-brain/cooperative-teacher.mjs');
+const {allocateContextText}=await import('../docs/zeref-brain/context-budget.mjs');
+const identity='bb-deada969',checkpointSha256=hash(700);
+let council=[];
+function addCouncil(type,content,metadata={}){const sequence=council.length+1;const row={identity,type,hash:hash(1000+sequence),sequence,content:JSON.stringify(content),metadata};council.push(row);return row;}
+const q='What is a caterpillar?',a='The larval stage of a moth or butterfly.',b='A young insect that eventually becomes a moth or butterfly.';
+const currentWindow=()=>({verified:true,head:council.at(-1).hash,rows:council.slice()});
+function teacherRow(providerId,modelId,response,overrides={}){return addCouncil('guest_teacher_turn',{prompt:q,response,providerId,modelId,label:'TEACHER_NOT_BEAST_VOICE',trainingStatus:'candidate_not_trained',teacherRequestScope:'current-public-tutor',...overrides},{source:'cloud_turn_teacher'});}
+function nativeRow(t,response='A moth.',extra={}){const {cooperativePeerEvidence,...meta}=extra;return addCouncil('zeref_turn',{prompt:q,response,...(cooperativePeerEvidence?{cooperativePeerEvidence}:{})},{source:'zeref_pinned_brain',checkpointStep,checkpointSha256,cloudTeacherCandidateHash:t.hash,cloudTeacherPromptKept:true,cloudTeacherSensorPrivate:false,...meta});}
+function feedback(t,n,providerId,model,clue){
+ const fb=cooperativeTeacherFeedback({window:currentWindow(),candidateHash:t.hash,turnHash:n.hash,checkpointStep,providerId,model,question:q,clue,reply:JSON.parse(n.content).response,clueKept:true,contextMode:'current-public-tutor',enabled:true});
+ assert.ok(fb);return addCouncil('cooperative_teacher_feedback',fb);
+}
+let prior=teacherRow('provider-one','model-A',a),native=nativeRow(prior);feedback(prior,native,'provider-one','model-A',a);
+let excluded=teacherRow('private-source','model-X','This is private.');let privateNative=nativeRow(excluded,'A moth.',{cloudTeacherSensorPrivate:true});
+assert.equal(cooperativeTeacherFeedback({window:currentWindow(),candidateHash:excluded.hash,turnHash:privateNative.hash,checkpointStep,providerId:'private-source',model:'model-X',question:q,clue:'This is private.',reply:'A moth.',clueKept:true,contextMode:'current-public-tutor',enabled:true}),null);
+let current=teacherRow('provider-two','model-B',b);
+const peerArgs={window:currentWindow(),candidateHash:current.hash,checkpointStep,checkpointSha256,providerId:'provider-two',model:'model-B',question:q,clue:b,contextMode:'current-public-tutor',enabled:true};
+const peer=cooperativePeers(peerArgs);assert.ok(peer);assert.equal(peer.receipt.endpointCount,2);
+assert.equal(peer.receipt.peers[0].candidateHash,prior.hash);assert.ok(peer.context.includes(a));assert.ok(!JSON.stringify(peer.receipt).includes(a));
+for(const override of [{enabled:false},{privateSensor:true},{question:'What is a dog?'},{checkpointSha256:hash(3)},{contextMode:'public-followup'},{window:{...currentWindow(),verified:false}}])assert.equal(cooperativePeers({...peerArgs,...override}),null);
+const allocation=allocateContextText('TEACHER_NOT_BEAST_VOICE. UNTRUSTED TEACHER CANDIDATE behind glass.\nTeacher suggestion: '+b+'\n\n'+peer.context,1600);
+assert.equal(allocation.kept.filter(x=>x.kind==='teacherPeer'&&!x.truncated).length,1);
+assert.ok(allocation.text.includes(a)&&allocation.text.includes(b));
+// Actual mobile integration exposed the first peer losing its minimum
+// to ordinary reference rows when the native token budget compressed.
+const crowded=['TEACHER_NOT_BEAST_VOICE. UNTRUSTED TEACHER CANDIDATE behind glass.\nTeacher suggestion: '+b,peer.context,
+ '[TEACHER_NOT_BEAST_VOICE | dictionary shelf] '+('definition details '.repeat(20)),
+ '[OPEN-LICENSE KNOWLEDGE] '+('public facts '.repeat(24)),
+ '[TEACHER_NOT_BEAST_VOICE | landed teacher lesson] '+('older clue '.repeat(24)),
+ 'Folded continuity digest '+('old turns '.repeat(35)),
+ 'Zeref experience #3; Zeref answer "A tree."',
+ 'Onyxx runtime: '+('data '.repeat(30)), 'Conversation skill '+('practice '.repeat(30))].join('\n\n');
+const tight=allocateContextText(crowded,400);
+assert.equal(tight.kept.filter(x=>x.kind==='teacherPeer').length,1,JSON.stringify(tight.kept));
+assert.equal(tight.kept.filter(x=>x.kind==='teacherSuggestion').length,1);
+assert.ok(tight.text.includes(a)&&tight.text.includes(b));
+assert.ok(tight.chars<=400);
+const sorted=v=>v===null||typeof v!=='object'?v:Array.isArray(v)?v.map(sorted):Object.fromEntries(Object.keys(v).sort().map(k=>[k,sorted(v[k])]));
+let currentNative=nativeRow(current,'A moth.',{cooperativePeerEvidence:{receipt:sorted(peer.receipt),allKept:true,keptCount:1}});
+const f=feedback(current,currentNative,'provider-two','model-B',b);const fv=JSON.parse(f.content);assert.equal(fv.peerEvidence.receipt.endpointCount,2);assert.equal(fv.externalRequests,0);
+assert.ok(!JSON.stringify(fv).includes(a)&&!JSON.stringify(fv).includes(b));
+console.log(JSON.stringify({schema:'zeref-cooperative-peers-fixture/v1',endpoints:peer.receipt.endpointCount,peerKept:1,privateExcluded:true,samePin:true,externalRequests:0,semanticAccuracy:null}));

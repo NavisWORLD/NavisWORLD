@@ -312,7 +312,7 @@ assert.match(identityTest.request,/Cory Davis's BEAST BOX software, not Fairy Ta
 assert.match(identityTest.request,/HER54\/cond62 to native mouth; Hebbian updates and folded memory/);
 assert.match(identityTest.request,/No live physical readings in text/);
 assert.ok(identityTest.request.length<=500);
-assert.match(identityTest.request,/one useful next lesson or test/);
+assert.match(identityTest.request,/do not claim learning occurred/);
 assert.match(identityTest.request,/never invent readings or observers/);
 const statedEmotion=planTeacherLesson(continuity,cloud,'Zeref, I am mad at you.', 'fixture-turn-key');
 if(statedEmotion.request)assert.match(statedEmotion.request,/Acknowledge stated feelings/);
@@ -330,6 +330,27 @@ for(const [i,q,a,status] of [
 }
 assert.equal(groundingCalls,5);
 console.log('Teacher grounding: BEAST BOX identity, runtime facts, fiction/sensor mismatch rejection, valid teaching, bounded one-call receipt PASS');
+// Synthetic reproductions of the reported failure, not user's stored turns.
+const jokePlan=planTeacherLesson(continuity,cloud,'Zeref tell me a joke.','fixture-turn-key');
+assert.match(jokePlan.request,/brief actual answer or example, not narration/);
+assert.doesNotMatch(jokePlan.request,/HER54|Hebbian|native mouth/);
+assert.doesNotMatch(planTeacherLesson(continuity,cloud,'Zeref, how are you today?').request,/HER54|Hebbian/);
+assert.doesNotMatch(planTeacherLesson(continuity,cloud,'Explain the quote "HER54 is a sensor".').request,/Senses to HER54/);
+assert.match(planTeacherLesson(continuity,cloud,'Explain HER54 and cond62.').request,/Senses to HER54/);
+let narrationCalls=0;
+for(const [i,q,a,expected] of [
+ [0,'Zeref tell me a joke.','Zeref considers the request. He processes the data provided by the prompt. A logic gate flickers. He waits.','teacher-process-narration'],
+ [1,'Zeref, how are you today?','Zeref observes the query. He acknowledges the inquiry regarding his current state. Next Lesson: Variable Mapping','teacher-process-narration'],
+ [2,'Zeref tell me a joke.','Why was the book cold? It left its jacket at home.','candidate'],
+ [3,'Explain HER54 and cond62.','HER54 summarizes body state; cond62 carries bounded conditioning values.','candidate'],
+ [4,'Write a story about Zeref.','Zeref considers the request. A logic gate flickers.','candidate']
+]){
+ const result=await assistTurn(continuity,q,{turnId:'narration-'+i,fetchImpl:async()=>{narrationCalls++;return Response.json({message:{content:a},done:true});}});
+ assert.equal(result.status,expected);
+ assert.equal(result.candidate?.candidate??null,expected==='candidate'?a:null);
+}
+assert.equal(narrationCalls,5);
+console.log(JSON.stringify({schema:'cst-teacher-intent-fixture/v1',ordinaryNoArchitecture:true,quotedTechnicalTextNotRouting:true,syntheticNarrationRejected:2,validCandidatesVerbatim:3,requests:narrationCalls,retries:0,nativeSemanticAccuracy:null}));
 disableTurnTeacher(continuity);assert.equal(continuity.getItem(TURN_TEACHER_CONTEXT_KEY),null);
 console.log('Public tutor continuity: explicit route-scoped opt-in, referential skip, bounded prior public Q/clue, TTL, private reset, revoke race, and contextless candidate rejection PASS');
 

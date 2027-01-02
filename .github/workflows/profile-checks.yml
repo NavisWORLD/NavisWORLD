@@ -195,6 +195,8 @@ jobs:
         run: node scripts/probe_live_device_sources_actual.mjs
       - name: Actual pinned context survival and verbatim copy controls
         run: node scripts/test_context_copy_actual.mjs
+      - name: Actual pinned cooperative teacher peer context
+        run: node scripts/test_cooperative_native_graph_actual.mjs
       - name: Verify Token Infinity IndexedDB transcript
         run: python scripts/test_token_infinity_transcript.py
       - name: Verify Zeref browser brain, canonical continuity and receipts
