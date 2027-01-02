@@ -136,3 +136,44 @@ const revoked=harness({teacher:true}),revokedRun=revoked.run();
 await new Promise(r=>setImmediate(r));revoked.ctx.teacherFeedbackEpoch=2;revoked.finish();await revokedRun;
 assert.equal(revoked.ctx.lastTeacherStudyFeedback,null,'revoked epoch cannot seed a new feedback choice');
 console.log('Teacher study dispatch, saved feedback, and revoke-before/during-study verified with simulated mobile runtime');
+
+// Run the actual production scheduler with a simulated resident graph,
+// verified local window and explicit mode. No cloud or native claims.
+const ret=await import('../docs/zeref-brain/cst-retention.mjs');
+const rh=n=>n.toString(16).padStart(64,'0');
+const sample={schema:'cst-retention-feedback/v1',mode:'probe',stage:'same',
+  checkpointStep:58224,checkpointSha256:rh(300),correctionHash:rh(3),sourceTurnHash:rh(2),
+  chainHead:rh(4),pageSession:'00000000-0000-4000-8000-000000000001',prompt:'What is a caterpillar?',
+  expected:'a larva',unrelatedTurns:1,pressure:.75,priorAttemptHash:null};
+function retentionHarness(mode='probe'){
+  const h=harness({teacher:true}),ctx=h.ctx;
+  const plan={...sample,mode};let written=[],hook,opts=null;
+  ctx.gardenBusy=false;ctx.retentionPageSession=plan.pageSession;
+  ctx.URLSearchParams=URLSearchParams;ctx.location={search:''};ctx.IDENTITY_KEY='bb-deada969';
+  ctx.manifest.provenance.checkpoint_sha256=sample.checkpointSha256;
+  ctx.fixturePlan={prompt:plan.prompt,topic:'CST retention',optionalTeacherStudy:true,teacherFeedbackEpoch:1,retention:plan};
+  ctx.fixtureRetention={retentionPlan:()=>plan,retentionAttempt:ret.retentionAttempt};
+  ctx.fixtureMem={readGardenWindow:async()=>({verified:true}),appendMemoryEvent:async event=>{
+    assert.equal(event.authorize(),true);assert.equal(event.expectedPreviousHash,plan.chainHead);written.push(event);return {hash:rh(5)};
+  }};
+  ctx.brain.talk=async (history,prompt,options)=>{opts={history,prompt,options};await new Promise(r=>{hook=r;});return {text:'A larva.',conditionReceipts:[{stage:'prefill_seq_gt_1',condition_hash:'fixture'}]};};
+  // VM fixture injects deterministic module boundaries; the scheduler body
+  // and all branch logic below are the actual browser source.
+  const source=studySource.replaceAll("import('./zeref-brain/cst-retention.mjs?v=1')","Promise.resolve(fixtureRetention)")
+    .replaceAll("import('./zeref-brain/git-memory.mjs?v=memory1-garden1-retention1')","Promise.resolve(fixtureMem)");
+  vm.runInNewContext(source+'\nscheduleAutonomousStudy(fixturePlan,null);',ctx);
+  return {ctx,run:h.run,finish:()=>hook(),written,opts:()=>opts};
+}
+const rp=retentionHarness(),rr=rp.run();await new Promise(r=>setImmediate(r));
+assert.equal(rp.opts().history.length,0);
+assert.equal(rp.opts().options.adaptiveCommit,false);
+assert.equal(rp.opts().options.contextText,'');
+rp.finish();await rr;
+assert.equal(rp.written.length,1);assert.equal(rp.written[0].type,'cst_retention_attempt');assert.equal(rp.written[0].content.exactMatch,true);
+assert.equal(rp.written[0].content.trainingAdmission,false);
+const rehearsal=retentionHarness('rehearsal'),rr2=rehearsal.run();await new Promise(r=>setImmediate(r));
+assert.match(rehearsal.opts().options.contextText,/TAUGHT.*a larva/);
+rehearsal.finish();await rr2;assert.equal(rehearsal.written[0].content.exactMatch,null);
+const revoke=retentionHarness(),rr3=revoke.run();await new Promise(r=>setImmediate(r));revoke.ctx.teacherFeedbackEpoch=2;revoke.finish();await rr3;assert.equal(revoke.written.length,0);
+const before=retentionHarness();before.ctx.teacherFeedbackEpoch=2;await before.run();assert.equal(before.opts(),null);
+console.log('Retention scheduler fixture: answer-free probe, local rehearsal, exact ledger append, no extra write after revoke.');

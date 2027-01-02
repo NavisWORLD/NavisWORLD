@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {retentionPlan,retentionAttempt,retentionScore} from '../docs/zeref-brain/cst-retention.mjs';
+import {extractOwnerCorrection,bindOwnerCorrection} from '../docs/zeref-brain/live-learning.mjs';
+const h=n=>n.toString(16).padStart(64,'0'),pin=61744,ck=h(161),id='bb-deada969';
+const page='00000000-0000-4000-8000-000000000001',page2='00000000-0000-4000-8000-000000000002';
+let rows=[];
+const add=(type,content,metadata={})=>{const n=rows.length+1,r={type,identity:id,hash:h(n),sequence:n,content:JSON.stringify(content),metadata};rows.push(r);return r;};
+const teach=(text='A caterpillar is a larva.')=>{
+ const t=add('zeref_turn',{prompt:text,response:'Unrelated answer.'},{source:'zeref_pinned_brain',trainingStatus:'experience_record',checkpointStep:pin,checkpointSha256:ck});
+ const linked=bindOwnerCorrection(extractOwnerCorrection(text),t,{training_steps:pin,checkpoint_sha256:ck});
+ return add('correction_lesson',linked.content,linked.metadata);
+};
+const extra=(n=1,subject='stars')=>{for(let i=0;i<n;i++)add('zeref_turn',{prompt:'What about '+subject+'?',response:'A reply.'});};
+const params=(p=page)=>({window:{verified:true,head:rows.at(-1)?.hash,rows:rows.slice(-96)},checkpointStep:pin,checkpointSha256:ck,pageSession:p,enabled:true});
+const plan=(p=page)=>retentionPlan(params(p));
+const record=(p,raw)=>{const event=retentionAttempt(p,raw,true);assert.ok(event);add('cst_retention_attempt',event);return event;};
+const correction=teach();assert.equal(plan(),null);
+extra();
+let next=plan();assert.equal(next.stage,'same');assert.equal(next.mode,'probe');assert.equal(next.correctionHash,correction.hash);
+assert.ok(!next.prompt.includes(next.expected));assert.equal(retentionAttempt(next,'A larva.',false),null);
+for(const v of [{enabled:false},{checkpointStep:pin+1},{checkpointSha256:h(999)},{window:{verified:false,rows,head:h(1)}}])assert.equal(retentionPlan({...params(),...v}),null);
+assert.equal(retentionScore('a larva','A larva. Rawr.'),true);assert.equal(retentionScore('a larva','not a larva'),false);
+assert.equal(record(next,'A tree.').exactMatch,false);
+extra();next=plan();assert.equal(next.mode,'rehearsal');assert.equal(record(next,'A larva.').exactMatch,null);
+extra();next=plan();assert.equal(next.stage,'same');assert.equal(record(next,' A larva. Rawr.').exactMatch,true);
+const prompts=new Set([next.prompt]);for(let i=1;i<=3;i++){extra();next=plan();assert.equal(next.stage,'paraphrase-'+i);assert.ok(!prompts.has(next.prompt));prompts.add(next.prompt);record(next,'A larva.');}
+extra(3);assert.equal(plan(),null);extra(1,'caterpillar');assert.equal(plan(),null);extra();next=plan();assert.equal(next.stage,'delayed');record(next,'A larva.');
+extra();assert.equal(plan(),null);next=plan(page2);assert.equal(next.stage,'reload');assert.equal(record(next,'A larva.').exactMatch,true);extra();assert.equal(plan(page2),null);
+const event=body=>JSON.parse(body.content);
+for(const r of rows.filter(x=>x.type==='cst_retention_attempt')){const e=event(r);assert.equal(e.externalRequests,0);assert.equal(e.weightsChanged,false);assert.equal(e.trainingAdmission,false);assert.equal(e.independentRecall,false);assert.ok(!Object.hasOwn(e,'expected'));}
+const newer=teach('A caterpillar is an insect.');extra();next=plan();assert.equal(next.correctionHash,newer.hash);assert.equal(next.stage,'same');assert.equal(next.expected,'an insect');
+const saved=JSON.parse(JSON.stringify(params()));assert.equal(retentionPlan(saved).correctionHash,newer.hash);
+const invalid=JSON.parse(JSON.stringify(saved));invalid.window.rows.find(r=>r.hash===newer.hash).identity='other';assert.notEqual(retentionPlan(invalid)?.correctionHash,newer.hash);
+console.log(JSON.stringify({schema:'cst-retention-fixture/v1',stages:6,paraphrases:3,missThenRehearsal:true,delayedInterveningTurns:4,pageSessionChange:true,pinBound:true,correctionSupersession:true,weightsChanged:false,externalRequests:0,semanticAccuracy:null}));
+
+const {verifyCorrectionAntecedent,correctionContext}=await import('../docs/zeref-brain/live-learning.mjs');
+const antecedent={role:'user',content:'What is a caterpillar?'},wrong={role:'assistant',content:'A tree.'};
+const repair=extractOwnerCorrection("No, it's a larva.",[antecedent,wrong]);
+assert.equal(repair.kind,'category_question_followup');
+const actual=add('zeref_turn',{prompt:antecedent.content,response:wrong.content},{source:'zeref_pinned_brain',trainingStatus:'experience_record'});
+let linked=verifyCorrectionAntecedent(repair,params().window);
+assert.equal(linked.targetTurnHash,actual.hash);
+assert.ok(correctionContext(linked).includes('Question: What is a caterpillar?'));
+assert.equal(verifyCorrectionAntecedent(repair,{verified:false,rows}),null);
+assert.equal(bindOwnerCorrection(repair,{identity:id,hash:h(99),sequence:99},{training_steps:pin,checkpoint_sha256:ck}),null);
+const source=add('zeref_turn',{prompt:"No, it's a larva.",response:'A flower.'});
+const bound=bindOwnerCorrection(linked,source,{training_steps:pin,checkpoint_sha256:ck});
+assert.equal(bound.metadata.targetTurnHash,actual.hash);
+assert.equal(bound.content.targetTurnSequence,actual.sequence);
+extra();assert.equal(verifyCorrectionAntecedent(repair,params().window),null);
+console.log('Native question repair: exact antecedent turn linked; ambiguous or unverified source rejected.');

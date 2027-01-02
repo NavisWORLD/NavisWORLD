@@ -72,7 +72,7 @@ function cleanMetadata(metadata) {
 
 async function appendOne({ type, content, metadata = {}, sessionKey = IDENTITY, expectedPreviousHash = null, authorize = null }) {
   if (sessionKey !== IDENTITY) throw new Error('memory identity must be the canonical Zeref key');
-  if(type==='memory_garden_skill'&&(typeof authorize!=='function'||!authorize()))throw Error('memory garden consent not active');
+  if(['memory_garden_skill','cst_retention_attempt'].includes(type)&&(typeof authorize!=='function'||!authorize()))throw Error('local study consent not active');
   if (typeof type !== 'string' || !/^[a-z][a-z0-9_]{1,47}$/.test(type)) throw new Error('invalid memory event type');
   const body = typeof content === 'string' ? content : stableJson(content);
   if (!body || new TextEncoder().encode(body).byteLength > 65536) throw new Error('memory event must contain 1 to 65536 bytes');
@@ -113,7 +113,7 @@ async function appendOne({ type, content, metadata = {}, sessionKey = IDENTITY, 
           writeTx.abort();
           return;
         }
-        if(type==='memory_garden_skill'&&(globalThis.__zerefPrivateDeletionActive||!authorize())){writeTx.abort();return;}
+        if(['memory_garden_skill','cst_retention_attempt'].includes(type)&&(globalThis.__zerefPrivateDeletionActive||!authorize())){writeTx.abort();return;}
         if(type==='pocket_visit'){
           if(globalThis.__zerefPrivateDeletionActive){writeTx.abort();return;}
           writeTx.objectStore(META).put({key:'pocket-v3',hash});
